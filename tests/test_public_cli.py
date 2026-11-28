@@ -1,6 +1,8 @@
 """Agent-facing commands, local traces and branch-safe subprocess limits."""
 
 import shlex
+import os
+from urllib.parse import quote
 import subprocess
 import sys
 from pathlib import Path
@@ -146,9 +148,10 @@ def test_context_discovers_instance_entries_without_runtime_metadata(invoke):
     started = invoke("start", "portal", "flowkit-slate")["result"]
     compact = invoke("context", "portal")["result"]
     full = invoke("--full-context", "context", "portal")["result"]
-    assert set(compact) == {"instance", "entries"}
+    assert {"instance", "entries", "project_state", "plans", "source_catalog", "runs"} <= compact.keys()
+    assert {"configuration", "configuration_digest"}.isdisjoint(compact)
     assert compact["instance"] == "portal"
-    assert compact["entries"] == {name: entry["description"] for name, entry in full["entries"].items()}
+    assert compact["entries"] == full["entries"]
     assert "flowkit-slate" in compact["entries"]
     assert full["runs"][0]["id"] == started["id"]
     assert {"configuration", "core_ontology", "instance_files"} <= full.keys()
@@ -339,7 +342,7 @@ def test_instruction_report_follows_manual_worker_resume(invoke, tmp_path):
         instruction["text"].removesuffix("\n") for instruction in resumed["instructions"]
     ]
     assert worker_instructions[-1].index(worker_text.removesuffix("\n")) < worker_instructions[-1].index(
-        "(../.flowkit/packages/slate/0.5.1/skills/slate-discuss/SKILL.md)"
+        "(" + quote(os.path.relpath(EXAMPLES / "portal/extension/skills/slate-discuss/SKILL.md", report.parent)) + ")"
     )
     assert edited_caller_text not in content
     assert edited_input_text not in content

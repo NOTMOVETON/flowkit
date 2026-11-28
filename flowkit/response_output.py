@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import shlex
+from urllib.parse import quote
 
 from .context_output import fence, inline, instruction_text, render_context, contract_text
 
@@ -19,7 +20,7 @@ def structured_text(value, depth=0):
             return indent + '(empty mapping)'
         parts = []
         for key, item in value.items():
-            label = json.dumps(str(key), ensure_ascii=False)
+            label = json.dumps(key, ensure_ascii=False) if isinstance(key, str) else scalar(key)
             if isinstance(item, (dict, list)):
                 kind = 'mapping' if isinstance(item, dict) else 'list'
                 parts.append(f'{indent}- {inline(label)} ({kind}):\n{structured_text(item, depth + 1)}')
@@ -140,9 +141,121 @@ def sources_text(sources, workspace, instance, full=False):
     return '\n\n'.join(parts)
 
 
+def overview_text(context, workspace):
+    """Bound the discovery map; complete documents belong to focused queries."""
+    instance = context['instance']
+    lines = [f'# Instance {inline(instance)}', '',
+             'Project: ' + context.get('description', 'No description declared; read the project sources.'),
+             f"Extension: {inline(context.get('package', 'unspecified'))}. Directory: {inline(context.get('instance_directory', 'unspecified'))}."]
+
+    def group(title, summary, cards, section):
+        lines.extend(['', f'## {title}', '', summary])
+        lines.extend('- ' + card for card in cards)
+        lines.append('Details: ' + inline(command(workspace, 'context', instance, '--section', section)))
+
+    def preview(records, label):
+        shown = records[:3]
+        return shown, f'{len(records)} {label}; showing {len(shown)}.'
+
+    documents = context.get('project_state', [])
+    works = []
+    issues = []
+    for document in documents:
+        if document.get('error'):
+            issues.append('Unavailable: ' + document['error'])
+            continue
+        value = document.get('value')
+        if value is None:
+            issues.append('Active document absent; no work state inferred.')
+        elif (isinstance(value, dict) and isinstance(value.get('work'), list)
+              and all(isinstance(item, dict) and isinstance(item.get('id'), str) for item in value['work'])):
+            works.extend(value['work'])
+        else:
+            issues.append('Active document has an unrecognized work structure; read its complete fields.')
+    shown, summary = preview(works, 'project work records')
+    cards = [record_line(work) + (' · task: ' + exact_ref(work['task']) if work.get('task') else '') for work in shown]
+    if context.get('state_error'):
+        issues.append('Unavailable: ' + context['state_error'])
+    group('Project work', summary + (' ' + ' '.join(issues) if issues else ''), cards, 'work')
+
+    plans = context.get('plans', [])
+    plan_cards = []
+    plan_total = 0
+    for document in plans:
+        value = document.get('value')
+        if document.get('error'):
+            plan_cards.append(inline(document['role']) + ': unavailable — ' + document['error'])
+        elif (isinstance(value, dict) and isinstance(value.get('items'), list)
+              and all(isinstance(item, dict) and isinstance(item.get('id'), str) for item in value['items'])):
+            plan_total += len(value['items'])
+            for item in value['items']:
+                plan_cards.append(inline(document['role']) + ': ' + record_line(item))
+        elif value is None:
+            plan_cards.append(inline(document['role']) + ': plan document absent; no items inferred.')
+        else:
+            plan_cards.append(inline(document['role']) + ': unrecognized plan structure; read its complete fields.')
+    group('Plans', f'{len(plans)} plan documents; {plan_total} recognized items. Showing {min(3, len(plan_cards))} cards in document order; readiness is not inferred.', plan_cards[:3], 'plans')
+
+    runs = context.get('runs', [])
+    opened = [run for run in runs if run.get('status') in {'active', 'waiting'}]
+    shown = opened[:3]
+    cards = []
+    for run in shown:
+        card = record_line(run) + f" · revision: {inline(run.get('revision'))}"
+        supplied = run.get('input')
+        if isinstance(supplied, str):
+            card += ' · assignment excerpt: ' + inline(supplied[:120].replace('\n', ' '))
+            if len(supplied) > 120:
+                card += f' (120/{len(supplied)} characters; exact input in resume)'
+        elif isinstance(supplied, dict):
+            names = list(supplied)
+            card += ' · input fields: ' + ', '.join(inline(name) for name in names[:5])
+            if len(names) > 5:
+                card += f' (5/{len(names)} fields; exact input in resume)'
+        cards.append(card)
+    group('Runtime runs', f'{len(runs)} recorded; {len(opened)} active or waiting; showing {len(shown)} active or waiting runs. Run IDs and project work IDs are separate.', cards, 'runs')
+
+    entries = context.get('entries', {})
+    shown_entries = list(entries.items())[:5]
+    group('Skills', f'{len(entries)} entry skills; showing {len(shown_entries)}.',
+          [inline(name) + ': ' + (item.get('description', '') if isinstance(item, dict) else str(item)).replace('\n', ' ')
+           for name, item in shown_entries], 'skills')
+    calls = []
+    for caller, group_cards in context.get('connections', {}).items():
+        if isinstance(group_cards, dict) and 'available' in group_cards:
+            calls.append(inline(caller) + (': unavailable — ' + group_cards.get('error', '') if not group_cards['available'] else ''))
+        elif isinstance(group_cards, dict):
+            for alias, card in group_cards.items():
+                calls.append(inline(caller) + ' → ' + inline(alias) +
+                             (' → ' + inline(card.get('skill', card.get('use', 'target'))) if card.get('available')
+                              else ': unavailable — ' + card.get('error', 'No reason supplied')))
+    group('Connections', f'{len(calls)} scoped calls; showing {min(3, len(calls))}.', calls[:3], 'connections')
+    mapped = context.get('mapped_materials')
+    material_summary = f"{len(context.get('materials', []))} workspace-store materials; "
+    material_summary += f'{len(mapped)} mapped files.' if mapped is not None else 'map completeness is unknown.'
+    if context.get('map_error'):
+        material_summary += ' ' + context['map_error']
+    group('Materials', material_summary, [], 'materials')
+    sources = context.get('source_catalog', [])
+    group('Sources and common rules', f'{len(context.get("instance_files", []))} project context documents; {len(sources)} permitted sources; showing {min(3, len(sources))} source IDs.',
+          [item.get('kind', 'source') + ': ' + inline(item['id']) for item in sources[:3]], 'project')
+    lines.append('Common instructions: ' + inline(command(workspace, 'context', instance, '--section', 'instructions')))
+    return '\n'.join(lines) + '\n'
+
+
+def exact_ref(value):
+    if isinstance(value, dict) and isinstance(value.get('id'), str):
+        version = value.get('version', value.get('revision'))
+        if type(version) is int:
+            return inline(f"{value['id']}@{version}")
+    return '(unrecognized reference; read complete work fields)'
+
+
 def instance_text(context, workspace):
     instance = context['instance']
     selected = context.get('section', 'overview')
+    if selected == 'overview':
+        return overview_text(context, workspace)
     parts = [f'# Instance {inline(instance)}',
              f"Extension: {inline(context.get('package', 'unspecified'))}\n\nDirectory: {inline(context.get('instance_directory', 'unspecified'))}"]
     parts.append('Project: ' + context['description'] if 'description' in context
@@ -152,7 +265,12 @@ def instance_text(context, workspace):
         for source in context['sources']:
             parts.append(heading('Source ' + inline(source['id']), instruction_text(source)))
             if source.get('file'):
-                parts.append('Source file: ' + inline(source['file']))
+                link = quote(source['file'], safe='/')
+                if '#' in source.get('source', ''):
+                    link += '#' + quote(source['source'].split('#', 1)[1])
+                parts.append('[Open source file](' + link + ')')
+            elif isinstance(source.get('source'), str) and Path(source['source']).is_absolute():
+                parts.append('[Open source file](' + quote(source['source'], safe='/') + ')')
         return '\n\n'.join(parts) + '\n'
     if selected == 'instructions':
         layers = [*context.get('instructions', [])]
@@ -237,6 +355,10 @@ def instance_text(context, workspace):
             query = card.get('describe')
             if query:
                 text += '\n\n' + fence(operation_command(workspace, query['operation'], query.get('args', {})), 'bash')
+                if caller and card.get('available'):
+                    text += '\n\nAfter reading the contract, supply the actual assignment:\n\n' + fence(operation_command(workspace, 'run.start', {
+                        'instance': instance, 'caller_skill': caller, 'connection': alias,
+                        'input': 'ASSIGNMENT'}), 'bash')
         if overview:
             text += '\n\n' + detail_command(workspace, instance, 'connections')
         parts.append(heading('Connections', text))
@@ -400,7 +522,7 @@ def render_response(operation, response, arguments=None, workspace='.'):
         text = '# Runtime runs\n\n' + f"{len(content['runs'])} recorded runs.\n\n"
         text += '\n\n'.join(run_text('run', run, workspace) for run in content['runs'])
     elif operation == 'extension.install':
-        text = '# Extension installed\n\n' + inline(content['id']) + '\n'
+        text = '# Extension installation\n\n' + structured_text(content) + '\n'
         if isinstance(content.get('manifest'), dict):
             text += '\n' + content['manifest'].get('description', '') + '\n'
     elif operation in {'connection.describe', 'extension.describe', 'material.describe', 'placement.context'}:

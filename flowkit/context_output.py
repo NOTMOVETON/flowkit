@@ -110,7 +110,7 @@ def instruction_text(layer):
     text = layer.get('text', layer.get('content', ''))
     parts = [f'Source: {inline(source)}'] if source else []
     if text:
-        parts.append(text.rstrip())
+        parts.append(text)
     if layer.get('error'):
         parts.append(f"Unavailable: {layer['error']}")
     return '\n\n'.join(parts)

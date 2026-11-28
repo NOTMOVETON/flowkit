@@ -145,7 +145,7 @@ def test_cli_read_operation(portal):
     import subprocess
     import sys
     engine, root = portal
-    result = subprocess.run([sys.executable, '-m', 'flowkit', '--workspace', str(engine.store.root),
+    result = subprocess.run([sys.executable, '-m', 'flowkit', '--workspace', str(engine.store.root), '--format', 'yaml',
                              'call', 'roadmap.context', '--args', '{instance: portal, entry: slate-discuss}'],
                             text=True, capture_output=True)
     assert result.returncode == 0, result.stdout + result.stderr
