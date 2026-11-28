@@ -1,8 +1,8 @@
 ---
-type: core.note@0.1.5
 id: c97fe704-ea68-4caa-acf7-d7ba35589d16
-version: 1
 relations: []
+type: core.note@0.1.5
+version: 2
 ---
 
 # Extensions, instances, and delegation
@@ -80,7 +80,7 @@ instance/
 └── <domain folders>/        project materials
 ```
 
-A minimal configuration has `id` and `extension`. When present, `format_version` must be `1`. The `parameters` field supplies values declared by the provider. The `instructions` field points to local worker instructions. The `context_files` field lists UTF-8 files to read from the instance and supports `*` in the final path component. The `process` field selects a complete local catalog. For compatible packages without a modern catalog, the separate `connections` field defines connections and their additional `caller` and `worker` layers.
+A minimal configuration has `id` and `extension`. The optional `description` field is a nonempty string that explicitly supplies the short project description shown in the instance overview. If omitted, the overview says that no project description was declared and points to the project context sources; it does not infer a description from filenames or document text. When present, `format_version` must be `1`. The `parameters` field supplies values declared by the provider. The `instructions` field points to local worker instructions. The `context_files` field lists UTF-8 files to read from the instance and supports `*` in the final path component. The `process` field selects a complete local catalog. For compatible packages without a modern catalog, the separate `connections` field defines connections and their additional `caller` and `worker` layers.
 
 In the manifest and package catalog, ordinary instruction and contract references resolve from the package root. In a local catalog, ordinary references resolve from the instance root, and `package:` refers to the base package snapshot, as in `package:contracts/formats.md#question`. In `bind.from_file`, an ordinary path resolves from the directory containing `process.yaml`, and `package:` again resolves from the snapshot root. Role paths in `directory` and `reference` resolve from the instance root. Role instructions live in the package, and their paths resolve from the directory containing the layout file.
 
