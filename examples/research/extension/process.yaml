@@ -1,0 +1,40 @@
+skills: [research, synthesize]
+research:
+  instructions: skills/flowkit-research/SKILL.md
+  inputs: [question, destination, report_format]
+  question:
+    required: true
+    meaning: contracts/meaning.md#question
+    format: contracts/formats.md#question
+  destination:
+    required: true
+    meaning: contracts/meaning.md#destination
+    format: contracts/formats.md#destination
+  report_format:
+    required: false
+    meaning: contracts/meaning.md#report-format
+    format: contracts/formats.md#report-format
+  outputs: [report]
+  report:
+    required: true
+    meaning: contracts/meaning.md#report
+    format: contracts/formats.md#report
+  skills: [synthesize]
+  synthesize:
+    use: synthesize
+synthesize:
+  instructions: skills/synthesize/SKILL.md
+  inputs: [materials, question]
+  materials:
+    required: true
+    meaning: contracts/meaning.md#materials
+    format: contracts/formats.md#materials
+  question:
+    required: false
+    meaning: contracts/meaning.md#question
+    format: contracts/formats.md#question
+  outputs: [summary]
+  summary:
+    required: true
+    meaning: contracts/meaning.md#summary
+    format: contracts/formats.md#summary

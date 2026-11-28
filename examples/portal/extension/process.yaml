@@ -1,0 +1,172 @@
+skills: [flowkit-slate, slate-reconcile, slate-discuss, slate-implement, slate-prepare, slate-execute, slate-review, slate-accept, extract-concepts, review-architecture]
+flowkit-slate:
+  instructions: skills/flowkit-slate/SKILL.md
+  inputs: [goal, materials]
+  outputs: [result]
+  goal:
+    required: true
+    meaning: contracts/meaning.md#goal
+    format: contracts/formats.md#goal
+  materials:
+    required: false
+    meaning: contracts/meaning.md#materials
+    format: contracts/formats.md#materials
+  result:
+    required: true
+    meaning: contracts/meaning.md#result
+    format: contracts/formats.md#result
+  skills: [slate-reconcile, slate-discuss, slate-implement]
+  slate-reconcile:
+    use: slate-reconcile
+  slate-discuss:
+    use: slate-discuss
+    bind:
+      roadmap:
+        from_layout: discussion_plan
+  slate-implement:
+    use: slate-implement
+    bind:
+      roadmap:
+        from_layout: implementation_plan
+slate-reconcile:
+  instructions: skills/slate-reconcile/SKILL.md
+  inputs: [context]
+  outputs: [result]
+  context:
+    required: true
+    meaning: contracts/meaning.md#context
+    format: contracts/formats.md#context
+  result:
+    required: true
+    meaning: contracts/meaning.md#result
+    format: contracts/formats.md#result
+slate-discuss:
+  instructions: skills/slate-discuss/SKILL.md
+  inputs: [question, context, roadmap]
+  outputs: [result]
+  question:
+    required: true
+    meaning: contracts/meaning.md#question
+    format: contracts/formats.md#question
+  context:
+    required: true
+    meaning: contracts/meaning.md#context
+    format: contracts/formats.md#context
+  roadmap:
+    required: false
+    meaning: contracts/meaning.md#roadmap
+    format: contracts/formats.md#roadmap
+  result:
+    required: true
+    meaning: contracts/meaning.md#result
+    format: contracts/formats.md#result
+  skills: [extract-concepts, review-architecture]
+  extract-concepts:
+    use: extract-concepts
+  review-architecture:
+    use: review-architecture
+slate-implement:
+  instructions: skills/slate-implement/SKILL.md
+  inputs: [context, roadmap]
+  outputs: [result]
+  context:
+    required: true
+    meaning: contracts/meaning.md#context
+    format: contracts/formats.md#context
+  roadmap:
+    required: false
+    meaning: contracts/meaning.md#roadmap
+    format: contracts/formats.md#roadmap
+  result:
+    required: true
+    meaning: contracts/meaning.md#result
+    format: contracts/formats.md#result
+  skills: [slate-prepare, slate-execute, slate-review, slate-accept]
+  slate-prepare:
+    use: slate-prepare
+  slate-execute:
+    use: slate-execute
+  slate-review:
+    use: slate-review
+  slate-accept:
+    use: slate-accept
+slate-prepare:
+  instructions: skills/slate-prepare/SKILL.md
+  inputs: [context]
+  outputs: [result]
+  context:
+    required: true
+    meaning: contracts/meaning.md#context
+    format: contracts/formats.md#context
+  result:
+    required: true
+    meaning: contracts/meaning.md#result
+    format: contracts/formats.md#result
+slate-execute:
+  instructions: skills/slate-execute/SKILL.md
+  inputs: [context]
+  outputs: [result]
+  context:
+    required: true
+    meaning: contracts/meaning.md#context
+    format: contracts/formats.md#context
+  result:
+    required: true
+    meaning: contracts/meaning.md#result
+    format: contracts/formats.md#result
+slate-review:
+  instructions: skills/slate-review/SKILL.md
+  inputs: [context]
+  outputs: [result]
+  context:
+    required: true
+    meaning: contracts/meaning.md#context
+    format: contracts/formats.md#context
+  result:
+    required: true
+    meaning: contracts/meaning.md#result
+    format: contracts/formats.md#result
+slate-accept:
+  instructions: skills/slate-accept/SKILL.md
+  inputs: [context]
+  outputs: [result]
+  context:
+    required: true
+    meaning: contracts/meaning.md#context
+    format: contracts/formats.md#context
+  result:
+    required: true
+    meaning: contracts/meaning.md#result
+    format: contracts/formats.md#result
+extract-concepts:
+  instructions: skills/extract-concepts/SKILL.md
+  inputs: [materials, context]
+  outputs: [result]
+  materials:
+    required: false
+    meaning: contracts/meaning.md#materials
+    format: contracts/formats.md#materials
+  context:
+    required: true
+    meaning: contracts/meaning.md#context
+    format: contracts/formats.md#context
+  result:
+    required: true
+    meaning: contracts/meaning.md#result
+    format: contracts/formats.md#result
+review-architecture:
+  instructions: skills/review-architecture/SKILL.md
+  inputs: [context, materials]
+  outputs: [result]
+  context:
+    required: true
+    meaning: contracts/meaning.md#context
+    format: contracts/formats.md#context
+  materials:
+    required: false
+    meaning: contracts/meaning.md#materials
+    format: contracts/formats.md#materials
+  result:
+    required: true
+    meaning: contracts/meaning.md#result
+    format: contracts/formats.md#result

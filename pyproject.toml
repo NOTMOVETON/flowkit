@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "flowkit"
+version = "0.1.0"
+description = "Local process state and context for independent agent extensions"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6.0,<7", "jsonschema>=4.23,<5"]
+
+[project.urls]
+Repository = "https://github.com/NOTMOVETON/flowkit"
+Issues = "https://github.com/NOTMOVETON/flowkit/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["flowkit"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/flowkit", "/tests", "/examples", "/docs", "/README.md", "/pyproject.toml", "/uv.lock"]
+
+[project.scripts]
+flowkit = "flowkit.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

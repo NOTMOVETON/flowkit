@@ -1,0 +1,11 @@
+research.report:
+  description: An answer to a research question with evidence, conclusions, and limits of applicability.
+  instructions: notes/report.md
+  attributes:
+    evidence_origin:
+      type: string
+      enum: [illustrative, observed, mixed]
+      description: The provenance of the evidence supporting the report.
+  relations:
+    cites:
+      description: The material version that supports a specific conclusion.

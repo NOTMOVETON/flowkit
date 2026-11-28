@@ -1,0 +1,74 @@
+id: discussions
+version: 1
+items:
+- id: creation
+  title: Request creation
+  task:
+    id: 2062347f-4ca5-48d0-80f0-6504530325ca
+    version: 1
+  status: done
+  result:
+    id: 75810771-3699-4921-ac80-8d5b3415163d
+    version: 1
+- id: retry
+  title: Safe retry after a timeout
+  task:
+    id: c88a42c5-f0fd-4c52-9ca5-062339bdaf83
+    version: 1
+  steps:
+  - id: scenarios
+    title: Recovery scenarios
+    task:
+      id: 8d2416d5-7c8d-467d-9e9b-ea2db82e91a6
+      version: 1
+  - id: concepts
+    title: Concept extraction
+    skill: extract-concepts
+    task:
+      id: 6e2ae780-ea8d-4900-9a32-06c027417672
+      version: 1
+  - id: architecture
+    title: Architecture review
+    skill: review-architecture
+    task:
+      id: 4e7095f9-7bcd-4571-a29a-0db8aca3f48d
+      version: 1
+  - id: contracts
+    title: Recovery contracts
+    task:
+      id: 6610f164-1b67-4a03-b4b0-dac1d586f83d
+      version: 1
+  work: discussion-07
+- id: invitations
+  title: Invitation-based registration
+  task:
+    id: d6b1c771-5b91-4ded-af77-dff57938c867
+    version: 1
+  steps:
+  - id: scenarios
+    title: Invitation-based registration scenarios
+    task:
+      id: 46fd0ab1-861c-45e5-9186-71e5457ef865
+      version: 1
+  - id: concepts
+    title: Invitation and registration concepts
+    task:
+      id: d3fa8e4f-e424-4207-bba7-4311eeb3c4a4
+      version: 1
+    skill: extract-concepts
+  - id: architecture
+    title: Invitation-based registration architecture
+    task:
+      id: a2424068-8251-485a-b0ba-758dab5f614a
+      version: 1
+    skill: review-architecture
+  - id: contracts
+    title: Invitation-based registration contract
+    task:
+      id: 42fa47cb-d4d6-4f6b-86d0-e7b4d798f76b
+      version: 1
+- id: cancellation
+  title: Request cancellation
+  task:
+    id: 19162142-66b9-4432-bf76-71d14bb842bc
+    version: 1

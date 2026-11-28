@@ -1,0 +1,77 @@
+$schema: 'https://json-schema.org/draft/2020-12/schema'
+title: Flowkit instance configuration
+type: object
+required: [id, extension]
+additionalProperties: false
+properties:
+  format_version:
+    type: integer
+    const: 1
+  id:
+    $ref: '#/$defs/safe_id'
+  extension:
+    $ref: '#/$defs/extension'
+  process:
+    $ref: '#/$defs/instruction_path'
+  parameters:
+    $ref: '#/$defs/parameters'
+  instructions:
+    $ref: '#/$defs/instruction_path'
+  context_files:
+    type: array
+    uniqueItems: true
+    items:
+      type: string
+      minLength: 1
+      pattern: '^(?!/)(?!.*(?:^|/)\.\.(?:/|$))(?!.*\*\*)(?!.*[*?\[\]].*/)(?!.*[?\[\]]).+$'
+  connections:
+    type: object
+    default: {}
+    propertyNames:
+      $ref: '#/$defs/safe_id'
+    additionalProperties:
+      oneOf:
+        - $ref: '#/$defs/extension_connection'
+        - $ref: '#/$defs/instance_connection'
+
+$defs:
+  safe_id:
+    type: string
+    pattern: '^[a-zA-Z0-9][a-zA-Z0-9_-]*(?![\s\S])'
+  extension:
+    type: string
+    pattern: '^[a-z][a-z0-9-]*@(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?![\s\S])'
+  parameters:
+    type: object
+    default: {}
+  instruction_path:
+    type: string
+    minLength: 1
+  connection_instructions:
+    type: object
+    additionalProperties: false
+    properties:
+      caller:
+        $ref: '#/$defs/instruction_path'
+      worker:
+        $ref: '#/$defs/instruction_path'
+  extension_connection:
+    type: object
+    required: [extension]
+    additionalProperties: false
+    properties:
+      extension:
+        $ref: '#/$defs/extension'
+      parameters:
+        $ref: '#/$defs/parameters'
+      instructions:
+        $ref: '#/$defs/connection_instructions'
+  instance_connection:
+    type: object
+    required: [instance]
+    additionalProperties: false
+    properties:
+      instance:
+        $ref: '#/$defs/safe_id'
+      instructions:
+        $ref: '#/$defs/connection_instructions'

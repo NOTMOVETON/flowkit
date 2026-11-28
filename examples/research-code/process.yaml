@@ -1,0 +1,44 @@
+skills: [research, synthesize]
+research:
+  instructions: worker.md
+  inputs: [question, destination, report_format]
+  question:
+    required: true
+    meaning: package:contracts/meaning.md#question
+    format: package:contracts/formats.md#question
+  destination:
+    required: true
+    meaning: package:contracts/meaning.md#destination
+    format: package:contracts/formats.md#destination
+  report_format:
+    required: false
+    meaning: package:contracts/meaning.md#report-format
+    format: package:contracts/formats.md#report-format
+  outputs: [report]
+  report:
+    required: true
+    meaning: package:contracts/meaning.md#report
+    format: package:contracts/formats.md#report
+  skills: [prototype, synthesize]
+  synthesize:
+    use: synthesize
+  prototype:
+    use: prototype
+    source:
+      package: prototyping@0.1.1
+synthesize:
+  instructions: package:skills/synthesize/SKILL.md
+  inputs: [materials, question]
+  materials:
+    required: true
+    meaning: package:contracts/meaning.md#materials
+    format: package:contracts/formats.md#materials
+  question:
+    required: false
+    meaning: package:contracts/meaning.md#question
+    format: package:contracts/formats.md#question
+  outputs: [summary]
+  summary:
+    required: true
+    meaning: package:contracts/meaning.md#summary
+    format: package:contracts/formats.md#summary

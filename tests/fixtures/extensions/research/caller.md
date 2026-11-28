@@ -1,0 +1,1 @@
+Supply a focused question, an optional purpose, and any pinned materials. Delegate the run only to a subagent. Give it the returned handoff command and use the configured agent model and effort when launching it. Use the caller card's output schema to interpret the saved result and follow its pinned report reference for evidence and limitations.

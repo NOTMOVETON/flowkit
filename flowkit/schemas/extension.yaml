@@ -1,0 +1,256 @@
+$schema: 'https://json-schema.org/draft/2020-12/schema'
+title: Flowkit extension manifest
+type: object
+required:
+  - format_version
+  - id
+  - version
+additionalProperties: false
+oneOf:
+  - required: [skill]
+    not:
+      required: [exports]
+  - required: [exports]
+    not:
+      required: [skill]
+  - required: [process]
+    not:
+      anyOf:
+        - required: [skill]
+        - required: [exports]
+properties:
+  format_version:
+    type: integer
+    const: 1
+  id:
+    type: string
+    pattern: '^[a-z][a-z0-9-]*(?![\s\S])'
+  version:
+    type: string
+    pattern: '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?![\s\S])'
+  description:
+    $ref: '#/$defs/nonempty_string'
+  exports:
+    type: array
+    uniqueItems: true
+    items:
+      $ref: '#/$defs/skill_name'
+  skill:
+    $ref: '#/$defs/nonempty_string'
+  when:
+    $ref: '#/$defs/nonempty_string'
+  caller_instructions:
+    $ref: '#/$defs/nonempty_string'
+  instructions:
+    type: array
+    items:
+      $ref: '#/$defs/nonempty_string'
+  parameters:
+    $ref: '#/$defs/parameters'
+  interface:
+    $ref: '#/$defs/interface'
+  material_types:
+    oneOf:
+      - $ref: '#/$defs/nonempty_string'
+      - $ref: '#/$defs/material_types'
+  layout:
+    $ref: '#/$defs/nonempty_string'
+  process:
+    oneOf:
+      - $ref: '#/$defs/nonempty_string'
+      - type: 'null'
+      - $ref: '#/$defs/process'
+
+$defs:
+  skill_name:
+    type: string
+    pattern: '^[a-zA-Z0-9][a-zA-Z0-9_-]*(?![\s\S])'
+  nonempty_string:
+    type: string
+    minLength: 1
+  material_type_name:
+    type: string
+    pattern: '^[a-z][a-z0-9-]*(\.[a-z][a-z0-9_-]*)+(?![\s\S])'
+  material_type_list:
+    type: array
+    items:
+      $ref: '#/$defs/material_type_name'
+    uniqueItems: true
+  material_types:
+    type: object
+    propertyNames:
+      $ref: '#/$defs/material_type_name'
+    additionalProperties:
+      $ref: '#/$defs/material_type'
+  material_type:
+    type: object
+    additionalProperties: false
+    properties:
+      description:
+        $ref: '#/$defs/nonempty_string'
+      instructions:
+        $ref: '#/$defs/nonempty_string'
+      attributes:
+        type: object
+        propertyNames:
+          $ref: '#/$defs/nonempty_string'
+        additionalProperties:
+          type: object
+          required: [type]
+          properties:
+            type:
+              enum: [string, integer, number, boolean, object, array, "null"]
+            required:
+              type: boolean
+            description:
+              type: string
+            enum:
+              type: array
+              minItems: 1
+              uniqueItems: true
+      relations:
+        type: object
+        propertyNames:
+          $ref: '#/$defs/nonempty_string'
+        additionalProperties:
+          oneOf:
+            - type: array
+              uniqueItems: true
+              items:
+                anyOf:
+                  - const: '*'
+                  - $ref: '#/$defs/material_type_name'
+            - type: object
+              required: [description]
+              additionalProperties: false
+              properties:
+                description:
+                  $ref: '#/$defs/nonempty_string'
+                targets:
+                  $ref: '#/$defs/material_type_list'
+  ontology:
+    type: object
+    additionalProperties: false
+    properties:
+      types:
+        $ref: '#/$defs/material_types'
+      relations:
+        type: object
+        propertyNames:
+          $ref: '#/$defs/material_type_name'
+        additionalProperties:
+          $ref: '#/$defs/relation_type'
+  relation_type:
+    type: object
+    required: [description]
+    additionalProperties: false
+    properties:
+      description:
+        $ref: '#/$defs/nonempty_string'
+      from:
+        $ref: '#/$defs/material_type_list'
+      to:
+        type: array
+        uniqueItems: true
+        items:
+          anyOf:
+            - const: instance
+            - $ref: '#/$defs/material_type_name'
+  json_schema:
+    type: [object, boolean]
+  parameters:
+    type: object
+    additionalProperties: false
+    properties:
+      schema:
+        $ref: '#/$defs/json_schema'
+      defaults:
+        type: object
+      files:
+        type: object
+        propertyNames:
+          $ref: '#/$defs/nonempty_string'
+        additionalProperties:
+          $ref: '#/$defs/file_parameter'
+      caller:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: '#/$defs/nonempty_string'
+  file_parameter:
+    type: object
+    required: [format, audience]
+    additionalProperties: false
+    properties:
+      format:
+        enum: [text, yaml]
+      audience:
+        enum: [worker, both]
+      schema:
+        $ref: '#/$defs/json_schema'
+  interface:
+    type: object
+    additionalProperties: false
+    properties:
+      input:
+        $ref: '#/$defs/json_schema'
+      output:
+        $ref: '#/$defs/json_schema'
+      input_schema_parameter:
+        $ref: '#/$defs/nonempty_string'
+      output_schema_parameter:
+        $ref: '#/$defs/nonempty_string'
+      result_material_types:
+        $ref: '#/$defs/material_type_list'
+  process:
+    type: object
+    required: [initial, states]
+    additionalProperties: false
+    properties:
+      initial:
+        $ref: '#/$defs/nonempty_string'
+      states:
+        type: object
+        minProperties: 1
+        propertyNames:
+          $ref: '#/$defs/nonempty_string'
+        additionalProperties:
+          $ref: '#/$defs/state'
+  state:
+    type: object
+    required: [actions]
+    oneOf:
+      - required: [instructions]
+        not:
+          required: [skills]
+      - required: [skills]
+        not:
+          required: [instructions]
+      - not:
+          anyOf:
+            - required: [skills]
+            - required: [instructions]
+    additionalProperties: false
+    properties:
+      instructions:
+        $ref: '#/$defs/nonempty_string'
+      skills:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: '#/$defs/skill_name'
+      actions:
+        type: object
+        propertyNames:
+          $ref: '#/$defs/nonempty_string'
+        additionalProperties:
+          $ref: '#/$defs/action'
+  action:
+    type: object
+    required: [to]
+    additionalProperties: false
+    properties:
+      to:
+        $ref: '#/$defs/nonempty_string'
+      complete:
+        type: boolean
