@@ -78,25 +78,31 @@ def edge(engine, settings, instance, skill, alias):
     return target, target_instance, name, item
 
 
-def card(engine, settings, instance, skill, alias):
+def card(engine, settings, instance, skill, alias, *, detail=True):
     target, target_instance, name, item = edge(engine, settings, instance, skill, alias)
-    result = public_definition(definition(engine, target, name))
+    result = public_definition(definition(engine, target, name), detail=detail)
     result.update(skill=name, use=name, extension=target['package'], instance=target_instance, available=True)
-    if 'caller' in item:
-        result['instructions'] = [item['caller']]
+    if detail and 'caller' in item:
+        result['instructions'] = [instruction_layer(engine, settings, instance, item['caller'])]
     return result
 
 
-def public_definition(item):
-    return {key: item[key] for key in ('description', 'contract')}
+def public_definition(item, *, detail):
+    result = {key: item[key] for key in ('description', 'contract')}
+    if not detail:
+        result['contract'] = {side: {name: {'required': field['required']}
+                                    for name, field in fields.items()}
+                              for side, fields in item['contract'].items()}
+        result['calls'] = {alias: {'use': call['use']} for alias, call in item.get('calls', {}).items()}
+    return result
 
 
 def cards(engine, settings, instance, skill):
     result = {}
     for alias in definition(engine, settings, skill).get('calls', {}):
         try:
-            result[alias] = card(engine, settings, instance, skill, alias)
-            result[alias].pop('contract', None)
+            result[alias] = card(engine, settings, instance, skill, alias, detail=False)
+            result[alias].pop('calls')
             if instance:
                 result[alias]['describe'] = {'operation': 'connection.describe', 'args': {'instance': instance, 'caller_skill': skill, 'connection': alias}}
         except (FlowError, OSError, UnicodeError) as exc:
@@ -110,13 +116,23 @@ def context(engine, settings, instance, skill):
     ontology = {name: value.get('description', name) for name, value in package['manifest']['material_types'].items()}
     layers = [{'source': f"{package['id']}/{path}", 'text': package['files'][path]} for path in package['manifest'].get('instructions', [])]
     layers.extend({'source': item['path'], 'text': item['content'], 'digest': item['digest']} for item in settings['instructions'].get('worker', []))
-    layers.append(item['instructions'])
+    layers.append(instruction_layer(engine, settings, instance, item['instructions']))
     return {'package': settings['package'], 'skill': skill, 'description': item['description'],
             'contract': item['contract'], 'instructions': layers,
             'connections': cards(engine, settings, instance, skill), 'material_types': ontology,
             'material_describe': {'operation': 'material.describe', 'args': {'extension': settings['package']}, 'required': ['type']},
             'parameters': settings['parameters'], 'parameter_files': settings['files'],
             'instance_directory': engine._instance_directory(instance), 'instance_files': engine._instance_files(instance)}
+
+
+def instruction_layer(engine, settings, instance, layer):
+    source = layer['source'].split('#', 1)[0]
+    if not source.startswith('package:') and settings.get('process_origin', {}).get('kind') == 'local':
+        path = Path(engine._instance_directory(instance)) / source
+    else:
+        name, version = settings['package'].split('@', 1)
+        path = engine.store.root / '.flowkit/packages' / name / version / source.removeprefix('package:')
+    return {**layer, 'file': str(path)}
 
 
 def validate_contract(value, fields, label):
@@ -153,6 +169,25 @@ def safe_target(base, name):
     if not target.is_relative_to(root):
         raise FlowError(f'Binding resource escapes its directory: {name}')
     return target
+
+
+def instance_layout(package, config, base):
+    layout = package['manifest'].get('layout', {})
+    if 'layout' not in config:
+        return layout
+    source = config['layout']
+    overrides = compile_layout(source, {source: safe_target(base, source).read_text(encoding='utf-8')})['roles']
+    roles = dict(layout.get('roles', {}))
+    for name, override in overrides.items():
+        original = roles.get(name)
+        if not isinstance(original, dict) or not isinstance(override, dict):
+            raise FlowError(f'Unknown or invalid instance layout role: {name}')
+        fields = original.keys() & {'directory', 'reference'}
+        if len(fields) != 1 or override.keys() != fields:
+            raise FlowError(f'Instance layout role must override its existing path: {name}')
+        safe_target(base, override[next(iter(fields))])
+        roles[name] = {**original, **override}
+    return {**layout, 'roles': roles}
 
 
 def bound_input(engine, settings, instance, item, supplied):
@@ -196,13 +231,13 @@ def bound_input(engine, settings, instance, item, supplied):
                 result[name] = package['files'][path]
             continue
         role_name = binding['from_layout']
-        layout = package['manifest'].get('layout', {})
+        if instance is None:
+            raise FlowError('Layout bindings require a caller instance')
+        config, base, _ = engine._config(instance)
+        layout = instance_layout(package, config, base)
         role = layout.get('roles', {}).get(role_name)
         if not isinstance(role, dict) or ('reference' in role) == ('directory' in role):
             raise FlowError(f'Missing or invalid layout role: {role_name}')
-        if instance is None:
-            raise FlowError('Layout bindings require a caller instance')
-        base = engine._instance_directory(instance)
         field = 'reference' if 'reference' in role else 'directory'
         target = safe_target(base, role[field])
         value = {'instance': instance}
@@ -228,6 +263,6 @@ def bound_input(engine, settings, instance, item, supplied):
             path = (Path(layout['source']).parent / relative_path(role['instructions'])).as_posix()
             if path not in package['files']:
                 raise FlowError(f'Missing layout instructions: {path}')
-            value['instructions'] = {'source': path, 'text': package['files'][path]}
+            value['instructions'] = {'source': f"{package['id']}/{path}", 'text': package['files'][path]}
         result[name] = value
     return result

@@ -55,6 +55,8 @@ properties:
       - $ref: '#/$defs/material_types'
   layout:
     $ref: '#/$defs/nonempty_string'
+  instance_template:
+    $ref: '#/$defs/nonempty_string'
   process:
     oneOf:
       - $ref: '#/$defs/nonempty_string'

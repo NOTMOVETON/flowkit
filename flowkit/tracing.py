@@ -1,4 +1,4 @@
-"""Opt-in CLI diagnostics stored outside the user's workspace."""
+"""CLI diagnostics stored outside the user's workspace."""
 
 import os
 from pathlib import Path
@@ -38,9 +38,24 @@ class Trace:
                     started TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, response TEXT
                 );
                 CREATE INDEX IF NOT EXISTS trace_parent ON calls(parent);
+                CREATE INDEX IF NOT EXISTS trace_workspace ON calls(workspace);
+                CREATE TABLE IF NOT EXISTS cli_requests (
+                    call TEXT PRIMARY KEY, command TEXT NOT NULL, files TEXT
+                );
+                CREATE TABLE IF NOT EXISTS run_origins (
+                    workspace TEXT NOT NULL, run TEXT NOT NULL, call TEXT NOT NULL,
+                    PRIMARY KEY (workspace, run)
+                );
             """)
 
-    def start(self, parent, actor, operation, arguments):
+    def start(self, parent, actor, operation, arguments, *, command, infer_parent=False):
+        if infer_parent and not parent and isinstance(arguments, dict) and isinstance(arguments.get("run"), str):
+            origin = self.db.execute(
+                "SELECT call FROM run_origins WHERE workspace=? AND run=?",
+                (self.workspace, arguments["run"]),
+            ).fetchone()
+            if origin:
+                parent = origin["call"]
         if parent and not self.db.execute(
             "SELECT 1 FROM calls WHERE id=? AND workspace=?", (parent, self.workspace)
         ).fetchone():
@@ -51,11 +66,41 @@ class Trace:
                 "INSERT INTO calls(id,parent,workspace,actor,operation,args) VALUES(?,?,?,?,?,?)",
                 (identifier, parent, self.workspace, actor, operation, dump(arguments)),
             )
+            self.db.execute("INSERT INTO cli_requests(call,command) VALUES(?,?)", (identifier, command))
         return identifier
 
-    def finish(self, identifier, response):
+    def finish(self, identifier, response, *, operation, files):
         with self.db:
             self.db.execute("UPDATE calls SET response=? WHERE id=?", (dump(response), identifier))
+            if files:
+                self.db.execute("UPDATE cli_requests SET files=? WHERE call=?", (dump(files), identifier))
+            if not response["ok"] or operation not in {"run.start", "run.call", "run.context"}:
+                return
+            result = payload(response)
+            if operation == "run.context" and "run" not in result:
+                call = self.db.execute("SELECT args FROM calls WHERE id=?", (identifier,)).fetchone()
+                run_id = load(call["args"])["run"]
+            else:
+                run = {"run.call": "child", "run.context": "run"}.get(operation)
+                run_id = (result[run] if run else result)["id"]
+            self.db.execute(
+                "INSERT OR IGNORE INTO run_origins(workspace,run,call) VALUES(?,?,?)",
+                (self.workspace, run_id, identifier),
+            )
+
+    def write_report(self, path):
+        from .instruction_report import write
+
+        # Serialize the export with trace writes in other CLI processes.
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            calls = self.db.execute(
+                """SELECT c.id,c.parent,c.actor,c.operation,c.args,c.response,q.command,q.files
+                   FROM calls c LEFT JOIN cli_requests q ON q.call=c.id
+                   WHERE c.workspace=? ORDER BY c.rowid""",
+                (self.workspace,),
+            ).fetchall()
+            write(path, Path(self.workspace), calls)
 
     def show(self, identifier, details):
         # Keep the tree flat on the wire: parent IDs survive arbitrarily deep delegation.
@@ -78,3 +123,8 @@ class Trace:
         if not calls:
             raise FlowError("Unknown local trace ID")
         return {"calls": calls}
+
+
+def payload(response):
+    result = response["result"]
+    return result["result"] if result.get("committed") is True and "result" in result else result

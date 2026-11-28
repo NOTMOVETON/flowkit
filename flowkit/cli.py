@@ -1,16 +1,20 @@
-"""Local command-line interface. All command results are emitted as YAML."""
+"""Local command-line interface with readable agent contexts and structured calls."""
 import argparse
 from pathlib import Path
 import shlex
 import sqlite3
 import sys
 
-from . import __version__
+from . import __version__, guidance, instruction_report, packages
+from .context_output import compact_worker_context, render_context
 from .engine import Engine, OPERATIONS
 from .packages import schema
 from .storage_error import FlowError
 from .tracing import Trace
 from .yamlio import load, dump
+
+
+CONTEXT_OPERATIONS = {"instance.context", "skill.context", "run.context"}
 
 
 def payload_options(command, name):
@@ -30,8 +34,14 @@ def parser():
     root.add_argument("--trace", action="store_true", help="Record this call in your local debug store")
     root.add_argument("--trace-parent", help="Record this call under a previous trace ID")
     root.add_argument("--actor", help="Executor label for this traced call")
+    root.add_argument("--format", choices=["markdown", "yaml"], default="markdown",
+                      help="Context output format (default: readable Markdown; mutations use YAML)")
+    root.add_argument("--full-context", action="store_true", help="Include diagnostic fields in instance, skill or run context")
     commands = root.add_subparsers(dest="command", required=True)
-    commands.add_parser("guide", help="Show instructions for a FlowKit agent")
+    guide = commands.add_parser("guide", help="Show instructions for a FlowKit agent")
+    guide.add_argument("topic", nargs="?", help="Read a specific guide topic")
+    instances = commands.add_parser("instances", help="List registered instances")
+    instances.set_defaults(operation="instance.list")
     init = commands.add_parser("init", help="Initialize a workspace")
     init.add_argument("path")
     for name, operation, help_text in (
@@ -42,6 +52,14 @@ def parser():
         command.add_argument("path")
         command.set_defaults(operation=operation)
         request_option(command)
+
+    create = commands.add_parser("create", help="Create and register an instance of an installed extension")
+    create.add_argument("extension", help="Exact installed package ID (name@version)")
+    create.add_argument("id", help="New instance ID")
+    create.add_argument("path", help="Path for a new instance directory")
+    create.add_argument("--project", help="Project path for the template (default: instance directory)")
+    create.set_defaults(operation="instance.create")
+    request_option(create)
 
     context = commands.add_parser("context", help="Read instance, skill or placement instructions")
     context.add_argument("instance")
@@ -88,8 +106,22 @@ def parser():
     place.add_argument("path", metavar="SOURCE")
     place.add_argument("--to", required=True, help="Destination Markdown path relative to the instance")
     place.add_argument("--role")
+    place.add_argument("--type", help="Select the material type for the note")
+    place.add_argument("--metadata", metavar="FILE.yaml", help="Read note metadata from a YAML mapping")
     place.set_defaults(operation="material.place")
     request_option(place)
+
+    for name, operation, help_text in (
+        ("read", "material.get", "Read an exact note version in an instance"),
+        ("graph", "graph", "Find links to and from an exact note version"),
+    ):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("instance")
+        command.add_argument("reference", metavar="ID@VERSION")
+        command.set_defaults(operation=operation)
+        if name == "graph":
+            command.add_argument("--direction", choices=["outgoing", "incoming", "both"])
+            command.add_argument("--relation", help="Filter by relation name or an exact relation ID")
 
     trace = commands.add_parser("trace", help="Inspect a local debug trace")
     trace.add_argument("id")
@@ -104,17 +136,29 @@ def parser():
     return root
 
 
-def request(args):
+def request(args, input_files):
+    def read_input(path):
+        path = Path(path).resolve()
+        text = path.read_text(encoding="utf-8")
+        input_files[str(path)] = text
+        return text
+
     if args.command == "call":
-        raw = Path(args.args[1:]).read_text(encoding="utf-8") if args.args.startswith("@") else args.args
+        raw = read_input(args.args[1:]) if args.args.startswith("@") else args.args
         return args.operation, load(raw)
     if args.command == "state":
         if args.save:
             if args.roles:
                 raise FlowError("Select roles in the changes file when using --save")
-            document = load(Path(args.save).read_text(encoding="utf-8"))
+            document = load(read_input(args.save))
             return "state.save", {"instance": args.instance, "documents": document}
         return "state.read", {"instance": args.instance, "roles": args.roles or ["active"]}
+    if args.command in {"read", "graph"}:
+        identifier, separator, version = args.reference.rpartition("@")
+        if not identifier or not separator or not version.isascii() or not version.isdecimal() or len(version) > 19:
+            raise FlowError("Expected a note reference in the form ID@VERSION")
+        args.id = identifier
+        args.revision = int(version)
     operation = getattr(args, "operation", args.command)
     if args.command == "context":
         if (args.role or args.type) and args.purpose != "place":
@@ -125,10 +169,19 @@ def request(args):
             operation = "skill.context"
         else:
             operation = "instance.context"
+    if operation == "init":
+        return operation, {"path": args.path}
+    if operation == "schema":
+        return operation, {"name": args.name}
     if operation not in OPERATIONS:
         return operation, {}
     required, optional = OPERATIONS[operation]
     values = {key: getattr(args, key) for key in required + optional if getattr(args, key, None) is not None}
+    if args.command == "place" and args.metadata is not None:
+        metadata = load(read_input(args.metadata))
+        if not isinstance(metadata, dict):
+            raise FlowError("Placement metadata must be a YAML mapping")
+        values["metadata"] = metadata
     if args.command == "register" and Path(values["path"]).is_dir():
         values["path"] = str(Path(values["path"]) / "instance.yaml")
     return operation, values
@@ -141,37 +194,76 @@ def worker_command(workspace, run, trace_id=None):
     return shlex.join([*command, "resume", run])
 
 
+def compact_context(engine, operation, context):
+    if operation == "instance.context":
+        entries = context.get("entries")
+        if entries is None:
+            package = engine.store.get("package", context["configuration"]["extension"])
+            entries = packages.public_skills(package)
+        return {"instance": context["instance"], "entries": {
+            name: entry["description"] if isinstance(entry, dict) else entry
+            for name, entry in entries.items()
+        }}
+
+    return compact_worker_context(context)
+
+
 def main():
     args = parser().parse_args()
     engine = None
     tracer = None
     trace_id = None
+    report_path = None
+    trace_error = None
+    request_error = None
+    input_files = {}
     try:
-        operation, arguments = request(args)
+        try:
+            operation, arguments = request(args, input_files)
+        except (FlowError, OSError, UnicodeError) as exc:
+            operation, arguments = getattr(args, "operation", args.command), {}
+            request_error = exc
         if args.command == "trace":
             tracer = Trace(args.workspace, create=False)
             result = tracer.show(args.id, args.details)
         else:
-            if args.trace or args.trace_parent:
-                traced_workspace = args.path if args.command == "init" else args.workspace
-                tracer = Trace(traced_workspace, create=True)
-                trace_id = tracer.start(args.trace_parent, args.actor, operation, arguments)
+            traced_workspace = args.path if args.command == "init" else args.workspace
+            try:
+                report_path = instruction_report.configured_path(traced_workspace)
+                if args.trace or args.trace_parent or report_path:
+                    tracer = Trace(traced_workspace, create=True)
+                    trace_id = tracer.start(args.trace_parent, args.actor, operation, arguments,
+                                            command=shlex.join(["flowkit", *sys.argv[1:]]),
+                                            infer_parent=report_path is not None)
+            except (FlowError, OSError, UnicodeError, sqlite3.Error) as exc:
+                if args.trace or args.trace_parent:
+                    raise
+                trace_error = str(exc)
+            if request_error:
+                raise request_error
             if args.command == "operations":
                 result = {key: {"required": required, "optional": optional}
                           for key, (required, optional) in OPERATIONS.items()}
             elif args.command == "schema":
                 result = schema(args.name)
             elif args.command == "guide":
-                result = {"instructions": Path(__file__).with_name("agent-guide.md").read_text(encoding="utf-8")}
+                result = guidance.guide(args.topic)
             elif args.command == "init":
                 engine = Engine(args.path, create=True)
                 result = {"workspace": str(engine.store.root), "format_version": 1}
                 if engine.bootstrap_view_errors:
                     result["view_errors"] = engine.bootstrap_view_errors
             else:
-                engine = Engine(args.workspace)
+                engine = Engine(args.workspace, input_files=input_files if trace_id else None)
                 result = engine.call(operation, arguments, getattr(args, "request_id", None))
-                payload = result["result"] if result.get("committed") is True and "result" in result else result
+                wrapped = result.get("committed") is True and "result" in result
+                payload = result["result"] if wrapped else result
+                if operation in CONTEXT_OPERATIONS and not args.full_context:
+                    compact = compact_context(engine, operation, payload)
+                    if wrapped:
+                        result["result"] = compact
+                    else:
+                        result = compact
                 if operation == "run.call" and "worker_command" in payload:
                     payload["worker_command"] = worker_command(args.workspace, payload["child"]["id"], trace_id)
                 elif args.command == "start":
@@ -182,15 +274,40 @@ def main():
     finally:
         if engine:
             engine.close()
+    rendered_output = None
+    if (response["ok"] and args.format == "markdown" and not args.full_context
+            and operation in {"skill.context", "run.context", "guide", "guide.get"}):
+        result = response["result"]
+        content = result["result"] if result.get("committed") is True and "result" in result else result
+        rendered_output = render_context(operation, content)
+    if trace_error:
+        response["trace_error"] = trace_error
+        if rendered_output is not None:
+            rendered_output += f"\nTrace/report error: {trace_error}\n"
     if tracer:
         try:
             if trace_id:
                 response["trace_id"] = trace_id
-                tracer.finish(trace_id, response)
-        except (OSError, sqlite3.Error) as exc:
-            response["trace_error"] = str(exc)
+                if rendered_output is not None:
+                    response["rendered_output"] = rendered_output
+                tracer.finish(trace_id, response, operation=operation, files=input_files)
+                if report_path:
+                    tracer.write_report(report_path)
+        except (FlowError, OSError, UnicodeError, sqlite3.Error) as exc:
+            trace_error = str(exc)
+            response["trace_error"] = trace_error
+            if rendered_output is not None:
+                rendered_output += f"\nTrace/report error: {trace_error}\n"
+                response["rendered_output"] = rendered_output
+                if trace_id:
+                    try:
+                        tracer.finish(trace_id, response, operation=operation, files=input_files)
+                    except (FlowError, OSError, UnicodeError, sqlite3.Error):
+                        pass
         finally:
             tracer.db.close()
-    sys.stdout.write(dump(response))
+    if trace_error:
+        response["trace_error"] = trace_error
+    sys.stdout.write(rendered_output if rendered_output is not None else dump(response))
     if not response["ok"]:
         raise SystemExit(1)

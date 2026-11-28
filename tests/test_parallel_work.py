@@ -72,6 +72,8 @@ def test_background_completion_preserves_wait_for_other_child(work):
     parent = current(engine, parent)
     assert parent['status'] == 'waiting' and parent['waiting_for'] == waiting['id']
     assert current(engine, waiting)['status'] == 'active'
+    with pytest.raises(FlowError, match='not waiting for an answer'):
+        engine.call('run.resume', {'run': parent['id'], 'revision': parent['revision'], 'answer': 'Continue'})
     engine.call('run.cancel', {'run': waiting['id'], 'revision': 1, 'reason': 'superseded'})
     parent = current(engine, parent)
     assert parent['status'] == 'active' and parent['waiting_for'] is None
@@ -89,9 +91,25 @@ def test_parent_pause_and_completion_are_isolated(work):
     parent = engine.call('run.pause', {'run': parent['id'], 'revision': parent['revision'], 'question': 'Wait for review'})
     finish(engine, child)
     parent = current(engine, parent)
-    assert parent['status'] == 'needs_input' and parent['question'] == 'Wait for review'
+    assert parent['status'] == 'waiting' and parent['question'] == 'Wait for review'
+    assert parent['waiting_for'] is None
     parent = engine.call('run.resume', {'run': parent['id'], 'revision': parent['revision'], 'answer': 'Continue'})
     assert finish(engine, parent)['status'] == 'completed'
+
+
+def test_old_question_wait_is_readable_resumable_and_replayable(work):
+    engine, run = work
+    args = {'run': run['id'], 'revision': run['revision'], 'question': 'Proceed?'}
+    paused = engine.call('run.pause', args, request_id='old-pause')
+    stored = engine.call('run.get', {'run': run['id']})
+    engine.store.put('run', run['id'], {**stored, 'status': 'needs_input'})
+    engine.store.db.execute('UPDATE requests SET result=? WHERE id=?',
+                            (dump({**paused, 'status': 'needs_input'}), 'old-pause'))
+    assert current(engine, run)['status'] == 'waiting'
+    assert engine.call('run.pause', args, request_id='old-pause') == paused
+    resumed = engine.call('run.resume', {'run': run['id'], 'revision': paused['revision'], 'answer': 'Yes'})
+    assert resumed['status'] == 'active'
+    assert resumed['answer'] == 'Yes'
 
 
 def test_wait_is_boolean_and_local_calls_require_skill(work):

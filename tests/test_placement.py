@@ -107,10 +107,57 @@ def test_research_worker_returns_placed_report_to_portal(portal):
 def test_plain_markdown_and_new_subfolder(portal):
     engine, root = portal
     result = publish(portal, '# Результат\n', 'Research/Уведомления/Формат события.md')
-    assert result['type'] == 'core.note@0.1.1'
+    assert result['type'] == 'core.note@0.1.3'
     assert (root / result['path']).is_file()
     scope = engine.call('placement.context', {'instance': 'portal', 'role': 'research_reports'})
     assert scope['subfolders'] == ['Request creation', 'Уведомления']
+
+
+def test_plain_typed_markdown_uses_command_metadata_and_infers_revision_id(portal):
+    engine, root = portal
+    to = 'Research/Request creation/Typed command note.md'
+    metadata = {'attributes': {'evidence_origin': 'illustrative'}}
+    first = publish(portal, '# Lean draft\n', to, type='research.report',
+                    metadata=metadata, request_id='typed-command-note')
+    assert first['type'] == 'research.report@0.4.1'
+    assert publish(portal, '# Lean draft\n', to, type='research.report', metadata=metadata) == first
+    assert engine.call('material.get', {'id': first['id'], 'revision': 1})['header']['attributes'] == metadata['attributes']
+    with pytest.raises(FlowError, match='already reserved'):
+        publish(portal, '# Lean draft\n', to, type='research.report')
+    with pytest.raises(FlowError, match='Conflicting placement type'):
+        publish(portal, '---\ntype: core.note\n---\nA body.\n', to, type='research.report')
+    revision = {'based_on': 1, **metadata}
+    second = publish(portal, '# Second draft\n', to, metadata=revision)
+    assert (second['id'], second['version'], second['type']) == (first['id'], 2, first['type'])
+    with pytest.raises(FlowError, match='Current version is 2'):
+        publish(portal, '# A stale second draft\n', to, metadata=revision)
+    assert '# Second draft' in (root / to).read_text()
+
+
+def test_instance_layout_override_controls_placement_and_bindings(portal):
+    engine, root = portal
+    config = root / 'instance.yaml'
+    config.write_text(dump({**load(config.read_text()), 'layout': 'layout.yaml'}))
+    (root / 'layout.yaml').write_text(dump({'roles': {'research_reports': {'directory': 'Notes/Research/'}}}))
+    (root / 'project.md').write_text('Repository: ../application')
+    description = engine.call('instance.context', {'instance': 'portal'})
+    assert description['instance_files'][0]['text'] == 'Repository: ../application'
+    direct = engine.call('skill.context', {'instance': 'portal', 'skill': 'flowkit-slate'})
+    assert direct['instance_files'][0]['text'] == 'Repository: ../application'
+    context = engine.call('placement.context', {'instance': 'portal', 'role': 'research_reports'})
+    assert context['directory'] == 'Notes/Research/'
+    assert 'Name the file' in context['instructions']['text']
+    parent = engine.call('run.start', {'instance': 'portal', 'skill': 'flowkit-slate', 'input': 'Retry'})
+    assert engine.call('run.context', {'run': parent['id']})['instance_files'][0]['text'] == 'Repository: ../application'
+    discussion = engine.call('run.call', {'run': parent['id'], 'revision': 1,
+                                         'connection': 'slate-discuss',
+                                         'input': {'question': 'What should we verify?', 'context': 'Portal'}})
+    research = engine.call('run.call', {'run': discussion['child']['id'], 'revision': 1, 'connection': 'research',
+                                       'input': {'question': 'How should retries be handled?'}})
+    worker = engine.call('run.context', {'run': research['child']['id']})
+    assert worker['run']['input']['destination']['directory'] == 'Notes/Research/'
+    placed = publish(portal, '# New placement\n', 'Notes/Research/New.md')
+    assert (root / placed['path']).is_file()
 
 
 @pytest.mark.parametrize('to', [
@@ -231,6 +278,7 @@ def test_archive_and_revision_of_mapped_standalone_note(portal):
     before = path.read_text()
     result = publish(portal, f'---\nid: {identifier}\nbased_on: 1\n---\nУточнённое наблюдение.', entry['path'])
     assert result['id'] == identifier and result['version'] == 2
+    assert result['type'] == 'core.note@0.1.1'
     archive = root / 'archive' / identifier
     assert (archive / 'v1' / path.name).read_text() == before
     assert (archive / 'v2' / path.name).read_text() == path.read_text()

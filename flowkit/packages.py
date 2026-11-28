@@ -122,6 +122,12 @@ def read_package(directory):
     manifest = load(files["extension.yaml"])
     definition = schema("extension")
     validate(manifest, definition, "Extension")
+    if "instance_template" in manifest:
+        path = PurePosixPath(manifest["instance_template"])
+        if (path.is_absolute() or not path.parts or ".." in path.parts
+                or not any(name.startswith(path.as_posix() + "/") for name in files)):
+            raise FlowError(f"Missing or unsafe instance template directory: {manifest['instance_template']}")
+        manifest["instance_template"] = path.as_posix()
     for field, default in (("process", None), ("material_types", {})):
         value = manifest.get(field, default)
         if isinstance(value, str):
@@ -418,36 +424,38 @@ def bundled_core():
 
 
 @lru_cache(maxsize=1)
-def bundled_core_record():
-    return encode(bundled_core())
+def bundled_core_records():
+    bundled = Path(__file__).with_name("bundled")
+    archives = [read_package(path) for path in sorted(bundled.glob("core-*")) if path.is_dir()]
+    return tuple((package, encode(package)) for package in (*archives, bundled_core()))
 
 
 def bootstrap(store):
     """Install core atomically; opening a workspace only compares canonical bytes."""
-    package = bundled_core()
-    expected = bundled_core_record()
-    def existing():
-        return store.db.execute("SELECT data FROM records WHERE kind='package' AND id=?", (package["id"],)).fetchone()
-    def check(record):
-        if record[0] == expected:
-            return
-        saved = load(record[0])
-        if (not isinstance(saved, dict) or saved.get("files") != package["files"]
-                or saved.get("digest") != package["digest"]):
-            raise FlowError("Bundled core version already exists with different content")
-    record = existing()
-    if record is not None:
-        check(record)
+    def missing():
+        absent = []
+        for package, expected in bundled_core_records():
+            record = store.db.execute(
+                "SELECT data FROM records WHERE kind='package' AND id=?", (package["id"],)
+            ).fetchone()
+            if record is None:
+                absent.append(package)
+            elif record[0] != expected:
+                saved = load(record[0])
+                if (not isinstance(saved, dict) or saved.get("files") != package["files"]
+                        or saved.get("digest") != package["digest"]):
+                    raise FlowError("Bundled core version already exists with different content")
+        return absent
+
+    if not missing():
         return False
     store.db.execute("BEGIN IMMEDIATE")
     try:
-        record = existing()
-        if record is not None:
-            check(record)
-        else:
+        absent = missing()
+        for package in absent:
             store.put("package", package["id"], package)
         store.db.commit()
-        return record is None
+        return bool(absent)
     except BaseException:
         store.db.rollback()
         raise

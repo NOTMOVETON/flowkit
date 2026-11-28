@@ -54,16 +54,14 @@ flowkit init "$demo"
 fk() { flowkit --workspace "$demo" "$@"; }
 
 fk install examples/prototyping/extension
-cat > "$demo/instance.yaml" <<'YAML'
-format_version: 1
-id: retry-demo
-extension: prototyping@0.1.1
-YAML
-fk register "$demo/instance.yaml"
+fk create prototyping@0.1.1 retry-demo "$demo/retry-demo"
 flowkit guide
+fk instances
 fk context retry-demo
 fk start retry-demo prototype --input 'Check whether retrying with the same key produces one record in a minimal model.'
 ```
+
+The `create` command uses the installed version of the extension to write `instance.yaml` and register the new instance. Use `register` when you already have an `instance.yaml`.
 
 Copy the ID from the `start` response to retrieve the context in a new session. If you opened a new shell, set the `demo` path and define the `fk` function again.
 
@@ -83,9 +81,13 @@ fk finish "$run" --revision 1 --result 'Two calls with the key request-1 produce
 fk call run.get --args "{run: '$run'}"
 ```
 
-`resume` reads the context, so the revision stays at 1. After `finish`, the run record has status `completed`, a result, and a new revision. Always use the revision from the latest CLI response when updating a record.
+`resume` reads the context, so the revision stays at 1. After `finish`, the run record has status `completed`, a result, and a new revision. Always use the revision from the latest CLI response when updating a record. Scripts can read the current revision explicitly with `run.get`.
+
+`guide`, skill context, and run context return readable Markdown with the assignment, instructions, contracts, project context, and available operations. Use `flowkit guide runs`, `flowkit guide workspaces`, or `flowkit guide materials` for the corresponding reference. FlowKit holds the run state; use its commands to discover instances and load context. For scripts, put `--format yaml` before the command to get the compact context as YAML. Use `--full-context` before the command to request the complete diagnostic YAML record.
 
 Continue with the [Portal walkthrough](examples/README.md) to see delegation, planning context, and result publication.
+
+To revisit a published or mapped note, run `flowkit read INSTANCE ID@VERSION`. Use `flowkit graph INSTANCE ID@VERSION --direction both` to explore its exact sources and dependents.
 
 ## Development
 

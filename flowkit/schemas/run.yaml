@@ -50,7 +50,7 @@ properties:
   state:
     $ref: '#/$defs/nonempty_string'
   status:
-    enum: [active, waiting, needs_input, completed, cancelled]
+    enum: [active, waiting, completed, cancelled]
   settings:
     $ref: '#/$defs/settings'
   input: {}

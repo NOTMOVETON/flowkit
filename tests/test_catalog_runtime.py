@@ -31,7 +31,12 @@ def test_scoped_catalog_run_and_contract(tmp_path):
         context = engine.call('run.context', {'run': parent['id']})
         assert 'PARENT_PRIVATE' in dump(context)
         assert 'CHILD_PRIVATE' not in dump(context)
-        assert context['connections']['delegate']['instructions'][0]['text'] == 'CALLER_GUIDANCE'
+        summary = context['connections']['delegate']
+        assert summary['contract']['outputs'] == {'answer': {'required': True}}
+        assert 'instructions' not in summary
+        explicit = engine.call('connection.describe', {'run': parent['id'], 'connection': 'delegate'})
+        assert explicit['instructions'][0]['text'] == 'CALLER_GUIDANCE'
+        assert explicit['contract']['outputs']['answer'] == {'required': True, 'meaning': 'The answer', 'format': 'Text'}
         assert context['material_types']['catalog.note'] == 'A short note'
         assert 'CHILD_PRIVATE' in dump(engine.call('skill.context', {'run': parent['id'], 'skill': 'child'}))
         call = engine.call('run.call', {'run': parent['id'], 'revision': 1, 'connection': 'delegate'})
@@ -94,7 +99,12 @@ def test_registered_instance_edge_and_independent_children(tmp_path):
         engine.call('run.finish', {'run': first['child']['id'], 'revision': 1, 'result': 'Markdown result'})
         assert engine.call('run.context', {'run': second['child']['id']})['run']['revision'] == 1
         assert engine.call('run.context', {'run': parent['id']})['run']['status'] == 'active'
-        assert len(engine.call('instance.context', {'instance': 'worker-instance'})['runs']) == 2
+        instance_context = engine.call('instance.context', {'instance': 'worker-instance'})
+        assert len(instance_context['runs']) == 2
+        assert instance_context['entries']['parent']['calls'] == {'delegate': {'use': 'child'}}
+        assert instance_context['entries']['child']['contract']['outputs'] == {'answer': {'required': True}}
+        skill_context = engine.call('skill.context', {'instance': 'worker-instance', 'skill': 'parent'})
+        assert skill_context['connections']['delegate']['contract']['outputs'] == {'answer': {'required': True}}
         with pytest.raises(FlowError):
             engine.call('skill.context', {'run': parent['id'], 'skill': 'child'})
         with pytest.raises(FlowError):

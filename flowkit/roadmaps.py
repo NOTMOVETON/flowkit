@@ -177,8 +177,8 @@ def context(engine, instance, entry, work=None, mode='resume'):
         if not call.get('source'):
             grants.setdefault(call['use'], grant)
     package = engine.store.get('package', settings['package'])
-    layout = package['manifest'].get('layout', {}).get('roles', {})
-    base = engine._instance_directory(instance)
+    config, base, _ = engine._config(instance)
+    layout = catalog.instance_layout(package, config, base).get('roles', {})
     roles = []
     for caller in process['definitions'].values():
         for call in caller.get('calls', {}).values():

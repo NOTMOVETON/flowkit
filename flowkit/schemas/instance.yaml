@@ -13,6 +13,8 @@ properties:
     $ref: '#/$defs/extension'
   process:
     $ref: '#/$defs/instruction_path'
+  layout:
+    $ref: '#/$defs/instruction_path'
   parameters:
     $ref: '#/$defs/parameters'
   instructions:

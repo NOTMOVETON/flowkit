@@ -21,6 +21,12 @@ def digest(value):
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def normalize_run(record):
+    if record.get("status") == "needs_input":
+        record["status"] = "waiting"
+    return record
+
+
 class Store:
     def __init__(self, workspace, create=False):
         self.root = Path(workspace).resolve()
@@ -61,18 +67,23 @@ class Store:
         ).fetchone()
         if row is None:
             raise FlowError(f"Unknown {kind}: {identifier}")
-        return load(row["data"])
+        record = load(row["data"])
+        return normalize_run(record) if kind == "run" else record
 
     def find(self, kind, identifier):
         row = self.db.execute(
             "SELECT data FROM records WHERE kind=? AND id=?", (kind, identifier)
         ).fetchone()
-        return load(row["data"]) if row else None
+        if row is None:
+            return None
+        record = load(row["data"])
+        return normalize_run(record) if kind == "run" else record
 
     def list(self, kind):
-        return [load(row[0]) for row in self.db.execute(
+        records = [load(row[0]) for row in self.db.execute(
             "SELECT data FROM records WHERE kind=? ORDER BY rowid", (kind,)
         )]
+        return [normalize_run(record) for record in records] if kind == "run" else records
 
     def put(self, kind, identifier, data):
         self.db.execute(
@@ -151,7 +162,9 @@ class Store:
                     continue
                 if "definitions" in (manifest.get("process") or {}):
                     if is_core:
-                        views[".agents/skills/flowkit/SKILL.md"] = Path(__file__).with_name("agent-guide.md").read_text(encoding="utf-8")
+                        for name, content in package["files"].items():
+                            if name.startswith("skills/flowkit/"):
+                                views[f".agents/{name}"] = content
                     continue
                 if "exports" in manifest:
                     roots = [(name, f"skills/{name}") for name in manifest["exports"]]

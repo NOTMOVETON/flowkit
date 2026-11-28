@@ -48,7 +48,7 @@ def _catalogue(engine, instance):
     settings = engine._instance_settings(instance)
     process = catalog.process(engine, settings)
     package = engine.store.get('package', settings['package'])
-    layout = package['manifest'].get('layout', {}).get('roles', {})
+    layout = catalog.instance_layout(package, config, base).get('roles', {})
     allowed = {'active'}
     if catalog.is_catalog(process):
         definitions = process['definitions']
@@ -64,6 +64,8 @@ def _catalogue(engine, instance):
     process_file = config.get('process')
     if process_file and not process_file.startswith('package:'):
         protected.add(_path(process_file))
+    if 'layout' in config:
+        protected.add(_path(config['layout']))
     map_role = layout.get('map', {})
     if isinstance(map_role, dict) and 'reference' in map_role:
         protected.add(_path(map_role['reference']))

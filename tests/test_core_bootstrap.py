@@ -1,4 +1,6 @@
 """The bundled ontology is installed independently of domain instances."""
+from pathlib import Path
+
 import pytest
 
 from flowkit import packages
@@ -12,27 +14,63 @@ def test_bootstrap_initial_and_existing_workspace(tmp_path):
     store = Store(tmp_path, create=True)
     store.close()
     engine = Engine(tmp_path)
-    core = engine.store.get("package", "core@0.1.1")
+    core = engine.store.get("package", "core@0.1.3")
     assert list(core["manifest"]["material_types"]) == ["core.note"]
     assert len(core["manifest"]["relation_types"]) == 6
     assert packages.public_skills(core).keys() == {"flowkit"}
     assert engine.store.list("instance") == []
     engine.close()
     engine = Engine(tmp_path, create=True)
-    assert engine.store.list("package") == [core]
+    first, second, current = engine.store.list("package")
+    assert first["id"] == "core@0.1.1"
+    assert second["id"] == "core@0.1.2"
+    assert current == core
     engine.close()
 
 
-def test_bootstrap_preserves_conflicting_version(tmp_path):
+@pytest.mark.parametrize("package_id", ["core@0.1.1", "core@0.1.2", "core@0.1.3"])
+def test_bootstrap_preserves_conflicting_version(tmp_path, package_id):
     store = Store(tmp_path, create=True)
-    conflict = {"id": "core@0.1.1", "digest": "foreign"}
+    conflict = {"id": package_id, "digest": "foreign"}
     store.put("package", conflict["id"], conflict)
     store.close()
     with pytest.raises(FlowError, match="different content"):
         Engine(tmp_path)
     store = Store(tmp_path)
-    assert store.get("package", conflict["id"]) == conflict
+    assert store.list("package") == [conflict]
     store.close()
+
+
+@pytest.mark.parametrize(("version", "digest"), [
+    ("0.1.1", "19d25f1f839034268a961c90d6b4389a69b38f075c3e65d5e0ca0eddc9fe3ff5"),
+    ("0.1.2", "a626db4a5647bbf22de11efe54f2011b40d8f051f166c4293dc7b5f564113ddb"),
+])
+def test_bootstrap_upgrades_workspace_with_previous_core(tmp_path, version, digest):
+    bundled = Path(packages.__file__).with_name("bundled")
+    legacy = packages.read_package(bundled / f"core-{version}")
+    assert legacy["digest"] == digest
+    entry = "skills/flowkit/SKILL.md"
+    store = Store(tmp_path, create=True)
+    store.put("package", legacy["id"], legacy)
+    for path, content in legacy["files"].items():
+        if path.startswith("skills/flowkit/"):
+            store._write_view(f".agents/{path}", content)
+    store.close()
+
+    engine = Engine(tmp_path)
+    try:
+        assert not engine.bootstrap_view_errors
+        assert engine.store.get("package", legacy["id"]) == legacy
+        current = packages.bundled_core()
+        assert engine.store.get("package", "core@0.1.3") == current
+        assert (tmp_path / ".agents" / entry).read_bytes() == (bundled / "core" / entry).read_bytes()
+        exported = tmp_path / ".flowkit/packages/core" / version
+        for path, content in legacy["files"].items():
+            assert (exported / path).read_text() == content
+            if path.startswith("skills/flowkit/") and path not in current["files"]:
+                assert not (tmp_path / ".agents" / path).exists()
+    finally:
+        engine.close()
 
 
 def test_reopening_uses_cached_package_without_yaml_loading(tmp_path, monkeypatch):
@@ -45,9 +83,15 @@ def test_reopening_uses_cached_package_without_yaml_loading(tmp_path, monkeypatc
 def test_sync_exports_only_common_harness(tmp_path):
     engine = Engine(tmp_path, create=True)
     assert engine.call("workspace.sync") == {"view_errors": []}
-    assert (tmp_path / ".agents/skills/flowkit/SKILL.md").is_file()
+    skill = tmp_path / ".agents/skills/flowkit"
+    source = Path(packages.__file__).with_name("bundled") / "core/skills/flowkit"
+    source_files = {path.relative_to(source): path.read_bytes() for path in source.rglob("*") if path.is_file()}
+    exported_files = {path.relative_to(skill): path.read_bytes() for path in skill.rglob("*") if path.is_file()}
+    assert exported_files == source_files
     assert (tmp_path / ".flowkit/packages/core/0.1.1/ontology.yaml").is_file()
-    assert list((tmp_path / ".agents/skills").iterdir()) == [tmp_path / ".agents/skills/flowkit"]
+    assert (tmp_path / ".flowkit/packages/core/0.1.2/ontology.yaml").is_file()
+    assert (tmp_path / ".flowkit/packages/core/0.1.3/ontology.yaml").is_file()
+    assert list((tmp_path / ".agents/skills").iterdir()) == [skill]
     engine.close()
 
 
@@ -99,7 +143,7 @@ def test_bootstrap_exports_immediately_and_preserves_unmanaged_harness(tmp_path)
     result = engine.call("extension.list")
     assert result["committed"] is True
     assert result["view_errors"]
-    assert engine.store.get("package", "core@0.1.1")
+    assert engine.store.get("package", "core@0.1.3")
     engine.close()
 
 

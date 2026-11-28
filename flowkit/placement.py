@@ -1,6 +1,7 @@
 """Publish a draft in a layout directory and index its exact version."""
 
 from contextlib import contextmanager
+from copy import deepcopy
 import os
 from pathlib import Path, PurePosixPath
 import shlex
@@ -64,7 +65,7 @@ def _read_relative(base, path):
 def _layout(engine, instance):
     config, base, _ = engine._config(instance)
     package = engine.store.get('package', config['extension'])
-    return base, package, package['manifest'].get('layout', {})
+    return base, package, catalog.instance_layout(package, config, base)
 
 
 def _roles(layout):
@@ -87,7 +88,7 @@ def _role_context(instance, role, base, package, layout, definition):
         path = (PurePosixPath(layout['source']).parent / _path(definition['instructions'])).as_posix()
         if path not in package['files']:
             raise FlowError(f'Missing layout instructions: {path}')
-        result['instructions'] = {'source': path, 'text': package['files'][path]}
+        result['instructions'] = {'source': f"{package['id']}/{path}", 'text': package['files'][path]}
     return result
 
 
@@ -190,24 +191,98 @@ def _import_mapped_version(store, instance, base, map_files, identifier, version
     if len(matches) != 1:
         raise FlowError(f'Duplicate exact material in instance map: {identifier}@{version}')
     entry = matches[0]
-    path = _path(entry['path'])
+    kind = entry['note'].get('type')
+    if not isinstance(kind, str):
+        raise FlowError(f"Mapped material requires a type: {entry['path']}")
+    material = _read_version(instance, base, _path(entry['path']), identifier, version, kind)
+    store.db.execute("INSERT INTO materials VALUES (?,?,?,?)",
+                     (identifier, version, instance, encode(material)))
+    return material
+
+
+def _read_version(instance, base, path, identifier, version, kind=None):
     text = _read_relative(base, path)
     header, _ = materials.draft(text)
-    if any(header.get(key) != entry['note'].get(key) for key in ('id', 'version', 'type')):
-        raise FlowError(f'Mapped material frontmatter does not match the map: {path}')
-    if not isinstance(header.get('type'), str):
-        raise FlowError(f'Mapped material requires a type: {path}')
     packages.safe_id(identifier)
+    if (header.get('id') != identifier or type(header.get('version')) is not int or header['version'] != version
+            or not isinstance(header.get('type'), str) or (kind is not None and header['type'] != kind)):
+        raise FlowError(f'Material frontmatter does not match its index: {path}')
     # Validate the graph edges before indexing a file authored outside this workspace.
     schema = packages.schema('material')
     edge_schema = {'$defs': schema['$defs'], **schema['properties']['relations']}
     packages.validate(header.get('relations', []), edge_schema, 'Mapped material relations')
-    material = {'id': identifier, 'revision': version, 'instance': instance, 'header': header,
-                'markdown': text, 'digest': digest(text), 'title': path.stem, 'path': path.as_posix(),
-                'instance_file': True}
-    store.db.execute("INSERT INTO materials VALUES (?,?,?,?)",
-                     (identifier, version, instance, encode(material)))
-    return material
+    return {'id': identifier, 'revision': version, 'instance': instance, 'header': header,
+            'markdown': text, 'digest': digest(text), 'title': path.stem, 'path': path.as_posix(),
+            'instance_file': True}
+
+
+class InstanceMaterials:
+    """Read exact registered project files without importing them into the workspace."""
+
+    def __init__(self, engine, instance):
+        self.store = engine.store
+        self.instance = instance
+        self.base, _, layout = _layout(engine, instance)
+        role = layout.get('roles', {}).get('map')
+        self.entries = {}
+        if role is None:
+            return
+        for entry in _map(_optional_read(self.base, _map_path(layout)))['files']:
+            if 'note' not in entry:
+                continue
+            note = entry['note']
+            if (not isinstance(note, dict) or not isinstance(note.get('type'), str)
+                    or type(note.get('version')) is not int or not 1 <= note['version'] <= 2**63 - 1):
+                raise FlowError(f"Invalid material in instance map: {entry['path']}")
+            key = (packages.safe_id(note.get('id')), note['version'])
+            if key in self.entries:
+                raise FlowError(f'Duplicate exact material in instance map: {key[0]}@{key[1]}')
+            self.entries[key] = (_path(entry['path']), note['type'])
+
+    def _archive_entries(self, key):
+        identifier, version = key
+        directory = PurePosixPath('archive', identifier, f'v{version}')
+        try:
+            with _directory(self.base, directory.parts) as fd:
+                filenames = sorted(name for name in os.listdir(fd) if name.lower().endswith(('.md', '.markdown')))
+        except FileNotFoundError:
+            return None
+        if len(filenames) != 1:
+            raise FlowError(f'Expected one archived note in {directory}')
+        return _path((directory / filenames[0]).as_posix()), None
+
+    def get(self, identifier, version, *, required=True):
+        key = (packages.safe_id(identifier), version)
+        row = self.store.db.execute('SELECT data FROM materials WHERE id=? AND revision=?', key).fetchone()
+        if row is not None:
+            material = load(row[0])
+            if material['instance'] == self.instance:
+                return material
+        source = self.entries.get(key) or self._archive_entries(key)
+        if source is not None:
+            path, kind = source
+            return _read_version(self.instance, self.base, path, *key, kind)
+        if required:
+            raise FlowError(f'Unknown material revision in {self.instance}: {identifier}@{version}')
+        return None
+
+    def snapshots(self):
+        keys = dict.fromkeys(self.entries)
+        try:
+            with _directory(self.base, ('archive',)) as archive:
+                identifiers = sorted(name for name in os.listdir(archive)
+                                     if stat.S_ISDIR(os.stat(name, dir_fd=archive, follow_symlinks=False).st_mode))
+        except FileNotFoundError:
+            identifiers = []
+        for identifier in identifiers:
+            packages.safe_id(identifier)
+            with _directory(self.base, ('archive', identifier)) as folder:
+                for version in sorted(os.listdir(folder)):
+                    digits = version.removeprefix('v')
+                    if (version.startswith('v') and digits.isascii() and digits.isdecimal()
+                            and len(digits) <= 19 and 1 <= int(digits) <= 2**63 - 1 and digits == str(int(digits))):
+                        keys[(identifier, int(digits))] = None
+        return [self.get(*key) for key in keys]
 
 
 def _mapped_target(store, instance, base, map_files, identifier, version):
@@ -250,7 +325,24 @@ def _mapped_predecessor(store, instance, base, document, indexed, header):
             'path': indexed['path'], 'type': note['type']}
 
 
-def place(engine, instance, path, to, role=None):
+def _placement_header(header, draft_type, metadata):
+    supplied = deepcopy(metadata or {})
+    if supplied.keys() - {'attributes', 'relations', 'based_on', 'id'}:
+        raise FlowError('Placement metadata accepts attributes, relations, based_on and id')
+    if draft_type is not None:
+        supplied['type'] = draft_type
+    for key, value in supplied.items():
+        if key in header and header[key] != value:
+            if key == 'attributes' and isinstance(header[key], dict) and isinstance(value, dict):
+                if all(header[key][name] == value[name] for name in header[key].keys() & value.keys()):
+                    header[key] = {**header[key], **value}
+                    continue
+            raise FlowError(f'Conflicting placement {key} in draft and command arguments')
+        header[key] = value
+    return header
+
+
+def place(engine, instance, path, to, role=None, *, material_type=None, metadata=None):
     base, recipient, layout = _layout(engine, instance)
     destination = _path(to)
     if destination.parts[0] == 'archive':
@@ -263,8 +355,9 @@ def place(engine, instance, path, to, role=None):
         raise FlowError('Placement destination conflicts with the instance map')
     store = engine.store
     try:
-        source = Path(path).read_text(encoding='utf-8')
-        fingerprint = digest(source)
+        source = engine._input_file(path)['content']
+        fingerprint = digest(encode({'body': source, 'type': material_type, 'metadata': metadata})
+                             if material_type is not None or metadata else source)
         key = digest(str(base / destination))
         reservation = store.find('placement', key)
         previous = reservation['result'] if reservation else None
@@ -275,8 +368,14 @@ def place(engine, instance, path, to, role=None):
         document = _map(_optional_read(base, map_path))
         indexed = _find_entry(document, destination)
         header, body = materials.draft(source, plain=True)
+        header = _placement_header(header, material_type, metadata)
         if header.keys() & {'version', 'revision'}:
             raise FlowError('Placement assigns the published version; drafts use id and based_on for revisions')
+        if 'based_on' in header and 'id' not in header:
+            if previous:
+                header['id'] = previous['id']
+            elif indexed and indexed.get('note', {}).get('id'):
+                header['id'] = indexed['note']['id']
         if previous is None and indexed is not None and 'id' in header:
             previous = _mapped_predecessor(store, instance, base, document, indexed, header)
         if previous:

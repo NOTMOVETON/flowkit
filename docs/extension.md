@@ -1,6 +1,7 @@
 # Extensions, instances, and delegation
 
 - [Package](#package)
+- [Instance templates](#instance-templates)
 - [Instance](#instance)
 - [Catalog and contract](#catalog-and-contract)
 - [Connections and delegation](#connections-and-delegation)
@@ -8,7 +9,9 @@
 
 ## Package
 
-An extension is a reusable package identified by an exact `name@MAJOR.MINOR.PATCH` ID. The manifest stores the ID and version separately. It can reference a skill catalog, an ontology, and a layout. Installation saves a snapshot of the package in the workspace. You can reinstall an identical snapshot. Release changed content under a new version.
+An extension is a reusable package identified by an exact `name@MAJOR.MINOR.PATCH` ID. To author an extension, write its manifest and the files it references. The manifest stores the ID and version separately. It can reference a skill catalog, an ontology, a layout, and an instance template. Installation saves a snapshot of the package in the workspace. You can reinstall an identical snapshot. Release changed content under a new version.
+
+Extensions define their domain workflow in Markdown skills. Include executable code when a domain task needs a specialized analysis or an integration with a tracker or remote wiki. FlowKit handles instance creation, note reads and writes, versions, the map, and the graph.
 
 ```text
 extension/
@@ -16,6 +19,7 @@ extension/
 ├── process.yaml             skill catalog
 ├── ontology.yaml            optional types and relations
 ├── layout.yaml              optional roles for project files and directories
+├── instance/                optional starter files for new instances
 ├── instructions/            shared instructions
 ├── skills/
 │   └── <name>/
@@ -26,11 +30,29 @@ extension/
 └── placement/               additional instructions for placement roles
 ```
 
-The directory names are conventions. The manifest and catalog specify the actual paths. The standard [core@0.1.1](../flowkit/bundled/core/extension.yaml) ships with the CLI and provides the general-purpose `flowkit` skill, the free-form note type `core.note`, and [common relations](workspace.md#materials-and-versions). The [Slate manifest](../examples/portal/extension/extension.yaml) references all the main resources shown in the tree.
+The directory names are conventions. The manifest and catalog specify the actual paths. The standard `core@0.1.3` package ships with the CLI and provides the general-purpose `flowkit` skill, the free-form note type `core.note`, and common relations. The CLI includes `core@0.1.1` and `core@0.1.2` for existing pinned references. See the [core manifest](../flowkit/bundled/core/extension.yaml), [material types and relations](workspace.md#materials-and-versions), and [Slate manifest](../examples/portal/extension/extension.yaml).
+
+FlowKit installs the bundled core packages by default and supplies the current core note and relation definitions in `core_ontology` alongside the extension's own context. This context also includes the shared rules for references, versioning, the map, the archive, and placement. `flowkit guide` returns the canonical bundled instructions as readable Markdown. Request the bundled references with `flowkit guide runs`, `flowkit guide workspaces`, or `flowkit guide materials`. Agents load these through FlowKit instead of opening source paths. See the [FlowKit skill](../flowkit/bundled/core/skills/flowkit/SKILL.md).
+
+## Instance templates
+
+To include starter files in a package, add them to a directory within the package and declare that directory in `extension.yaml`. For example, `instance_template: instance/` points to the package's `instance/` directory. Installation bundles the template with the package snapshot.
+
+Use UTF-8 text for template files. `flowkit create` writes these files to the instance directory and substitutes the following literals in their contents.
+
+| Literal | Value |
+| --- | --- |
+| `{{instance_id}}` | The ID supplied to `create`. |
+| `{{extension}}` | The exact extension ID supplied to `create`, such as `prototyping@0.1.1`. |
+| `{{project}}` | The path supplied with `--project`, or the new instance directory by default. |
+
+An optional template `instance.yaml` can provide settings such as `parameters` or `context_files`. FlowKit sets `format_version`, `id`, and `extension` in the generated `instance.yaml`. If the package provides no template, `create` writes a minimal configuration.
 
 ## Instance
 
 An instance provides persistent context for a specific body of work, project, or collection. You can use one package in several instances with different settings and files. A registered instance references an exact version of an installed package. Registration stores the configuration path, so subsequent reads pick up changes to that file.
+
+After installing the package, use `flowkit create EXTENSION ID PATH` with a fresh directory path to create and register the instance. Use `flowkit register PATH` to register a directory that already contains an `instance.yaml` or to register that file directly.
 
 ```text
 instance/
@@ -59,7 +81,11 @@ In the manifest and package catalog, ordinary instruction and contract reference
 
 The top-level `skills` list declares the names of available skills. Each skill entry specifies `instructions`, the `inputs` and `outputs` name lists, and field definitions. If the skill needs to make calls, its nested `skills` list declares aliases and their definitions. The [prototyping catalog](../examples/prototyping/extension/process.yaml) has one skill, one input, and one output.
 
+A skill may have input, output, both, or neither. Omit the corresponding `inputs` or `outputs` list or set it to `[]` when there are no fields on that side.
+
 Each contract field has `required`, `meaning`, and `format`. When FlowKit reads a catalog, it resolves references such as `contracts/formats.md#observations` to the text of the corresponding Markdown section. FlowKit checks catalog structure and references and verifies that a result is present when the output is required. The worker checks that the content matches the contract. Each skill's contract determines whether to use plain text, structured YAML, or an exact material reference.
+
+Store each meaning, format, and type guide in its own Markdown file. A contract can reference a whole file such as `contracts/observations-format.md` or a heading within a file. Discovery lists skills and material types. When you select a skill, its context provides the corresponding input and output contract. Use `material.describe` or `context INSTANCE --for place --type TYPE` to load the instructions for a particular material type.
 
 Starting a run saves the selected skill, its input, and a snapshot of the settings. FlowKit reads the target instance or package definition when it creates a child run. The child then uses its saved context.
 
@@ -87,6 +113,6 @@ In Portal, the `research` alias is available only to `slate-discuss`. It selects
 
 ## Worker instructions
 
-Start with `flowkit guide`. To prepare an assignment, first request context for the instance or selected skill. To pick up an existing run, call `resume` with its ID. Read the `instructions` layers and their sources, the contract, the input materials, and the available calls. A catalog supplies shared package and instance instructions first, followed by the selected skill's instructions. The `caller` instructions apply to the caller. A child worker loads its instructions by its own run ID. If work is interrupted, save a short `run.checkpoint` with the progress made and the next action.
+Start with `flowkit guide`. Use `flowkit instances` to discover registered instances when the request does not identify one. To prepare an assignment, first request context for the instance or selected skill. To pick up an existing run, call `resume` with its ID. Read the returned instruction layers, contract, input materials, project text, and available calls. FlowKit supplies this content through its commands and holds the run state. A catalog supplies shared package and instance instructions first, followed by the selected skill's instructions. The `caller` instructions apply to the caller. A child worker loads its instructions by its own run ID. If work is interrupted, save a short `run.checkpoint` with the progress made and the next action. Skill and run context use readable Markdown by default. Scripts can request compact YAML with the global `--format yaml` flag, read the current revision through `run.get`, or request the complete diagnostic YAML record with `--full-context`.
 
 [Commands and operation fields](cli.md)

@@ -29,10 +29,10 @@ def test_core_notes_domain_and_exact_bidirectional_graph(tmp_path):
         first = add('source-note.md', id='source', version=1, type='core.note')
         assert first['title'] == 'source-note'
         published = engine.call('material.get', {'id': 'source', 'revision': 1})['header']
-        assert published == {'id': 'source', 'version': 1, 'type': 'core.note@0.1.1', 'relations': []}
-        link = {'relation': 'core.based_on@0.1.1', 'target': {'kind': 'note', 'id': 'source', 'version': 1}}
-        second = add('second.md', id='second', type='core.note@0.1.1', relations=[link])
-        add('source-note.md', id='source', type='core.note@0.1.1', based_on=1)
+        assert published == {'id': 'source', 'version': 1, 'type': 'core.note@0.1.3', 'relations': []}
+        link = {'relation': 'core.based_on@0.1.3', 'target': {'kind': 'note', 'id': 'source', 'version': 1}}
+        second = add('second.md', id='second', type='core.note@0.1.3', relations=[link])
+        add('source-note.md', id='source', type='core.note@0.1.3', based_on=1)
         assert engine.call('material.get', {'id': 'second', 'revision': 1})['header']['relations'] == [link]
         request = {'id': 'source', 'revision': 1, 'direction': 'incoming', 'relation': 'core.based_on'}
         result = engine.call('graph', request)
@@ -41,7 +41,7 @@ def test_core_notes_domain_and_exact_bidirectional_graph(tmp_path):
                                     'target': {'id': 'source', 'revision': 1}}]
         assert len(engine.call('graph', {'id': second['id'], 'revision': 1})['nodes']) == 2
         assert engine.call('graph', {**request, 'revision': 2})['edges'] == []
-        description = engine.call('material.describe', {'instance': 'project', 'type': 'core.based_on@0.1.1'})
+        description = engine.call('material.describe', {'instance': 'project', 'type': link['relation']})
         assert description['instructions'].strip()
         assert engine.call('material.describe', {'instance': 'project', 'type': 'core.note', 'relations': True})['relation_types']
         assert engine.call('graph', {**request, 'relation': 'core.based_on@9.0.0'})['edges'] == []
@@ -78,7 +78,7 @@ def test_installed_core_versions_keep_their_own_definitions(tmp_path):
         draft.write_text('---\n' + dump({'type': 'core.note', 'relations': [link]}) + '---\nNew note.')
         note = engine.call('material.add', {'instance': 'project', 'path': str(draft)})
         record = engine.call('material.get', {'id': note['id'], 'revision': 1})
-        assert record['header']['type'] == 'core.note@0.1.1'
+        assert record['header']['type'] == 'core.note@0.1.3'
         assert record['header']['relations'] == [link]
         get_type = {'instance': 'project', 'type': 'core.note@0.1.0'}
         assert engine.call('material.describe', get_type)['header_schema']['properties']['type']['const'] == get_type['type']

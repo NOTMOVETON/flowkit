@@ -1,23 +1,28 @@
 """Process execution records, lazy context and configurable extension connections."""
 
 from datetime import datetime, timezone
+from contextlib import ExitStack
 from pathlib import Path
 import shlex
 import sys
 import uuid
 
-from . import materials, packages, placement, roadmaps, state_files, catalog_runtime as catalog
-from .storage import Store, digest, encode
+from . import guidance, materials, packages, placement, roadmaps, state_files, catalog_runtime as catalog
+from . import instance_create
+from .storage import Store, digest, encode, normalize_run
 from .storage_error import FlowError
 from .yamlio import load, dump
 
 
 # Required and optional fields are also exposed by `flowkit operations`.
 OPERATIONS = {
+    "guide.get": ([], ["topic"]),
     "extension.install": (["path"], []),
     "extension.list": ([], []),
     "extension.describe": (["extension"], ["parameters", "skill"]),
     "instance.register": (["path"], []),
+    "instance.list": ([], []),
+    "instance.create": (["extension", "id", "path"], ["project"]),
     "instance.context": (["instance"], []),
     "placement.context": (["instance"], ["role", "type"]),
     "state.read": (["instance"], ["roles"]),
@@ -37,14 +42,14 @@ OPERATIONS = {
     "run.resume": (["run", "revision", "answer"], []),
     "run.cancel": (["run", "revision", "reason"], []),
     "material.add": (["path"], ["instance", "run"]),
-    "material.place": (["instance", "path", "to"], ["role"]),
-    "material.get": (["id", "revision"], []),
+    "material.place": (["instance", "path", "to"], ["role", "type", "metadata"]),
+    "material.get": (["id", "revision"], ["instance"]),
     "material.describe": (["type"], ["instance", "extension", "run", "relations"]),
     "material.list": ([], ["instance", "run"]),
-    "graph": (["id", "revision"], ["direction", "relation"]),
+    "graph": (["id", "revision"], ["direction", "relation", "instance"]),
     "workspace.sync": ([], []),
 }
-READS = {"state.read", "placement.context", "roadmap.context", "extension.list", "extension.describe", "instance.context", "connection.describe",
+READS = {"guide.get", "instance.list", "state.read", "placement.context", "roadmap.context", "extension.list", "extension.describe", "instance.context", "connection.describe",
          "run.list", "run.get", "run.context", "skill.context", "material.get", "material.describe", "material.list", "graph"}
 
 
@@ -93,7 +98,8 @@ def worker_instructions(package, settings, stage=None):
 
 
 class Engine:
-    def __init__(self, workspace, create=False):
+    def __init__(self, workspace, create=False, *, input_files=None):
+        self.input_files = input_files
         self.store = Store(workspace, create=create)
         try:
             installed_core = packages.bootstrap(self.store)
@@ -116,13 +122,15 @@ class Engine:
             raise FlowError(f"{operation} requires {required} and accepts optional fields {optional}")
         text_fields = {"path", "instance", "extension", "connection", "run", "action", "note", "question",
                        "answer", "reason", "id", "input_file", "result_file", "skill", "caller_skill", "role", "to",
-                       "type"}
+                       "type", "project", "topic"}
         for key in args.keys() & text_fields:
             nonempty(args[key], key)
         if "revision" in args and (type(args["revision"]) is not int or not 1 <= args["revision"] <= 2**63 - 1):
             raise FlowError("revision must be a positive 64-bit integer")
         if "relations" in args and type(args["relations"]) is not bool:
             raise FlowError("relations must be a boolean")
+        if "metadata" in args and not isinstance(args["metadata"], dict):
+            raise FlowError("Placement metadata must be a YAML mapping")
         if "direction" in args and (not isinstance(args["direction"], str) or args["direction"] not in {"incoming", "outgoing", "both"}):
             raise FlowError("direction must be incoming, outgoing or both")
         if "relation" in args:
@@ -132,6 +140,7 @@ class Engine:
         db = self.store.db
         writable = operation not in READS
         db.execute("BEGIN IMMEDIATE" if writable else "BEGIN")
+        rollback = ExitStack()
         try:
             fingerprint = digest(encode({"operation": operation, "args": args}))
             saved = None
@@ -142,21 +151,25 @@ class Engine:
                 if saved["fingerprint"] != fingerprint:
                     raise FlowError("Request ID was already used with different arguments")
                 result = load(saved["result"])
+                if operation in {"run.pause", "run.checkpoint"}:
+                    result = normalize_run(result)
             else:
-                result = self._dispatch(operation, args)
-                if operation in {"instance.context", "run.context", "skill.context"}:
-                    core = packages.bundled_core()
-                    result["core_ontology"] = {
-                        "package": core["id"],
-                        "material_types": list(core["manifest"]["material_types"]),
-                        "material_describe": {"operation": "material.describe",
-                                              "args": {"extension": core["id"]}, "required": ["type"]},
-                    }
+                if operation == "instance.create":
+                    result = instance_create.create(self, args, rollback)
+                else:
+                    result = self._dispatch(operation, args)
+                if operation in {"instance.context", "run.context", "skill.context", "placement.context"}:
+                    core = self.store.get("package", packages.bundled_core()["id"])
+                    result["core_ontology"] = guidance.core_context(core)
                 if writable and request_id:
                     db.execute("INSERT INTO requests VALUES (?,?,?)", (request_id, fingerprint, encode(result)))
             db.commit()
+            rollback.pop_all()
         except BaseException:
-            db.rollback()
+            try:
+                rollback.close()
+            finally:
+                db.rollback()
             raise
         errors = self.bootstrap_view_errors
         self.bootstrap_view_errors = []
@@ -165,6 +178,20 @@ class Engine:
         if errors:
             result = {"committed": True, "result": result, "view_errors": errors}
         return result
+
+    def _register_instance(self, path):
+        config = load(path.read_text(encoding="utf-8"))
+        packages.validate(config, packages.schema("instance"), "Instance configuration")
+        previous = self.store.find("instance", config["id"])
+        if previous and previous["config_path"] != str(path):
+            raise FlowError("Instance is already registered from another file")
+        record = {"id": config["id"], "config_path": str(path)}
+        self.store.put("instance", config["id"], record)
+        self._instance_settings(config["id"])
+        if "layout" in config:
+            catalog.instance_layout(self.store.get("package", config["extension"]), config, path.parent)
+        self._discovery(config["id"])
+        return record
 
     def _config(self, identifier):
         record = self.store.get("instance", identifier)
@@ -264,7 +291,10 @@ class Engine:
         except (FlowError, OSError, UnicodeError) as exc:
             return [{"source": registration["config_path"], "available": False, "error": str(exc)}]
         result = []
-        for name in config.get("context_files", []):
+        names = list(config.get("context_files", []))
+        if "project.md" not in names and (base / "project.md").is_file():
+            names.insert(0, "project.md")
+        for name in names:
             path = base / name
             try:
                 if Path(name).is_absolute() or ".." in Path(name).parts:
@@ -286,13 +316,19 @@ class Engine:
                 result.append(item)
         return result
 
+    def _input_file(self, path):
+        snapshot = packages.file_snapshot(path, Path.cwd())
+        if self.input_files is not None:
+            self.input_files[snapshot["path"]] = snapshot["content"]
+        return snapshot
+
     def _input(self, args, field, schema_defined=True):
         file_key = f"{field}_file"
         supplied = (field in args) + (file_key in args)
         if supplied == 2 or schema_defined and supplied == 0:
             raise FlowError(f"Supply exactly one of {field} and {file_key}")
         if file_key in args:
-            snapshot = packages.file_snapshot(args[file_key], Path.cwd())
+            snapshot = self._input_file(args[file_key])
             if not schema_defined and Path(args[file_key]).suffix.lower() in {".md", ".markdown"}:
                 return snapshot["content"], snapshot
             return load(snapshot["content"]), snapshot
@@ -465,9 +501,13 @@ class Engine:
             run = self.store.get("run", args["run"])
             settings, instance = run["settings"], run["instance"]
         elif "instance" in args:
-            if "connection" not in args or "parameters" in args:
-                raise FlowError("Instance skill context requires a connection and its configured parameters")
-            settings, instance = self._connection(args["instance"], args["connection"])
+            if "parameters" in args:
+                raise FlowError("Instance parameters are defined in its configuration file")
+            instance = args["instance"]
+            if "connection" in args:
+                settings, instance = self._connection(instance, args["connection"])
+            else:
+                settings = self._instance_settings(instance)
         else:
             settings = packages.configure(self.store, args["extension"], args.get("parameters", {}), Path.cwd())
         package = self.store.get("package", settings["package"])
@@ -608,8 +648,9 @@ class Engine:
             if self._active_children(run):
                 raise FlowError("Finish or cancel child runs before cancelling their parent")
             return False, None
-        entries = {name: catalog.public_definition(value["definitions"][name])
-                   for name in value["skills"]}
+        if operation in {"instance.context", "extension.describe"}:
+            entries = {name: catalog.public_definition(value["definitions"][name], detail=False)
+                       for name in value["skills"]}
         if operation == "instance.context":
             package = self.store.get("package", settings["package"])
             runs = [run_summary(item) for item in self.store.list("run")
@@ -628,7 +669,8 @@ class Engine:
         if operation == "extension.describe":
             if "skill" in args:
                 name = catalog.select(value, args["skill"])
-                return True, dict(entries[name], skill=name, extension=settings["package"])
+                return True, dict(catalog.public_definition(value["definitions"][name], detail=True),
+                                  skill=name, extension=settings["package"])
             return True, {"extension": settings["package"], "entries": entries}
         if operation == "connection.describe":
             if ("instance" in args) == ("run" in args):
@@ -639,7 +681,7 @@ class Engine:
                 raise FlowError("Connection does not grant the requested skill")
             return True, result
         if operation == "run.checkpoint":
-            run = self._current(args, ("active", "waiting", "needs_input"))
+            run = self._current(args, ("active", "waiting"))
             if "skill" in args and args["skill"] != run["state"]:
                 raise FlowError("A catalogue run may only continue its selected skill; use run.call")
             run["checkpoint"] = args["note"]
@@ -715,6 +757,14 @@ class Engine:
         return False, None
 
     def _dispatch(self, operation, args):
+        if operation == "guide.get":
+            return guidance.guide(args.get("topic"))
+        if operation == "instance.list":
+            instances = []
+            for record in self.store.list("instance"):
+                config, base, _ = self._config(record["id"])
+                instances.append({"id": record["id"], "extension": config["extension"], "directory": str(base)})
+            return {"instances": instances}
         if operation == "run.call":
             self._check_child_depth(args["run"])
         if operation == "roadmap.context":
@@ -724,7 +774,8 @@ class Engine:
         if operation == "placement.context":
             return placement.context(self, **args)
         if operation == "material.place":
-            return placement.place(self, **args)
+            return placement.place(self, args["instance"], args["path"], args["to"], args.get("role"),
+                                   material_type=args.get("type"), metadata=args.get("metadata"))
         if operation == "state.read":
             return state_files.read(self, **args)
         if operation == "state.save":
@@ -741,17 +792,7 @@ class Engine:
         if operation == "extension.describe":
             return packages.caller_card(store, packages.configure(store, args["extension"], args.get("parameters", {}), Path.cwd(), audience="caller"), args.get("skill"))
         if operation == "instance.register":
-            path = Path(args["path"]).resolve()
-            config = load(path.read_text(encoding="utf-8"))
-            packages.validate(config, packages.schema("instance"), "Instance configuration")
-            previous = store.find("instance", config["id"])
-            if previous and previous["config_path"] != str(path):
-                raise FlowError("Instance is already registered from another file")
-            record = {"id": config["id"], "config_path": str(path)}
-            store.put("instance", config["id"], record)
-            self._instance_settings(config["id"])
-            self._discovery(config["id"])
-            return record
+            return self._register_instance(Path(args["path"]).resolve())
         if operation == "instance.context":
             return self._instance_context(args["instance"])
         if operation == "connection.describe":
@@ -822,7 +863,7 @@ class Engine:
         if operation == "run.advance":
             return self._advance(args)
         if operation == "run.checkpoint":
-            run = self._current(args, ("active", "waiting", "needs_input"))
+            run = self._current(args, ("active", "waiting"))
             if "skill" in args:
                 package = store.get("package", run["package"])
                 process = package["manifest"]["process"]
@@ -834,14 +875,18 @@ class Engine:
             return self._save(run, "checkpoint")
         if operation == "run.pause":
             run = self._current(args)
-            run.update(status="needs_input", question=nonempty(args["question"], "question"), answer=None)
+            run.update(status="waiting", question=nonempty(args["question"], "question"), answer=None)
             return self._save(run, "paused")
         if operation == "run.resume":
-            run = self._current(args, ("needs_input",))
+            run = self._current(args, ("waiting",))
+            if run["waiting_for"] is not None or run["question"] is None or run["answer"] is not None:
+                raise FlowError("Run is not waiting for an answer")
             run.update(status="active", answer=nonempty(args["answer"], "answer"))
             return self._save(run, "resumed")
         if operation == "run.cancel":
-            run = self._current(args, ("active", "needs_input"))
+            run = self._current(args, ("active", "waiting"))
+            if run["waiting_for"] is not None:
+                raise FlowError("Run is waiting for a child")
             process = store.get("package", run["package"])["manifest"]["process"]
             if process and "entry" in process and self._active_children(run):
                 raise FlowError("Finish or cancel child runs before cancelling their parent")
@@ -860,7 +905,8 @@ class Engine:
                 allow_new = run["status"] not in ("completed", "cancelled")
                 settings = run["settings"]
                 owner = run["instance"] or run["id"]
-            return materials.add(store, owner, settings["package"], args["path"], allow_new)
+            source = self._input_file(args["path"])["content"]
+            return materials.add(store, owner, settings["package"], args["path"], allow_new, source=source)
         if operation == "material.describe":
             selectors = [key for key in ("instance", "extension", "run") if key in args]
             if len(selectors) != 1:
@@ -876,6 +922,8 @@ class Engine:
                                       core_package=materials.core_for_type(store, args["type"]),
                                       include_relations=args.get("relations", False))
         if operation == "material.get":
+            if "instance" in args:
+                return placement.InstanceMaterials(self, args["instance"]).get(args["id"], args["revision"])
             return materials.references(store, [{"id": args["id"], "revision": args["revision"]}])[0]
         if operation == "material.list":
             if "run" in args and "instance" in args:
@@ -886,7 +934,8 @@ class Engine:
                 owner = run["instance"] or run["id"]
             return {"materials": [materials.summary(item) for item in store.materials(owner)]}
         if operation == "graph":
-            materials.references(store, [{"id": args["id"], "revision": args["revision"]}])
+            packages.safe_id(args["id"])
+            index = placement.InstanceMaterials(self, args["instance"]) if "instance" in args else None
             return materials.graph(store, args["id"], args["revision"],
-                                   direction=args.get("direction", "outgoing"), relation=args.get("relation"))
+                                   direction=args.get("direction", "outgoing"), relation=args.get("relation"), index=index)
         raise FlowError(f"Unimplemented operation: {operation}")

@@ -32,7 +32,7 @@ sequenceDiagram
 
 ## Prepare the demo instance
 
-Work with a copy of Portal so the result is written there. Use the helper functions to select the workspace and read a field from a YAML response.
+Work with a copy of Portal so the result is written there. Register Portal and `research-code` using their existing `instance.yaml` files. The [quickstart](../README.md#quickstart) uses `create` to set up a fresh instance. Use the helper functions to select the workspace and read a field from a YAML response.
 
 ```bash
 demo="$(mktemp -d)"
@@ -109,11 +109,6 @@ fk call skill.context --args "{run: '$research', skill: synthesize, input: {mate
 fk context portal --for place --role research_reports --type research.report@0.4.1
 
 cat > "$demo/report.md" <<'MARKDOWN'
----
-type: research.report@0.4.1
-attributes:
-  evidence_origin: illustrative
----
 ## Question and scope
 
 How does the key affect the number of records in a sequential local model?
@@ -127,12 +122,18 @@ The Python check produced one record for two requests with the same key and two 
 The live API, concurrent requests, key retention, and response after a timeout require separate verification.
 MARKDOWN
 
+cat > "$demo/report-metadata.yaml" <<'YAML'
+attributes:
+  evidence_origin: illustrative
+YAML
+
 report="$(fk place portal "$demo/report.md" \
     --to 'Research/Request creation/Retry with the same key.md' \
+    --type research.report@0.4.1 --metadata "$demo/report-metadata.yaml" \
     --role research_reports --request-id portal-example-report)"
 report_ref="$(field ref <<< "$report")"
 test -f "$demo/portal/archive/$(field id <<< "$report")/v1/Retry with the same key.md"
-fk call material.get --args "{id: '$(field id <<< "$report")', revision: $(field revision <<< "$report")}"
+fk read portal "$(field id <<< "$report")@$(field version <<< "$report")"
 
 research_revision="$(fk call run.get --args "{run: '$research'}" | field revision)"
 fk call run.finish --args "{run: '$research', revision: $research_revision, result: 'The illustrative check establishes the behavior of the model alone. Report $report_ref.', materials: [{id: '$(field id <<< "$report")', revision: $(field revision <<< "$report")}]}"

@@ -51,8 +51,9 @@ def draft(text, *, plain=False):
     return header, "".join(lines[end + 1:]).lstrip("\n")
 
 
-def add(store, owner, package_id, path, allow_new=True):
-    header, body = draft(Path(path).read_text(encoding="utf-8"))
+def add(store, owner, package_id, path, allow_new=True, *, source=None):
+    text = Path(path).read_text(encoding="utf-8") if source is None else source
+    header, body = draft(text)
     return save(store, owner, package_id, Path(path).stem, header, body, allow_new)
 
 
@@ -180,16 +181,21 @@ def relation_target(relation):
     return target, relation["revision"]
 
 
-def graph(store, identifier, revision, direction="outgoing", relation=None):
+def graph(store, identifier, revision, direction="outgoing", relation=None, index=None):
     if direction not in ("outgoing", "incoming", "both"):
         raise FlowError("Graph direction must be outgoing, incoming or both")
     pending = [(identifier, revision)]
+    root = index.get(identifier, revision) if index is not None else store.material(identifier, revision)
+    snapshots = {(identifier, revision): root}
     visited = set()
     nodes, edges, edge_keys = [], [], set()
     incoming = {}
     if direction in ("incoming", "both"):
-        for row in store.db.execute("SELECT data FROM materials ORDER BY rowid"):
-            material = load(row[0])
+        stored = (load(row[0]) for row in store.db.execute("SELECT data FROM materials ORDER BY rowid"))
+        for material in (index.snapshots() if index is not None else []):
+            snapshots[(material["id"], material["revision"])] = material
+        sources = {**{(item["id"], item["revision"]): item for item in stored}, **snapshots}
+        for material in sources.values():
             source = (material["id"], material["revision"])
             for link in material["header"].get("relations", []):
                 incoming.setdefault(relation_target(link), []).append((source, link))
@@ -198,7 +204,11 @@ def graph(store, identifier, revision, direction="outgoing", relation=None):
         if current in visited:
             continue
         visited.add(current)
-        material = store.material(*current)
+        material = snapshots.get(current)
+        if material is None and index is not None:
+            material = index.get(*current, required=False)
+        if material is None:
+            material = store.material(*current)
         nodes.append(summary(material))
         candidates = []
         if direction in ("outgoing", "both"):
@@ -232,15 +242,11 @@ def describe(package, name, core_package=None, include_relations=False):
     common = available_relations(package, core_package)
     if name in common:
         label, definition, provider = common[name]
-        resource = definition.get("description")
-        return {"relation": label, "definition": definition,
-                "instructions": provider["files"].get(resource)}
+        return {"relation": label, **instruction_description(provider, definition, "description")}
     if not isinstance(key, str) or key not in types:
         raise FlowError(f"This package does not define material type {name}")
     definition = types[key]
-    resource = definition.get("instructions")
-    result = {"type": name, "definition": definition,
-              "instructions": selected["files"][resource] if resource else None,
+    result = {"type": name, **instruction_description(selected, definition, "instructions"),
               "header_schema": schema("material"),
               "attributes_schema": attributes_schema(definition)}
     if selected is core_package and key == "core.note":
@@ -248,9 +254,17 @@ def describe(package, name, core_package=None, include_relations=False):
     elif name == key + suffix:
         result["header_schema"] = pinned_header_schema(name)
     if include_relations:
-        result["relation_types"] = {label: {"definition": declaration,
-            "instructions": provider["files"].get(declaration.get("description"))}
+        result["relation_types"] = {label: instruction_description(provider, declaration, "description")
             for alias, (label, declaration, provider) in common.items() if alias == label}
+    return result
+
+
+def instruction_description(package, definition, key):
+    resource = definition.get(key)
+    text = package["files"].get(resource)
+    result = {"definition": definition, "instructions": text}
+    if text is not None:
+        result["instruction_source"] = f"{package['id']}/{resource}"
     return result
 
 

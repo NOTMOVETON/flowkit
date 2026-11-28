@@ -11,4 +11,4 @@ For a question such as “Is a request safe to retry after a timeout?”, choose
 
 Use `skill.context` for a skill in the current run, or `run.call` with a local alias to create a separate child run. `run.checkpoint` records why work stopped and how to proceed. `run.finish` finishes the current run.
 
-The [Portal walkthrough](../README.md#review-and-publish-the-result) shows **draft** frontmatter for `flowkit place`. On first publication, the CLI assigns the ID and version and derives the title from the filename. The [type instructions](extension/notes/report.md) show a draft with exact evidence references and describe how to publish a revision.
+The [Portal walkthrough](../README.md#review-and-publish-the-result) shows how to publish a Markdown draft with `flowkit place`, `--type`, and `--metadata`. On first publication, the CLI assigns the ID and version and derives the title from the filename. The [type instructions](extension/notes/report.md) explain how to include exact evidence references and publish a revision.

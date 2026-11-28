@@ -200,7 +200,7 @@ def test_cli_fresh_process_yaml_and_request_replay(tmp_path):
     workspace = tmp_path / "workspace"
 
     def cli(*args, success=True):
-        process = subprocess.run([sys.executable, "-m", "flowkit", "--workspace", str(workspace), *args],
+        process = subprocess.run([sys.executable, "-m", "flowkit", "--workspace", str(workspace), "--format", "yaml", *args],
                                  cwd=ROOT, capture_output=True, text=True)
         assert process.returncode == (0 if success else 1), process.stdout + process.stderr
         return load(process.stdout)
@@ -210,8 +210,11 @@ def test_cli_fresh_process_yaml_and_request_replay(tmp_path):
     request = write_yaml(tmp_path / "start.yaml", {"extension": "discussion@0.1.0", "input": {"topic": "CLI"}})
     first = cli("call", "run.start", "--args", "@" + request, "--request-id", "start-once")["result"]
     assert cli("call", "run.start", "--args", "@" + request, "--request-id", "start-once")["result"] == first
-    context = cli("call", "run.context", "--args", dump({"run": first["id"]}))["result"]
-    assert context["run"]["id"] == first["id"]
+    context_args = ("call", "run.context", "--args", dump({"run": first["id"]}))
+    context = cli(*context_args)["result"]
+    assert context["input"] == {"topic": "CLI"}
+    assert {"run", "history", "configuration_digest", "input_snapshot", "result_snapshot"}.isdisjoint(context)
+    assert cli("--full-context", *context_args)["result"]["run"]["id"] == first["id"]
     assert cli("call", "run.context", "--args", "{run: 12}", success=False)["ok"] is False
     assert cli("schema", "run")["ok"]
     assert cli("call", "material.get", "--args", "{id: any, revision: 9223372036854775808}", success=False)["ok"] is False
@@ -310,6 +313,8 @@ def test_compact_package_open_input_and_result(env):
     engine.call("extension.install", {"path": str(package)})
     listed = engine.call("extension.list")["extensions"]
     assert listed == [{"id": "core@0.1.1", "description": "core"},
+                      {"id": "core@0.1.2", "description": "core"},
+                      {"id": "core@0.1.3", "description": "core"},
                       {"id": "compact@0.1.0", "description": "Discuss requests."}]
     described = engine.call("extension.describe", {"extension": "compact@0.1.0"})
     assert described["description"] == "Discuss requests."
