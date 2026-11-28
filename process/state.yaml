@@ -1,17 +1,19 @@
 format_version: 1
 id: flowkit-dev
-version: 3
+version: 5
 work:
 - id: agent-context
   entry: code-prepare
-  stage: code-execute
+  stage: code-review
   status: active
   task:
     id: 5bee2bfe-805a-481e-b373-8c18898267ad
     version: 1
   refs:
   - id: 68afeab6-8a5a-4b8e-ba1b-389d712d1de5
+    version: 3
+  - id: 31aa6daa-96df-4c37-9772-b1bc8b0088ed
     version: 1
-  run: 0adf2276-40c9-4fd8-8663-8176e3e59c2a
-  next_action: Complete the connected product knowledge and readable response implementation; pin published
-    knowledge in the shared plan and submit the exact tested candidate for independent review.
+  run: a1d9bd39-b87e-4a92-aa63-d272f20a6c38
+  next_action: 'Resolve late review P2: ordinary resume embeds raw automatic state/map/roadmap YAML. Acceptance
+    pending; preserve review b4f4d458@1 and obtain amended review after any rework.'
