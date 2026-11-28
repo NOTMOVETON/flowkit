@@ -1,0 +1,11 @@
+instructions: process/project.md
+context_files:
+- AGENTS.md
+- process/state.yaml
+- process/map.yaml
+- process/roadmaps/discussions.yaml
+- process/roadmaps/implementation.yaml
+id: flowkit-dev
+extension: code-process@0.1.4
+layout: process/layout.yaml
+description: 'Разработка FlowKit: продуктовый канон, контракт ответов, текущие работы и проверка изменений.'

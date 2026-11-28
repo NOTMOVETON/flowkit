@@ -1,0 +1,10 @@
+id: implementation
+version: 2
+items:
+- id: agent-context
+  title: Discoverable FlowKit development and readable agent context
+  status: active
+  task:
+    id: 5bee2bfe-805a-481e-b373-8c18898267ad
+    version: 1
+  work: agent-context

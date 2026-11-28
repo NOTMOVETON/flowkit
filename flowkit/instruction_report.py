@@ -34,7 +34,7 @@ def configured_path(workspace):
 
 def sections(value, label=""):
     """Visit fields that carry instructions in FlowKit's public response."""
-    for field in ("instructions", "local_instructions", "instance_files"):
+    for field in ("instructions", "local_instructions", "instance_files", "sources"):
         items = value.get(field)
         for item in items if isinstance(items, list) else [items]:
             if isinstance(item, str):
@@ -52,12 +52,26 @@ def sections(value, label=""):
             for name, item in items.items():
                 if isinstance(item, dict):
                     yield from sections(item, f"{label}{field}.{name}.")
+                    if field == "connections" and "available" not in item:
+                        for alias, card in item.items():
+                            if isinstance(card, dict):
+                                yield from sections(card, f"{label}{field}.{name}.{alias}.")
 
 
 def instruction_sections(operation, result):
     if operation in {"guide", "guide.get"}:
         source = result.get("instruction_source", ".agents/skills/flowkit/SKILL.md")
         yield "instructions", source, None, result["instructions"]
+    elif operation == "instance.context" and "section" in result:
+        selected = result["section"]
+        if selected == "source":
+            yield from sections({"sources": result.get("sources", [])})
+        elif selected == "instructions":
+            yield from sections({key: result[key] for key in ("instructions", "core_ontology") if key in result})
+        elif selected == "project":
+            yield from sections({"instance_files": result.get("instance_files", [])})
+            for name, snapshot in result.get("parameter_files", {}).items():
+                yield from sections({"instructions": snapshot}, f"parameter_files.{name}.")
     elif operation in {"instance.context", "skill.context", "run.context", "connection.describe",
                        "run.call", "extension.describe", "placement.context", "material.describe"}:
         yield from sections(result)

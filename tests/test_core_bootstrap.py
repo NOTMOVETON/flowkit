@@ -14,21 +14,23 @@ def test_bootstrap_initial_and_existing_workspace(tmp_path):
     store = Store(tmp_path, create=True)
     store.close()
     engine = Engine(tmp_path)
-    core = engine.store.get("package", "core@0.1.3")
+    core = engine.store.get("package", "core@0.1.5")
     assert list(core["manifest"]["material_types"]) == ["core.note"]
     assert len(core["manifest"]["relation_types"]) == 6
     assert packages.public_skills(core).keys() == {"flowkit"}
     assert engine.store.list("instance") == []
     engine.close()
     engine = Engine(tmp_path, create=True)
-    first, second, current = engine.store.list("package")
+    first, second, third, fourth, current = engine.store.list("package")
     assert first["id"] == "core@0.1.1"
     assert second["id"] == "core@0.1.2"
+    assert third["id"] == "core@0.1.3"
+    assert fourth["id"] == "core@0.1.4"
     assert current == core
     engine.close()
 
 
-@pytest.mark.parametrize("package_id", ["core@0.1.1", "core@0.1.2", "core@0.1.3"])
+@pytest.mark.parametrize("package_id", ["core@0.1.1", "core@0.1.2", "core@0.1.3", "core@0.1.4", "core@0.1.5"])
 def test_bootstrap_preserves_conflicting_version(tmp_path, package_id):
     store = Store(tmp_path, create=True)
     conflict = {"id": package_id, "digest": "foreign"}
@@ -44,6 +46,8 @@ def test_bootstrap_preserves_conflicting_version(tmp_path, package_id):
 @pytest.mark.parametrize(("version", "digest"), [
     ("0.1.1", "19d25f1f839034268a961c90d6b4389a69b38f075c3e65d5e0ca0eddc9fe3ff5"),
     ("0.1.2", "a626db4a5647bbf22de11efe54f2011b40d8f051f166c4293dc7b5f564113ddb"),
+    ("0.1.3", "41e36a2e8b57f6b430e845dcabe677b961e7745582e7f0f54f1223cc5f3976a7"),
+    ("0.1.4", "6cf99be9742fdcbacd5f7456a3c1a0fe8f7ce08fb1cfbb1411277d7d6e667d17"),
 ])
 def test_bootstrap_upgrades_workspace_with_previous_core(tmp_path, version, digest):
     bundled = Path(packages.__file__).with_name("bundled")
@@ -62,7 +66,7 @@ def test_bootstrap_upgrades_workspace_with_previous_core(tmp_path, version, dige
         assert not engine.bootstrap_view_errors
         assert engine.store.get("package", legacy["id"]) == legacy
         current = packages.bundled_core()
-        assert engine.store.get("package", "core@0.1.3") == current
+        assert engine.store.get("package", "core@0.1.5") == current
         assert (tmp_path / ".agents" / entry).read_bytes() == (bundled / "core" / entry).read_bytes()
         exported = tmp_path / ".flowkit/packages/core" / version
         for path, content in legacy["files"].items():
@@ -91,6 +95,8 @@ def test_sync_exports_only_common_harness(tmp_path):
     assert (tmp_path / ".flowkit/packages/core/0.1.1/ontology.yaml").is_file()
     assert (tmp_path / ".flowkit/packages/core/0.1.2/ontology.yaml").is_file()
     assert (tmp_path / ".flowkit/packages/core/0.1.3/ontology.yaml").is_file()
+    assert (tmp_path / ".flowkit/packages/core/0.1.4/ontology.yaml").is_file()
+    assert (tmp_path / ".flowkit/packages/core/0.1.5/ontology.yaml").is_file()
     assert list((tmp_path / ".agents/skills").iterdir()) == [skill]
     engine.close()
 
@@ -143,7 +149,7 @@ def test_bootstrap_exports_immediately_and_preserves_unmanaged_harness(tmp_path)
     result = engine.call("extension.list")
     assert result["committed"] is True
     assert result["view_errors"]
-    assert engine.store.get("package", "core@0.1.3")
+    assert engine.store.get("package", "core@0.1.5")
     engine.close()
 
 

@@ -1,0 +1,17 @@
+format_version: 1
+id: flowkit-dev
+version: 3
+work:
+- id: agent-context
+  entry: code-prepare
+  stage: code-execute
+  status: active
+  task:
+    id: 5bee2bfe-805a-481e-b373-8c18898267ad
+    version: 1
+  refs:
+  - id: 68afeab6-8a5a-4b8e-ba1b-389d712d1de5
+    version: 1
+  run: 0adf2276-40c9-4fd8-8663-8176e3e59c2a
+  next_action: Complete the connected product knowledge and readable response implementation; pin published
+    knowledge in the shared plan and submit the exact tested candidate for independent review.

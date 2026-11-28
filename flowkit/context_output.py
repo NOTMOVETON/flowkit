@@ -18,7 +18,7 @@ def without_digests(value):
 
 def compact_worker_context(context):
     result = {}
-    for key in ('instructions', 'instruction_source', 'instance_directory', 'instance_files',
+    for key in ('package', 'skill', 'instance', 'description', 'instructions', 'instruction_source', 'instance_directory', 'instance_files',
                 'parameters', 'parameter_files', 'actions', 'input_materials', 'children',
                 'material_types', 'material_describe', 'skills'):
         if context.get(key):
@@ -30,6 +30,12 @@ def compact_worker_context(context):
         result['parameter_files'] = {name: without_digests(snapshot)
                                      for name, snapshot in result['parameter_files'].items()}
     run = context.get('run', {})
+    if run:
+        result['run_id'] = run['id']
+        for key in ('instance', 'package', 'state', 'status', 'revision', 'parent', 'waiting_for',
+                    'result', 'result_materials'):
+            if key in run:
+                result[key] = run[key]
     supplied = run.get('input') if run else context.get('input')
     if supplied is not None:
         result['input'] = supplied
@@ -45,9 +51,11 @@ def compact_worker_context(context):
         result['interface'] = interface
     connections = {}
     for name, card in context.get('connections', {}).items():
-        if card.get('available'):
+        if not card.get('available'):
+            connections[name] = {key: card[key] for key in ('available', 'error', 'describe') if key in card}
+        else:
             connections[name] = {key: card[key] for key in (
-                'use', 'skill', 'description', 'describe', 'entries', 'contract',
+                'available', 'extension', 'instance', 'use', 'skill', 'description', 'describe', 'entries', 'contract',
                 'instructions', 'local_instructions', 'when') if card.get(key)}
             for key in ('instructions', 'local_instructions'):
                 if key in connections[name]:
@@ -108,8 +116,12 @@ def instruction_text(layer):
     return '\n\n'.join(parts)
 
 
-def query_text(query):
-    command = ['flowkit', 'call', query['operation']]
+def query_text(query, workspace=None):
+    command = ['flowkit']
+    if workspace is not None:
+        from pathlib import Path
+        command.extend(['--workspace', str(Path(workspace).resolve())])
+    command.extend(['call', query['operation']])
     if query.get('args'):
         # Flow-style JSON remains valid YAML and gives a readable one-line command.
         arguments = json.dumps(query['args'], ensure_ascii=False)
@@ -136,7 +148,7 @@ def contract_text(contract):
     return '\n\n'.join(parts)
 
 
-def render_context(operation, context):
+def render_context(operation, context, workspace=None):
     parts = []
 
     def section(title, text):
@@ -145,6 +157,12 @@ def render_context(operation, context):
 
     if operation in {'guide', 'guide.get'}:
         return context.get('instructions', '').rstrip() + '\n'
+
+    identity = []
+    for key in ('run_id', 'instance', 'package', 'skill', 'state', 'status', 'revision', 'parent', 'waiting_for'):
+        if key in context:
+            identity.append(f'- **{key}:** {inline(context[key]) if context[key] is not None else "none"}')
+    section('Execution', '\n'.join(identity))
 
     if 'input' in context:
         section('Input', value_text(context['input']))
@@ -172,12 +190,15 @@ def render_context(operation, context):
     if context.get('contract'):
         section('Contract', contract_text(context['contract']))
     if context.get('interface'):
-        section('Interface', fence(dump(context['interface']), 'yaml'))
+        from .response_output import structured_text
+        section('Interface', structured_text(context['interface']))
     if context.get('actions'):
         section('Actions', value_text(context['actions']))
     calls = []
     for name, card in context.get('connections', {}).items():
         calls.append(f'### {name}')
+        if card.get('available') is False:
+            calls.append('Unavailable: ' + card.get('error', 'No reason supplied'))
         if card.get('description'):
             calls.append(card['description'])
         if card.get('use', card.get('skill')):
@@ -190,7 +211,7 @@ def render_context(operation, context):
         if card.get('contract'):
             calls.append(contract_text(card['contract']))
         if card.get('describe'):
-            calls.append(query_text(card['describe']))
+            calls.append(query_text(card['describe'], workspace))
     section('Available connections', '\n\n'.join(calls))
     if context.get('skills'):
         section('Local skills', value_text(context['skills']))
@@ -204,6 +225,10 @@ def render_context(operation, context):
         if child.get('materials'):
             children.append('Materials:\n\n' + value_text(child['materials']))
     section('Child results', '\n\n'.join(children))
+    if context.get('result') is not None:
+        section('Result', value_text(context['result']))
+    if context.get('result_materials'):
+        section('Result materials', value_text(context['result_materials']))
 
     core = context.get('core_ontology', {})
     if core.get('instructions'):
@@ -212,7 +237,7 @@ def render_context(operation, context):
     if types:
         section('Material types', value_text(types))
     if context.get('material_describe'):
-        section('Material definitions', query_text(context['material_describe']))
+        section('Material definitions', query_text(context['material_describe'], workspace))
     if core.get('material_describe'):
-        section('Core material definitions', query_text(core['material_describe']))
+        section('Core material definitions', query_text(core['material_describe'], workspace))
     return '\n\n'.join(parts).rstrip() + '\n'

@@ -1,0 +1,29 @@
+format_version: 1
+id: flowkit-development
+roles:
+  active:
+    reference: process/state.yaml
+  map:
+    reference: process/map.yaml
+  discussion_plan:
+    reference: process/roadmaps/discussions.yaml
+  implementation_plan:
+    reference: process/roadmaps/implementation.yaml
+  ideas:
+    directory: process/knowledge/ideas/
+  concepts:
+    directory: process/knowledge/system/concepts/
+  architecture:
+    directory: process/knowledge/system/architecture/
+  scenarios:
+    directory: process/knowledge/system/scenarios/
+  contracts:
+    directory: process/knowledge/system/contracts/
+  discussions:
+    directory: process/work/proposals/
+  slices:
+    directory: process/work/phases/
+  implementation_review:
+    directory: process/work/reviews/
+  reference_documents:
+    directory: docs/

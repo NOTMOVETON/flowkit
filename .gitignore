@@ -5,3 +5,5 @@ __pycache__/
 .flowkit/
 tmp/
 dist/
+
+.agents/

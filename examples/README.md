@@ -32,12 +32,12 @@ sequenceDiagram
 
 ## Prepare the demo instance
 
-Work with a copy of Portal so the result is written there. Register Portal and `research-code` using their existing `instance.yaml` files. The [quickstart](../README.md#quickstart) uses `create` to set up a fresh instance. Use the helper functions to select the workspace and read a field from a YAML response.
+Work with a copy of Portal so the result is written there. Register Portal and `research-code` using their existing `instance.yaml` files. The [quickstart](../README.md#quickstart) uses `create` to set up a fresh instance. The helper explicitly selects YAML for the script fragments that parse responses; ordinary interactive commands use readable text by default. Use the helper functions to select the workspace and read a response field.
 
 ```bash
 demo="$(mktemp -d)"
 flowkit init "$demo"
-fk() { flowkit --workspace "$demo" "$@"; }
+fk() { flowkit --workspace "$demo" --format yaml "$@"; }
 field() {
     python -c 'import sys, yaml; x=yaml.safe_load(sys.stdin); assert x["ok"], x; x=x["result"]
 for key in sys.argv[1:]:

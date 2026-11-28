@@ -2,7 +2,7 @@
 
 ## Find, read, and follow exact revisions
 
-Use `flowkit call material.list --args '{instance: portal}'` to list current revisions in the workspace store. For notes supplied in an instance snapshot, read `flowkit context INSTANCE` for the project map and available roles. The map lists instance-relative paths and gives each current note's `{id, version, type}`. Read a specific version from the store, map, or archive using the instance ID and exact note reference.
+Use `flowkit call material.list --args '{instance: portal}'` to list current revisions in the workspace store. For notes supplied in an instance snapshot, read `flowkit context INSTANCE` for the project map and available roles. The map lists instance-relative paths and gives each current note's `{id, version, type}`. Plain file entries are navigation; `read` and `graph` use only published or mapped notes with matching exact front matter. A Markdown link or a custom map field does not create a graph edge. Use `context INSTANCE --source SOURCE` for an allowed ordinary file returned in context. Read a specific version from the store, map, or archive using the instance ID and exact note reference.
 
 ```bash
 flowkit read portal source-note@2

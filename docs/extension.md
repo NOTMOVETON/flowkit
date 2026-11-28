@@ -1,3 +1,10 @@
+---
+type: core.note@0.1.5
+id: c97fe704-ea68-4caa-acf7-d7ba35589d16
+version: 1
+relations: []
+---
+
 # Extensions, instances, and delegation
 
 - [Package](#package)
@@ -30,9 +37,9 @@ extension/
 └── placement/               additional instructions for placement roles
 ```
 
-The directory names are conventions. The manifest and catalog specify the actual paths. The standard `core@0.1.3` package ships with the CLI and provides the general-purpose `flowkit` skill, the free-form note type `core.note`, and common relations. The CLI includes `core@0.1.1` and `core@0.1.2` for existing pinned references. See the [core manifest](../flowkit/bundled/core/extension.yaml), [material types and relations](workspace.md#materials-and-versions), and [Slate manifest](../examples/portal/extension/extension.yaml).
+The directory names are conventions. The manifest and catalog specify the actual paths. The standard `core@0.1.5` package ships with the CLI and provides the general-purpose `flowkit` skill, the free-form note type `core.note`, and common relations. The CLI includes `core@0.1.1`, `core@0.1.2`, `core@0.1.3`, and `core@0.1.4` for existing pinned references. See the [core manifest](../flowkit/bundled/core/extension.yaml), [material types and relations](workspace.md#materials-and-versions), and [Slate manifest](../examples/portal/extension/extension.yaml).
 
-FlowKit installs the bundled core packages by default and supplies the current core note and relation definitions in `core_ontology` alongside the extension's own context. This context also includes the shared rules for references, versioning, the map, the archive, and placement. `flowkit guide` returns the canonical bundled instructions as readable Markdown. Request the bundled references with `flowkit guide runs`, `flowkit guide workspaces`, or `flowkit guide materials`. Agents load these through FlowKit instead of opening source paths. See the [FlowKit skill](../flowkit/bundled/core/skills/flowkit/SKILL.md).
+FlowKit installs the bundled core packages by default and supplies the current core note and relation definitions in `core_ontology` alongside the extension's own context. This context also includes the shared rules for references, versioning, the map, the archive, and placement. `flowkit guide` returns the canonical bundled instructions as readable Markdown. These instructions and the exported FlowKit skill contain the basic operating guidance without requiring a reference lookup. Request the bundled references with `flowkit guide runs`, `flowkit guide workspaces`, or `flowkit guide materials`. Agents load these through FlowKit instead of opening source paths. See the [FlowKit skill](../flowkit/bundled/core/skills/flowkit/SKILL.md).
 
 ## Instance templates
 

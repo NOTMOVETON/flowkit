@@ -1,6 +1,8 @@
 # FlowKit
 
-FlowKit is a local CLI for running workflows defined by agent skills. An **extension** packages a workflow and its instructions. An **instance** applies that workflow to your own files and keeps track of open work. When one skill delegates to another, FlowKit gives the worker its assignment and instructions, tracks the child run, and returns its result to the parent. Your agent environment launches the worker.
+FlowKit gives an agent the project, assignment, applicable instructions, contracts, work state, and available next operations through a local CLI. Extensions package skills and rules; instances apply them to projects; runs preserve execution across sessions and delegated work. Your agent environment launches the workers.
+
+Начните с [полного описания, сценариев и карты FlowKit](process/knowledge/system/concepts/FlowKit.md) и [контракта ответов агенту](process/knowledge/system/contracts/Agent%20responses.md). [Рабочая карта](process/map.yaml) связывает точные версии материалов с техническими справочниками и примерами.
 
 - [Installation](#installation) and [quickstart](#quickstart).
 - [Commands and operations](docs/cli.md).
@@ -83,7 +85,7 @@ fk call run.get --args "{run: '$run'}"
 
 `resume` reads the context, so the revision stays at 1. After `finish`, the run record has status `completed`, a result, and a new revision. Always use the revision from the latest CLI response when updating a record. Scripts can read the current revision explicitly with `run.get`.
 
-`guide`, skill context, and run context return readable Markdown with the assignment, instructions, contracts, project context, and available operations. Use `flowkit guide runs`, `flowkit guide workspaces`, or `flowkit guide materials` for the corresponding reference. FlowKit holds the run state; use its commands to discover instances and load context. For scripts, put `--format yaml` before the command to get the compact context as YAML. Use `--full-context` before the command to request the complete diagnostic YAML record.
+Commands return readable Markdown by default. Instance context gives a concise project map; `context INSTANCE --section SECTION` reads a full section, and `context INSTANCE --source SOURCE` reads a permitted source from its catalog. Skill and run context include the assignment, complete applicable instructions, contracts, project context, and available operations. Use `flowkit guide runs`, `flowkit guide workspaces`, or `flowkit guide materials` for the corresponding reference. FlowKit holds the run state; use its commands to discover instances and load context. For scripts, put `--format yaml` before the command to get the compact context as YAML. Use `--full-context` before the command to request the complete diagnostic YAML record.
 
 Continue with the [Portal walkthrough](examples/README.md) to see delegation, planning context, and result publication.
 

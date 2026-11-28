@@ -1,6 +1,13 @@
+---
+type: core.note@0.1.5
+id: 35b8f97c-8865-4598-8f22-5106d9971600
+version: 1
+relations: []
+---
+
 # Agreed requirements for future versions
 
-This page records the intended design ahead of implementation. The [user guide](../README.md) covers the current formats and commands.
+This page retains seven agreed design topics ahead of implementation. The [product map](../process/knowledge/system/concepts/FlowKit.md) places them alongside the scenarios and current implementation boundaries; the [agent response contract](../process/knowledge/system/contracts/Agent%20responses.md) defines ordinary interaction. The [CLI reference](cli.md) covers current commands and formats.
 
 - **Owner archives.** Moving a note should preserve its ID, and publishing a new title should create a new version. The `split`, `merge`, and `replacement` events link exact versions through `from` and `to`. Reviewing notes that use those versions remains a separate action. The interface for recording events is still open.
 - **Instance links and schema evolution.** The target `{kind: instance, id: portal}` identifies an instance. To pin the terms of the work, reference the exact version of the note that records them. The graph should show unresolved targets and definitions. Pin versions of third-party types and relations explicitly. Different definition content under the same ID constitutes a conflict.

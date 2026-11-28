@@ -5,11 +5,12 @@ Run commands from the workspace root or put `--workspace PATH` before the comman
 ## Find the right instructions
 
 - Use `flowkit instances` (`instance.list` with no arguments) when the instance is not identified. Select it from the returned IDs, exact extension IDs, and directories.
+- Use `flowkit context INSTANCE --section SECTION` for a complete project, instructions, skills, connections, work, plans, runs, or materials section. Use `--source SOURCE` for an exact permitted source ID listed in context. These selectors are separate from `--skill` and `--for`.
 - Start with `flowkit context INSTANCE` (`instance.context` with `{instance: INSTANCE}`) to identify the instance's available skills, project files, and existing runs. If several instances match, resolve the choice before starting work.
-- Read the selected skill with `flowkit context INSTANCE --skill SKILL` (`skill.context` with `{instance: INSTANCE, skill: SKILL}`). For an instruction-only lookup, supply just those selectors and read the returned instructions and contract. For a permitted local step inside an existing run, call `skill.context` with `{run: RUN, skill: SKILL}`. This loads the step's instructions for use within the current run.
+- Read the selected skill with `flowkit context INSTANCE --skill SKILL` (`skill.context` with `{instance: INSTANCE, skill: SKILL}`). For an instruction-only lookup, supply just those selectors and read the returned instructions and contract. Within a run, `skill.context` with `{run: RUN, skill: SKILL}` reads a permitted local skill. A catalog run keeps its selected skill and executes another skill through a configured `run.call`; a Markdown process may allow a local step in the same run.
 - To inspect an available call by alias, use the `describe` operation and arguments returned with the connection. From a run this is `connection.describe` with `{run: RUN, connection: ALIAS}`. From instance scope use `{instance: INSTANCE, caller_skill: SKILL, connection: ALIAS}`. Read the target contract and any caller instructions before preparing the child input.
 
-FlowKit holds the run state and returns the instructions, assignment, contracts, project text, and next operations through its commands. Guide, skill context, and run context are readable Markdown by default. For scripts, put `--format yaml` before the command to request the compact structured context. Use `--full-context` for the complete diagnostic YAML response, and `run.get` when a script needs the current run revision.
+FlowKit holds the run state and returns the instructions, assignment, contracts, project text, and next operations through its commands. Commands return readable Markdown by default, including queries, writes, and errors. For scripts, put `--format yaml` before the command to request the compact structured context. Use `--full-context` for the complete diagnostic YAML response, and `run.get` when a script needs the current run revision.
 
 ## Carry the objective into the run
 
@@ -23,7 +24,7 @@ For a text input, use `--input 'Objective text'` or `--input-file brief.md` for 
 | --- | --- |
 | Begin a new independent task | `flowkit start INSTANCE SKILL` with the prepared input when applicable. |
 | Continue a known run or take a worker handoff | Use the supplied `worker_command` or `flowkit resume RUN` to read `run.context`. Read the run status, saved input, checkpoint, and child results before acting. |
-| Apply a permitted local skill within the current task | Load it through `skill.context` with the run and skill, then do the step in the current run. |
+| Read a permitted local skill within the current task | Load it through `skill.context` with the run and skill; use the run's available operation to execute it. |
 | Give a configured call its own run and result | `flowkit delegate RUN ALIAS --revision N` with the prepared input when applicable. This calls `run.call`. |
 
 Delegation creates a child and normally makes the parent wait for it. Use direct `run.call` with `wait: false` when the workflow permits parent work to continue independently. Follow the returned `caller` card and give the assigned worker the returned `worker_command`, which opens the child's own context. Once the child completes, read the parent context again and review the child's result and materials against the assignment.

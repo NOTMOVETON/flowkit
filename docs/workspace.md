@@ -1,3 +1,10 @@
+---
+type: core.note@0.1.5
+id: 7feae398-0f5b-497c-968d-044e682e8144
+version: 1
+relations: []
+---
+
 # Workspace, state, and materials
 
 - [Two levels of state](#two-levels-of-state)
@@ -19,7 +26,7 @@ The optional `flowkit.yaml` lives at the workspace root. The default is `max_sub
 | `.flowkit/packages/<name>/<version>/` | Copies of installed package files. |
 | `.flowkit/views/instances/<id>.yaml` | Human-readable registration view with a reference to its configuration. |
 | `.flowkit/views/runs/<id>.yaml` | Human-readable view of a run record. |
-| `.agents/skills/flowkit/` | Export of the canonical bundled `SKILL.md` and its grouped `references/` for agent environments. `flowkit guide` returns the same entry point, and `flowkit guide runs`, `flowkit guide workspaces`, and `flowkit guide materials` return the bundled references. |
+| `.agents/skills/flowkit/` | Export of the canonical bundled `SKILL.md`, including the basic operating instructions, and its grouped `references/` for agent environments. `flowkit guide` returns the same entry point, and `flowkit guide runs`, `flowkit guide workspaces`, and `flowkit guide materials` return the bundled references. |
 | `materials/<owner>/<id>/v<N>.md` | Export of revisions added with `material.add`. |
 
 A CLI run stores its input, selected skill, checkpoint, result, and child run IDs in the workspace. Revisions protect against writes based on stale state. Use `flowkit resume RUN` to read the current assignment, instructions, contract, project text, checkpoint, and next operations in readable Markdown. FlowKit holds the run state. Use `run.get` to read the run record and current revision even after completion. For scripts, the global `--format yaml` flag requests compact context as YAML; `--full-context` requests the complete diagnostic YAML response.
@@ -53,7 +60,7 @@ The [Portal copy example](../examples/README.md#save-project-state) uses one cal
 
 A material is Markdown with an ID, a type, and immutable published revisions. The CLI assigns a UUID to a new note when the draft leaves the ID unspecified. Project files reference an exact version with `{id, version}`. Read operations use `{id, revision}`. The package version in a type suffix, such as `research.report@0.4.1`, selects the ontology independently of the text version. For types with a pinned version, the Markdown filename supplies the title. To add a revision through `material.add`, keep the `id` and type and put the current version in `based_on` in the front matter. FlowKit assigns the new `revision` and `version`.
 
-The default free-form note type is `core.note@0.1.3`. Definitions pinned to `core@0.1.1` or `core@0.1.2` remain available. A package's ontology declares domain-specific types. Each type or relation can reference detailed Markdown instructions. Use `material.describe` to get the description before filling in the required attributes.
+The default free-form note type is `core.note@0.1.5`. Definitions pinned to `core@0.1.1`, `core@0.1.2`, `core@0.1.3`, or `core@0.1.4` remain available. A package's ontology declares domain-specific types. Each type or relation can reference detailed Markdown instructions. Use `material.describe` to get the description before filling in the required attributes.
 
 ```bash
 fk call material.describe --args '{instance: portal, type: core.note, relations: true}'
@@ -62,7 +69,7 @@ fk call material.describe --args '{instance: portal, type: core.note, relations:
 Relations pin the definition version and target revision. The following entry is an example for the `relations` list.
 
 ```yaml
-- relation: core.based_on@0.1.3
+- relation: core.based_on@0.1.5
   target: {kind: note, id: example-observation, version: 1}
 ```
 
@@ -79,7 +86,7 @@ Use `flowkit read INSTANCE ID@VERSION` to read a specific version from the insta
 
 ## Placement
 
-To publish in a domain directory, run `context INSTANCE --for place` with `--role` and `--type` as needed. The response gives you the allowed directory for the role, existing subdirectories, placement instructions, and a command template. The `--type` flag adds instructions for the selected type from the installed package. In `layout.yaml`, the destination role must have a `directory`, and the `map` role must have a `reference` to the index. The `place` command accepts a Markdown draft and defaults to `core.note@0.1.3`. To publish a domain-specific note, select an installed type with `--type` and supply fields such as `attributes` and `relations` in a YAML mapping with `--metadata FILE.yaml`. FlowKit generates the published front matter.
+To publish in a domain directory, run `context INSTANCE --for place` with `--role` and `--type` as needed. The response gives you the allowed directory for the role, existing subdirectories, placement instructions, and a command template. The `--type` flag adds instructions for the selected type from the installed package. In `layout.yaml`, the destination role must have a `directory`, and the `map` role must have a `reference` to the index. The `place` command accepts a Markdown draft and defaults to `core.note@0.1.5`. To publish a domain-specific note, select an installed type with `--type` and supply fields such as `attributes` and `relations` in a YAML mapping with `--metadata FILE.yaml`. FlowKit generates the published front matter.
 
 The `--to` path is relative to the instance root and must be inside the allowed directory. FlowKit assigns an ID and version, saves the current Markdown in the domain directory, saves an immutable copy in the archive, updates the map, and returns an exact reference. To publish a new version, put the existing `id` and current version as `based_on` in the metadata file and keep the same path and type. This also works for a note prepared directly in files if its map entry matches its front matter. If the response contains `view_errors`, resolve the reported issue and call `workspace.sync` to finish publishing.
 

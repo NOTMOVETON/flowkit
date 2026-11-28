@@ -315,6 +315,8 @@ def test_compact_package_open_input_and_result(env):
     assert listed == [{"id": "core@0.1.1", "description": "core"},
                       {"id": "core@0.1.2", "description": "core"},
                       {"id": "core@0.1.3", "description": "core"},
+                      {"id": "core@0.1.4", "description": "core"},
+                      {"id": "core@0.1.5", "description": "core"},
                       {"id": "compact@0.1.0", "description": "Discuss requests."}]
     described = engine.call("extension.describe", {"extension": "compact@0.1.0"})
     assert described["description"] == "Discuss requests."

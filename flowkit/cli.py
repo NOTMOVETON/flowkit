@@ -7,6 +7,7 @@ import sys
 
 from . import __version__, guidance, instruction_report, packages
 from .context_output import compact_worker_context, render_context
+from .response_output import render_response
 from .engine import Engine, OPERATIONS
 from .packages import schema
 from .storage_error import FlowError
@@ -35,7 +36,7 @@ def parser():
     root.add_argument("--trace-parent", help="Record this call under a previous trace ID")
     root.add_argument("--actor", help="Executor label for this traced call")
     root.add_argument("--format", choices=["markdown", "yaml"], default="markdown",
-                      help="Context output format (default: readable Markdown; mutations use YAML)")
+                      help="Response format (default: readable Markdown)")
     root.add_argument("--full-context", action="store_true", help="Include diagnostic fields in instance, skill or run context")
     commands = root.add_subparsers(dest="command", required=True)
     guide = commands.add_parser("guide", help="Show instructions for a FlowKit agent")
@@ -68,6 +69,10 @@ def parser():
     kind.add_argument("--for", dest="purpose", choices=["place"])
     context.add_argument("--role", help="Select one placement role")
     context.add_argument("--type", help="Include instructions for this material type during placement")
+    focus = context.add_mutually_exclusive_group()
+    focus.add_argument("--section", choices=["project", "instructions", "skills", "connections", "work", "plans", "runs", "materials"],
+                       help="Read one complete section of the instance context")
+    focus.add_argument("--source", help="Read the exact permitted source ID listed in instance context")
 
     state = commands.add_parser("state", help="Read or checkpoint the active work and its roadmaps")
     state.add_argument("instance")
@@ -161,6 +166,8 @@ def request(args, input_files):
         args.revision = int(version)
     operation = getattr(args, "operation", args.command)
     if args.command == "context":
+        if (args.section or args.source) and (args.skill or args.purpose):
+            raise FlowError("--section and --source select instance context; use them without --skill or --for")
         if (args.role or args.type) and args.purpose != "place":
             raise FlowError("--role and --type require --for place")
         if args.purpose == "place":
@@ -200,10 +207,8 @@ def compact_context(engine, operation, context):
         if entries is None:
             package = engine.store.get("package", context["configuration"]["extension"])
             entries = packages.public_skills(package)
-        return {"instance": context["instance"], "entries": {
-            name: entry["description"] if isinstance(entry, dict) else entry
-            for name, entry in entries.items()
-        }}
+        return {key: value for key, value in context.items()
+                if key not in {"configuration", "configuration_digest"}}
 
     return compact_worker_context(context)
 
@@ -266,7 +271,7 @@ def main():
                         result = compact
                 if operation == "run.call" and "worker_command" in payload:
                     payload["worker_command"] = worker_command(args.workspace, payload["child"]["id"], trace_id)
-                elif args.command == "start":
+                elif operation == "run.start":
                     payload["worker_command"] = worker_command(args.workspace, payload["id"], trace_id)
         response = {"ok": True, "result": result}
     except (FlowError, OSError, UnicodeError, sqlite3.Error) as exc:
@@ -275,11 +280,10 @@ def main():
         if engine:
             engine.close()
     rendered_output = None
-    if (response["ok"] and args.format == "markdown" and not args.full_context
-            and operation in {"skill.context", "run.context", "guide", "guide.get"}):
-        result = response["result"]
-        content = result["result"] if result.get("committed") is True and "result" in result else result
-        rendered_output = render_context(operation, content)
+    if args.format == "markdown" and not args.full_context:
+        rendered_output = render_response(operation, response, arguments, args.workspace)
+        if trace_id and (args.trace or args.trace_parent):
+            rendered_output += f"\nTrace: {trace_id}\n"
     if trace_error:
         response["trace_error"] = trace_error
         if rendered_output is not None:

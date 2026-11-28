@@ -23,7 +23,7 @@ OPERATIONS = {
     "instance.register": (["path"], []),
     "instance.list": ([], []),
     "instance.create": (["extension", "id", "path"], ["project"]),
-    "instance.context": (["instance"], []),
+    "instance.context": (["instance"], ["section", "source"]),
     "placement.context": (["instance"], ["role", "type"]),
     "state.read": (["instance"], ["roles"]),
     "state.save": (["instance", "documents"], []),
@@ -79,7 +79,7 @@ def worker_instructions(package, settings, stage=None):
     manifest = package["manifest"]
     paths = []
     modern = "exports" in manifest
-    if not modern and (stage is None or "caller_instructions" in manifest):
+    if not modern and "skill" in manifest and (stage is None or "caller_instructions" in manifest):
         paths.append(manifest["skill"])
     paths.extend(manifest.get("instructions", []))
     if stage is not None:
@@ -161,6 +161,8 @@ class Engine:
                 if operation in {"instance.context", "run.context", "skill.context", "placement.context"}:
                     core = self.store.get("package", packages.bundled_core()["id"])
                     result["core_ontology"] = guidance.core_context(core)
+                if operation == "instance.context":
+                    result = self._instance_overview(result, args)
                 if writable and request_id:
                     db.execute("INSERT INTO requests VALUES (?,?,?)", (request_id, fingerprint, encode(result)))
             db.commit()
@@ -275,6 +277,107 @@ class Engine:
                 "materials": [materials.summary(item) for item in self.store.materials(identifier)]}
         if "exports" in package["manifest"]:
             context["entries"] = packages.public_skills(package)
+        return context
+
+    def _instance_overview(self, context, args):
+        """Resolve the public map from declared resources, never guessed file names."""
+        sections = {"project", "instructions", "skills", "connections", "work", "plans", "runs", "materials"}
+        section, source = args.get("section"), args.get("source")
+        if section is not None and (not isinstance(section, str) or section not in sections):
+            raise FlowError(f"Unknown context section: {section}. Choose: {', '.join(sorted(sections))}")
+        if source is not None and (not isinstance(source, str) or not source.strip()):
+            raise FlowError("Context source must be nonempty text")
+        if section is not None and source is not None:
+            raise FlowError("Select a context section or a source, not both")
+        instance = args["instance"]
+        settings = self._instance_settings(instance)
+        package = self.store.get("package", settings["package"])
+        config, base, _ = self._config(instance)
+        process = catalog.process(self, settings)
+        context["package"] = settings["package"]
+        for run in context.get("runs", []):
+            run["input"] = self.store.get("run", run["id"]).get("input")
+        if "description" in config:
+            context["description"] = config["description"]
+        context["parameters"] = settings["parameters"]
+        context["parameter_files"] = settings["files"]
+        context["instructions"] = worker_instructions(package, settings)
+        layers = []
+
+        def add(layer, kind, **metadata):
+            if not isinstance(layer, dict):
+                return
+            identifier = layer.get("source", layer.get("path"))
+            if not isinstance(identifier, str):
+                return
+            snapshot = dict(layer, id=identifier, kind=kind, **metadata)
+            if "content" in snapshot and "text" not in snapshot:
+                snapshot["text"] = snapshot["content"]
+            # Several skills can deliberately use the same instruction resource.
+            previous = next((item for item in layers if item["id"] == identifier), None)
+            if previous is None:
+                layers.append(snapshot)
+            elif previous.get("text") != snapshot.get("text"):
+                raise FlowError(f"Conflicting context source snapshots: {identifier}")
+
+        for layer in context["instructions"]:
+            add(layer, "instruction")
+        for layer in context.get("instance_files", []):
+            add(layer, "project")
+        for name, layer in settings.get("files", {}).items():
+            add(layer, "parameter", parameter=name)
+        core = context.get("core_ontology", {}).get("instructions")
+        if core:
+            add(core, "instruction")
+        connections = {}
+        context["plan_entries"] = {}
+        if catalog.is_catalog(process):
+            for name in process["skills"]:
+                item = process["definitions"][name]
+                add(catalog.instruction_layer(self, settings, instance, item["instructions"]), "skill", skill=name)
+                cards = catalog.cards(self, settings, instance, name)
+                if cards:
+                    connections[name] = cards
+                for call in item.get("calls", {}).values():
+                    binding = call.get("bind", {}).get("roadmap", {})
+                    if not call.get("source") and isinstance(binding, dict) and "from_layout" in binding:
+                        entries = context["plan_entries"].setdefault(binding["from_layout"], [])
+                        if call["use"] not in entries:
+                            entries.append(call["use"])
+        else:
+            connections = context.get("connections", {})
+        context["connections"] = connections
+        context["source_catalog"] = [
+            {key: item[key] for key in ("id", "kind", "skill", "parameter", "available", "error") if key in item}
+            for item in layers]
+        context["project_state"] = []
+        context["plans"] = []
+        try:
+            _, layout, allowed, _ = state_files._catalogue(self, instance)
+            for role in sorted(allowed, key=lambda name: (name != "active", name)):
+                try:
+                    document = state_files.read(self, instance, [role])["documents"][0]
+                except (FlowError, OSError, UnicodeError) as exc:
+                    document = {"role": role, "error": str(exc)}
+                context["project_state" if role == "active" else "plans"].append(document)
+            map_role = layout.get("map", {})
+            if isinstance(map_role, dict) and isinstance(map_role.get("reference"), str):
+                target = catalog.safe_target(base, map_role["reference"])
+                if target.exists():
+                    mapped = load(target.read_text(encoding="utf-8"))
+                    if isinstance(mapped, dict) and isinstance(mapped.get("files"), list):
+                        context["mapped_materials"] = mapped["files"]
+                    else:
+                        context["map_error"] = "Map requires a files list; no material summary inferred"
+        except (FlowError, OSError, UnicodeError) as exc:
+            context["state_error"] = str(exc)
+        context["section"] = section or "overview"
+        if source is not None:
+            selected = [item for item in layers if item["id"] == source]
+            if not selected:
+                raise FlowError(f"Unknown context source: {source}. Read context {instance} for permitted source IDs")
+            context["section"] = "source"
+            context["sources"] = selected
         return context
 
     def _instance_directory(self, identifier):
@@ -763,7 +866,10 @@ class Engine:
             instances = []
             for record in self.store.list("instance"):
                 config, base, _ = self._config(record["id"])
-                instances.append({"id": record["id"], "extension": config["extension"], "directory": str(base)})
+                card = {"id": record["id"], "extension": config["extension"], "directory": str(base)}
+                if "description" in config:
+                    card["description"] = config["description"]
+                instances.append(card)
             return {"instances": instances}
         if operation == "run.call":
             self._check_child_depth(args["run"])

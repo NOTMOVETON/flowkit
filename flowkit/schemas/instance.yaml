@@ -11,6 +11,9 @@ properties:
     $ref: '#/$defs/safe_id'
   extension:
     $ref: '#/$defs/extension'
+  description:
+    type: string
+    minLength: 1
   process:
     $ref: '#/$defs/instruction_path'
   layout:

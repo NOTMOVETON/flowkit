@@ -41,7 +41,9 @@ def test_guidance_and_instance_discovery_are_available_through_operations(invoke
     guide = invoke("guide")["result"]
     assert guide == invoke("call", "guide.get")["result"]
     assert {"runs", "materials", "workspaces"} <= set(guide["topics"])
-    assert "flowkit guide" in guide["instructions"]
+    for command in ("flowkit instances", "flowkit context INSTANCE --skill SKILL",
+                    "flowkit start INSTANCE SKILL", "flowkit resume RUN", "flowkit delegate RUN ALIAS"):
+        assert command in guide["instructions"]
 
     for topic in guide["topics"]:
         reference = invoke("guide", topic)["result"]

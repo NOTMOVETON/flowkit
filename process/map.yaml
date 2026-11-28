@@ -1,0 +1,112 @@
+format_version: 1
+files:
+- path: process/work/phases/agent-context/task.md
+  note:
+    id: 5bee2bfe-805a-481e-b373-8c18898267ad
+    version: 1
+    type: code-process.slice@0.1.3
+- path: process/work/phases/agent-context/plan.md
+  note:
+    id: 68afeab6-8a5a-4b8e-ba1b-389d712d1de5
+    version: 2
+    type: core.note@0.1.4
+- path: docs/cli.md
+  note:
+    id: b2f8c205-758d-4af0-9227-371b4b72d32b
+    version: 1
+    type: core.note@0.1.5
+- path: docs/extension.md
+  note:
+    id: c97fe704-ea68-4caa-acf7-d7ba35589d16
+    version: 1
+    type: core.note@0.1.5
+- path: docs/workspace.md
+  note:
+    id: 7feae398-0f5b-497c-968d-044e682e8144
+    version: 1
+    type: core.note@0.1.5
+- path: docs/design.md
+  note:
+    id: 35b8f97c-8865-4598-8f22-5106d9971600
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/system/contracts/Agent responses.md
+  note:
+    id: b513ec2f-5758-4791-8d45-cc275aa91345
+    version: 1
+    type: code-process.contract@0.1.4
+- path: process/knowledge/system/concepts/FlowKit.md
+  note:
+    id: a4da1a99-1072-46e8-84b9-18e7548b898d
+    version: 1
+    type: code-process.concept@0.1.4
+- path: README.md
+  role: entry
+- path: AGENTS.md
+  role: project_rules
+- path: instance.yaml
+  role: instance
+- path: process/project.md
+  role: project
+- path: process/layout.yaml
+  role: layout
+- path: process/state.yaml
+  role: active
+- path: process/roadmaps/discussions.yaml
+  role: discussion_plan
+- path: process/roadmaps/implementation.yaml
+  role: implementation_plan
+- path: examples/README.md
+  role: walkthrough
+- path: examples/portal/guide.md
+  role: scenario_map
+- path: examples/portal/state.yaml
+  role: scenario_work
+- path: examples/portal/roadmaps/discussions.yaml
+  role: scenario_discussion_plan
+- path: examples/portal/roadmaps/implementation.yaml
+  role: scenario_implementation_plan
+- path: examples/portal/process.yaml
+  role: scenario_connections
+- path: examples/research/README.md
+  role: research_example
+- path: examples/research-code/README.md
+  role: research_instance_example
+- path: examples/prototyping/README.md
+  role: prototyping_example
+- path: flowkit/bundled/core/skills/flowkit/SKILL.md
+  role: starting_skill
+- path: flowkit/bundled/core/skills/flowkit/references/runs.md
+  role: run_guidance
+- path: flowkit/bundled/core/skills/flowkit/references/workspaces.md
+  role: workspace_guidance
+- path: flowkit/bundled/core/skills/flowkit/references/materials.md
+  role: material_guidance
+- path: flowkit/bundled/core/process.yaml
+  role: core_catalog
+- path: flowkit/bundled/core/ontology.yaml
+  role: core_ontology
+- path: flowkit/schemas/extension.yaml
+  role: extension_schema
+- path: flowkit/schemas/instance.yaml
+  role: instance_schema
+- path: flowkit/schemas/material.yaml
+  role: material_schema
+- path: flowkit/schemas/run.yaml
+  role: run_schema
+- path: flowkit/cli.py
+  role: cli_implementation
+- path: flowkit/engine.py
+  role: operation_implementation
+- path: flowkit/context_output.py
+  role: execution_context_renderer
+- path: flowkit/response_output.py
+  role: response_renderer
+- path: flowkit/roadmaps.py
+  role: roadmap_implementation
+- path: flowkit/placement.py
+  role: publication_implementation
+- path: flowkit/state_files.py
+  role: state_implementation
+- path: tests/test_public_cli.py
+  role: cli_verification

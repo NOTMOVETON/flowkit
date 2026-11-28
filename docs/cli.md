@@ -1,6 +1,14 @@
+---
+type: core.note@0.1.5
+id: b2f8c205-758d-4af0-9227-371b4b72d32b
+version: 1
+relations: []
+---
+
 # FlowKit command line
 
 - [Everyday commands](#everyday-commands)
+- [Project sections and sources](#project-sections-and-sources)
 - [Calling an operation](#calling-an-operation)
 - [Tracing](#tracing)
 - [Workspace instruction report](#workspace-instruction-report)
@@ -14,13 +22,15 @@
 | --- | --- |
 | `flowkit --version` | Print the CLI version. |
 | `flowkit --help`, `flowkit COMMAND --help` | Show help. |
-| `flowkit init DIR` | Initialize a workspace with `core@0.1.3` and the archived versions `core@0.1.1` and `core@0.1.2` for pinned references. |
+| `flowkit init DIR` | Initialize a workspace with `core@0.1.5` and the archived versions `core@0.1.1`, `core@0.1.2`, `core@0.1.3`, and `core@0.1.4` for pinned references. |
 | `flowkit guide [runs\|workspaces\|materials]` | Read the built-in instructions or the selected bundled reference. |
 | `flowkit install PATH [--request-id ID]` | Install a package from a directory containing `extension.yaml`. |
 | `flowkit create EXTENSION ID PATH [--project PATH] [--request-id ID]` | Create a new directory for an instance of an installed extension and register it. |
 | `flowkit register PATH [--request-id ID]` | Register an existing instance from the path to `instance.yaml` or its directory. |
 | `flowkit instances` | List registered instances with their extension IDs and directories. |
-| `flowkit context INSTANCE` | Get the capability map, project files, runs, and list of published materials. |
+| `flowkit context INSTANCE` | Read a concise project overview with separate work, runs, plans, capabilities, source catalog, and detail commands. |
+| `flowkit context INSTANCE --section SECTION` | Read one full section: `project`, `instructions`, `skills`, `connections`, `work`, `plans`, `runs`, or `materials`. |
+| `flowkit context INSTANCE --source SOURCE` | Read the exact text of a permitted source ID returned in the instance catalog. |
 | `flowkit context INSTANCE --skill SKILL` | Get the instructions and contract for a skill in the instance. |
 | `flowkit context INSTANCE --for place [--role ROLE] [--type TYPE]` | Get publishing rules, layout, a command template, and optional instructions for a specific material type. |
 | `flowkit state INSTANCE [ROLE ...]` | Read project documents by role. The default role is `active`. |
@@ -39,15 +49,29 @@
 
 Pass the exact `name@version` as `EXTENSION`. With `--project`, you can supply a project path for the instance template. The project path defaults to the instance directory. See [instance templates](extension.md#instance-templates).
 
-Read reference topics through `flowkit guide runs`, `flowkit guide workspaces`, and `flowkit guide materials`. Use `flowkit instances` to discover registered instances, then `flowkit context INSTANCE` to load the selected project. FlowKit supplies its instructions and project context through these commands; agents do not need to inspect `.flowkit/` or open instruction source paths. See [workspace views](workspace.md#two-levels-of-state) for the files exported for users.
+The canonical FlowKit skill and `flowkit guide` include the basic operating instructions. Read additional reference topics through `flowkit guide runs`, `flowkit guide workspaces`, and `flowkit guide materials`. Use `flowkit instances` to discover registered instances, then `flowkit context INSTANCE` to load the selected project. FlowKit supplies its instructions and project context through these commands; agents do not need to inspect `.flowkit/` or open instruction source paths. See [workspace views](workspace.md#two-levels-of-state) for the files exported for users.
+
+## Project sections and sources
+
+The default overview keeps project work, runtime runs, and roadmap items distinct. Limited lists report total/shown and provide the full section command. Use `--section project` for declared context documents, `--section instructions` for ordered general instructions, and `--skill SKILL` for a selected skill's complete instructions and contract.
+
+```bash
+flowkit context portal
+flowkit context portal --section work
+flowkit context portal --section plans
+flowkit context portal --section instructions
+flowkit context portal --source 'SOURCE copied from the returned catalog'
+```
+
+`--section` and `--source` are mutually exclusive and cannot be combined with `--skill` or `--for`. A source selector accepts only an ID from the effective catalog, not an arbitrary filesystem path. Missing, empty, unreadable, and partially shown sources have different meanings. Known work/plan fields receive concise templates; arbitrary documents remain accessible in full. `roadmap.context` selects by order and saved work, without computing semantic readiness or dependency priority. `material.list` covers workspace-store revisions; it is not a complete map/archive inventory.
 
 ## Calling an operation
 
 The `--args` flag accepts a YAML mapping. For longer requests, use `--args @request.yaml`. A call without arguments uses an empty mapping.
 
-`guide.get`, `skill.context`, and `run.context` return readable Markdown by default, including the actual instructions, contract, assignment, project text, and available next operations. This applies to their shortcuts and direct calls. Put `--format yaml` before the command for a compact, structured context response in the usual `ok: true` and `result` envelope. Put `--full-context` before the command to request the complete diagnostic YAML response, including the saved run record and configuration details.
+Commands and direct operation calls return readable Markdown by default. Context includes the applicable instruction text, contract, assignment, project information, and available next operations; mutations return a concise receipt with identities, current revisions/status, and a next command. Read operations preserve exact material versions and graph endpoints. Errors explain the failed action and cause and return a nonzero exit code.
 
-Other operations, including instance discovery, instance context, state reads, and mutations, keep their YAML responses. A failed operation returns `ok: false`, an `error` field, and a nonzero exit code. Scripts that parse a context response should request `--format yaml`; scripts that need the current run revision can read `run.get` explicitly.
+Put `--format yaml` before the command for structured output in the `ok: true` and `result` envelope; errors use `ok: false` and `error`. Put `--full-context` before the command to request diagnostic YAML, including the saved run record and configuration details where supported. Scripts that parse responses must explicitly request YAML; scripts that need the current run revision can read `run.get`. See the [response contract](../process/knowledge/system/contracts/Agent%20responses.md).
 
 ```bash
 flowkit --workspace "$demo" call run.list --args '{instance: retry-demo}'
@@ -105,7 +129,7 @@ The fields below match `flowkit operations`. Individual operations may also requ
 | `instance.create` | `extension`, `id`, `path` | `project` | Create and register an instance from an installed package. |
 | `instance.register` | `path` | — | Associate an instance ID with its configuration on disk. |
 | `instance.list` | — | — | List registered instance IDs, extension IDs, and directories. |
-| `instance.context` | `instance` | — | Get configuration, project files, and lists of skills, runs, and materials. |
+| `instance.context` | `instance` | `section`, `source` | Read the project overview, one full section, or one exact declared source. |
 | `state.read` | `instance` | `roles` | Get documents and their current digests. |
 | `state.save` | `instance`, `documents` | — | Save documents after checking the original digests. |
 | `roadmap.context` | `instance`, `entry` | `work`, `mode` | Read the current or next plan item. Use `mode: resume` by default and `mode: next` for the next item. |

@@ -107,7 +107,7 @@ def test_research_worker_returns_placed_report_to_portal(portal):
 def test_plain_markdown_and_new_subfolder(portal):
     engine, root = portal
     result = publish(portal, '# Результат\n', 'Research/Уведомления/Формат события.md')
-    assert result['type'] == 'core.note@0.1.3'
+    assert result['type'] == 'core.note@0.1.5'
     assert (root / result['path']).is_file()
     scope = engine.call('placement.context', {'instance': 'portal', 'role': 'research_reports'})
     assert scope['subfolders'] == ['Request creation', 'Уведомления']
