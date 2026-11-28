@@ -92,7 +92,8 @@ def source_location(workspace, source, file, captured=None):
     from .storage import Store
     # Absolute local filenames may contain literal # characters.
     if source and Path(source).is_absolute():
-        return Path(file or source), "original source"
+        local = Path(file or source)
+        return (local, "original source") if local.is_file() else (None, "source unavailable")
     resource = source.split("#", 1)[0] if source else ""
     provider, separator, name = resource.partition("/")
     if not (separator and "@" in provider) and file:
@@ -119,7 +120,8 @@ def source_location(workspace, source, file, captured=None):
         finally:
             store.close()
     if file:
-        return Path(file), "original source"
+        local = Path(file)
+        return (local, "original source") if local.is_file() else (None, "source unavailable")
     if not source:
         return None, "source unavailable"
     path = Path(resource)

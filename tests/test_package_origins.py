@@ -61,3 +61,8 @@ def test_local_absolute_source_preserves_literal_hash_and_spaces(tmp_path):
     original = tmp_path / 'rules # quoted.md'
     original.write_text('Captured local instructions.')
     assert source_location(tmp_path, str(original), None, original.read_text()) == (original, 'original source')
+
+
+def test_missing_local_source_keeps_capture_without_a_false_original_link(tmp_path):
+    missing = tmp_path / 'removed.md'
+    assert source_location(tmp_path, str(missing), None, 'Historical instructions.') == (None, 'source unavailable')
