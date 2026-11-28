@@ -118,5 +118,5 @@ files:
 - path: process/work/reviews/agent-context/review.md
   note:
     id: b4f4d458-ff6f-4335-ab3c-5a6f3f1058fb
-    version: 1
+    version: 2
     type: core.note@0.1.5
