@@ -122,3 +122,5 @@ files:
     type: core.note@0.1.5
 - path: tests/test_worker_projection_acceptance.py
   role: worker_context_verification
+- path: process/knowledge/system/concepts/Расширение.md
+  role: extension_design_draft
