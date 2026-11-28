@@ -32,7 +32,7 @@ def configured_path(workspace):
     return path.parent.resolve() / path.name
 
 
-def sections(value, label=""):
+def sections(value, label="", *, summarized=False):
     """Visit fields that carry instructions in FlowKit's public response."""
     for field in ("instructions", "local_instructions", "instance_files", "sources"):
         items = value.get(field)
@@ -40,25 +40,27 @@ def sections(value, label=""):
             if isinstance(item, str):
                 yield label + field, value.get("instruction_source"), None, item
             elif isinstance(item, dict):
+                if summarized and field == "instance_files" and item.get("project_data"):
+                    continue
                 text = item.get("text", item.get("content"))
                 if isinstance(text, str):
                     yield label + field, item.get("package_source", item.get("source", item.get("path"))), item.get("file"), text
     for field in ("caller", "core_ontology", "note", "type_info"):
         if isinstance(value.get(field), dict):
-            yield from sections(value[field], label + field + ".")
+            yield from sections(value[field], label + field + ".", summarized=summarized)
     for field in ("roles", "relation_types", "connections"):
         items = value.get(field)
         if isinstance(items, dict):
             for name, item in items.items():
                 if isinstance(item, dict):
-                    yield from sections(item, f"{label}{field}.{name}.")
+                    yield from sections(item, f"{label}{field}.{name}.", summarized=summarized)
                     if field == "connections" and "available" not in item:
                         for alias, card in item.items():
                             if isinstance(card, dict):
-                                yield from sections(card, f"{label}{field}.{name}.{alias}.")
+                                yield from sections(card, f"{label}{field}.{name}.{alias}.", summarized=summarized)
 
 
-def instruction_sections(operation, result):
+def instruction_sections(operation, result, *, rendered=True):
     if operation in {"guide", "guide.get"}:
         source = result.get("instruction_source", ".agents/skills/flowkit/SKILL.md")
         yield "instructions", source, None, result["instructions"]
@@ -72,12 +74,12 @@ def instruction_sections(operation, result):
             if core.get("instructions"):
                 yield from sections({"instructions": core["instructions"]}, "core_ontology.")
         elif selected == "project":
-            yield from sections({"instance_files": result.get("instance_files", [])})
+            yield from sections({"instance_files": result.get("instance_files", [])}, summarized=rendered)
             for name, snapshot in result.get("parameter_files", {}).items():
                 yield from sections({"instructions": snapshot}, f"parameter_files.{name}.")
     elif operation in {"instance.context", "skill.context", "run.context", "connection.describe",
                        "run.call", "extension.describe", "placement.context", "material.describe"}:
-        yield from sections(result)
+        yield from sections(result, summarized=rendered and operation in {"skill.context", "run.context"})
         if operation in {"skill.context", "run.context"}:
             data = result.get("run", result).get("input")
             if isinstance(data, dict):
@@ -202,7 +204,8 @@ def render(path, workspace, calls):
             for name, content in load(call["files"]).items():
                 details(lines, indent, f"Input file · {name}", content, "text")
         if status == "ok":
-            for field, source, file, text in instruction_sections(operation, result):
+            for field, source, file, text in instruction_sections(
+                    operation, result, rendered=isinstance(response.get("rendered_output"), str)):
                 source = source if isinstance(source, str) else None
                 file = file if isinstance(file, str) else None
                 origin, source_kind = source_location(workspace, source, file, text)

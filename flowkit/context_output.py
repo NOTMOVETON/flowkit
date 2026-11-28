@@ -180,7 +180,11 @@ def render_context(operation, context, workspace=None):
     if context.get('instance_directory'):
         project.append(f"Instance directory: {inline(context['instance_directory'])}")
     for layer in context.get('instance_files', []):
-        project.append(instruction_text(layer))
+        if isinstance(layer, dict) and layer.get('project_data'):
+            from .response_output import project_snapshot_text
+            project.append(project_snapshot_text(layer, workspace or '.'))
+        else:
+            project.append(instruction_text(layer))
     if context.get('parameters'):
         project.append('### Parameters\n\n' + value_text(context['parameters']))
     for name, layer in context.get('parameter_files', {}).items():

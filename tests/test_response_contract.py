@@ -9,6 +9,7 @@ import pytest
 
 from flowkit import cli, instruction_report, packages
 from flowkit.engine import Engine
+from flowkit.context_output import compact_worker_context
 from flowkit.response_output import overview_text, render_response, structured_text
 from flowkit.storage_error import FlowError
 from flowkit.yamlio import dump, load
@@ -193,3 +194,89 @@ def test_isolated_graph_identifies_selected_endpoint_and_direction():
     text = render_response('graph', {'ok': True, 'result': {'nodes': [], 'edges': []}},
                            {'id': 'note', 'revision': 2, 'direction': 'incoming'}, '/work')
     assert 'note@2' in text and 'incoming' in text and '0 directed edges' in text
+
+
+def test_worker_project_data_views_are_bounded_and_keep_exact_source_access(project):
+    engine, root, workspace, invoke = project
+    narrative = '# Project rules\n\nKeep this literal example:\n```yaml\nwork: user prose example\n```\n'
+    (root / 'AGENTS.md').write_text(narrative)
+    config = load((root / 'instance.yaml').read_text())
+    config['context_files'] = ['AGENTS.md', 'state.yaml', 'map.yaml',
+                               'roadmaps/discussions.yaml', 'roadmaps/implementation.yaml']
+    (root / 'instance.yaml').write_text(dump(config))
+    mapped = {'format_version': 1, 'files': [
+        {'path': f'notes/Note {index}.md', 'note': {'id': f'note-{index}', 'version': 2}}
+        for index in range(500)]}
+    map_text = dump(mapped)
+    (root / 'map.yaml').write_text(map_text)
+    run = engine.call('run.start', {'instance': 'portal', 'skill': 'slate-execute', 'input': 'Preserve the exact assignment.'})
+    state_text = (root / 'state.yaml').read_text()
+    for text in (invoke('context', 'portal', '--skill', 'slate-execute'), invoke('resume', run['id']),
+                 invoke('context', 'portal', '--section', 'project')):
+        assert narrative in text
+        assert 'discussion-07' in text and 'review-architecture' in text
+        assert 'c88a42c5-f0fd-4c52-9ca5-062339bdaf83@1' in text
+        assert '500 files records captured for this response; showing 3' in text
+        assert 'note-0@2' in text and 'note-499' not in text
+        assert state_text not in text and map_text not in text
+        assert '\nfiles:\n- path:' not in text and '\nwork:\n- id:' not in text
+        assert 'Read current state:' in text and 'Read current exact source:' in text
+        assert len(text) < 25000
+    resumed = invoke('resume', run['id'])
+    assert run['id'] in resumed and 'Preserve the exact assignment.' in resumed and '**revision:**' in resumed
+    for operation, arguments in (('run.context', {'run': run['id']}),
+                                 ('skill.context', {'instance': 'portal', 'skill': 'slate-execute'})):
+        full = engine.call(operation, arguments)
+        compact = compact_worker_context(full)
+        data_sources = [item for item in compact['instance_files'] if item.get('project_data')]
+        assert len(data_sources) == 4
+        assert all(item['text'] not in [layer[3] for layer in instruction_report.instruction_sections(operation, compact)]
+                   for item in data_sources)
+        assert all(item['text'] in [layer[3] for layer in instruction_report.instruction_sections(operation, full, rendered=False)]
+                   for item in data_sources)
+    source = str(root / 'map.yaml')
+    assert map_text in invoke('context', 'portal', '--source', source)
+    full_cli = load(invoke('--full-context', 'resume', run['id']))['result']
+    assert next(item['text'] for item in full_cli['instance_files'] if item['source'] == source) == map_text
+    captured = compact_worker_context(engine.call('run.context', {'run': run['id']}))
+    (root / 'map.yaml').write_text(dump({'format_version': 1, 'files': []}))
+    historical = render_response('run.context', {'ok': True, 'result': captured}, workspace=workspace)
+    assert '500 files records captured' in historical  # Never reread to render an existing response.
+
+
+def test_invalid_declared_data_and_unsafe_layout_preserve_worker_instructions(project):
+    engine, root, workspace, invoke = project
+    run = engine.call('run.start', {'instance': 'portal', 'skill': 'slate-execute', 'input': 'Keep this assignment.'})
+    broken = 'work: malformed-not-a-list\n'
+    (root / 'state.yaml').write_text(broken)
+    text = invoke('resume', run['id'])
+    assert 'Unavailable: work must be a list' in text and broken not in text
+    assert 'Keep this assignment.' in text and 'Read current exact source:' in text
+    assert broken in invoke('context', 'portal', '--source', str(root / 'state.yaml'))
+    config = load((root / 'instance.yaml').read_text())
+    config['layout'] = 'unsafe-layout.yaml'
+    (root / 'unsafe-layout.yaml').write_text(dump({'roles': {'active': {'reference': '../secret'}}}))
+    (root / 'instance.yaml').write_text(dump(config))
+    text = invoke('resume', run['id'])
+    assert 'Keep this assignment.' in text and 'Cannot resolve project data roles' in text
+
+
+def test_reports_distinguish_project_views_from_original_and_historical_sources(project):
+    engine, root, workspace, invoke = project
+    (workspace / 'flowkit.yaml').write_text('instruction_report: report.md\n')
+    state_text = (root / 'state.yaml').read_text()
+    printed = invoke('context', 'portal', '--skill', 'slate-execute')
+    report = (workspace / 'report.md').read_text()
+    assert state_text not in report and 'Project work snapshot' in report
+    full = engine.call('skill.context', {'instance': 'portal', 'skill': 'slate-execute'})
+    old = dict(full, instance_files=[{key: value for key, value in item.items() if key != 'project_data'}
+                                    for item in full['instance_files']])
+    assert state_text in [item[3] for item in instruction_report.instruction_sections('skill.context', old)]
+    # Marking a context snapshot never suppresses an actual applicable instruction.
+    as_instruction = dict(full, instructions=[{'source': str(root / 'state.yaml'), 'text': state_text}])
+    assert state_text in [item[3] for item in instruction_report.instruction_sections('skill.context', as_instruction)]
+    assert state_text in render_response('skill.context', {'ok': True, 'result': compact_worker_context(as_instruction)})
+    raw = invoke('--full-context', 'context', 'portal', '--skill', 'slate-execute')
+    assert load(raw)['result']['instance_files'][0]['text'] == state_text
+    raw_report = (workspace / 'report.md').read_text()
+    assert '<summary>instance_files · ' in raw_report and 'waiting_for: research-07' in raw_report

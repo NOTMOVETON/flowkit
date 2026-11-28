@@ -251,6 +251,45 @@ def exact_ref(value):
     return '(unrecognized reference; read complete work fields)'
 
 
+def project_snapshot_text(layer, workspace):
+    """Describe the captured declared data; subsequent queries read current files."""
+    view = layer['project_data']
+    kind, instance, role = view['kind'], view['instance'], view['role']
+    labels = {'work': 'Project work', 'map': 'Material map', 'plans': 'Plan'}
+    lines = [f"### {labels[kind]} snapshot · {inline(role)}", '',
+             'Source: ' + inline(layer['source'])]
+    if view.get('error'):
+        lines.append('Unavailable: ' + view['error'])
+    else:
+        key = {'work': 'work', 'map': 'files', 'plans': 'items'}[kind]
+        value = view['value']
+        records = value[key]
+        shown = records[:3]
+        lines.append(f'{len(records)} {key} records captured for this response; showing {len(shown)} in source order.')
+        for record in shown:
+            if kind == 'map':
+                line = inline(record['path'])
+                if record.get('note'):
+                    line += ' · note: ' + exact_ref(record['note'])
+                if record.get('role'):
+                    line += ' · role: ' + inline(record['role'])
+            else:
+                line = record_line(record)
+                if record.get('task'):
+                    line += ' · task: ' + exact_ref(record['task'])
+                refs = record.get('refs')
+                if isinstance(refs, list):
+                    line += f' · refs ({min(3, len(refs))}/{len(refs)} shown): ' + ', '.join(exact_ref(ref) for ref in refs[:3])
+                if isinstance(record.get('steps'), list):
+                    line += f" · steps: {len(record['steps'])}"
+            lines.append('- ' + line)
+    lines.append('Read current ' + ('map' if kind == 'map' else 'state') + ': ' + inline(
+        command(workspace, 'context', instance, '--section', 'materials') if kind == 'map'
+        else command(workspace, 'state', instance, role)))
+    lines.append('Read current exact source: ' + inline(command(workspace, 'context', instance, '--source', layer['source'])))
+    return '\n'.join(lines)
+
+
 def instance_text(context, workspace):
     instance = context['instance']
     selected = context.get('section', 'overview')
@@ -281,7 +320,8 @@ def instance_text(context, workspace):
             f'### Layer {index}\n\n{instruction_text(layer)}' for index, layer in enumerate(layers, 1)) or 'No common instruction sources declared.'))
         parts.append('Read the selected skill to obtain its additional instructions and contract:\n\n' + detail_command(workspace, instance, 'skills'))
     if selected == 'project':
-        project = [instruction_text(item) for item in context.get('instance_files', [])]
+        project = [project_snapshot_text(item, workspace) if item.get('project_data') else instruction_text(item)
+                   for item in context.get('instance_files', [])]
         if context.get('parameters'):
             project.append('Parameters:\n\n' + structured_text(context['parameters']))
         project.extend(instruction_text(item) for item in context.get('parameter_files', {}).values())

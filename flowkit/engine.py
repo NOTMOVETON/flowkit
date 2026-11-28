@@ -394,6 +394,22 @@ class Engine:
         except (FlowError, OSError, UnicodeError) as exc:
             return [{"source": registration["config_path"], "available": False, "error": str(exc)}]
         result = []
+        try:
+            _, layout, state_roles, _ = state_files._catalogue(self, identifier)
+        except (FlowError, OSError, UnicodeError) as exc:
+            layout, state_roles = {}, set()
+            result.append({"source": registration["config_path"], "available": False,
+                           "error": f"Cannot resolve project data roles: {exc}"})
+        data_roles = {}
+        for role in state_roles | {"map"}:
+            definition = layout.get(role)
+            if isinstance(definition, dict) and isinstance(definition.get("reference"), str):
+                try:
+                    target = catalog.safe_target(base, definition["reference"])
+                    data_roles.setdefault(target, []).append((role, definition["reference"]))
+                except FlowError as exc:
+                    result.append({"source": registration["config_path"], "available": False,
+                                   "error": f"Cannot resolve project data role {role}: {exc}"})
         names = list(config.get("context_files", []))
         if "project.md" not in names and (base / "project.md").is_file():
             names.insert(0, "project.md")
@@ -414,6 +430,23 @@ class Engine:
                     if not matched.resolve().is_relative_to(base.resolve()):
                         raise FlowError("Context file resolves outside the instance directory")
                     item.update(available=True, text=matched.read_text(encoding="utf-8"))
+                    associations = data_roles.get(matched.resolve(), [])
+                    if associations:
+                        role, reference = associations[0]
+                        kind = "work" if role == "active" else "map" if role == "map" else "plans"
+                        view = {"kind": kind, "instance": identifier, "role": role, "path": reference}
+                        item["project_data"] = view
+                        try:
+                            if len(associations) != 1:
+                                raise FlowError("Context source has conflicting layout roles")
+                            value = placement._map(item["text"]) if kind == "map" else load(item["text"])
+                            if not isinstance(value, dict):
+                                raise FlowError("Project state document must be a mapping")
+                            if kind != "map":
+                                roadmaps._unique(value.get("work" if kind == "work" else "items"), kind)
+                            view["value"] = value
+                        except FlowError as exc:
+                            view["error"] = str(exc)
                 except (FlowError, OSError, UnicodeError) as exc:
                     item.update(available=False, error=str(exc))
                 result.append(item)
