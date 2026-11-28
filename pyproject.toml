@@ -18,7 +18,10 @@ Issues = "https://github.com/NOTMOVETON/flowkit/issues"
 packages = ["flowkit"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/flowkit", "/tests", "/examples", "/docs", "/README.md", "/pyproject.toml", "/uv.lock"]
+include = [
+    "/flowkit", "/tests", "/examples", "/docs", "/process", "/archive",
+    "/README.md", "/AGENTS.md", "/instance.yaml", "/pyproject.toml", "/uv.lock",
+]
 
 [project.scripts]
 flowkit = "flowkit.cli:main"
