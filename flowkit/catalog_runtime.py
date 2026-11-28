@@ -131,8 +131,9 @@ def instruction_layer(engine, settings, instance, layer):
         path = Path(engine._instance_directory(instance)) / source
     else:
         name, version = settings['package'].split('@', 1)
-        path = engine.store.root / '.flowkit/packages' / name / version / source.removeprefix('package:')
-    return {**layer, 'file': str(path)}
+        path, source_kind = packages.source_file(engine.store, settings['package'], source.removeprefix('package:'))
+        return {**layer, 'file': str(path), 'source_kind': source_kind, 'package_source': settings['package'] + '/' + source.removeprefix('package:')}
+    return {**layer, 'file': str(path), 'source_kind': 'original source'}
 
 
 def validate_contract(value, fields, label):

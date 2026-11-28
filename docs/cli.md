@@ -1,8 +1,8 @@
 ---
 type: core.note@0.1.5
 id: b2f8c205-758d-4af0-9227-371b4b72d32b
-version: 1
 relations: []
+version: 2
 ---
 
 # FlowKit command line
@@ -114,7 +114,7 @@ Use a `.md` path. Relative paths start at the workspace root, so this example wr
 
 When an operation names a run, FlowKit nests the call under the trace that started or delegated that run. If the run has no recorded origin, the first successfully traced `run.context` serves as the origin for future calls. Use `--trace-parent ID` to specify the parent explicitly.
 
-Each call shows the `flowkit` command with collapsible sections for the full recorded operation arguments and the complete YAML response when available. Input files such as `--input-file`, `--result-file`, and `--args @FILE` also appear with their contents at the time of the call. The same entry shows the exact instruction and context file text in collapsible sections, followed by links to available source files. New entries use the original CLI arguments. Older traces may show an equivalent command reconstructed from the recorded operation and its arguments. The report keeps the returned text even if a linked source file changes later.
+Each call shows the `flowkit` command with collapsible sections for the full recorded operation arguments and the complete YAML response when available. Input files such as `--input-file`, `--result-file`, and `--args @FILE` also appear with their contents at the time of the call. The same entry shows the exact instruction and context file text in collapsible sections, followed by links to available source files. New entries use the original CLI arguments. Older traces may show an equivalent command reconstructed from the recorded operation and its arguments. The report keeps the returned text even if a linked source file changes later. Package installs record the verified original directory separately from immutable package content; reinstalling identical package bytes can restore that locator. Reports link to the original source while its resource matches the installed snapshot. If the original moved, disappeared, changed, or differs from the captured instruction, the link explicitly identifies the installed snapshot instead. Bundled core links resolve to its actual canonical or archived source directory.
 
 ## Operation reference
 

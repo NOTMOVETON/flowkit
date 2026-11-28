@@ -293,6 +293,7 @@ def install(store, path):
     if existing:
         if existing["digest"] != package["digest"]:
             raise FlowError("This package version already exists with different content. Increase its version.")
+        record_origin(store, package, path)
         return {"package": package["id"], "installed": False}
     manifest = package["manifest"]
     names = set(public_skills(package))
@@ -306,7 +307,37 @@ def install(store, path):
                 and definition["id"] != manifest["id"] and names.intersection(public_skills(other))):
             raise FlowError(f"Skill name already owned by {definition['id']}")
     store.put("package", package["id"], package)
+    record_origin(store, package, path)
     return {"package": package["id"], "installed": True}
+
+
+def record_origin(store, package, directory):
+    """Keep verified installation provenance outside immutable package bytes."""
+    value = {"directory": str(Path(directory).resolve()), "digest": package["digest"]}
+    encoded = encode(value)
+    row = store.db.execute("SELECT data FROM records WHERE kind='package_origin' AND id=?", (package["id"],)).fetchone()
+    if row is None or row[0] != encoded:
+        store.put("package_origin", package["id"], value)
+
+
+def source_file(store, package_id, resource):
+    """Return a verified original resource, otherwise an explicitly labelled snapshot."""
+    from .catalog_runtime import relative_path
+    relative_path(resource)
+    package = store.get("package", package_id)
+    if resource not in package["files"]:
+        raise FlowError(f"Unknown package resource: {resource}")
+    origin = store.find("package_origin", package_id)
+    if origin and origin.get("digest") == package["digest"]:
+        root = Path(origin["directory"])
+        candidate = root / resource
+        try:
+            if candidate.resolve().is_relative_to(root.resolve()) and candidate.read_bytes() == package["files"][resource].encode("utf-8"):
+                return candidate, "original source"
+        except OSError:
+            pass
+    name, version = package_id.split("@", 1)
+    return store.root / ".flowkit/packages" / name / version / resource, "installed snapshot (original unavailable or changed)"
 
 
 def file_snapshot(path, base):
@@ -447,6 +478,11 @@ def bootstrap(store):
                     raise FlowError("Bundled core version already exists with different content")
         return absent
 
+    missing()
+    for package, _ in bundled_core_records():
+        root = Path(__file__).with_name("bundled")
+        directory = root / ("core" if package["id"] == bundled_core()["id"] else "core-" + package["manifest"]["version"])
+        record_origin(store, package, directory)
     if not missing():
         return False
     store.db.execute("BEGIN IMMEDIATE")

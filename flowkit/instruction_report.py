@@ -42,7 +42,7 @@ def sections(value, label=""):
             elif isinstance(item, dict):
                 text = item.get("text", item.get("content"))
                 if isinstance(text, str):
-                    yield label + field, item.get("source", item.get("path")), item.get("file"), text
+                    yield label + field, item.get("package_source", item.get("source", item.get("path"))), item.get("file"), text
     for field in ("caller", "core_ontology", "note", "type_info"):
         if isinstance(value.get(field), dict):
             yield from sections(value[field], label + field + ".")
@@ -67,7 +67,10 @@ def instruction_sections(operation, result):
         if selected == "source":
             yield from sections({"sources": result.get("sources", [])})
         elif selected == "instructions":
-            yield from sections({key: result[key] for key in ("instructions", "core_ontology") if key in result})
+            yield from sections({"instructions": result.get("instructions", [])})
+            core = result.get("core_ontology", {})
+            if core.get("instructions"):
+                yield from sections({"instructions": core["instructions"]}, "core_ontology.")
         elif selected == "project":
             yield from sections({"instance_files": result.get("instance_files", [])})
             for name, snapshot in result.get("parameter_files", {}).items():
@@ -84,23 +87,50 @@ def instruction_sections(operation, result):
                         yield from sections({"instructions": value["instructions"]}, f"input.{name}.")
 
 
-def source_path(workspace, source, file):
-    if file:
-        return Path(file)
-    if not source:
-        return None
-    path = Path(source)
-    if path.is_absolute():
-        return path
-    resource, _, _ = source.partition("#")
-    if resource == "flowkit/bundled/materials.md":
-        return Path(__file__).with_name("bundled") / "materials.md"
+def source_location(workspace, source, file, captured=None):
+    from . import packages
+    from .storage import Store
+    resource = source.split("#", 1)[0] if source else ""
     provider, separator, name = resource.partition("/")
+    if not (separator and "@" in provider) and file:
+        try:
+            relative = Path(file).relative_to(workspace / ".flowkit/packages")
+            parts = relative.parts
+            provider, name = parts[0] + "@" + parts[1], "/".join(parts[2:])
+            separator = "/"
+        except (ValueError, IndexError):
+            pass
     if separator and "@" in provider:
-        return workspace / ".flowkit/packages" / provider.replace("@", "/", 1) / name
+        store = Store(workspace)
+        try:
+            path, kind = packages.source_file(store, provider, name)
+            # A historical report keeps its captured text even if the source later changes.
+            if kind == "original source" and captured is not None:
+                text = path.read_text(encoding="utf-8")
+                if captured not in text:
+                    package, version = provider.split("@", 1)
+                    return workspace / ".flowkit/packages" / package / version / name, "installed snapshot (captured text differs)"
+            return path, kind
+        except (FlowError, OSError, UnicodeError):
+            return None, "source unavailable"
+        finally:
+            store.close()
+    if file:
+        return Path(file), "original source"
+    if not source:
+        return None, "source unavailable"
+    path = Path(resource)
+    if path.is_absolute():
+        return path, "original source"
+    if resource == "flowkit/bundled/materials.md":
+        return Path(__file__).with_name("bundled") / "materials.md", "original source"
     if resource == ".agents/skills/flowkit/SKILL.md":
-        return workspace / resource
-    return None
+        return workspace / resource, "exported snapshot"
+    return None, "source unavailable"
+
+
+def source_path(workspace, source, file):
+    return source_location(workspace, source, file)[0]
 
 
 def code(text):
@@ -126,11 +156,11 @@ def fenced(text, indent, language):
     yield indent + fence
 
 
-def details(lines, indent, title, text, language, link=None):
+def details(lines, indent, title, text, language, link=None, link_label="Open source file"):
     lines.extend([indent + "<details>", f"{indent}<summary>{escape(title)}</summary>", ""])
     lines.extend(fenced(text, indent, language))
     if link:
-        lines.extend(["", f"{indent}[Open source file]({link})"])
+        lines.extend(["", f"{indent}[{link_label}]({link})"])
     lines.extend(["", indent + "</details>", ""])
 
 
@@ -170,14 +200,14 @@ def render(path, workspace, calls):
             for field, source, file, text in instruction_sections(operation, result):
                 source = source if isinstance(source, str) else None
                 file = file if isinstance(file, str) else None
-                origin = source_path(workspace, source, file)
+                origin, source_kind = source_location(workspace, source, file, text)
                 link = None
                 if origin:
                     link = quote(os.path.relpath(origin, path.parent))
                     if source and not Path(source).is_absolute() and "#" in source:
                         link += "#" + quote(source.split("#", 1)[1])
                 title = f"{field} · {source or file}" if source or file else field
-                details(lines, indent, title, text, "text", link)
+                details(lines, indent, title, text, "text", link, "Open " + source_kind)
         if response is not None:
             rendered = response.get("rendered_output")
             details(lines, indent, "Output", rendered if isinstance(rendered, str) else call["response"],

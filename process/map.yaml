@@ -13,7 +13,7 @@ files:
 - path: docs/cli.md
   note:
     id: b2f8c205-758d-4af0-9227-371b4b72d32b
-    version: 1
+    version: 2
     type: core.note@0.1.5
 - path: docs/extension.md
   note:
