@@ -5,19 +5,19 @@ relations:
   target:
     kind: note
     id: a4da1a99-1072-46e8-84b9-18e7548b898d
-    version: 2
+    version: 4
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 2
+    version: 4
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: b2f8c205-758d-4af0-9227-371b4b72d32b
-    version: 3
+    version: 5
 type: core.note@0.1.4
-version: 3
+version: 5
 ---
 
 # Plan for agent-context
@@ -26,9 +26,9 @@ version: 3
 
 Slice: read the exact task reference from `process/roadmaps/implementation.yaml`. Baseline: `ea1084f` plus the preserved starting core 0.1.4 diff. Authority and repository conventions: `AGENTS.md` and `process/project.md`. The following exact knowledge versions are the reviewed basis of this slice:
 
-- Product map: `a4da1a99-1072-46e8-84b9-18e7548b898d@2`.
-- Agent response contract: `b513ec2f-5758-4791-8d45-cc275aa91345@2`.
-- CLI reference: `b2f8c205-758d-4af0-9227-371b4b72d32b@3`.
+- Product map: `a4da1a99-1072-46e8-84b9-18e7548b898d@4`.
+- Agent response contract: `b513ec2f-5758-4791-8d45-cc275aa91345@4`.
+- CLI reference: `b2f8c205-758d-4af0-9227-371b4b72d32b@5`.
 
 The product map and contract preserve target requirements separately from implementation evidence. Their graph reaches the exact CLI reference through explicit `core.requires` relations.
 

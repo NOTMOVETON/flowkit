@@ -8,12 +8,12 @@ files:
 - path: process/work/phases/agent-context/plan.md
   note:
     id: 68afeab6-8a5a-4b8e-ba1b-389d712d1de5
-    version: 3
+    version: 5
     type: core.note@0.1.4
 - path: docs/cli.md
   note:
     id: b2f8c205-758d-4af0-9227-371b4b72d32b
-    version: 3
+    version: 5
     type: core.note@0.1.5
 - path: docs/extension.md
   note:
@@ -33,12 +33,12 @@ files:
 - path: process/knowledge/system/contracts/Agent responses.md
   note:
     id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 2
+    version: 4
     type: code-process.contract@0.1.4
 - path: process/knowledge/system/concepts/FlowKit.md
   note:
     id: a4da1a99-1072-46e8-84b9-18e7548b898d
-    version: 2
+    version: 4
     type: code-process.concept@0.1.4
 - path: README.md
   role: entry

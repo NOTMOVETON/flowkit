@@ -2,7 +2,7 @@
 id: b2f8c205-758d-4af0-9227-371b4b72d32b
 relations: []
 type: core.note@0.1.5
-version: 3
+version: 5
 ---
 
 # FlowKit command line
@@ -54,6 +54,8 @@ The canonical FlowKit skill and `flowkit guide` include the basic operating inst
 ## Project sections and sources
 
 The default overview keeps project work, runtime runs, and roadmap items distinct. Limited lists report total/shown and provide the full section command. Use `--section project` for declared context documents, `--section instructions` for ordered general instructions, and `--skill SKILL` for a selected skill's complete instructions and contract.
+
+Ordinary skill and run context and `context INSTANCE --section project` render structured state, map, and roadmap documents identified by layout roles as bounded deterministic text views of the same captured document snapshot. These views preserve record IDs and exact references, report how much is shown, and provide existing source/detail commands. Malformed known documents produce a clear error and a source query instead of an automatic raw YAML dump. Assignment text, applicable instructions, and user project narrative remain exact. Each resume captures current project files; its text views use the capture for that response. Later detail/source queries and `--full-context` capture current files again; historical captured text remains in the trace.
 
 ```bash
 flowkit context portal
@@ -114,7 +116,7 @@ Use a `.md` path. Relative paths start at the workspace root, so this example wr
 
 When an operation names a run, FlowKit nests the call under the trace that started or delegated that run. If the run has no recorded origin, the first successfully traced `run.context` serves as the origin for future calls. Use `--trace-parent ID` to specify the parent explicitly.
 
-Each call shows the `flowkit` command with collapsible sections for the full recorded operation arguments and the exact printed output when recorded: readable Markdown by default, or YAML when explicitly requested. Older entries without captured printed output show their saved structured response instead. Input files such as `--input-file`, `--result-file`, and `--args @FILE` also appear with their contents at the time of the call. The same entry shows the exact instruction and context file text in collapsible sections, followed by links to available source files. New entries use the original CLI arguments. Older traces may show an equivalent command reconstructed from the recorded operation and its arguments. The report keeps the returned text even if a linked source file changes later. Package installs record the verified original directory separately from immutable package content; reinstalling identical package bytes can restore that locator. Reports link to the original source while its resource matches the installed snapshot. If the original moved, disappeared, changed, or differs from the captured instruction, the link explicitly identifies the installed snapshot instead. Bundled core links resolve to its actual canonical or archived source directory.
+Each call shows the `flowkit` command with collapsible sections for the full recorded operation arguments and the exact printed output when recorded: readable Markdown by default, or YAML when explicitly requested. Older entries without captured printed output show their saved structured response instead. Input files such as `--input-file`, `--result-file`, and `--args @FILE` also appear with their contents at the time of the call. The same entry shows the instruction layers and context views actually delivered to the agent in collapsible sections, followed by links to available source files. A bounded semantic view of a structured snapshot is recorded as delivered; its unprinted raw YAML is not presented as an instruction layer. New entries use the original CLI arguments. Older traces may show an equivalent command reconstructed from the recorded operation and its arguments. The report keeps the returned text even if a linked source file changes later. Package installs record the verified original directory separately from immutable package content; reinstalling identical package bytes can restore that locator. Reports link to the original source while its resource matches the installed snapshot. If the original moved, disappeared, changed, or differs from the captured instruction, the link explicitly identifies the installed snapshot instead. Bundled core links resolve to its actual canonical or archived source directory.
 
 ## Operation reference
 

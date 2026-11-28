@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 2
+    version: 4
 - relation: core.requires@0.1.5
   target:
     kind: note
@@ -24,7 +24,7 @@ relations:
     version: 1
 id: a4da1a99-1072-46e8-84b9-18e7548b898d
 type: code-process.concept@0.1.4
-version: 2
+version: 4
 ---
 
 # FlowKit: назначение, сценарии и карта
