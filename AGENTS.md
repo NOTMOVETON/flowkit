@@ -6,7 +6,7 @@ FlowKit gives an agent the instructions, assignment, contracts, project context,
 
 ## Collaboration
 
-Use subagents for independent implementation and verification tasks. Use models up to `gpt-6.2-sol` with `high` reasoning effort. Keep file ownership clear between agents.
+Use subagents for independent implementation and verification tasks. Use `gpt-6.1-sol` with `high` reasoning effort. Keep file ownership clear between agents.
 
 ## Completing changes
 
