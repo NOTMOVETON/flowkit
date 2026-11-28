@@ -90,6 +90,9 @@ def instruction_sections(operation, result):
 def source_location(workspace, source, file, captured=None):
     from . import packages
     from .storage import Store
+    # Absolute local filenames may contain literal # characters.
+    if source and Path(source).is_absolute():
+        return Path(file or source), "original source"
     resource = source.split("#", 1)[0] if source else ""
     provider, separator, name = resource.partition("/")
     if not (separator and "@" in provider) and file:

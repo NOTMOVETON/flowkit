@@ -55,3 +55,9 @@ def test_bundled_current_and_archived_origins_are_exact(tmp_path):
             assert kind == 'original source'
     finally:
         engine.close()
+
+
+def test_local_absolute_source_preserves_literal_hash_and_spaces(tmp_path):
+    original = tmp_path / 'rules # quoted.md'
+    original.write_text('Captured local instructions.')
+    assert source_location(tmp_path, str(original), None, original.read_text()) == (original, 'original source')
