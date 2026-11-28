@@ -1,10 +1,25 @@
 id: implementation
-version: 2
+version: 3
 items:
 - id: agent-context
   title: Discoverable FlowKit development and readable agent context
-  status: active
+  status: done
   task:
     id: 5bee2bfe-805a-481e-b373-8c18898267ad
     version: 1
-  work: agent-context
+  result:
+    id: 31aa6daa-96df-4c37-9772-b1bc8b0088ed
+    version: 3
+- id: publish-code-process
+  title: Publish the existing FlowKit Code source once the remote URL is supplied
+  status: waiting
+  reason: needsremote
+  readiness: The user supplies the repository remote URL. Push authorization already exists.
+  repository: ../flowkit-code
+  source_commit: c0aa70c19d22bb4380c81d6b21ac54440242e9bb
+  originating_result:
+    id: 31aa6daa-96df-4c37-9772-b1bc8b0088ed
+    version: 3
+  next_action: After receiving the remote URL, inspect it read-only and push the existing main branch
+    while preserving any existing remote history. Do not create a substitute repository or request push
+    authorization again.

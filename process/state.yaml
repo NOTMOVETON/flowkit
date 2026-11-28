@@ -1,21 +1,4 @@
 format_version: 1
 id: flowkit-dev
-version: 6
-work:
-- id: agent-context
-  entry: code-prepare
-  stage: code-execute
-  status: active
-  task:
-    id: 5bee2bfe-805a-481e-b373-8c18898267ad
-    version: 1
-  refs:
-  - id: 68afeab6-8a5a-4b8e-ba1b-389d712d1de5
-    version: 3
-  - id: 31aa6daa-96df-4c37-9772-b1bc8b0088ed
-    version: 1
-  - id: b4f4d458-ff6f-4335-ab3c-5a6f3f1058fb
-    version: 2
-  run: 8bca3e9a-8870-4320-8b0a-c41a8284bdce
-  next_action: Rework automatic structured project snapshots into bounded semantic worker views; preserve
-    exact instruction/source access; publish updated result and obtain amended independent review.
+version: 8
+work: []
