@@ -16,7 +16,7 @@ roles:
   architecture:
     directory: process/knowledge/system/architecture/
   scenarios:
-    directory: process/knowledge/system/scenarios/
+    directory: process/knowledge/scenarios/
   contracts:
     directory: process/knowledge/system/contracts/
   discussions:
