@@ -2,7 +2,7 @@
 type: core.note@0.1.5
 id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
 relations: []
-version: 3
+version: 4
 ---
 
 # Сценарий 1. Основной агент выполняет работу в mock-alpha
@@ -21,13 +21,13 @@ version: 3
 FlowKit выдаёт инструкции и сохраняет состояние работы. Вход: flowkit context INSTANCE --session SESSION. Подробности операции: flowkit operation NAME. Перед изменением используй revision из последнего ответа; при конфликте перечитай состояние и согласуй изменение. Пакеты устанавливай и настраивай по инструкциям flowkit operation package.install и instance.configure; после правки проверяй через instance.validate. Предметные действия выполняй средствами своей среды. Получить инструкции ещё раз можно явным повторным запросом. Диагностический Markdown создавай явной командой; автоматически его не обновляй.
 ```
 
-Сборка `entry` явно не включает этот bootstrap; отсутствие повтора не зависит от истории чтения. Полную фундаментальную инструкцию всегда можно запросить командой `flowkit instructions pkg:foundation@0.1.0 tool`. Полный текст `foundation/tool.md` совпадает с приведённым bootstrap из `fixture/AGENTS.md`: источники разные, содержимое одинаковое. В реальной проверке текст загрузки и источник фиксируются отдельно от команд FlowKit.
+Сборка `entry` явно не включает этот bootstrap; отсутствие повтора не зависит от истории чтения. Полную фундаментальную инструкцию всегда можно запросить командой `flowkit instructions pkg:foundation@0.1.0 tool`. Полный текст `packages/foundation/instructions/tool.md` совпадает с приведённым bootstrap из `fixture/AGENTS.md`: источники разные, содержимое одинаковое. В реальной проверке текст загрузки и источник фиксируются отдельно от команд FlowKit.
 
 ## Предлагаемая фикстура
 
 Ключ в `processes` — авторский ID процесса, значение — путь к его описанию. `roadmap.current=mark` — пункт плана, а `work.process=create-marker` — процесс его выполнения. Теперь пакет содержит четыре доступных навыка и два процесса; ниже показан один полный прогон `create-marker` через `marker`. Доступные навыки не задают автоматически выполняемую последовательность; `revise-marker` в этой работе не запускается. Для инструкций, шаблонов и текстовых результатов используется `.md`, для системных описаний и структурированных данных — `.yaml`.
 
-Все пути ниже буквальные, без ссылок на ещё несуществующие файлы. `pkg:foundation@0.1.0/` адресует точную установленную версию пакета; `instance:/` — экземпляр, выбранный командой, без его имени в переиспользуемом пакете. Относительные ссылки разрешаются относительно содержащего YAML. Физическое расположение произвольно.
+Все пути ниже буквальные, без ссылок на ещё несуществующие файлы. `pkg:foundation@0.1.0/` адресует точную установленную версию пакета; `instance:/` — экземпляр, выбранный командой, без его имени в переиспользуемом пакете. Относительные ссылки разрешаются относительно содержащего YAML. Папки группируют процессы, сборки инструкций, навыки и шаблоны этого примера; в экземпляре отдельно лежат проектные тексты и состояние. Это удобная внутренняя структура фикстуры, а не обязательный layout: расположение задаётся явными ссылками.
 
 ```text
 fixture/
@@ -35,27 +35,34 @@ fixture/
 ├── packages/
 │   ├── foundation/
 │   │   ├── extension.yaml
-│   │   ├── tool.md
-│   │   └── ontology.md
+│   │   └── instructions/
+│   │       ├── tool.md
+│   │       └── ontology.md
 │   └── mock-alpha/
 │       ├── extension.yaml
-│       ├── parts.yaml
-│       ├── helpers.yaml
-│       ├── process.yaml
-│       ├── revise-process.yaml
-│       ├── assignment.md
-│       ├── navigation.md
-│       ├── plan.md
-│       ├── marker/SKILL.md
-│       ├── prepare/SKILL.md
-│       ├── inspect/SKILL.md
-│       ├── summarize/SKILL.md
-│       └── state.md
+│       ├── processes/
+│       │   ├── create-marker.yaml
+│       │   └── revise-marker.yaml
+│       ├── instructions/
+│       │   └── context.yaml
+│       ├── skills/
+│       │   ├── assemblies.yaml
+│       │   ├── marker/SKILL.md
+│       │   ├── prepare/SKILL.md
+│       │   ├── inspect/SKILL.md
+│       │   └── summarize/SKILL.md
+│       └── templates/
+│           ├── assignment.md
+│           ├── navigation.md
+│           ├── plan.md
+│           └── state.md
 └── alpha/
     ├── instance.yaml
-    ├── project.md
-    ├── style.md
-    └── state.yaml
+    ├── project/
+    │   ├── project.md
+    │   └── style.md
+    └── state/
+        └── state.yaml
 ```
 
 Существенное содержимое системных YAML; `text`, `file`, `include` и `render` — один универсальный механизм упорядоченной сборки. Названия `entry`, `execute`, `local` авторские. Системных типов «стиль» или «вход» здесь нет.
@@ -69,42 +76,42 @@ id: foundation
 version: 0.1.0
 instructions:
   tool:
-    - file: tool.md
+    - file: instructions/tool.md
 # packages/mock-alpha/extension.yaml
 id: mock-alpha
 version: 0.1.0
 dependencies: [foundation@0.1.0]
-processes: {create-marker: process.yaml, revise-marker: revise-process.yaml}
+processes: {create-marker: processes/create-marker.yaml, revise-marker: processes/revise-marker.yaml}
 skills:
   marker:
-    caller: {include: parts.yaml#/card}
+    caller: {include: instructions/context.yaml#/card}
     executor: {include: extension.yaml#/instructions/execute}
   prepare:
-    caller: {include: helpers.yaml#/prepare/caller}
-    executor: {include: helpers.yaml#/prepare/executor}
+    caller: {include: skills/assemblies.yaml#/prepare/caller}
+    executor: {include: skills/assemblies.yaml#/prepare/executor}
   inspect:
-    caller: {include: helpers.yaml#/inspect/caller}
-    executor: {include: helpers.yaml#/inspect/executor}
+    caller: {include: skills/assemblies.yaml#/inspect/caller}
+    executor: {include: skills/assemblies.yaml#/inspect/executor}
   summarize:
-    caller: {include: helpers.yaml#/summarize/caller}
-    executor: {include: helpers.yaml#/summarize/executor}
+    caller: {include: skills/assemblies.yaml#/summarize/caller}
+    executor: {include: skills/assemblies.yaml#/summarize/executor}
 instructions:
   ontology:
-    - file: pkg:foundation@0.1.0/ontology.md
+    - file: pkg:foundation@0.1.0/instructions/ontology.md
   local:
-    - include: parts.yaml#/local
+    - include: instructions/context.yaml#/local
   entry:
     - include: extension.yaml#/instructions/ontology
     - text: 'Расширение: mock-alpha проверяет доставку инструкций на записи метки.'
     - include: instance:/instance.yaml#/instructions/identity
     - include: extension.yaml#/instructions/local
-    - render: {data: 'instance:/state.yaml', template: state.md}
+    - render: {data: 'instance:/state/state.yaml', template: templates/state.md}
   execute:
     - text: 'Выполни назначенную работу по следующей инструкции.'
-    - include: parts.yaml#/contract_input
-    - include: parts.yaml#/contract_output
-    - file: marker/SKILL.md
-# packages/mock-alpha/helpers.yaml
+    - include: instructions/context.yaml#/contract_input
+    - include: instructions/context.yaml#/contract_output
+    - file: skills/marker/SKILL.md
+# packages/mock-alpha/skills/assemblies.yaml
 prepare:
   input:
   - text: 'Вход: path — абсолютный путь временного файла; marker — назначенная метка.'
@@ -141,7 +148,7 @@ summarize:
   - include: '#/summarize/input'
   - include: '#/summarize/output'
   - file: summarize/SKILL.md
-# packages/mock-alpha/parts.yaml
+# packages/mock-alpha/instructions/context.yaml
 contract_input:
   - text: 'Вход: path — абсолютный путь временного файла; marker — точный текст.'
 contract_output:
@@ -151,14 +158,14 @@ card:
   - include: '#/contract_input'
   - include: '#/contract_output'
   - render:
-      data: {work: 'instance:/state.yaml#/work', revision: 'instance:/state.yaml#/revision', instance: '$instance.id', session: '$session.id'}
-      template: assignment.md
+      data: {work: 'instance:/state/state.yaml#/work', revision: 'instance:/state/state.yaml#/revision', instance: '$instance.id', session: '$session.id'}
+      template: ../templates/assignment.md
 local:
   - text: 'Навык marker: записать и проверить метку; вход {path, marker}; выход {path, actual, verified}. Доступны prepare — подготовить вход, inspect — проверить файл, summarize — кратко описать результат; процессы create-marker — создать метку и revise-marker — изменить метку.'
-  - include: process.yaml#/instructions
-  - render: {data: 'instance:/state.yaml', template: plan.md}
-  - render: {data: {instance: '$instance.id', session: '$session.id'}, template: navigation.md}
-# packages/mock-alpha/process.yaml
+  - include: ../processes/create-marker.yaml#/instructions
+  - render: {data: 'instance:/state/state.yaml', template: ../templates/plan.md}
+  - render: {data: {instance: '$instance.id', session: '$session.id'}, template: ../templates/navigation.md}
+# packages/mock-alpha/processes/create-marker.yaml
 id: create-marker
 skills: [marker, prepare, inspect, summarize]
 instructions:
@@ -181,7 +188,7 @@ transitions:
       roadmap.current: state.roadmap.next
       roadmap.next: null
       revision: increment
-# packages/mock-alpha/revise-process.yaml
+# packages/mock-alpha/processes/revise-marker.yaml
 id: revise-marker
 skills: [marker, prepare, inspect, summarize]
 instructions:
@@ -209,8 +216,8 @@ id: alpha
 extension: mock-alpha@0.1.0
 instructions:
   identity:
-    - file: project.md
-    - file: style.md
+    - file: project/project.md
+    - file: project/style.md
 ```
 
 </details>
@@ -219,26 +226,26 @@ instructions:
 
 | Источник | Полный текст |
 |---|---|
-| `foundation/tool.md` | Полный текст bootstrap из `fixture/AGENTS.md`, приведённый выше. |
-| `foundation/ontology.md` | `Основа: note хранит результат; based_on связывает новую версию с прочитанной предыдущей. Указывай точные версии.` |
-| `alpha/project.md` | `Проект alpha: нейтральная проверка FlowKit. Работай только с назначенным временным файлом.` |
-| `alpha/style.md` | `Стиль alpha: короткий русский ответ; результат, затем проверка.` |
-| `marker/SKILL.md` | `Запиши назначенный текст в назначенный файл без перевода строки, прочитай файл и сравни точное содержимое. При несовпадении не объявляй успех.` |
-| `prepare/SKILL.md` | `Проверь абсолютный путь и назначенную метку, подготовь их для записи. Не изменяй файл.` |
-| `inspect/SKILL.md` | `Прочитай назначенный файл и сравни его точное содержимое с ожидаемым текстом.` |
-| `summarize/SKILL.md` | `Кратко опиши сохранённый результат работы и выполненную проверку.` |
-| `assignment.md` | `Назначение {{work.id}}: path={{work.input.path}}, marker={{work.input.marker}}. Исполнение: flowkit instructions {{instance}} execute --session {{session}}. Начало: flowkit work begin {{instance}} {{work.id}} --revision {{revision}} --session {{session}}.` |
-| `navigation.md` | `Навигация: flowkit context {{instance}} --part local; flowkit context {{instance}} --part ontology; flowkit skill describe {{instance}} marker; flowkit operation work.begin; flowkit operation work.finish. Полная сборка входа: flowkit context {{instance}} --session {{session}}.` |
-| `plan.md` | `План: {{roadmap.current}} — записать {{work.input.marker}}; следующий пункт {{roadmap.next}}.` |
-| `state.md` | `Состояние: {{work.id}}, {{work.status}}; шаг {{work.step}}; план {{roadmap.current}}; результат {{work.result или «отсутствует»}}.` |
+| `packages/foundation/instructions/tool.md` | Полный текст bootstrap из `fixture/AGENTS.md`, приведённый выше. |
+| `packages/foundation/instructions/ontology.md` | `Основа: note хранит результат; based_on связывает новую версию с прочитанной предыдущей. Указывай точные версии.` |
+| `alpha/project/project.md` | `Проект alpha: нейтральная проверка FlowKit. Работай только с назначенным временным файлом.` |
+| `alpha/project/style.md` | `Стиль alpha: короткий русский ответ; результат, затем проверка.` |
+| `packages/mock-alpha/skills/marker/SKILL.md` | `Запиши назначенный текст в назначенный файл без перевода строки, прочитай файл и сравни точное содержимое. При несовпадении не объявляй успех.` |
+| `packages/mock-alpha/skills/prepare/SKILL.md` | `Проверь абсолютный путь и назначенную метку, подготовь их для записи. Не изменяй файл.` |
+| `packages/mock-alpha/skills/inspect/SKILL.md` | `Прочитай назначенный файл и сравни его точное содержимое с ожидаемым текстом.` |
+| `packages/mock-alpha/skills/summarize/SKILL.md` | `Кратко опиши сохранённый результат работы и выполненную проверку.` |
+| `packages/mock-alpha/templates/assignment.md` | `Назначение {{work.id}}: path={{work.input.path}}, marker={{work.input.marker}}. Исполнение: flowkit instructions {{instance}} execute --session {{session}}. Начало: flowkit work begin {{instance}} {{work.id}} --revision {{revision}} --session {{session}}.` |
+| `packages/mock-alpha/templates/navigation.md` | `Навигация: flowkit context {{instance}} --part local; flowkit context {{instance}} --part ontology; flowkit skill describe {{instance}} marker; flowkit operation work.begin; flowkit operation work.finish. Полная сборка входа: flowkit context {{instance}} --session {{session}}.` |
+| `packages/mock-alpha/templates/plan.md` | `План: {{roadmap.current}} — записать {{work.input.marker}}; следующий пункт {{roadmap.next}}.` |
+| `packages/mock-alpha/templates/state.md` | `Состояние: {{work.id}}, {{work.status}}; шаг {{work.step}}; план {{roadmap.current}}; результат {{work.result или «отсутствует»}}.` |
 
-`render.data` разрешает указанные ссылки в данные; `$instance.id` и `$session.id` обозначают выбранные аргументами экземпляр и сессию. Поэтому в `assignment.md` нет имени `alpha`: оно появляется только в результате рендера. `--part ontology` и `--part local` адресуют одноимённые объявленные части `instructions`. Вызов карточки разрешён при `ready` и получает полный снимок S0 для рендера. `process.yaml` задаёт состояния и эффекты именно пакета: названия `ready/executing/done` не являются встроенным процессом FlowKit. Строка плана рендерится из текущего `state.yaml` по шаблону `plan.md`.
+`render.data` разрешает указанные ссылки в данные; `$instance.id` и `$session.id` обозначают выбранные аргументами экземпляр и сессию. Поэтому в `packages/mock-alpha/templates/assignment.md` нет имени `alpha`: оно появляется только в результате рендера. `--part ontology` и `--part local` адресуют одноимённые объявленные части `instructions`. Вызов карточки разрешён при `ready` и получает полный снимок S0 для рендера. `packages/mock-alpha/processes/create-marker.yaml` задаёт состояния и эффекты именно пакета: названия `ready/executing/done` не являются встроенным процессом FlowKit. Строка плана рендерится из текущего `alpha/state/state.yaml` по шаблону `packages/mock-alpha/templates/plan.md`.
 
-`project.md` и стиль статичны и не содержат текущей работы. Стиль обязателен, поскольку явно включён в `identity`; агент не решает, читать ли его. `execute` явно повторно включает общие авторские части `contract_input` и `contract_output` и добавляет тело навыка; фундаментальные и проектные части в неё не включены: ранее полученные инструкции остаются действующими. Это явный выбор сборки, а не скрытый кеш или дедупликация. Повторный запрос `entry` всегда вернёт её целиком.
+`alpha/project/project.md` и стиль статичны и не содержат текущей работы. Стиль обязателен, поскольку явно включён в `identity`; агент не решает, читать ли его. `execute` явно повторно включает общие авторские части `contract_input` и `contract_output` и добавляет тело навыка; фундаментальные и проектные части в неё не включены: ранее полученные инструкции остаются действующими. Это явный выбор сборки, а не скрытый кеш или дедупликация. Повторный запрос `entry` всегда вернёт её целиком.
 
 ## Полное состояние
 
-`S0` — всё исходное `alpha/state.yaml`:
+`S0` — всё исходное `alpha/state/state.yaml`:
 
 ```yaml
 revision: 1
@@ -318,7 +325,7 @@ roadmap: {current: stop, next: null}
 Назначение mark-1: path=/tmp/flowkit-alpha-marker.md, marker=ALPHA. Исполнение: flowkit instructions alpha execute --session s-main. Начало: flowkit work begin alpha mark-1 --revision 1 --session s-main.
 ```
 
-3. Четыре строки: точный `text` из `execute`, полный текст `contract_input`, полный текст `contract_output`, затем весь `marker/SKILL.md` из таблицы. Все четыре строки приведены дословно в источниках выше. Контракт задаёт обвязка, а тело навыка описывает предметное действие. После чтения агент знает исполнительскую инструкцию и вход, но работа ещё не начата.
+3. Четыре строки: точный `text` из `execute`, полный текст `contract_input`, полный текст `contract_output`, затем весь `packages/mock-alpha/skills/marker/SKILL.md` из таблицы. Все четыре строки приведены дословно в источниках выше. Контракт задаёт обвязка, а тело навыка описывает предметное действие. После чтения агент знает исполнительскую инструкцию и вход, но работа ещё не начата.
 4. `Работа mark-1 начата. revision=2. Вход: path=/tmp/flowkit-alpha-marker.md, marker=ALPHA. После проверки: flowkit work finish alpha mark-1 --revision 2 --result RESULT --session s-main.`
 5. `Работа mark-1 завершена. revision=3. Результат: path=/tmp/flowkit-alpha-marker.md, actual=ALPHA, verified=true. План: stop.`
 6. `Отчёт сохранён: /tmp/flowkit-alpha-session.md.`
