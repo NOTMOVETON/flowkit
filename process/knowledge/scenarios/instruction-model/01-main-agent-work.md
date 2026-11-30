@@ -2,12 +2,14 @@
 type: core.note@0.1.5
 id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
 relations: []
-version: 5
+version: 6
 ---
 
 # Сценарий 1. Основной агент выполняет работу в mock-alpha
 
-Статус: предложение для последовательного ревью. Команды, имена полей и синтаксис сборки ниже — целевая модель, а не возможности действующего CLI. Файлы фикстуры пока не созданы. Здесь полностью описаны файлы пакетов и готового экземпляра, необходимые объявленным возможностям этого сценария; mock-beta и подагент относятся к следующим сценариям. Пакеты, онтология, обвязка и состояния настоящие по структуре целевой модели; mock — только простое полезное действие с меткой. Наличие каталога не означает, что весь каталог обязан исполняться в одном прогоне.
+Статус: предложение для последовательного ревью. core@0.1.5 показан как настоящий существующий пакет; mock-alpha, его обвязка и команды — проект новой модели, реализация ещё не начата. YAML приведены целиком, Markdown-инструкции — кратко с источниками. mock-beta и подагент относятся к следующим сценариям; здесь проверяется запись метки.
+
+При реализации потребуется адаптировать базовые инструкции и конфигурацию существующего core к новой модели и выпустить новую версию.
 
 ## Запрос и исходная ситуация
 
@@ -15,36 +17,21 @@ version: 5
 
 Агент выбирает `s-main` ключом сессии этого прогона и входит в уже существующий экземпляр `alpha`, установленный из `mock-alpha@0.1.0`. Истории чтения у агента нет. Состояние проекта уже есть: пункт `mark` ожидает выполнения. Агент выполняет всю работу сам средствами своей среды; FlowKit выдаёт инструкции и фиксирует сообщённый результат, но не создаёт агентов и не наблюдает shell.
 
-До первой команды среда загрузила `fixture/AGENTS.md`. Его точный текст для этого сценария:
+До первой команды среда должна полностью загрузить базовую инструкцию из существующего [core/skills/flowkit/SKILL.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/SKILL.md). В сценарии даём только содержание: выбор экземпляра и навыка, передача задания, run и делегирование, revision/digest, состояние и планы, чтение и публикация материалов, установка и диагностика. В рабочей сессии и диагностической записи сохраняется полный фактически загруженный текст и его исходный путь, а не это резюме.
 
-```text
-FlowKit выдаёт инструкции и сохраняет состояние работы. Вход: flowkit context INSTANCE --session SESSION. Точечный контекст: flowkit context INSTANCE --part PART; карточка вызова навыка: flowkit skill describe INSTANCE SKILL; объявленная сборка: flowkit instructions INSTANCE ASSEMBLY. Повторный явный запрос возвращает инструкции целиком.
-Подробности операции: flowkit operation NAME. Для чтения состояния и подсостояний используй state.read, для их согласованного изменения — state.update; work.begin и work.finish применяют объявленные переходы процесса. Перед изменением используй revision из последнего ответа; если операция требует digest, передай его из прочитанного источника. При конфликте перечитай данные и согласуй изменение, не подменяй revision/digest вслепую. Предметные действия выполняй средствами своей среды.
-Публикация материала — material.publish: запроси описание, используй объявленные тип и отношения, укажи точные версии целей и следуй layout/map экземпляра. Обычный временный файл автоматически материалом не становится. Пакеты устанавливай по package.install, экземпляры настраивай по instance.configure; после правки конфигурации проверяй через instance.validate. Сначала прочитай описание соответствующей операции.
-Диагностический Markdown создавай явной командой; автоматически его не обновляй. Имена операций в этой инструкции относятся к проектной целевой модели; их поддержка текущим CLI здесь не заявлена.
-```
-
-Сборка `entry` явно не включает этот bootstrap; отсутствие повтора не зависит от истории чтения. Полную фундаментальную инструкцию всегда можно запросить командой `flowkit instructions pkg:foundation@0.1.0 tool`. Полный текст `packages/foundation/instructions/tool.md` совпадает с приведённым bootstrap из `fixture/AGENTS.md`: источники разные, содержимое одинаковое. В реальной проверке текст загрузки и источник фиксируются отдельно от команд FlowKit.
+Сборка `entry` явно не включает bootstrap; отсутствие повтора не зависит от истории чтения.
 
 ## Предлагаемая фикстура
 
-Установка пакетов и регистрация экземпляра выполнены до начала сессии; здесь задан их полный результат. mock-alpha — устанавливаемый пакет, а готовый экземпляр описан полностью. Автогенератор экземпляров и создание новой работы в этом сценарии не используются и не обещаны; дерево ниже — точные исходные файлы готовой установки. Ключ в `processes` — авторский ID процесса, значение — путь к его описанию. `roadmap.current=mark` — пункт плана, а `work.process=create-marker` — процесс его выполнения. Теперь пакет содержит четыре доступных навыка и два процесса; ниже показан один полный прогон `create-marker` через `marker`. Доступные навыки не задают автоматически выполняемую последовательность; `revise-marker` в этой работе не запускается. Для инструкций, шаблонов и текстовых результатов используется `.md`, для системных описаний и структурированных данных — `.yaml`.
+Предусловие прогона: core и mock-alpha установлены, экземпляр alpha зарегистрирован с готовым состоянием. Дерево ниже задаёт файлы mock-alpha и экземпляра. Ключ в `processes` — авторский ID процесса, значение — путь к его описанию. `roadmap.current=mark` — пункт плана, `work.process=create-marker` — процесс его выполнения. Пакет содержит четыре доступных навыка и два процесса; в этом прогоне используется `create-marker` через `marker`. Для инструкций, шаблонов и текстовых результатов используется `.md`, для системных описаний и структурированных данных — `.yaml`.
 
-Исходная регистрация установки задана целиком: `foundation@0.1.0 → fixture/packages/foundation/extension.yaml`, `mock-alpha@0.1.0 → fixture/packages/mock-alpha/extension.yaml`, `alpha → fixture/alpha/instance.yaml`. Это готовые записи реестра установки до сессии, а не результат команд основного прогона.
+Оригиналы core находятся в `/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/`; установленная копия сохраняет provenance этой папки. Зависимость mock-alpha — `core@0.1.5`. Исходная регистрация: `core@0.1.5 → installed core (source: flowkit/bundled/core/extension.yaml)`, `mock-alpha@0.1.0 → fixture/packages/mock-alpha/extension.yaml`, `alpha → fixture/alpha/instance.yaml`.
 
-Все пути ниже буквальные, без ссылок на ещё несуществующие файлы. `pkg:foundation@0.1.0/` адресует точную установленную версию пакета; `instance:/` — экземпляр, выбранный командой, без его имени в переиспользуемом пакете. Относительные ссылки разрешаются относительно содержащего YAML. Папки группируют процессы, сборки инструкций, навыки и шаблоны этого примера; в экземпляре отдельно лежат проектные тексты и состояние. Это удобная внутренняя структура фикстуры, а не обязательный layout: расположение задаётся явными ссылками.
+`pkg:core@0.1.5/` адресует точный снимок core, `instance:/` — выбранный экземпляр. Относительные ссылки разрешаются относительно содержащего YAML. Markdown-ссылки на core ведут на существующие оригиналы. Расположение файлов задаётся явными ссылками.
 
 ```text
 fixture/
-├── AGENTS.md
 ├── packages/
-│   ├── foundation/
-│   │   ├── extension.yaml
-│   │   ├── instructions/
-│   │   │   ├── tool.md
-│   │   │   ├── ontology.md
-│   │   │   └── material.md
-│   │   └── ontology/definitions.yaml
 │   └── mock-alpha/
 │       ├── extension.yaml
 │       ├── ontology/definitions.yaml
@@ -82,24 +69,52 @@ fixture/
 <details>
 <summary>Системные описания пакетов и экземпляра</summary>
 
+`flowkit/bundled/core/extension.yaml (оригинал core@0.1.5)`
+
 ```yaml
-# packages/foundation/extension.yaml
-id: foundation
-version: 0.1.0
-description: Базовые материалы, их связи и инструкции работы с FlowKit.
-ontology: ontology/definitions.yaml
-instructions:
-  tool:
-    - file: instructions/tool.md
-  material:
-    - file: instructions/material.md
-  ontology:
-    - file: instructions/ontology.md
-    - include: extension.yaml#/instructions/material
-# packages/mock-alpha/extension.yaml
+format_version: 1
+id: core
+version: 0.1.5
+process: process.yaml
+material_types: ontology.yaml
+```
+
+`flowkit/bundled/core/process.yaml (оригинал core@0.1.5)`
+
+```yaml
+skills: [flowkit]
+flowkit:
+  instructions: skills/flowkit/SKILL.md
+```
+
+`flowkit/bundled/core/ontology.yaml (оригинал core@0.1.5)`
+
+```yaml
+types:
+  core.note:
+    description: A general-purpose note with content and links to related materials.
+
+relations:
+  core.based_on:
+    description: relations/based_on.md
+  core.part_of:
+    description: relations/part_of.md
+  core.requires:
+    description: relations/requires.md
+  core.refines:
+    description: relations/refines.md
+  core.illustrates:
+    description: relations/illustrates.md
+  core.about:
+    description: relations/about.md
+```
+
+`packages/mock-alpha/extension.yaml`
+
+```yaml
 id: mock-alpha
 version: 0.1.0
-dependencies: [foundation@0.1.0]
+dependencies: [core@0.1.5]
 ontology: ontology/definitions.yaml
 context: {entry: '#/instructions/entry', parts: {ontology: '#/instructions/ontology', local: '#/instructions/local'}}
 processes: {create-marker: processes/create-marker.yaml, revise-marker: processes/revise-marker.yaml}
@@ -118,7 +133,14 @@ skills:
     executor: {include: skills/assemblies.yaml#/summarize/executor}
 instructions:
   ontology:
-    - include: pkg:foundation@0.1.0/extension.yaml#/instructions/ontology
+    - text: 'Базовая онтология: core.note@0.1.5 и шесть отношений существующего core. Ниже — их реальные инструкции; этот ввод принадлежит mock-alpha.'
+    - file: pkg:core@0.1.5/skills/flowkit/references/materials.md
+    - file: pkg:core@0.1.5/relations/based_on.md
+    - file: pkg:core@0.1.5/relations/part_of.md
+    - file: pkg:core@0.1.5/relations/requires.md
+    - file: pkg:core@0.1.5/relations/refines.md
+    - file: pkg:core@0.1.5/relations/illustrates.md
+    - file: pkg:core@0.1.5/relations/about.md
     - file: instructions/ontology.md
   local:
     - include: instructions/context.yaml#/local
@@ -133,7 +155,11 @@ instructions:
     - include: instructions/context.yaml#/contract_input
     - include: instructions/context.yaml#/contract_output
     - file: skills/marker/SKILL.md
-# packages/mock-alpha/skills/assemblies.yaml
+```
+
+`packages/mock-alpha/skills/assemblies.yaml`
+
+```yaml
 prepare:
   input:
   - text: 'Вход: path — абсолютный путь временного файла; marker — назначенная метка.'
@@ -170,7 +196,11 @@ summarize:
   - include: '#/summarize/input'
   - include: '#/summarize/output'
   - file: summarize/SKILL.md
-# packages/mock-alpha/instructions/context.yaml
+```
+
+`packages/mock-alpha/instructions/context.yaml`
+
+```yaml
 contract_input:
   - text: 'Вход: path — абсолютный путь временного файла; marker — точный текст.'
 contract_output:
@@ -187,7 +217,11 @@ local:
   - include: ../processes/create-marker.yaml#/instructions
   - render: {data: 'instance:/state/state.yaml', template: ../templates/plan.md}
   - render: {data: {instance: '$instance.id', session: '$session.id'}, template: ../templates/navigation.md}
-# packages/mock-alpha/processes/create-marker.yaml
+```
+
+`packages/mock-alpha/processes/create-marker.yaml`
+
+```yaml
 id: create-marker
 binding: {work: 'instance:/state/state.yaml#/work', status: status}
 skills: [marker, prepare, inspect, summarize]
@@ -211,7 +245,11 @@ transitions:
       roadmap.current: state.roadmap.next
       roadmap.next: null
       revision: increment
-# packages/mock-alpha/processes/revise-marker.yaml
+```
+
+`packages/mock-alpha/processes/revise-marker.yaml`
+
+```yaml
 id: revise-marker
 binding: {work: 'instance:/state/state.yaml#/work', status: status}
 skills: [marker, prepare, inspect, summarize]
@@ -235,70 +273,26 @@ transitions:
       roadmap.current: state.roadmap.next
       roadmap.next: null
       revision: increment
-# packages/foundation/ontology/definitions.yaml
+```
+
+`packages/mock-alpha/ontology/definitions.yaml`
+
+```yaml
 schemas:
   material_ref:
     type: object
     additionalProperties: false
-    required: [id, version]
+    required: [kind, id, version]
     properties:
+      kind: {const: note}
       id: {type: string, minLength: 1}
       version: {type: integer, minimum: 1}
   relation:
     type: object
     additionalProperties: false
-    required: [type, target]
+    required: [relation, target]
     properties:
-      type: {type: string, minLength: 1}
-      target: {$ref: '#/schemas/material_ref'}
-types:
-  foundation.note@0.1.0:
-    description: Самостоятельный текстовый материал с ID и версией.
-    format: markdown-frontmatter
-    instructions:
-      - include: pkg:foundation@0.1.0/extension.yaml#/instructions/material
-    schema:
-      type: object
-      additionalProperties: false
-      required: [type, id, version, relations]
-      properties:
-        type: {const: 'foundation.note@0.1.0'}
-        id: {type: string, minLength: 1}
-        version: {type: integer, minimum: 1}
-        relations:
-          type: array
-          uniqueItems: true
-          items: {$ref: '#/schemas/relation'}
-relations:
-  foundation.based_on@0.1.0:
-    description: Новая версия материала основана на прочитанной предыдущей.
-    source_types: any_registered
-    target_types: any_registered
-    constraints: {same_type: true, same_id: true, version_order: target_lt_source}
-    instructions:
-      - include: pkg:foundation@0.1.0/extension.yaml#/instructions/material
-  foundation.references@0.1.0:
-    description: Материал ссылается на конкретную версию другого материала.
-    source_types: any_registered
-    target_types: any_registered
-    constraints: {same_id: false}
-    instructions:
-      - include: pkg:foundation@0.1.0/extension.yaml#/instructions/material
-# packages/mock-alpha/ontology/definitions.yaml
-schemas:
-  material_ref:
-    type: object
-    additionalProperties: false
-    required: [id, version]
-    properties:
-      id: {type: string, minLength: 1}
-      version: {type: integer, minimum: 1}
-  relation:
-    type: object
-    additionalProperties: false
-    required: [type, target]
-    properties:
-      type: {type: string, minLength: 1}
+      relation: {type: string, minLength: 1}
       target: {$ref: '#/schemas/material_ref'}
 types:
   mock-alpha.marker-record@0.1.0:
@@ -336,7 +330,8 @@ types:
           uniqueItems: true
           items: {$ref: '#/schemas/relation'}
           contains:
-            properties: {type: {const: 'mock-alpha.checks@0.1.0'}}
+            required: [relation]
+            properties: {relation: {const: 'mock-alpha.checks@0.1.0'}}
           minContains: 1
           maxContains: 1
     constraints:
@@ -350,7 +345,11 @@ relations:
       same_id: false
       equal_fields: [{source: expected, target: marker}]
     instructions: [{file: '../instructions/ontology.md'}]
-# alpha/instance.yaml
+```
+
+`alpha/instance.yaml`
+
+```yaml
 id: alpha
 extension: mock-alpha@0.1.0
 resources:
@@ -363,21 +362,32 @@ instructions:
   identity:
     - file: project/project.md
     - file: project/style.md
-# alpha/map.yaml
+```
+
+`alpha/map.yaml`
+
+```yaml
 materials: []
 ```
 
 </details>
 
-Точные короткие тексты остальных источников:
+Markdown-инструкции показаны кратко: в реальных ответах и отчёте подставляются полные тексты в порядке сборки. Каждый YAML-блок выше содержит отдельный файл целиком.
 
-| Источник | Полный текст |
+| Источник | Смысл / выдержка |
 |---|---|
-| `packages/foundation/instructions/tool.md` | Полный текст bootstrap из `fixture/AGENTS.md`, приведённый выше. |
-| `packages/foundation/instructions/ontology.md` | `Основа: foundation.note@0.1.0 — текстовый материал с постоянным ID, целочисленной версией и явными связями. Машиночитаемые определения загружаются из pkg:foundation@0.1.0/ontology/definitions.yaml: реестр types задаёт тип материала, relations — допустимые отношения. foundation.based_on@0.1.0 связывает новую версию с предыдущей; foundation.references@0.1.0 связывает разные материалы. Указывай точную версию определения и точную версию каждой цели.` |
-| `packages/foundation/instructions/material.md` | `Материал foundation.note@0.1.0 хранится как Markdown с YAML-frontmatter type, id, version, relations; тело содержит сам текст. ID сохраняется между версиями; version — положительное целое число. Пустой список relations допустим для нового материала.`<br>`Для новой версии сохрани ID, увеличь version и добавь отношение foundation.based_on@0.1.0 к точной прочитанной предыдущей версии этого ID. Для ссылки на другой материал используй foundation.references@0.1.0 и его точные id/version. Формат элемента relations: {type: ID_ОТНОШЕНИЯ_С_ВЕРСИЕЙ, target: {id: ID_МАТЕРИАЛА, version: ЧИСЛО}}.`<br>`Валидация подтверждает поля, типы значений, допустимые отношения и разрешимость точных целей; она не доказывает, что агент прочитал цель или что текст результата истинен.` |
-| `packages/mock-alpha/instructions/ontology.md` | `Онтология alpha: mock-alpha.marker-record@0.1.0 хранит path и назначенную marker; mock-alpha.check-record@0.1.0 хранит actual, expected и matches. Оба — Markdown с frontmatter type, id, version, relations и указанными полями. Связь mock-alpha.checks@0.1.0 идёт от проверки к точной версии записи метки; expected совпадает с её marker, matches равен результату точного сравнения actual и expected. Это самостоятельные типы без наследования foundation.note. Новая запись получает новый ID и version=1; для новой версии сохрани ID, увеличь version и укажи foundation.based_on@0.1.0 на прочитанную предыдущую версию. У check-record ровно одна связь alpha.checks; другие зарегистрированные связи допустимы при выполнении их ограничений. Рабочий result в состоянии и обычный временный Markdown не публикуются автоматически.` |
-| `alpha/layout.md` | `Проектные постоянные тексты: project/. Рабочее состояние и встроенный план: state/state.yaml. Опубликованные материалы: materials/, регистрация точных ID/версий/путей: map.yaml. Временные предметные и диагностические файлы из задания остаются по заданным абсолютным путям и не попадают в карту автоматически. Для явной публикации сначала запроси операцию material.publish; она проверяет тип, отношения и карту. В этом прогоне публикации нет: результат хранится в work.result.` |
+| [core/skills/flowkit/SKILL.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/SKILL.md) | Полная базовая инструкция bootstrap; содержание перечислено выше. |
+| [core/skills/flowkit/references/materials.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/references/materials.md) | Точные версии материалов, направление отношений, публикация и служебный draft.based_on. |
+| [core/skills/flowkit/references/runs.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/references/runs.md) | Задание, поиск инструкций, run, делегирование, revision и завершение. |
+| [core/skills/flowkit/references/workspaces.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/references/workspaces.md) | Установка, экземпляры, состояние и планы, digest, диагностика. |
+| [core/relations/based_on.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/relations/based_on.md) | Источник информации или решения, повлиявший на материал; указывается использованная версия. |
+| [core/relations/part_of.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/relations/part_of.md) | Материал является составной частью цели. |
+| [core/relations/requires.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/relations/requires.md) | Цель необходима для применения, завершения или понимания материала. |
+| [core/relations/refines.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/relations/refines.md) | Уточнение положения цели с сохранением его смысла. |
+| [core/relations/illustrates.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/relations/illustrates.md) | Конкретный пример идеи, образца или поведения из цели. |
+| [core/relations/about.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/relations/about.md) | Цель — основной предмет материала. |
+| `packages/mock-alpha/instructions/ontology.md` | Два самостоятельных типа: marker-record с path/marker, check-record с actual/expected/matches; checks идёт от проверки к записи метки. expected равен marker цели, matches отражает точное сравнение; у проверки ровно один checks. Публикация явная. |
+| `alpha/layout.md` | Постоянные тексты — project/, состояние и план — state/state.yaml, публикации — materials/ и map.yaml. Временные файлы автоматически материалами не становятся. |
 | `alpha/project/project.md` | `Проект alpha: нейтральная проверка FlowKit. Работай только с назначенным временным файлом.` |
 | `alpha/project/style.md` | `Стиль alpha: короткий русский ответ; результат, затем проверка.` |
 | `packages/mock-alpha/skills/marker/SKILL.md` | `Запиши назначенный текст в назначенный файл без перевода строки, прочитай файл и сравни точное содержимое. При несовпадении не объявляй успех.` |
@@ -389,7 +399,11 @@ materials: []
 | `packages/mock-alpha/templates/plan.md` | `План: {{roadmap.current}} — записать {{work.input.marker}}; следующий пункт {{roadmap.next}}.` |
 | `packages/mock-alpha/templates/state.md` | `Состояние: {{work.id}}, {{work.status}}; шаг {{work.step}}; план {{roadmap.current}}; результат {{work.result или «отсутствует»}}.` |
 
-Обе онтологии полностью машиночитаемы. `schema` использует JSON Schema 2020-12; локальные `$ref` разрешаются внутри содержащего YAML. `types` и `relations` — объединённые реестры точных ID определений всех установленных зависимостей и самого пакета; неизвестный ID или конфликт двух различных определений одного точного ID — ошибка. Строка `relation.type` обязательно разрешается в этом реестре, даже если её структурная схема допускает любую непустую строку. `any_registered` допускает любой зарегистрированный тип материала, `same_type: true` требует равенства точных ID типов концов; `source_types`/`target_types` ограничивают типы концов отношения, `same_id` требует равных или разных ID по значению boolean, `version_order: target_lt_source` — меньшей версии цели. Каждая цель разрешается по паре `(id, version)`; подстановка последней версии запрещена. Foundation — библиотечный пакет: процессы, навыки и экземпляр ему не нужны. Схемы alpha проверяют frontmatter, инструкции объясняют применение; данные из текущего временного файла не превращаются в материал только от совпадения полей. `boolean_equals` проверяет, что boolean-поле равно результату точного сравнения двух полей того же frontmatter; `equal_fields` сравнивает названные поля концов отношения. Ссылки разрешаются по точным ID/версиям карты; отсутствующая цель или неверный тип — ошибка. Это проектные декларации универсальной проверки; смысл `marker`/`expected` дан пакетом, в движке таких имён нет. В этом прогоне каталог доступен, но новые материалы не публикуются.
+В реальном `core/ontology.yaml` ID определений не содержат версию; установленный пакет даёт runtime-ID `core.note@0.1.5` и отношения `core.NAME@0.1.5`. core.note — общий тип без специальных attributes или схемы из этого примера. Core не объявляет ограничений типов концов своих шести отношений. Его `process.yaml` объявляет навык `flowkit`, а не вымышленный каталог инструкций онтологии. Проектная сборка mock-alpha читает существующие Markdown-файлы core явно; новых полей в manifest/process/ontology текущего core здесь нет.
+
+Схемы двух типов mock-alpha и отношения checks — проект новой модели, не описание core. `schema` использует JSON Schema 2020-12; локальные `$ref` разрешаются внутри YAML. `relations[].relation` разрешается по точному runtime-ID отношения, `target` содержит `{kind: note, id, version}`; неизвестный ID и конфликт определений — ошибка. Точная цель разрешается по `(kind, id, version)`, последняя версия не подставляется. `source_types`/`target_types`, `same_id`, `boolean_equals` и `equal_fields` относятся только к проектной декларации alpha. `boolean_equals` сравнивает actual и expected, `equal_fields` — expected проверки и marker её цели. Имена полей принадлежат пакету, не движку.
+
+`core.based_on` означает использованный источник, который повлиял на материал; он не ограничен предыдущей версией того же ID. Служебное поле draft `based_on: N` для публикации новой версии — отдельный механизм контроля редакции, не графовое отношение. Пример существующего envelope: `{relation: core.based_on@0.1.5, target: {kind: note, id: source-note, version: 1}}`. Типы alpha не наследуются от core.note. В этом прогоне онтология доступна, но материалы не публикуются: временный файл и work.result остаются результатом работы.
 
 `context.entry` явно выбирает авторскую сборку `entry`; `context.parts` адресует её доступные точечные части. Экземпляр ссылается на вход пакета, а `resources` связывает роли состояния, карты материалов, layout и дорожной карты с реальными файлами. Встроенный `roadmap` не требует отдельного файла. В `map.yaml` пока нет опубликованных материалов; `materials/` — объявленное место будущих публикаций, без несуществующего содержимого. Карта не индексирует служебные проектные тексты или временные файлы.
 
@@ -460,7 +474,7 @@ roadmap:
     stop: {kind: terminal}
 ```
 
-## Основная сессия: команды и полные ожидаемые ответы
+## Основная сессия: предлагаемые команды и состав ответов
 
 ```text
 Агент s-main
@@ -473,38 +487,13 @@ roadmap:
 	6. flowkit diagnostic report s-main --output /tmp/flowkit-alpha-session.md
 ```
 
-У команд 1–4 нет текстовых входов или входных файлов помимо аргументов выше; фактическое задание взято из `S0.work.input`. Вход команды 5 — точный `result` из её вызова. Ниже заданы все ответы; ссылки на блоки означают подстановку полного текста, а не сокращённый ответ инструмента.
+У команд 1–4 нет дополнительных входных файлов; задание взято из полного S0.work.input. Вход команды 5 — result из её вызова. Ниже сокращено только представление ответов в сценарии. Инструмент должен вернуть полные тексты выбранных сборок, а диагностический отчёт — сохранить их целиком.
 
-1. Полный текст ответа первой команды; строки разделены переводом строки, соответствуют порядку сборки `entry`:
-
-```text
-Основа: foundation.note@0.1.0 — текстовый материал с постоянным ID, целочисленной версией и явными связями. Машиночитаемые определения загружаются из pkg:foundation@0.1.0/ontology/definitions.yaml: реестр types задаёт тип материала, relations — допустимые отношения. foundation.based_on@0.1.0 связывает новую версию с предыдущей; foundation.references@0.1.0 связывает разные материалы. Указывай точную версию определения и точную версию каждой цели.
-Материал foundation.note@0.1.0 хранится как Markdown с YAML-frontmatter type, id, version, relations; тело содержит сам текст. ID сохраняется между версиями; version — положительное целое число. Пустой список relations допустим для нового материала.
-Для новой версии сохрани ID, увеличь version и добавь отношение foundation.based_on@0.1.0 к точной прочитанной предыдущей версии этого ID. Для ссылки на другой материал используй foundation.references@0.1.0 и его точные id/version. Формат элемента relations: {type: ID_ОТНОШЕНИЯ_С_ВЕРСИЕЙ, target: {id: ID_МАТЕРИАЛА, version: ЧИСЛО}}.
-Валидация подтверждает поля, типы значений, допустимые отношения и разрешимость точных целей; она не доказывает, что агент прочитал цель или что текст результата истинен.
-Онтология alpha: mock-alpha.marker-record@0.1.0 хранит path и назначенную marker; mock-alpha.check-record@0.1.0 хранит actual, expected и matches. Оба — Markdown с frontmatter type, id, version, relations и указанными полями. Связь mock-alpha.checks@0.1.0 идёт от проверки к точной версии записи метки; expected совпадает с её marker, matches равен результату точного сравнения actual и expected. Это самостоятельные типы без наследования foundation.note. Новая запись получает новый ID и version=1; для новой версии сохрани ID, увеличь version и укажи foundation.based_on@0.1.0 на прочитанную предыдущую версию. У check-record ровно одна связь alpha.checks; другие зарегистрированные связи допустимы при выполнении их ограничений. Рабочий result в состоянии и обычный временный Markdown не публикуются автоматически.
-Расширение: mock-alpha проверяет доставку инструкций на записи метки.
-Проект alpha: нейтральная проверка FlowKit. Работай только с назначенным временным файлом.
-Стиль alpha: короткий русский ответ; результат, затем проверка.
-Навык marker: записать и проверить метку; вход {path, marker}; выход {path, actual, verified}. Доступны prepare — подготовить вход, inspect — проверить файл, summarize — кратко описать результат; процессы create-marker — создать метку и revise-marker — изменить метку.
-Процесс create-marker: ready → executing → done. В ready разрешён work.begin, в executing — work.finish после проверки; в done переходов нет.
-План: mark — записать ALPHA; следующий пункт stop.
-Навигация: flowkit context alpha --part local; flowkit context alpha --part ontology; flowkit skill describe alpha marker; flowkit operation work.begin; flowkit operation work.finish. Полная сборка входа: flowkit context alpha --session s-main.
-Состояние: mark-1, ready; шаг write; план mark; результат отсутствует.
-```
-
-2. Четыре строки, полученные сборкой `card` (исполнительское тело `SKILL.md` не включено):
-
-```text
-Навык marker.
-Вход: path — абсолютный путь временного файла; marker — точный текст.
-Выход: path — проверенный путь; actual — прочитанный текст; verified — точное совпадение, boolean.
-Назначение mark-1: path=/tmp/flowkit-alpha-marker.md, marker=ALPHA. Исполнение: flowkit instructions alpha execute --session s-main. Начало: flowkit work begin alpha mark-1 --revision 1 --session s-main.
-```
-
-3. Четыре строки: точный `text` из `execute`, полный текст `contract_input`, полный текст `contract_output`, затем весь `packages/mock-alpha/skills/marker/SKILL.md` из таблицы. Все четыре строки приведены дословно в источниках выше. Контракт задаёт обвязка, а тело навыка описывает предметное действие. После чтения агент знает исполнительскую инструкцию и вход, но работа ещё не начата.
-4. `Работа mark-1 начата. revision=2. Вход: path=/tmp/flowkit-alpha-marker.md, marker=ALPHA. После проверки: flowkit work finish alpha mark-1 --revision 2 --result RESULT --session s-main.`
-5. `Работа mark-1 завершена. revision=3. Результат: path=/tmp/flowkit-alpha-marker.md, actual=ALPHA, verified=true. План: stop.`
+1. `context`: блоки в порядке `entry`: авторский ввод mock-alpha → полный materials.md core → шесть полных relation-файлов core (based_on, part_of, requires, refines, illustrates, about) → инструкция онтологии alpha → описание расширения → project/style → local (каталог навыков, процесс, план, навигация) → рендер состояния. Ключевые данные: `mark-1`, `ready`, шаг `write`, план `mark`, результат отсутствует. Bootstrap не повторяется по явному составу сборки.
+2. `skill describe`: карточка `marker` → contract_input → contract_output → рендер assignment. Вход `{path: /tmp/flowkit-alpha-marker.md, marker: ALPHA}`, выход `{path, actual, verified}`; начало с revision=1. Исполнительского тела навыка здесь нет.
+3. `instructions execute`: авторский ввод → contract_input → contract_output → полный marker/SKILL.md. Агент знает вход и правило записи/проверки; работа ещё не начата.
+4. `Работа mark-1 начата. revision=2.` Ответ включает вход и следующий вызов `work finish` с revision=2.
+5. `Работа mark-1 завершена. revision=3.` Результат `{path: /tmp/flowkit-alpha-marker.md, actual: ALPHA, verified: true}`, план `stop`.
 6. `Отчёт сохранён: /tmp/flowkit-alpha-session.md.`
 
 Итоговый ответ агента человеку: `Метка ALPHA записана в /tmp/flowkit-alpha-marker.md. Проверка: точное совпадение. Работа mark-1 завершена. Отчёт: /tmp/flowkit-alpha-session.md.`
@@ -513,6 +502,6 @@ roadmap:
 
 Markdown создаётся только командой 6, во временном файле. Он покрывает команды 1–5 до генерации, без рекурсивного включения своего Markdown. Полные требования источников заданы в [рабочем задании](../../../work/proposals/instruction-model/task.md), раздел «Отчёт по явному запросу и исторические данные».
 
-Ожидается дерево одной сессии и пяти команд с буквальными TAB-отступами, все входы/выходы выше, дерево `entry → ontology (foundation ontology/material, alpha ontology)/identity/local (process/plan/navigation)/state-render`, `card → contract_input/contract_output/assignment` и `execute → contract_input/contract_output/SKILL.md`. У каждой команды размещён полный снимок ПОСЛЕ неё: 1–3 — S0, 4 — S1, 5 — S2; в настоящем отчёте содержимое YAML подставляется целиком, без ссылок S0/S1/S2, без «до» и diff. Для каждого источника приводятся сохранённый фактический текст, прямая кликабельная ссылка на реально существующий источник и отдельная буквальная строка пути; здесь таких ссылок нет, поскольку фикстура ещё не создана. Рендер сохраняет шаблон и полный снимок данных. Внешнее действие агента отражается только как переданный результат команды 5, без вымышленного журнала shell.
+Ожидается дерево одной сессии и пяти команд с буквальными TAB-отступами, все входы/выходы выше, дерево `entry → ontology (авторский ввод mock-alpha, core materials, шесть core relations, alpha ontology)/identity/local (process/plan/navigation)/state-render`, `card → contract_input/contract_output/assignment` и `execute → contract_input/contract_output/SKILL.md`. У каждой команды размещён полный снимок ПОСЛЕ неё: 1–3 — S0, 4 — S1, 5 — S2; в настоящем отчёте содержимое YAML подставляется целиком, без ссылок S0/S1/S2, без «до» и diff. Для каждого источника приводятся сохранённый фактический текст, прямая кликабельная ссылка на реально существующий источник и отдельная буквальная строка пути; настоящие оригиналы core уже связаны выше; для будущих mock-файлов такие ссылки появятся после создания фикстуры, вымышленные ссылки запрещены. Bootstrap хранится отдельной записью с полным загруженным текстом и путём существующего core SKILL. Рендер сохраняет шаблон и полный снимок данных. Внешнее действие агента отражается только как переданный результат команды 5, без вымышленного журнала shell.
 
 Проверка сценария: порядок и тексты инструкций совпадают; вход/выход карточки и исполнительской сборки согласованы; базовый контекст не пропущен скрыто; процесс проходит ready → executing → done, план переходит к stop; содержимое временного файла точно ALPHA; итоговое состояние целиком S2. Сессия одна, подагентов нет; предметный результат и диагностический отчёт находятся в разных временных файлах. Повторный полный вход и точечная навигация доступны явно; их исполнение проверяется отдельным сценарием.
