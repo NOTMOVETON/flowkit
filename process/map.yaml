@@ -127,10 +127,10 @@ files:
 - path: process/work/proposals/instruction-model/task.md
   note:
     id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
-    version: 9
+    version: 10
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/instruction-model/01-main-agent-work.md
   note:
     id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 10
+    version: 11
     type: core.note@0.1.5
