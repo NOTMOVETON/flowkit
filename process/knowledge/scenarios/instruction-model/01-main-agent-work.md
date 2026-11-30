@@ -2,7 +2,7 @@
 type: core.note@0.1.5
 id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
 relations: []
-version: 6
+version: 7
 ---
 
 # Сценарий 1. Основной агент выполняет работу в mock-alpha
@@ -21,11 +21,88 @@ version: 6
 
 Сборка `entry` явно не включает bootstrap; отсутствие повтора не зависит от истории чтения.
 
+## Существующий пакет core@0.1.5
+
+Прямой источник: `/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/`; корневой manifest — [core/extension.yaml](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/extension.yaml). Ниже — все текущие файлы существующего пакета; установленная копия сохраняет provenance этой папки.
+
+```text
+core/
+├── extension.yaml
+├── ontology.yaml
+├── process.yaml
+├── relations/
+│   ├── about.md
+│   ├── based_on.md
+│   ├── illustrates.md
+│   ├── part_of.md
+│   ├── refines.md
+│   └── requires.md
+└── skills/
+    └── flowkit/
+        ├── SKILL.md
+        └── references/
+            ├── materials.md
+            ├── runs.md
+            └── workspaces.md
+```
+
+- Manifest `extension.yaml` задаёт ID и версию пакета, пути к процессу и онтологии.
+- [process.yaml](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/process.yaml) объявляет навык `flowkit` и путь к его инструкции.
+- [ontology.yaml](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/ontology.yaml) объявляет `core.note` и шесть отношений.
+- `relations/` содержит Markdown-инструкции шести отношений; краткое содержание и ссылки на каждый оригинал приведены в таблице инструкций ниже.
+- `skills/` содержит базовую инструкцию [flowkit/SKILL.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/SKILL.md).
+- `skills/flowkit/references/` содержит подробные инструкции по материалам, прогонам и рабочим пространствам; краткое содержание и прямые ссылки приведены в той же таблице.
+
+<details>
+<summary>Системные описания существующего core@0.1.5 целиком</summary>
+
+`flowkit/bundled/core/extension.yaml (оригинал core@0.1.5)`
+
+```yaml
+format_version: 1
+id: core
+version: 0.1.5
+process: process.yaml
+material_types: ontology.yaml
+```
+
+`flowkit/bundled/core/process.yaml (оригинал core@0.1.5)`
+
+```yaml
+skills: [flowkit]
+flowkit:
+  instructions: skills/flowkit/SKILL.md
+```
+
+`flowkit/bundled/core/ontology.yaml (оригинал core@0.1.5)`
+
+```yaml
+types:
+  core.note:
+    description: A general-purpose note with content and links to related materials.
+
+relations:
+  core.based_on:
+    description: relations/based_on.md
+  core.part_of:
+    description: relations/part_of.md
+  core.requires:
+    description: relations/requires.md
+  core.refines:
+    description: relations/refines.md
+  core.illustrates:
+    description: relations/illustrates.md
+  core.about:
+    description: relations/about.md
+```
+
+</details>
+
 ## Предлагаемая фикстура
 
 Предусловие прогона: core и mock-alpha установлены, экземпляр alpha зарегистрирован с готовым состоянием. Дерево ниже задаёт файлы mock-alpha и экземпляра. Ключ в `processes` — авторский ID процесса, значение — путь к его описанию. `roadmap.current=mark` — пункт плана, `work.process=create-marker` — процесс его выполнения. Пакет содержит четыре доступных навыка и два процесса; в этом прогоне используется `create-marker` через `marker`. Для инструкций, шаблонов и текстовых результатов используется `.md`, для системных описаний и структурированных данных — `.yaml`.
 
-Оригиналы core находятся в `/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/`; установленная копия сохраняет provenance этой папки. Зависимость mock-alpha — `core@0.1.5`. Исходная регистрация: `core@0.1.5 → installed core (source: flowkit/bundled/core/extension.yaml)`, `mock-alpha@0.1.0 → fixture/packages/mock-alpha/extension.yaml`, `alpha → fixture/alpha/instance.yaml`.
+Зависимость mock-alpha — `core@0.1.5`. Исходная регистрация: `core@0.1.5 → installed core (source: flowkit/bundled/core/extension.yaml)`, `mock-alpha@0.1.0 → fixture/packages/mock-alpha/extension.yaml`, `alpha → fixture/alpha/instance.yaml`.
 
 `pkg:core@0.1.5/` адресует точный снимок core, `instance:/` — выбранный экземпляр. Относительные ссылки разрешаются относительно содержащего YAML. Markdown-ссылки на core ведут на существующие оригиналы. Расположение файлов задаётся явными ссылками.
 
@@ -67,47 +144,7 @@ fixture/
 Полное содержимое системных YAML; `text`, `file`, `include` и `render` — один универсальный механизм упорядоченной сборки. Названия `entry`, `execute`, `local` авторские. Системных типов «стиль» или «вход» здесь нет.
 
 <details>
-<summary>Системные описания пакетов и экземпляра</summary>
-
-`flowkit/bundled/core/extension.yaml (оригинал core@0.1.5)`
-
-```yaml
-format_version: 1
-id: core
-version: 0.1.5
-process: process.yaml
-material_types: ontology.yaml
-```
-
-`flowkit/bundled/core/process.yaml (оригинал core@0.1.5)`
-
-```yaml
-skills: [flowkit]
-flowkit:
-  instructions: skills/flowkit/SKILL.md
-```
-
-`flowkit/bundled/core/ontology.yaml (оригинал core@0.1.5)`
-
-```yaml
-types:
-  core.note:
-    description: A general-purpose note with content and links to related materials.
-
-relations:
-  core.based_on:
-    description: relations/based_on.md
-  core.part_of:
-    description: relations/part_of.md
-  core.requires:
-    description: relations/requires.md
-  core.refines:
-    description: relations/refines.md
-  core.illustrates:
-    description: relations/illustrates.md
-  core.about:
-    description: relations/about.md
-```
+<summary>Системные описания mock-alpha и экземпляра alpha</summary>
 
 `packages/mock-alpha/extension.yaml`
 
