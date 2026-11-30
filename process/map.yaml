@@ -132,5 +132,5 @@ files:
 - path: process/knowledge/scenarios/instruction-model/01-main-agent-work.md
   note:
     id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 15
+    version: 16
     type: core.note@0.1.5
