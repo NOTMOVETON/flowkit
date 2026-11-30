@@ -2,7 +2,7 @@
 type: core.note@0.1.5
 id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
 relations: []
-version: 16
+version: 17
 ---
 
 # Сценарий 1. Основной агент выполняет работу в mock-alpha
@@ -15,22 +15,21 @@ version: 16
 
 Человек: «Давай сделаем следующий пункт плана. Потом покажи, что получилось, какие инструкции ты получил и как менялось состояние».
 
-В проектных инструкциях текущего рабочего каталога агенту уже указан существующий экземпляр `alpha`, установленный из `mock-alpha@0.1.0`; угадывать его имя не требуется. Истории чтения у агента нет. Состояние проекта уже есть: пункт `mark` ожидает выполнения, а путь файла и метка заданы в `state.work.input`; агент получит эти данные через FlowKit. Агент явно регистрирует сессию командой `flowkit session open alpha`. FlowKit выдаёт непрозрачный ключ; `s-main` далее — условное обозначение полученного значения, которое заранее неизвестно. Команда регистрирует сессию для наблюдения и привязки команд: она не создаёт агента, не запускает харнесс и не начинает предметную работу процесса. Агент выполняет всю работу сам средствами своей среды; FlowKit выдаёт инструкции и фиксирует сообщённый результат, но не наблюдает shell.
+Проектный AGENTS.md сообщает агенту только существующий экземпляр `alpha`, установленный из `mock-alpha@0.1.0`, и стартовую команду `flowkit session open alpha --context`. Истории чтения у агента нет; инструкции core заранее не загружены. Состояние проекта уже есть: пункт `mark` ожидает выполнения, а путь файла и метка заданы в `state.work.input`; агент получит эти данные через FlowKit. Стартовая команда явно регистрирует сессию и благодаря `--context` выдаёт сборку `instance.context.views.entry`: сначала полный вход core, затем контекст alpha. FlowKit также выдаёт непрозрачный ключ; `s-main` далее — условное обозначение полученного значения, которое заранее неизвестно. Без `--context` команда `session open` выдаёт только подтверждение регистрации и ключ. Регистрация и чтение контекста не создают агента, не запускают харнесс и не меняют предметное состояние процесса. Агент выполняет всю работу сам средствами своей среды; FlowKit выдаёт инструкции и фиксирует сообщённый результат, но не наблюдает shell.
 
-Это предлагаемый сценарий целевой модели, а не описание уже реализованного поведения. Структура файлов произвольна, пути задаются манифестом: в данном примере `extension.process` указывает на `process.yaml`. Среда до входа в alpha уже загрузила полную сборку core по адресу `pkg:core@0.2.0/process.yaml#/skills/flowkit/views/full`. Core регистрирует скилл `flowkit`; его инструкции запрашиваются явно и не объявляет FSM. В alpha входом явно выбран `create-marker`. Все команды выполняет один агент в сессии `s-main`; глубина выбранного контекстного пути не означает запуск дочернего агента.
-
-Сборка `entry` явно не включает базовую инструкцию навыка flowkit; отсутствие повтора не зависит от истории чтения.
+Это предлагаемый сценарий целевой модели, а не описание уже реализованного поведения. Структура файлов произвольна, пути задаются манифестом: в данном примере `extension.process` указывает на `process.yaml`. Core регистрирует два скилла: `flowkit` для работы через FlowKit и `create-extension` для создания расширения; предметного FSM у core нет. Полный вход core содержит руководство flowkit, онтологию, каталог обоих скиллов и генерируемую навигацию. Сборка `entry` alpha явно включает этот вход core и затем собственные инструкции; полная онтология alpha доступна отдельным запросом, а внутри entry добавляется только её предметная часть без повторения онтологии core. В alpha входом явно выбран `create-marker`. Все команды выполняет один агент в сессии `s-main`; глубина выбранного контекстного пути не означает запуск дочернего агента.
 
 ## Целевой пакет core
 
-Core предоставляет базовую онтологию и рабочий навык FlowKit. Манифест явно указывает `process.yaml`, где зарегистрированы скиллы и их представления. Этот файл описания процесса не требует автомата состояний: у core нет предметного workflow. Сборки контекста объявляются непосредственно в `context.views`; внешняя сборка подключается через `include`.
+Core предоставляет базовую онтологию и два навыка: `flowkit` и `create-extension`. Манифест явно указывает `process.yaml`, где зарегистрированы скиллы и их представления. Этот файл описания процесса не требует автомата состояний: у core нет предметного workflow. Сборки контекста объявляются непосредственно в `context.views`; внешняя сборка подключается через `include`.
 
 ```text
 core/
 ├── extension.yaml # Подключает реестры и сборки контекста; FlowKit читает при загрузке пакета.
-├── process.yaml # Регистрирует базовый навык и представления; FlowKit читает через extension.yaml.
+├── process.yaml # Регистрирует два базовых навыка и представления; FlowKit читает через extension.yaml.
 ├── templates/
-│   └── skill-catalog.md # Форматирует имя и описание навыка; process.yaml загружает при render.
+│   ├── skill-catalog.md # Форматирует имя и описание навыка; process.yaml загружает при render.
+│   └── context-navigation.md # Форматирует метаданные сборок и навыков с командами получения инструкций.
 ├── ontology/
 │   └── definitions.yaml # Задаёт типы, отношения и схемы; extension.yaml подключает как ontology.
 ├── instructions/
@@ -43,12 +42,14 @@ core/
 │       ├── illustrates.md # Объясняет связь примера с идеей; сборка ontology включает через definitions.yaml.
 │       └── about.md # Объясняет основной предмет материала; сборка ontology включает через definitions.yaml.
 └── skills/
-    └── flowkit/
-        ├── SKILL.md # Руководит работой в FlowKit; process.yaml читает метаданные, full включает тело.
-        └── references/
-            ├── materials.md # Объясняет чтение и публикацию материалов; сборка ontology читает через file.
-            ├── runs.md # Объясняет работу с запусками; агент читает по ссылке из SKILL.md.
-            └── workspaces.md # Объясняет выбор рабочих областей; агент читает по ссылке из SKILL.md.
+    ├── flowkit/
+    │   ├── SKILL.md # Руководит работой в FlowKit; process.yaml читает метаданные, full включает тело.
+    │   └── references/
+    │       ├── materials.md # Объясняет чтение и публикацию материалов; сборка ontology читает через file.
+    │       ├── runs.md # Объясняет работу с запусками; агент читает по ссылке из SKILL.md.
+    │       └── workspaces.md # Объясняет выбор рабочих областей; агент читает по ссылке из SKILL.md.
+    └── create-extension/
+        └── SKILL.md # Инструктирует агента создавать пакет расширения собственными средствами харнесса.
 ```
 
 Существующие файлы ниже — источники переработки, а не целевая конфигурация. Все ссылки в таблице ведут на реальные оригиналы.
@@ -79,14 +80,16 @@ ontology: "ontology/definitions.yaml" # Подключает реестр тип
 process: "process.yaml" # Подключает реестр навыков и их представлений.
 context: # Предоставляет представления контекста.
   views: # Содержит сборки доступных представлений.
-    catalog: # Собирает метаданные всех зарегистрированных скиллов core.
+    catalog: # Собирает метаданные двух зарегистрированных скиллов core.
+      description: "Каталог навыков flowkit и create-extension." # Объясняет назначение сборки в навигации.
       assembly: # Задаёт порядок частей каталога в ответе.
         - "overview" # Выводит краткий список зарегистрированных скиллов.
       overview: # Получает имена, описания и пути всех зарегистрированных скиллов.
         render: # Форматирует метаданные реестра по шаблону каталога.
-          data: {skills: '$process.skills'} # Передаёт все зарегистрированные скиллы без выбора по умолчанию.
+          data: {skills: '$process.skills'} # Передаёт реестр process.yaml владельца core, без выбора навыка по умолчанию.
           template: templates/skill-catalog.md # Загружает шаблон каталога.
     ontology: # Собирает правила материалов, типов и отношений.
+      description: "Правила материалов, типов и шести базовых отношений core." # Объясняет назначение сборки в навигации.
       assembly: # Задаёт порядок вывода правил в контексте.
         - "overview" # Сначала выводит общие правила работы с онтологией.
         - "materials" # Затем выводит правила чтения и публикации материалов.
@@ -115,20 +118,39 @@ context: # Предоставляет представления контекс�
         include: "ontology/definitions.yaml#/relations/core.illustrates@0.2.0/instructions" # Включает инструкцию illustrates из реестра отношений.
       about: # Готовит инструкцию об основном предмете материала.
         include: "ontology/definitions.yaml#/relations/core.about@0.2.0/instructions" # Включает инструкцию about из реестра отношений.
-    entry: # Собирает полный вход базового пакета для агента.
-      assembly: # Задаёт порядок частей полного входа.
-        - "ontology" # Сначала выдаёт правила материалов и отношений.
-        - "catalog" # Затем выдаёт метаданные всех зарегистрированных скиллов.
+    navigation: # Собирает команды получения представлений и навыков core.
+      description: "Навигация по сборкам контекста и навыкам core." # Объясняет назначение сборки в навигации.
+      assembly: ["views", "skills"] # Сначала выводит сборки контекста, затем навыки.
+      views: # Готовит список представлений без исполнения их сборок.
+        render: # Форматирует только метаданные представлений core.
+          data: {items: '$context.views'} # Передаёт метаданные views манифеста core, включая name, description и command.
+          template: "templates/context-navigation.md" # Использует общий шаблон навигационных записей.
+      skills: # Готовит список навыков без исполнения их представлений.
+        render: # Форматирует только метаданные реестра core.
+          data: {items: '$process.skills'} # Передаёт метаданные навыков core с name, description, command, path и source.
+          template: "templates/context-navigation.md" # Использует тот же шаблон навигационных записей.
+    entry: # Собирает полный начальный контекст core при входе в alpha.
+      description: "Полный начальный контекст core: руководство, онтология, каталог и навигация." # Объясняет назначение сборки в навигации.
+      assembly: ["tool", "ontology", "catalog", "navigation"] # Выдаёт руководство FlowKit, онтологию, каталог и навигацию в этом порядке.
+      tool: # Получает полную инструкцию базового навыка FlowKit.
+        include: "process.yaml#/skills/flowkit/views/full" # Включает full навыка из реестра манифеста core.
+        select: {skill: "flowkit"} # Явно выбирает flowkit из manifest.process владельца include на время раскрытия.
       ontology: # Получает ранее объявленную сборку правил материалов.
         include: "extension.yaml#/context/views/ontology" # Включает сборку ontology из этого манифеста.
       catalog: # Получает ранее объявленную сборку каталога скиллов.
         include: "extension.yaml#/context/views/catalog" # Включает сборку catalog из этого манифеста.
+      navigation: # Получает ранее объявленную сборку команд навигации.
+        include: "extension.yaml#/context/views/navigation" # Включает сборку navigation из этого манифеста.
 ```
+
+`select.skill` — необязательный явный выбор определения из реестра `manifest.process` владельца `include`, действующий только на время раскрытия этого включения. В `entry.tool` он связывает `$skill` с `flowkit` core, даже если внешняя сборка выполняется для навыка alpha. Без `select` статические включения сохраняют текущий навык; выбор навыка по умолчанию не вводится.
+
+`$context.views` обозначает представления манифеста, которому принадлежит сборка, а `$process.skills` — реестр его `manifest.process`: в core обе ссылки относятся к core. Метаданные представления содержат `name`, `description`, `command`; у навыка также сохраняются `path` и `source`. FlowKit строит `command` из точного адреса и активной сессии; команда навыка получает его `full`. Рендер метаданных не раскрывает тела сборок, поэтому перечисление `entry` и `navigation` не вызывает рекурсии. Ссылки на другие пакеты в данных и шаблонах не подменяют владельца этих реестров.
 
 `core/process.yaml`
 
 ```yaml
-# Реестр базового навыка: FlowKit читает через extension.yaml, затем собирает запрошенное представление навыка.
+# Реестр двух базовых навыков: FlowKit читает через extension.yaml, затем собирает запрошенное представление навыка.
 skills: # Регистрирует навыки, доступные через пакет core.
   flowkit: # Настраивает источник и представления базового навыка.
     source: "skills/flowkit/SKILL.md" # Читает метаданные навыка из frontmatter этого файла.
@@ -154,6 +176,32 @@ skills: # Регистрирует навыки, доступные через �
           include: "#/skills/flowkit/views/header" # Включает сборку header из этого реестра.
         brief: # Готовит контракты и правило полной инструкции.
           include: "#/skills/flowkit/views/brief" # Включает сборку brief из этого реестра.
+        instruction: # Готовит основное руководство по выполнению навыка.
+          file: "skill:/source#/body" # Читает тело source фактически выбранного целевого определения.
+  create-extension: # Настраивает источник и представления навыка создания расширений.
+    source: "skills/create-extension/SKILL.md" # Читает метаданные навыка из frontmatter этого файла.
+    views: # Содержит независимые сборки представлений.
+      header: # Собирает имя и описание для каталога навыков.
+        assembly: ["metadata"] # Выводит только подготовленный блок метаданных.
+        metadata: # Готовит метаданные навыка для вывода агенту.
+          render: # Форматирует данные навыка по Markdown-шаблону.
+            data: # Передаёт выбранные данные в параметры шаблона.
+              skills: "$skill.metadata" # Берёт имя и описание из frontmatter текущего навыка.
+            template: "templates/skill-catalog.md" # Загружает шаблон каталога относительно process.yaml.
+      brief: # Собирает краткий вход, выход и рабочее правило.
+        assembly: ["input", "output", "rules"] # Выводит вход, выход и правило в указанном порядке.
+        input: # Определяет данные, необходимые для работы навыка.
+          text: "Вход: назначение расширения, его id, версия, путь пакета, необходимые навыки и сборки контекста." # Вставляет входной контракт буквально в ответ агенту.
+        output: # Определяет результат, который должен выдать навык.
+          text: "Выход: путь к созданному пакету, его структура и описание доступных сборок контекста." # Вставляет выходной контракт буквально в ответ агенту.
+        rules: # Требует сохранять связи пакета и добавлять только необходимые реестры.
+          text: "Создай файлы средствами своего харнесса, сохраняй корректные ссылки; ontology и process добавляй по необходимости, чужой процесс подключай только при подтверждённой потребности." # Вставляет рабочее правило буквально в ответ агенту.
+      full: # Собирает полную инструкцию для выполнения навыка.
+        assembly: ["header", "brief", "instruction"] # Выводит заголовок, контракты и тело навыка последовательно.
+        header: # Готовит заголовок в начале полной инструкции.
+          include: "#/skills/create-extension/views/header" # Включает сборку header из этого реестра.
+        brief: # Готовит контракты и правило полной инструкции.
+          include: "#/skills/create-extension/views/brief" # Включает сборку brief из этого реестра.
         instruction: # Готовит основное руководство по выполнению навыка.
           file: "skill:/source#/body" # Читает тело source фактически выбранного целевого определения.
 ```
@@ -289,75 +337,128 @@ relations: # Регистрирует смысл связей и инструк�
 
 ## Карта контекста фундаментального расширения
 
-Ниже — маршруты целевой модели, а не команды уже выпущенного FlowKit. Объявление пакета и чтение его YAML движком сами по себе не передают инструкции агенту. Агент видит текст результата выполненной команды. Предварительная загрузка базового скилла средой — отдельное условие этого сценария.
+Это карта целевого поведения: агент работает в экземпляре `alpha`, а `core@0.2.0` подключён как пакет. Команды и сборки ниже ещё не реализованы. Системные YAML приведены целиком выше; здесь показаны источники текста и краткие примеры ответов.
 
-```text
-Среда агента заранее подаёт полную сборку скилла flowkit
-└── process.yaml → skills.flowkit.views.full
-    ├── header → source → name/description из шапки SKILL.md → skill-catalog.md
-    ├── brief → вход → выход → правило проверки revision
-    └── instruction → skill:/source#/body → тело SKILL.md
-        └── ссылки на references сами по себе не загружают файлы
+### 1. Агент входит в alpha и получает начальные инструкции
 
-Агент вызывает команду запроса инструкций
-└── FlowKit выбирает точный адрес сборки
-    └── assembly: разворачивает части в объявленном порядке
-        ├── text → вставляет указанный текст
-        ├── file → читает выбранный текст файла
-        ├── include → разворачивает другую сборку
-        └── render → получает данные и подставляет их в шаблон
-            └── готовый текст результата команды → контекст агента
+Из проектного `AGENTS.md` агент знает только ID `alpha` и стартовую команду. Предварительно загруженного `core.full` нет.
+
+```bash
+flowkit session open alpha --context
 ```
 
-`context.views.entry` — имя вводной сборки. У core нет скилла по умолчанию: каталог перечисляет зарегистрированные скиллы, а конкретный скилл выбирается явно. Запрос его инструкций не запускает работу скилла. Удалённое `entry: flowkit` в process.yaml раньше задавало неявный выбор скилла и не связано с именем сборки `context.views.entry`.
-
-### Что возвращает вводная сборка core
+Команда регистрирует сессию и возвращает полный текст `instance.context.views.entry` вместе с выданным ключом, условно `s-main`. Флаг `--context` добавляет сборку контекста; обычный `session open alpha` по-прежнему возвращает только ключ. Состояние alpha не меняется; FlowKit не создаёт агента и не запускает харнесс.
 
 ```text
-extension.yaml#/context/views/entry
-├── ontology → context.views.ontology
-│   ├── overview → instructions/ontology.md
-│   ├── materials → skills/flowkit/references/materials.md
-│   ├── note → ontology/definitions.yaml → types.core.note@0.2.0.instructions
-│   ├── based_on → definitions.yaml → instructions/relations/based_on.md
-│   ├── part_of → definitions.yaml → instructions/relations/part_of.md
-│   ├── requires → definitions.yaml → instructions/relations/requires.md
-│   ├── refines → definitions.yaml → instructions/relations/refines.md
-│   ├── illustrates → definitions.yaml → instructions/relations/illustrates.md
-│   └── about → definitions.yaml → instructions/relations/about.md
-└── catalog → context.views.catalog
-    └── process.skills → source каждого скилла → name/description/path
-        └── templates/skill-catalog.md → краткий список скиллов
+alpha/instance.yaml → context.views.entry
+└── include → pkg:mock-alpha@0.1.0/extension.yaml#/context/views/entry
+    ├── core: явный include → pkg:core@0.2.0/extension.yaml#/context/views/entry
+    │   ├── tool → process.yaml#/skills/flowkit/views/full, select: {skill: flowkit}
+    │   │   ├── header → skills/flowkit/SKILL.md#/frontmatter → templates/skill-catalog.md: имя и описание
+    │   │   ├── brief → process.yaml: вход, выход, правила работы с FlowKit
+    │   │   └── body → skills/flowkit/SKILL.md#/body: полная базовая инструкция
+    │   ├── ontology → extension.yaml#/context/views/ontology
+    │   │   ├── overview → instructions/ontology.md: общие правила онтологии
+    │   │   ├── materials → skills/flowkit/references/materials.md: чтение и публикация
+    │   │   ├── note → ontology/definitions.yaml#/types/core.note@0.2.0/instructions: текст типа
+    │   │   ├── based_on → instructions/relations/based_on.md: использованный источник
+    │   │   ├── part_of → instructions/relations/part_of.md: часть целого
+    │   │   ├── requires → instructions/relations/requires.md: необходимая зависимость
+    │   │   ├── refines → instructions/relations/refines.md: уточнение
+    │   │   ├── illustrates → instructions/relations/illustrates.md: пример
+    │   │   └── about → instructions/relations/about.md: основной предмет
+    │   ├── catalog → $process.skills → source#/frontmatter → templates/skill-catalog.md
+    │   │   └── flowkit, create-extension: только имена, описания и адреса
+    │   └── navigation → core context.views + process.skills → templates/context-navigation.md
+    │       └── name, description, command: карта доступных запросов
+    └── далее объявленные части расширения/проекта alpha
+        ├── описание расширения и инструкции онтологии alpha
+        ├── контекст проекта и правила стиля
+        └── собственные скиллы, процесс и доступное состояние alpha
 ```
 
-Здесь порядок сверху вниз совпадает с порядком текста в ответе. Реестр схем читает FlowKit; в выдачу попадают выбранные инструкции, а не весь ontology YAML. Каталог не подгружает brief/full скиллов. Полная базовая инструкция FlowKit не входит в эту entry; она показана отдельной веткой предварительной загрузки. В текущем сценарии alpha включает из core только представление ontology, а не всю entry.
+Порядок core: `tool`, `ontology`, `catalog`, `navigation`; затем следуют части alpha. Шесть отношений включаются через соответствующие `instructions` в `ontology/definitions.yaml` и читают показанные файлы. `flowkit` выбран явно в `include`, скилла по умолчанию нет. Каталог не включает тело или контракты `create-extension`. Ссылки из `SKILL.md` сами по себе не загружают справочники.
 
-### Команды и объём получаемого текста
+Краткий пример ответа; настоящая команда возвращает полный текст объявленных частей, без сокращений:
 
-Пакет здесь адресуется как `pkg:core@0.2.0`; отдельный экземпляр с именем core не создаётся. Адрес с # заключён в кавычки. Каждая команда возвращает полное содержимое именно выбранной сборки; прошлые запросы не вызывают скрытого пропуска частей. Запрос, адресующий определение skills.flowkit, явно выбирает этот скилл для разрешения skill:/source.
+```markdown
+FlowKit: выполняй работу средствами своей среды, команды дают инструкции и фиксируют сообщённые результаты.
+Используй выданный ключ сессии; соблюдай контракты запрошенных операций.
+Материалы публикуй с точными версиями; используй core.note и объявленные связи по их смыслу.
+Скиллы core:
+- flowkit — работа с экземпляром, инструкциями и материалами FlowKit.
+- create-extension — создание простого пакета расширения по согласованным входам.
+Доступные следующие запросы:
+- Онтология: flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/ontology' --session s-main
+- Создание расширения: flowkit instructions pkg:core@0.2.0 'process.yaml#/skills/create-extension/views/full' --session s-main
+- Вводная сборка core: flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/entry' --session s-main
+Далее инструкции конкретного расширения/проекта alpha: описание, онтология, проект, стиль, свои скиллы, процесс и состояние.
+Ключ сессии: s-main
+```
 
-| Что нужно | Команда | Что получает агент |
-|---|---|---|
-| Полная вводная сборка | `flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/entry'` | Онтологические инструкции в показанном порядке, затем каталог. |
-| Только онтология | `flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/ontology'` | Общие правила, материалы, core.note и шесть связей. |
-| Только каталог | `flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/catalog'` | Имена, описания и пути зарегистрированных скиллов; без тел и контрактов. |
-| Только правила материалов | `flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/ontology/materials'` | Текст references/materials.md. |
-| Только инструкция типа note | `flowkit instructions pkg:core@0.2.0 'ontology/definitions.yaml#/types/core.note@0.2.0/instructions'` | Только сборка инструкции core.note. |
-| Только связь based_on | `flowkit instructions pkg:core@0.2.0 'ontology/definitions.yaml#/relations/core.based_on@0.2.0/instructions'` | Только instructions/relations/based_on.md, без других связей и типов. |
-| Только связь requires | `flowkit instructions pkg:core@0.2.0 'ontology/definitions.yaml#/relations/core.requires@0.2.0/instructions'` | Только instructions/relations/requires.md. |
-| Заголовок скилла | `flowkit instructions pkg:core@0.2.0 'process.yaml#/skills/flowkit/views/header'` | Имя и описание flowkit по шаблону каталога. |
-| Контракты скилла | `flowkit instructions pkg:core@0.2.0 'process.yaml#/skills/flowkit/views/brief'` | Вход, выход и дополнительные правила; без header и тела. |
-| Полная инструкция скилла | `flowkit instructions pkg:core@0.2.0 'process.yaml#/skills/flowkit/views/full'` | Header, brief, тело SKILL.md в этом порядке. |
+«Всё в первом ответе» означает все объявленные входные инструкции core и alpha, а не тела каждого скилла или справочника. Навигация строится из метаданных объявленных представлений и скиллов, включая готовые команды; она не разворачивает их `views` рекурсивно и не требует второго ручного списка. Повторный запрос `entry` по точному адресу заново возвращает полную сборку: история чтения не служит кэшем и не исключает части.
 
-Остальные связи адресуются так же через их точные ID: core.part_of@0.2.0, core.refines@0.2.0, core.illustrates@0.2.0, core.about@0.2.0. Для всех шести связей сейчас доступны шесть точечных запросов. Одной сборки «только все связи» в YAML пока нет: для одного такого запроса нужно явно объявить сборку relations из этих шести включений. Полная ontology дополнительно содержит общие правила и инструкцию типа note.
+### 2. Агент отдельно запрашивает онтологию core
 
-### Как агент узнаёт доступные запросы
+```bash
+flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/ontology' --session s-main
+```
 
-Показанная таблица — карта для ревью сценария; она не подаётся агенту автоматически. В текущем YAML core.entry нет навигационного блока, а у context.views нет описаний для построения списка. Поэтому сейчас запрос entry не сообщает агенту команды точечного чтения; одного наличия полей в YAML недостаточно. Это пробел декларации, а не скрытая возможность команды.
+```text
+pkg:core@0.2.0/extension.yaml#/context/views/ontology
+├── overview → instructions/ontology.md
+├── materials → skills/flowkit/references/materials.md
+├── note → ontology/definitions.yaml#/types/core.note@0.2.0/instructions → text
+├── based_on → ontology/definitions.yaml#/relations/core.based_on@0.2.0/instructions → instructions/relations/based_on.md
+├── part_of → ontology/definitions.yaml#/relations/core.part_of@0.2.0/instructions → instructions/relations/part_of.md
+├── requires → ontology/definitions.yaml#/relations/core.requires@0.2.0/instructions → instructions/relations/requires.md
+├── refines → ontology/definitions.yaml#/relations/core.refines@0.2.0/instructions → instructions/relations/refines.md
+├── illustrates → ontology/definitions.yaml#/relations/core.illustrates@0.2.0/instructions → instructions/relations/illustrates.md
+└── about → ontology/definitions.yaml#/relations/core.about@0.2.0/instructions → instructions/relations/about.md
+```
 
-Предлагаемое завершение навигации: базовый SKILL объясняет, как запросить карту; FlowKit строит карту из имён и описаний views и реестра типов/связей, добавляя готовые команды. Карта читает метаданные, не тексты всех инструкций. Её выдача может явно включаться в entry через общую сборку. Этот механизм ещё не добавлен в YAML и не объявляется уже работающим; его нужно согласовать отдельно. При добавлении нельзя заводить второй вручную поддерживаемый список тех же представлений.
+Команда возвращает только эти девять частей целиком. Повтор уже полученных правил намеренный; `tool`, каталог, части alpha и состояние автоматически не добавляются. Общие схемы YAML используются движком и не выводятся как инструкции. Краткий пример ответа:
 
-Конкретный итог для текущего примера: отдельно получить ontology или одну связь можно по адресам выше; автоматически узнать эти адреса из ответа core.entry пока нельзя.
+```markdown
+Используй подключённые типы и отношения по их объявленному смыслу.
+Читай и публикуй материалы с точной идентичностью и версией.
+core.note — общая заметка с Markdown-содержимым и ссылками на связанные материалы.
+based_on — использованный источник; part_of — часть целого; requires — необходимая зависимость.
+refines — уточнение положения; illustrates — пример идеи; about — основной предмет материала.
+```
+
+### 3. Отдельный эпизод: человек просит создать расширение
+
+После общего входа человек обращается к тому же агенту: «Сделай простое расширение для моих заметок: чтобы помогало их упорядочивать». Агент уже узнал о `create-extension` из каталога и получил команду из навигации. Если обязательных входов не хватает, он уточняет их до выполнения. В этом примере человек затем уточнил: «ID `personal-notes`, версия `0.1.0`, создай пакет в `/tmp/personal-notes-package`; назначение — упорядочивать мои заметки. Нужен один скилл упорядочивания и вводная сборка с правилами».
+
+```bash
+flowkit instructions pkg:core@0.2.0 'process.yaml#/skills/create-extension/views/full' --session s-main
+```
+
+```text
+pkg:core@0.2.0/process.yaml#/skills/create-extension/views/full
+├── header → skills/create-extension/SKILL.md#/frontmatter → templates/skill-catalog.md
+│   └── имя и описание скилла create-extension
+├── brief → process.yaml#/skills/create-extension/views/brief
+│   ├── input → текст input в YAML: ID, версия, путь, назначение, необходимые скиллы и сборки
+│   ├── output → текст output в YAML: путь, структура и описание сборок созданного пакета
+│   └── rules → объявленные правила создания и проверки пакета
+└── body → skills/create-extension/SKILL.md#/body: шаги создания пакета
+```
+
+Краткий пример ответа команды; фактическая выдача содержит полные контракты и тело инструкции:
+
+```markdown
+create-extension — создай простой пакет расширения по согласованному назначению.
+Вход: ID, версия, путь, назначение, необходимые скиллы и сборки; недостающие значения уточни у человека.
+Выход: созданный пакет, его путь и перечень объявленных сборок.
+Правила: соблюдай формат манифеста и контрактов; проверь ссылки и состав пакета.
+Работа: определи инструкции для упорядочивания заметок, создай файлы, объяви сборки и проверь результат.
+```
+
+Чтение `instructions` только передаёт текст. Затем агент сам создаёт пакет средствами своего харнесса. Ожидаемый результат сценария для человека: «Создан пакет `personal-notes@0.1.0` в `/tmp/personal-notes-package`: `extension.yaml`, `process.yaml` и файлы инструкций; вводная сборка включает описание расширения, правила упорядочивания заметок, каталог и навигацию». Сейчас эти файлы не создаются: это пример будущего результата.
+
+Этот эпизод — отдельное продолжение после входа в alpha. Основной прогон записи метки ниже показывает другое продолжение того же общего входа; `create-extension` не добавляется в автомат или состояние `mark-1`.
 
 ## Предлагаемая фикстура
 
@@ -439,13 +540,16 @@ context: # Предоставляет представления контекс�
         include: "instructions/context.yaml#/local" # Читает local из context.yaml относительно этого manifest.
     entry: # Собирает полный вход для выбранного экземпляра.
       assembly: # Задаёт порядок блоков полного входа агента.
-        - "ontology" # Сначала выдаёт базовую и предметную онтологию.
+        - "core" # Сначала выдаёт руководство FlowKit, базовую онтологию, каталог и навигацию core.
+        - "ontology" # Затем выдаёт только предметную онтологию mock-alpha.
         - "description" # Затем объясняет назначение расширения mock-alpha.
         - "identity" # Добавляет проект и стиль выбранного экземпляра.
         - "local" # Далее выдаёт каталог, автомат, план и навигацию.
         - "state" # Завершает вход текущим состоянием экземпляра.
-      ontology: # Подключает уже определённую сборку онтологии.
-        include: "extension.yaml#/context/views/ontology" # Вставляет онтологические инструкции из этого manifest.
+      core: # Подключает полный вход точной версии базового пакета.
+        include: "pkg:core@0.2.0/extension.yaml#/context/views/entry" # Вставляет руководство, онтологию, каталог и генерируемую навигацию core.
+      ontology: # Подключает только предметные инструкции уже определённой сборки онтологии.
+        include: "#/context/views/ontology/extension" # Вставляет правила mock-alpha без повторной выдачи онтологии core.
       description: # Объясняет, какую проверку выполняет расширение.
         text: "Расширение: mock-alpha проверяет доставку инструкций на записи метки." # Выводит краткое назначение проверки записи метки.
       identity: # Подключает обязательный проектный контекст экземпляра.
@@ -960,7 +1064,7 @@ materials: [] # Поиск материалов возвращает пусто�
 
 ## Стандартные заголовки навыков
 
-Ниже показан полный frontmatter каждого целевого `SKILL.md`, без разделителей `---`; это шапки семи Markdown-файлов, а не отдельные YAML-файлы. Тела этих файлов даны кратко в следующей таблице. Каталоги и краткие заголовки читают именно эти `name` и `description` через `source`, не их пересказ в конфигурации.
+Ниже показан полный frontmatter каждого целевого `SKILL.md`, без разделителей `---`; это шапки восьми Markdown-файлов, а не отдельные YAML-файлы. Тела этих файлов даны кратко в следующей таблице. Каталоги и краткие заголовки читают именно эти `name` и `description` через `source`, не их пересказ в конфигурации.
 
 Frontmatter `core/skills/flowkit/SKILL.md`:
 
@@ -968,6 +1072,14 @@ Frontmatter `core/skills/flowkit/SKILL.md`:
 # Метаданные заголовка SKILL.md читаются каталогом, отдельно YAML не загружается.
 name: "flowkit" # Каталог берёт имя навыка из заголовка SKILL.md.
 description: "Work in a FlowKit instance. Find the right skill for a request, start or resume a run, delegate work, follow a roadmap, or read and publish materials." # Каталог показывает это описание при выборе навыка.
+```
+
+Frontmatter `core/skills/create-extension/SKILL.md`:
+
+```yaml
+# Метаданные заголовка SKILL.md читаются каталогом, отдельно YAML не загружается.
+name: "create-extension" # Каталог берёт имя навыка из заголовка SKILL.md.
+description: "Создать пакет расширения FlowKit с нужными навыками, сборками контекста и корректными ссылками." # Каталог показывает назначение навыка при выборе.
 ```
 
 Frontmatter `packages/mock-alpha/skills/marker/SKILL.md`:
@@ -1023,7 +1135,8 @@ Markdown-инструкции показаны кратко: в реальных
 | Целевой Markdown / источник переработки | Смысл / выдержка |
 |---|---|
 | `core/instructions/ontology.md`; источник — [текущая онтология core](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/ontology.yaml) и [materials.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/references/materials.md) | Общая заметка core.note, точные версии целей и шесть базовых отношений. Выбирай отношение по его смыслу; graph based_on — использованный источник, draft.based_on — контроль редакции. Предметные типы подключённых пакетов самостоятельны. |
-| [core/skills/flowkit/SKILL.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/SKILL.md) | Полная базовая инструкция навыка flowkit; содержание перечислено выше. |
+| [core/skills/flowkit/SKILL.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/SKILL.md) | Назначение: получить инструкции и выполнить явно объявленные операции FlowKit. `flowkit session open INSTANCE --context` выдаёт ключ сессии и полный начальный контекст; следующие выборки используют `--session` и точные адреса. Следуй навигации из ответа, запрашивай описания операций и команды управления пакетами. Перед изменением состояния получи актуальную revision. FlowKit передаёт инструкции и выполняет объявленные операции; агентов запускает сам агент средствами харнесса. |
+| `core/skills/create-extension/SKILL.md` | Получи назначение, id, версию, путь расширения, нужные навыки и сборки. Создай средствами харнесса `extension.yaml`, необходимые `SKILL.md` с name/description и адресуемые части контекста; объяви явные сборки и сохрани корректные локальные и пакетные ссылки. Добавляй ontology и process только по потребности; чужой процесс подключай, когда он нужен назначению расширения. FlowKit выдаёт эту инструкцию, агент создаёт файлы. Верни путь к пакету, дерево файлов и описание его сборок. |
 | [core/skills/flowkit/references/materials.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/references/materials.md) | Точные версии материалов, направление отношений, публикация и служебный draft.based_on. |
 | [core/skills/flowkit/references/runs.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/references/runs.md) | Задание, поиск инструкций, run, делегирование, revision и завершение. |
 | [core/skills/flowkit/references/workspaces.md](/home/dmitriy/study/experimental/flowkit/flowkit/bundled/core/skills/flowkit/references/workspaces.md) | Установка, экземпляры, состояние и планы, digest, диагностика. |
@@ -1044,6 +1157,7 @@ Markdown-инструкции показаны кратко: в реальных
 | `packages/mock-alpha/skills/create-marker/SKILL.md` | Получи назначение процесса, явно выполни begin, примени marker к {path, marker}, сохрани {path, actual, verified} явным finish и при необходимости резюмируй сохранённый result через summarize. |
 | `packages/mock-alpha/skills/revise-marker/SKILL.md` | Получи назначение повторной работы, явно выполни begin, примени marker к {path, marker} и сохрани его {path, actual, verified} явным finish. Переходы выполняются только объявленными командами процесса. |
 | `core/templates/skill-catalog.md` | Точный короткий шаблон приведён сразу после таблицы; повторить строку для каждой записи, используя name, контекстный path и description. |
+| `core/templates/context-navigation.md` | Общий шаблон метаданных сборок и навыков: name, description и готовая command с точным адресом и активной сессией; тела сборок не читает. Точный текст приведён после шаблона каталога. |
 | `packages/mock-alpha/templates/assignment.md` | `Назначение {{work.id}}: path={{work.input.path}}, marker={{work.input.marker}}. Исполнение: flowkit skill instructions {{instance}} {{skill}} --session {{session}}. Начало: flowkit work begin {{instance}} {{work.id}} --revision {{revision}} --session {{session}}.` |
 | `packages/mock-alpha/templates/navigation.md` | `Навигация: flowkit context {{instance}} --view local; flowkit context {{instance}} --view ontology; flowkit skill children {{instance}} create-marker; flowkit skill describe {{instance}} create-marker.marker; flowkit skill instructions {{instance}} create-marker.marker; flowkit operation work.begin; flowkit operation work.finish. Полная сборка входа: flowkit context {{instance}} --session {{session}}.` |
 | `packages/mock-alpha/templates/plan.md` | `План: {{roadmap.current}} — записать {{work.input.marker}}; следующий пункт {{roadmap.next}}.` |
@@ -1056,7 +1170,14 @@ Markdown-инструкции показаны кратко: в реальных
 {{/each}}
 ```
 
-Все определения core и mock-alpha используют общий реестр онтологии, точные версии и явные сборки `assembly`. Их навыки зарегистрированы в файлах процессов, адресованных манифестами. Mock-alpha явно включает онтологические инструкции core и использует общий шаблон каталога; это не добавляет навыки core в список детей alpha.
+Точный текст `core/templates/context-navigation.md`: перевод строки находится внутри повторяемого фрагмента.
+
+```text
+{{#each items}}- {{name}} — {{description}}. {{command}}
+{{/each}}
+```
+
+Все определения core и mock-alpha используют общий реестр онтологии, точные версии и явные сборки `assembly`. Их навыки зарегистрированы в файлах процессов, адресованных манифестами. Mock-alpha явно включает полный вход core в свою entry и использует общий шаблон каталога. Отдельное представление ontology содержит базовую и предметную онтологию; в entry после core включается только предметная часть. Это не добавляет навыки core в список детей alpha.
 
 Схемы core.note, двух типов mock-alpha и отношения checks — проект общей новой модели. `schema` использует JSON Schema 2020-12; локальные `$ref` разрешаются внутри YAML, пакетные `$ref` — в явно подключённом точном снимке зависимости. Alpha повторно использует схему отношения core через такую ссылку. `relations[].relation` разрешается по точному runtime-ID отношения; неизвестный ID и конфликт определений — ошибка. Цель `{kind: note, id, version}` разрешается по точной версии в карте материалов, последняя версия не подставляется. Цель `{kind: instance, id}` разрешается через реестр экземпляров; версия заметки ей не приписывается. После разрешения цели проверяются `target_types` выбранного отношения: mock-alpha.checks допускает только note типа mock-alpha.marker-record@0.1.0, поэтому ссылка на экземпляр этот фильтр не проходит. `source_types`/`target_types`, `same_id`, `boolean_equals` и `equal_fields` относятся только к проектной декларации alpha. `boolean_equals` сравнивает actual и expected, `equal_fields` — expected проверки и marker её цели. Имена полей принадлежат пакету, не движку.
 
@@ -1176,12 +1297,12 @@ roadmap: # context/report читают текущий и следующий пу
 
 ## Основная сессия: предлагаемые команды и состав ответов
 
-Ниже одиннадцать последовательных вызовов: первый регистрирует сессию, остальные используют выданный ключ `s-main`. В командах с `--session` он привязывает вызов к этой сессии; `diagnostic report` принимает тот же ключ позиционным аргументом. Запись показывает предлагаемые операции и аргументы; точный CLI ещё должен быть утверждён.
+Ниже одиннадцать последовательных вызовов: первый регистрирует сессию и явно запрашивает начальные инструкции через `--context`, остальные используют выданный ключ `s-main`. Второй вызов отдельно повторяет только онтологию core. В командах с `--session` ключ привязывает вызов к этой сессии; `diagnostic report` принимает тот же ключ позиционным аргументом. Все одиннадцать команд — целевые примеры, они не выполняются при подготовке сценария; точный CLI ещё должен быть утверждён.
 
 ```text
 Агент; сессия s-main зарегистрирована вызовом 1
-	1. flowkit session open alpha
-	2. flowkit context alpha --session s-main
+	1. flowkit session open alpha --context
+	2. flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/ontology' --session s-main
 	3. flowkit skill children alpha create-marker --session s-main
 	4. flowkit skill describe alpha marker --session s-main
 	5. flowkit skill describe alpha create-marker.marker --session s-main
@@ -1196,27 +1317,27 @@ roadmap: # context/report читают текущий и следующий пу
 
 Между вызовами 9 и 10 агент средствами своей среды записывает `ALPHA` в `/tmp/flowkit-alpha-marker.md` и читает файл для проверки совпадения. FlowKit не выполняет и не перехватывает эти внешние действия. Диагностический отчёт содержит вызовы 1–10; вызов построения самого отчёта в него не включается.
 
-Часть ответа `context` (вызов 2) о скиллах выбирает только входной `create-marker`: его header и метаданные непосредственных детей `marker` и `summarize`. Он не выгружает все шесть определений, дочерние brief/full или внуков `prepare` и `inspect`. Ответ вызова 3 позволяет отдельно увидеть непосредственных детей. Ответы describe явно собирают header и brief; чтение метаданных из заголовка файла не означает доставку его предметного тела.
+Часть начального контекста alpha в ответе `session open --context` (вызов 1) о скиллах выбирает только входной `create-marker`: его header и метаданные непосредственных детей `marker` и `summarize`. Она не выгружает все шесть определений, дочерние brief/full или внуков `prepare` и `inspect`. Предшествующая ей часть core содержит руководство flowkit, онтологию, каталог `flowkit` и `create-extension` и генерируемую навигацию; каталог не загружает полную инструкцию create-extension. Вызов 2 повторно выдаёт только онтологию core. Ответ вызова 3 позволяет отдельно увидеть непосредственных детей. Ответы describe явно собирают header и brief; чтение метаданных из заголовка файла не означает доставку его предметного тела.
 
 Прямой `marker` получает собственный brief без родительского контекста. `create-marker.marker` получает действующую обвязку подключения и явно выбранный контекст `create-marker`. Прямой `inspect` не получает родительский контекст; `create-marker.marker.inspect` включает header своего фактического непосредственного родителя `create-marker.marker`. Корневой header `create-marker` и все остальные предки не добавляются автоматически. После включения родителя дальнейшие фрагменты снова используют выбранный дочерний путь. Полные инструкции в вызове 8 явно содержат выбранные header, brief, тело `marker` и применимые инструкции подключения. Они не означают выполнения `prepare`, `inspect` или создания нового агента.
 
 Первые восемь вызовов, включая регистрацию сессии, сохраняют полный снимок S0. После начала работы в вызове 9 сохраняется S1, после завершения в вызове 10 — S2. Результат завершения указывает `/tmp/flowkit-alpha-marker.md`, фактическое значение `ALPHA` и `verified: true`.
 
-Остальные части ответа `context` (вызов 2) сохраняются: инструкции онтологии core и alpha, описание расширения, проектные правила и стиль, инструкции текущего рабочего автомата, план и состояние. Входные данные работы находятся в S0.work.input; переход finish получает точный result из вызова 10.
+Остальные части начального контекста в ответе вызова 1 сохраняются: инструкции онтологии core и alpha, описание расширения, проектные правила и стиль, инструкции текущего рабочего автомата, план и состояние. Онтология core включена единожды через core.entry; следующая часть alpha добавляет только свои предметные правила. Входные данные работы находятся в S0.work.input; переход finish получает точный result из вызова 10.
 
-Полный ответ вызова 1 в этом сокращённом сценарии:
+Начало читаемого ответа вызова 1:
 
 ```text
 Сессия зарегистрирована для alpha.
 session: s-main
 ```
 
-Это читаемый ответ команды с выданным ключом, без YAML-дампа и без блоков инструкций. Регистрация не меняет `alpha/state/state.yaml`; после неё сохраняется S0.
+Далее в том же ответе идут полные инструкции сборки `instance.context.views.entry`: руководство flowkit, онтология core, каталог `flowkit` и `create-extension`, генерируемая навигация core, затем предметная онтология alpha, описание расширения, проектные правила и стиль, местный контекст, план и состояние. Это сокращённое представление состава ответа; в диагностическом отчёте сохраняется весь выданный текст вместе с ключом и деревом источников. `--context` явно запрашивает эту сборку; без флага команда выдаёт только подтверждение регистрации и ключ. Регистрация и сборка контекста не меняют `alpha/state/state.yaml`; после вызова сохраняется S0.
 
 | Вызов | Ответ / состав выдачи | Снимок после вызова |
 |---|---|---|
-| 1 — `session open` | Подтверждение регистрации и выданный ключ `session: s-main`. | S0 |
-| 2 — `context` | Входной контекст, инструкции, план и назначение из текущего состояния. | S0 |
+| 1 — `session open --context` | Подтверждение регистрации, ключ `session: s-main` и полная сборка входа core и alpha с планом и назначением из текущего состояния. | S0 |
+| 2 — `instructions …/ontology` | Только повторная выдача общих правил, материалов, core.note и шести отношений core. | S0 |
 | 3 — `skill children` | Метаданные непосредственных детей `create-marker`. | S0 |
 | 4 — `skill describe marker` | Header и brief самостоятельного `marker`. | S0 |
 | 5 — `skill describe create-marker.marker` | Header и brief выбранного подключения с явным родительским контекстом. | S0 |
@@ -1233,8 +1354,8 @@ session: s-main
 
 Отчёт создаётся только явной командой 11 и охватывает команды 1–10; собственный Markdown отчёта рекурсивно не включается. Полные требования сохранены в [рабочем задании](../../../work/proposals/instruction-model/task.md).
 
-Отчёт показывает единственного агента, сессию `s-main` и вызовы 1–10 в фактическом порядке. Исходный `session open` включён первым как событие, создавшее эту сессию: сохранены его аргументы, полный ответ с выданным ключом и следующий за ним полный снимок S0. У регистрации нет выбранного контекстного пути и доставленных блоков инструкций. Для каждого вызова приведены точные аргументы, входы, выходы, выбранный контекстный путь и полные доставленные блоки инструкций. Происхождение связывает каждый блок с фактическим путём источника, базовым определением, файлом подключения и явным указателем на родительское подключение. Прямые ссылки и буквальные пути позволяют различить чтение метаданных заголовка и передачу тела. После каждого вызова показан полный снимок состояния: S0 для 1–8, S1 для 9, S2 для 10. Глубина пути `create-marker.marker.inspect` отражается в сборке и происхождении, но не добавляет фиктивных дочерних агентов.
+Отчёт показывает единственного агента, сессию `s-main` и вызовы 1–10 в фактическом порядке. Исходный `session open alpha --context` включён первым как событие, создавшее эту сессию: сохранены исходная команда и её аргументы, полный ответ с выданным ключом и всеми начальными инструкциями, дерево источников сборки `instance.context.views.entry` и следующий за ответом полный снимок S0. В дереве источников вызова 1 явно раскрывается включение `pkg:core@0.2.0/extension.yaml#/context/views/entry` с руководством flowkit, онтологией, каталогом и генерируемой навигацией, затем собственные части alpha. Вызов 2 имеет отдельное дерево источников только для `pkg:core@0.2.0/extension.yaml#/context/views/ontology`; повтор правил сохраняется полностью. Для каждого вызова приведены точные аргументы, входы, выходы, выбранный контекстный путь и полные доставленные блоки инструкций. Происхождение связывает каждый блок с фактическим путём источника, базовым определением, файлом подключения и явным указателем на родительское подключение. Прямые ссылки и буквальные пути позволяют различить чтение метаданных заголовка и передачу тела. После каждого вызова показан полный снимок состояния: S0 для 1–8, S1 для 9, S2 для 10. Глубина пути `create-marker.marker.inspect` отражается в сборке и происхождении, но не добавляет фиктивных дочерних агентов.
 
-В начале отчёта — дерево сессий и команд с буквальными TAB-отступами, затем последовательные разделы команд. Длинные инструкции раскрываются и сворачиваются. Обозначения S0/S1/S2 используются только в сценарии: в отчёте после каждой команды подставляется полный файл состояния, без diff и снимка «до». Сохраняются полные входы, выходы, снимки данных и шаблонов рендера, пути и digest источников метаданных. Предварительно загруженные базовые инструкции core фиксируются отдельной записью с фактическим текстом и источниками. Внешняя запись файла отражается только сообщённым результатом finish, без вымышленного перехвата shell.
+В начале отчёта — дерево сессий и команд с буквальными TAB-отступами, затем последовательные разделы команд. Длинные инструкции раскрываются и сворачиваются. Обозначения S0/S1/S2 используются только в сценарии: в отчёте после каждой команды подставляется полный файл состояния, без diff и снимка «до». Сохраняются полные входы, выходы, снимки данных и шаблонов рендера, пути и digest источников метаданных. Начальные инструкции core доставлены вызовом 1 и сохранены в его полном ответе и дереве источников; отдельной предварительной загрузки средой в этом сценарии нет. Внешняя запись файла отражается только сообщённым результатом finish, без вымышленного перехвата shell.
 
 Проверка сопоставляет ответы с выбранным определением или контекстным путём; состав, порядок и источники header/brief/full; непосредственный каталог и отсутствие рекурсивной выдачи; сохранение выбора при include, временный переход к непосредственному родителю и восстановление выбора; разрешение относительных ссылок от владеющего файла. Отдельно проверяются fallback отсутствующих представлений, замена целого представления без глубокого слияния, собственные входы/выходы и правила корневых навыков и подключений, явное соответствие данных marker → inspect, отсутствие автоматического исполнения по графу use, реальные данные результата и полные снимки S0/S1/S2. Этот сценарий задаёт ожидаемый смысл целевой модели; прохождение существующих моков не считается подтверждением ещё не реализованного поведения.
