@@ -1,5 +1,5 @@
 format_version: 1
-revision: 79
+revision: 81
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -677,7 +677,7 @@ files:
   role: scenarios
   note:
     id: 9d1a3004-885d-46ce-bc76-1cf9640ff474
-    version: 1
+    version: 3
     type: core.note@0.2.0
 - path: process/knowledge/scenarios/runtime/13-upgrade-roundtrip.md
   role: scenarios

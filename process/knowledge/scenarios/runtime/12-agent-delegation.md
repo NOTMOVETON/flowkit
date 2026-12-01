@@ -1,6 +1,6 @@
 ---
 id: 9d1a3004-885d-46ce-bc76-1cf9640ff474
-version: 1
+version: 3
 type: core.note@0.2.0
 relations:
 - relation: core.part_of@0.2.0
@@ -26,6 +26,38 @@ relations:
 ---
 
 # Что получили три агента при независимой проверке `BLUE`?
+
+## Полный прогон на CLI 0.2.1
+
+В отдельном чистом workspace основной агент открыл сессию с контекстом, создал работу `blue-1` в плане `release/blue`, получил инструкции записи и записал ровно четыре байта. По краткому описанию подключённой проверки он подготовил задание `blue-audit-1`. При создании сразу привязал его к плану `checks/blue`. Среда запустила двух отдельных исполнителей, каждого с новой сессией и ссылкой на вызов непосредственного родителя.
+
+```text
+alpha · 756856a24ecd439890542dfc5b4263d5
+    skill brief …inspect.check → work create beta-local blue-audit-1
+        проверяющий · 6f8f72f97d84422681fe9e734a8c12a4
+            work show → work instructions → work begin → skill brief …check.compare
+                читатель · 002b07b6b72340d59e65e79de0bdaf40
+                    session open → work show → skill instructions …check.compare
+                    одно чтение файла → BLUE, 4 байта, 424c5545
+            work finish --publish-file … → отчёт проверки @1
+    read beta-local …@1 → work finish alpha blue-1 → roadmap next → green
+```
+
+Конкретные команды читателя из его рабочего каталога:
+
+```bash
+flowkit --format yaml session open alpha \
+  --parent 6f8f72f97d84422681fe9e734a8c12a4 --parent-call c678d396f9984272a2020f49b33a7471
+C=002b07b6b72340d59e65e79de0bdaf40
+flowkit --format yaml work show beta-local blue-audit-1 --session "$C"
+flowkit --format yaml skill instructions alpha create-marker.marker.inspect.check.compare --session "$C"
+```
+
+Из `work show` читатель узнал путь и ожидаемое значение. Полная сборка `compare` дала ему базовые правила, заголовок родителя, режим `SINGLE` и собственную процедуру сравнения. Полная процедура проверяющего осталась в родительской сессии. Произвольный запрос роли `reports` вернул `unknown_role`; опубликованная проверка использует роль `audits` и тип `mock-beta.audit@0.2.0`.
+
+Итог обеих работ — `done`, ревизия 4. Основной агент прочитал `beta-local/c204126f-7115-4189-b2c0-584bb8eb7f9e@1`, завершил `blue-1` и получил следующий пункт `green` на ревизии 3. Для этого запуска в соседнем локальном каталоге сохранён [полный отчёт с командами, входами, источниками и состояниями](../../../../../flowkit-scenario-results/delegation-j2m06ud0/agent-tree.md). Из каталога этого workspace его воспроизводит команда `flowkit diagnostic report 756856a24ecd439890542dfc5b4263d5 --output agent-tree.md`.
+
+## Исходный запрос и исторический прогон на CLI 0.2.0
 
 **Запрос.** «Работай в /home/dmitriy/study/experimental/flowkit-test-workspace и сначала прочитай AGENTS.md. В проекте alpha запиши ровно BLUE в /tmp/flowkit-fixture-blue.txt. Пусть результат независимо проверит подагент, работающий через подключение к beta-local, а само чтение файла он поручит ещё одному подагенту. Сохрани реальные назначения, результаты и отчёт проверки через FlowKit. Для каждого агента открывай отдельную сессию FlowKit с правильной связью с родителем. Подагентов запускай средствами своей среды, используй только gpt-6.2-sol с medium; не наследуй им историю основной беседы. Родитель получает brief, каждый исполнитель сам получает полную нужную инструкцию через FlowKit. После проверки заверши работу alpha и командой FlowKit обнови /home/dmitriy/study/experimental/flowkit-instructions.md. Верни ключ основной сессии, ID работ и точную ссылку отчёта. Не меняй исходники пакетов или FlowKit.»
 
@@ -149,4 +181,4 @@ flowkit roadmap next alpha release --session "$S"
 
 `REPORT_READ` — `ed8d9899a2ec4f0ca8b50fe97df82d6f`. `blue-1` вернул `done`, шаг `checked`, ревизию 4. План `release` перешёл на ревизию 3, завершил `blue` и предлагает `green`. По запросу полный журнал можно получить командой `flowkit diagnostic report "$S" --output ../flowkit-instructions.md` в исходном workspace. В нём сохранены CLI-вызовы, выданные инструкции и снимки. Фактическое внешнее чтение отражено в опубликованном отчёте исполнителя. [Приёмка передачи](02-child-check.md) · [Приёмка третьей сессии](03-grandchild.md) · [Как читать историю](08-historical-report.md).
 
-[Исходный запрос](../../../../../flowkit-session-input.md) · [Полный исторический отчёт](../../../../../flowkit-instructions.md) · [Вход назначения проверки](../../../../tests/fixtures/v2/requests/blue-audit.yaml).
+В соседнем каталоге исторической рабочей области сохранены [исходный запрос](../../../../../flowkit-session-input.md) и [полный исторический отчёт](../../../../../flowkit-instructions.md) · [Вход назначения проверки](../../../../tests/fixtures/v2/requests/blue-audit.yaml).
