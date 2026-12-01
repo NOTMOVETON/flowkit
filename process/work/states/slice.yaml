@@ -1,9 +1,9 @@
-revision: 6
+revision: 7
 work:
   id: instruction-model-runtime
   process: delivery
   process_definition: pkg:code-process@0.2.0/workflows/delivery.yaml
-  status: awaiting_human
+  status: executing
   input:
     objective: Проверить и предъявить реализации FlowKit 0.2, локальных пакетов и
       нового экземпляра разработки.
@@ -94,3 +94,7 @@ work:
       id: 31574721-702e-475c-9b01-cf88127e6760
       version: 1
     reviewer: Агент Codex acceptance_medium, независимая техническая проверка
+  feedback:
+    decision_by: Dmitriy
+    message: Упростить перегруженный экземпляр, перепроверить результат и дать итоговые
+      файлы сквозных сценариев с командами агента.

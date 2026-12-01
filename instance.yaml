@@ -1,202 +1,127 @@
-# Этот манифест связывает реальные файлы проекта с установленным пакетом.
-id: flowkit-dev  # Устойчивое имя в реестре владельца.
-extension: code-process@0.2.0  # Выбирает установленный пакет экземпляра.
-native_skills:  # Настраивает установки инструкций для агента.
-  entries:  # Выбирает имена устанавливаемых инструкций.
-    flowkit:  # Локально обнаруживаемое руководство инструментом.
-      package: core@0.2.1  # Закрепляет версию поставщика инструкции.
-      skill: flowkit  # Выбирает определение из реестра пакета.
-# Карта, роли материалов, рабочие слоты, динамические типы и два независимых плана.
-dependencies: ["core@0.1.5", "code-process@0.1.4", "core@0.2.1"]  # Открывает точные типы и отношения сохранённых материалов.
-resources:  # Описывает читаемые и изменяемые ресурсы.
-  material_map: process/map.yaml  # Индекс текущих путей и версий заметок.
-  roles:  # Различает навигацию и допустимые размещения материалов.
-    entry: {}  # Обозначает обычный путь в карте экземпляра.
-    project_rules: {}  # Обозначает обычный путь в карте экземпляра.
-    instance: {}  # Обозначает обычный путь в карте экземпляра.
-    project: {}  # Обозначает обычный путь в карте экземпляра.
-    layout: {}  # Обозначает обычный путь в карте экземпляра.
-    discussion_state: {}  # Обозначает обычный путь в карте экземпляра.
-    slice_state: {}  # Обозначает обычный путь в карте экземпляра.
-    discussion_plan: {}  # Обозначает обычный путь в карте экземпляра.
-    implementation_plan: {}  # Обозначает обычный путь в карте экземпляра.
-    starting_skill: {}  # Обозначает обычный путь в карте экземпляра.
-    run_guidance: {}  # Обозначает обычный путь в карте экземпляра.
-    workspace_guidance: {}  # Обозначает обычный путь в карте экземпляра.
-    material_guidance: {}  # Обозначает обычный путь в карте экземпляра.
-    core_catalog: {}  # Обозначает обычный путь в карте экземпляра.
-    core_ontology: {}  # Обозначает обычный путь в карте экземпляра.
-    cli_implementation: {}  # Обозначает обычный путь в карте экземпляра.
-    operation_implementation: {}  # Обозначает обычный путь в карте экземпляра.
-    execution_context_renderer: {}  # Обозначает обычный путь в карте экземпляра.
-    roadmap_implementation: {}  # Обозначает обычный путь в карте экземпляра.
-    publication_implementation: {}  # Обозначает обычный путь в карте экземпляра.
-    state_implementation: {}  # Обозначает обычный путь в карте экземпляра.
-    cli_verification: {}  # Обозначает обычный путь в карте экземпляра.
-    worker_context_verification: {}  # Обозначает обычный путь в карте экземпляра.
-    native_skill_projection: {}  # Обозначает обычный путь в карте экземпляра.
-    package_instance_registry: {}  # Обозначает обычный путь в карте экземпляра.
-    transaction_storage: {}  # Обозначает обычный путь в карте экземпляра.
-    session_journal: {}  # Обозначает обычный путь в карте экземпляра.
-    diagnostic_report: {}  # Обозначает обычный путь в карте экземпляра.
-    style: {}  # Обозначает обычный путь в карте экземпляра.
-    bootstrap: {}  # Обозначает обычный путь в карте экземпляра.
-    concepts:  # Выбирает назначение материала.
-      directory: process/knowledge/concepts  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        core.note@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-        core.note@0.1.5: {}  # Разрешает публикацию с этой точной версией типа.
-        code-process.concept@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-        code-process.concept@0.1.4: {}  # Разрешает публикацию с этой точной версией типа.
-    architecture:  # Выбирает назначение материала.
-      directory: process/knowledge/architecture  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        core.note@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-        core.note@0.1.5: {}  # Разрешает публикацию с этой точной версией типа.
-        code-process.architecture@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-    scenarios:  # Выбирает назначение материала.
-      directory: process/knowledge/scenarios  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        core.note@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-        core.note@0.1.5: {}  # Разрешает публикацию с этой точной версией типа.
-        code-process.scenario@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-    contracts:  # Выбирает назначение материала.
-      directory: process/knowledge/contracts  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        core.note@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-        core.note@0.1.5: {}  # Разрешает публикацию с этой точной версией типа.
-        code-process.contract@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-        code-process.contract@0.1.4: {}  # Разрешает публикацию с этой точной версией типа.
-    extensions:  # Выбирает назначение материала.
-      directory: process/knowledge/extensions  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        core.note@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-        core.note@0.1.5: {}  # Разрешает публикацию с этой точной версией типа.
-    packages:  # Выбирает назначение материала.
-      directory: process/knowledge/packages  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        core.note@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-        core.note@0.1.5: {}  # Разрешает публикацию с этой точной версией типа.
-    research:  # Выбирает назначение материала.
-      directory: process/knowledge/research  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        core.note@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-        core.note@0.1.5: {}  # Разрешает публикацию с этой точной версией типа.
-    work-records:  # Выбирает назначение материала.
-      directory: process/work/proposals  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        core.note@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-        core.note@0.1.5: {}  # Разрешает публикацию с этой точной версией типа.
-    tasks:  # Выбирает назначение материала.
-      directory: process/work/tasks  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        code-process.slice@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-    plans:  # Выбирает назначение материала.
-      directory: process/work/plans  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        code-process.plan@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-    candidates:  # Выбирает назначение материала.
-      directory: process/work/candidates  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        code-process.candidate@0.2.0:  # Связывает предметный тип с шаблоном.
-          template: pkg:code-process@0.2.0/templates/candidate.md  # Даёт форму предметного материала.
-    assessments:  # Выбирает назначение материала.
-      directory: process/work/assessments  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        code-process.assessment@0.2.0:  # Связывает предметный тип с шаблоном.
-          template: pkg:code-process@0.2.0/templates/assessment.md  # Даёт форму предметного материала.
-    decisions:  # Выбирает назначение материала.
-      directory: process/knowledge/decisions  # Ограничивает текущий путь областью этой роли.
-      types:  # Разрешённые точные определения.
-        code-process.decision@0.2.0: {}  # Разрешает публикацию с этой точной версией типа.
-  states:  # Именованные рабочие или обычные записи.
-    discussion:  # Связывает стабильный ID с рабочим файлом.
-      type: discussion  # Определяет вид значения или предметный тип.
-      path: process/work/states/discussion.yaml  # Связывает запись с файлом относительно корня.
-      workflows:  # Перечисляет допустимые определения переходов.
-      - discussion  # Допустимый автомат ресурса.
-      - discussion-standalone  # Допустимый автомат ресурса.
-      roadmap: talk  # Ограничивает связанный с ресурсом план.
-      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/discussion_state  # Проверяет целую структуру в указанной области.
-    slice:  # Связывает стабильный ID с рабочим файлом.
-      type: slice  # Определяет вид значения или предметный тип.
-      path: process/work/states/slice.yaml  # Связывает запись с файлом относительно корня.
-      workflows:  # Перечисляет допустимые определения переходов.
-      - delivery  # Допустимый автомат ресурса.
-      - delivery-standalone  # Допустимый автомат ресурса.
-      roadmap: ship  # Ограничивает связанный с ресурсом план.
-      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/slice_state  # Проверяет целую структуру в указанной области.
-  state_index: process/work/state-index.yaml  # Хранит каталог динамически созданных слотов.
-  state_types:  # Декларирует допустимые динамические слоты.
-    discussion:  # Выбранная часть декларации применяется в области её владельца.
-      directory: process/work/generated/discussion  # Ограничивает размещение под каталогом владельца.
-      workflows:  # Перечисляет допустимые определения переходов.
-      - discussion  # Допустимый автомат ресурса.
-      - discussion-standalone  # Допустимый автомат ресурса.
-      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/discussion_state  # Проверяет целую структуру в указанной области.
-    slice:  # Выбранная часть декларации применяется в области её владельца.
-      directory: process/work/generated/slice  # Ограничивает размещение под каталогом владельца.
-      workflows:  # Перечисляет допустимые определения переходов.
-      - delivery  # Допустимый автомат ресурса.
-      - delivery-standalone  # Допустимый автомат ресурса.
-      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/slice_state  # Проверяет целую структуру в указанной области.
-  roadmaps:  # Планы с независимыми ревизиями и устойчивыми пунктами.
-    talk:  # Выбранная часть декларации применяется в области её владельца.
-      path: process/roadmaps/discussions.yaml  # Связывает запись с файлом относительно корня.
-    ship:  # Выбранная часть декларации применяется в области её владельца.
-      path: process/roadmaps/implementation.yaml  # Связывает запись с файлом относительно корня.
-# Пакетный полный вход использует локальные сведения и baseline из этого манифеста.
-context:  # Объявляет варианты выдачи контекста.
-  views:  # Адресуемые представления для отдельных запросов.
-    project:  # Входные данные и границы текущего проекта.
-      description: Назначение и правила текущего проекта  # Объясняет назначение в каталоге.
-      assembly:  # Порядок раскрытия частей в ответе.
-      - purpose  # Раскрывается в этом порядке.
-      - rules  # Даёт действующие правила работы в checkout.
-      - style  # Раскрывается в этом порядке.
-      purpose:  # Показывает назначение владельца.
-        file: process/project.md  # Читает указанное содержимое в области владельца.
-      rules:  # Включает действующие инструкции рабочего пространства.
-        file: AGENTS.md  # Читает инструкции checkout по их настоящему адресу.
-      style:  # Применимые правила организации ответа.
-        file: process/style.md  # Читает указанное содержимое в области владельца.
-    baseline:  # Собирает действующие правила и локальный контекст.
-      description: Общий маршрут и применимые локальные правила  # Объясняет назначение в каталоге.
-      assembly:  # Порядок раскрытия частей в ответе.
-      - route  # Раскрывается в этом порядке.
-      - project  # Раскрывается в этом порядке.
-      route:  # Устанавливает путь или команду следующего чтения.
-        include: space:/ancestors  # Повторно использует точный узел сборки.
-      project:  # Входные данные и границы текущего проекта.
-        include: context:project/project  # Повторно использует точный узел сборки.
-    entry:  # Отдаёт полный начальный контекст разработки FlowKit.
-      description: Вход с правилами разработки и фактическими рабочими слотами  # Показывает назначение сборки.
-      assembly: [core, baseline, code-rules, code-types, work, catalog, layout]  # Выдаёт руководство, предметные правила и следующие чтения.
-      core:  # Добавляет общие правила инструмента.
-        include: pkg:core@0.2.1/extension.yaml#/context/views/entry  # Выбирает встроенное руководство и онтологию.
-      baseline:  # Добавляет правила разработки из checkout.
-        include: context:project/baseline  # Читает авторскую сборку проекта.
-      code-rules:  # Применяет правила владельца кодового процесса.
-        file: pkg:code-process@0.2.0/instructions/work-rules.md  # Читает правила работы из установленного пакета.
-      code-types:  # Даёт предметные правила типов и размещения.
-        include: pkg:code-process@0.2.0/extension.yaml#/context/views/ontology/types  # Подключает предметную часть онтологии без повторения core.
-      work:  # Показывает активные предметные этапы.
-        include: context:project/work  # Получает краткое текущее состояние.
-      catalog:  # Показывает навыки кодового процесса.
-        include: context:project/catalog  # Подключает объявленный каталог проекта.
-      layout:  # Подсказывает, где лежат материалы и реализация.
-        file: process/layout.md  # Читает навигацию именно этого проекта.
-    catalog:  # Перечисляет навыки и команды продолжения.
-      description: Представление catalog установленного пакета  # Объясняет назначение в каталоге.
-      include: pkg:code-process@0.2.0/extension.yaml#/context/views/catalog  # Повторно использует точный узел сборки.
-    ontology:  # Размещает адресуемые правила типов и связей.
-      description: Правила предметных типов и публикации  # Объясняет назначение в каталоге.
-      include: pkg:code-process@0.2.0/extension.yaml#/context/views/ontology  # Повторно использует точный узел сборки.
-    work:  # Объявляет краткий обзор рабочих слотов.
-      description: Текущие рабочие слоты и команды для подробностей  # Описывает представление для каталога.
-      render:  # Показывает только имя и стадию занятого слота.
-        data:  # Передаёт слоты и ID проекта для команд.
-          project: $project.id  # Подставляет ID открытого проекта в команды.
-          discussion: resource:states/discussion#/work  # Читает текущую работу или пустой слот.
-          slice: resource:states/slice#/work  # Читает текущую работу или пустой слот.
-        template: pkg:code-process@0.2.0/templates/work-summary.md  # Выбирает шаблон обзора рабочих слотов.
+id: flowkit-dev
+extension: code-process@0.2.0
+
+# Локальная точка входа для инструментов, которые читают .agents/skills.
+native_skills:
+  entries:
+    flowkit: {package: core@0.2.1, skill: flowkit}
+
+# Точные схемы сохранённых материалов и поставщик локального входа.
+dependencies: [core@0.1.5, code-process@0.1.4, core@0.2.1]
+
+resources:
+  material_map: process/map.yaml
+
+  # Роли задают каталоги, точные типы и шаблоны публикации.
+  roles:
+    concepts:
+      directory: process/knowledge/concepts
+      types: {core.note@0.2.0: {}, core.note@0.1.5: {}, code-process.concept@0.2.0: {}, code-process.concept@0.1.4: {}}
+    architecture:
+      directory: process/knowledge/architecture
+      types: {core.note@0.2.0: {}, core.note@0.1.5: {}, code-process.architecture@0.2.0: {}}
+    scenarios:
+      directory: process/knowledge/scenarios
+      types: {core.note@0.2.0: {}, core.note@0.1.5: {}, code-process.scenario@0.2.0: {}}
+    contracts:
+      directory: process/knowledge/contracts
+      types: {core.note@0.2.0: {}, core.note@0.1.5: {}, code-process.contract@0.2.0: {}, code-process.contract@0.1.4: {}}
+    extensions:
+      directory: process/knowledge/extensions
+      types: {core.note@0.2.0: {}, core.note@0.1.5: {}}
+    packages:
+      directory: process/knowledge/packages
+      types: {core.note@0.2.0: {}, core.note@0.1.5: {}}
+    research:
+      directory: process/knowledge/research
+      types: {core.note@0.2.0: {}, core.note@0.1.5: {}}
+    work-records:
+      directory: process/work/proposals
+      types: {core.note@0.2.0: {}, core.note@0.1.5: {}}
+    tasks:
+      directory: process/work/tasks
+      types: {code-process.slice@0.2.0: {}}
+    plans:
+      directory: process/work/plans
+      types: {code-process.plan@0.2.0: {}}
+    candidates:
+      directory: process/work/candidates
+      types:
+        code-process.candidate@0.2.0:
+          template: pkg:code-process@0.2.0/templates/candidate.md
+    assessments:
+      directory: process/work/assessments
+      types:
+        code-process.assessment@0.2.0:
+          template: pkg:code-process@0.2.0/templates/assessment.md
+    decisions:
+      directory: process/knowledge/decisions
+      types: {code-process.decision@0.2.0: {}}
+
+  # Зарезервированные слоты и типы для отдельных работ.
+  states:
+    discussion:
+      type: discussion
+      path: process/work/states/discussion.yaml
+      workflows: [discussion, discussion-standalone]
+      roadmap: talk
+      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/discussion_state
+    slice:
+      type: slice
+      path: process/work/states/slice.yaml
+      workflows: [delivery, delivery-standalone]
+      roadmap: ship
+      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/slice_state
+  state_index: process/work/state-index.yaml
+  state_types:
+    discussion:
+      directory: process/work/generated/discussion
+      workflows: [discussion, discussion-standalone]
+      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/discussion_state
+    slice:
+      directory: process/work/generated/slice
+      workflows: [delivery, delivery-standalone]
+      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/slice_state
+
+  roadmaps:
+    talk: {path: process/roadmaps/discussions.yaml}
+    ship: {path: process/roadmaps/implementation.yaml}
+
+# Пакет code-process запрашивает baseline и work у экземпляра.
+context:
+  views:
+    project:
+      description: Назначение и правила текущего проекта
+      assembly: [purpose, rules, style]
+      purpose: {file: process/project.md}
+      rules: {file: AGENTS.md}
+      style: {file: process/style.md}
+    baseline:
+      description: Общий маршрут и применимые локальные правила
+      assembly: [route, project]
+      route: {include: space:/ancestors}
+      project: {include: context:project/project}
+    entry:
+      description: Вход с правилами разработки и фактическими рабочими слотами
+      assembly: [core, baseline, code-rules, code-types, work, catalog, layout]
+      core: {include: pkg:core@0.2.1/extension.yaml#/context/views/entry}
+      baseline: {include: context:project/baseline}
+      code-rules: {file: pkg:code-process@0.2.0/instructions/work-rules.md}
+      code-types: {include: pkg:code-process@0.2.0/extension.yaml#/context/views/ontology/types}
+      work: {include: context:project/work}
+      catalog: {include: context:project/catalog}
+      layout: {file: process/layout.md}
+    catalog:
+      description: Представление catalog установленного пакета
+      include: pkg:code-process@0.2.0/extension.yaml#/context/views/catalog
+    ontology:
+      description: Правила предметных типов и публикации
+      include: pkg:code-process@0.2.0/extension.yaml#/context/views/ontology
+    work:
+      description: Текущие рабочие слоты и команды для подробностей
+      render:
+        data:
+          project: $project.id
+          discussion: resource:states/discussion#/work
+          slice: resource:states/slice#/work
+        template: pkg:code-process@0.2.0/templates/work-summary.md

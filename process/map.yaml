@@ -1,5 +1,5 @@
 format_version: 1
-revision: 27
+revision: 28
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -14,51 +14,28 @@ files:
     version: 6
     type: code-process.concept@0.1.4
 - path: README.md
-  role: entry
 - path: AGENTS.md
-  role: project_rules
 - path: instance.yaml
-  role: instance
 - path: process/project.md
-  role: project
 - path: process/layout.md
-  role: layout
 - path: process/work/states/discussion.yaml
-  role: discussion_state
 - path: process/work/states/slice.yaml
-  role: slice_state
 - path: process/roadmaps/discussions.yaml
-  role: discussion_plan
 - path: process/roadmaps/implementation.yaml
-  role: implementation_plan
-- path: flowkit/bundled/core/skills/flowkit/SKILL.md
-  role: starting_skill
-- path: flowkit/bundled/core/skills/flowkit/references/work.md
-  role: run_guidance
-- path: flowkit/bundled/core/skills/flowkit/references/workspaces.md
-  role: workspace_guidance
-- path: flowkit/bundled/core/skills/flowkit/references/materials.md
-  role: material_guidance
-- path: flowkit/bundled/core/process.yaml
-  role: core_catalog
-- path: flowkit/bundled/core/ontology/definitions.yaml
-  role: core_ontology
+- path: flowkit/bundled/core-0.2.1/skills/flowkit/SKILL.md
+- path: flowkit/bundled/core-0.2.1/skills/flowkit/references/work.md
+- path: flowkit/bundled/core-0.2.1/skills/flowkit/references/workspaces.md
+- path: flowkit/bundled/core-0.2.1/skills/flowkit/references/materials.md
+- path: flowkit/bundled/core-0.2.1/process.yaml
+- path: flowkit/bundled/core-0.2.1/ontology/definitions.yaml
 - path: flowkit/cli.py
-  role: cli_implementation
 - path: flowkit/runtime/dispatch.py
-  role: operation_implementation
 - path: flowkit/runtime/assembly.py
-  role: execution_context_renderer
 - path: flowkit/runtime/roadmaps.py
-  role: roadmap_implementation
 - path: flowkit/runtime/materials.py
-  role: publication_implementation
 - path: flowkit/runtime/state.py
-  role: state_implementation
 - path: tests/test_v2_cli_journal.py
-  role: cli_verification
 - path: tests/test_v2_assembly.py
-  role: worker_context_verification
 - path: process/work/proposals/instruction-model/task.md
   role: work-records
   note:
@@ -600,15 +577,10 @@ files:
     version: 3
     type: core.note@0.1.5
 - path: flowkit/runtime/native_skills.py
-  role: native_skill_projection
 - path: flowkit/runtime/registry.py
-  role: package_instance_registry
 - path: flowkit/runtime/database.py
-  role: transaction_storage
 - path: flowkit/runtime/journal.py
-  role: session_journal
 - path: flowkit/runtime/report.py
-  role: diagnostic_report
 - path: process/knowledge/architecture/04-runtime-composition.md
   role: architecture
   note:
@@ -628,9 +600,7 @@ files:
     version: 2
     type: core.note@0.1.5
 - path: process/style.md
-  role: style
 - path: process/history/README.md
-  role: bootstrap
 - path: process/work/tasks/instruction-model-runtime.md
   role: tasks
   note:
