@@ -262,6 +262,9 @@ class Registry:
 
     def register(self, path: str | Path, *, expected_config: str | None = None,
                  raw: bytes | None = None) -> RegistrationResult:
+        from .native_skills import reconcile_registration
+        from .state import Snapshot
+
         location = instance_location(path)
         current = self._read_config(location)
         raw = current if raw is None else raw
@@ -288,8 +291,8 @@ class Registry:
             raise FlowError('instance_conflict', f'{location} is registered as {claimed[0]}', path=str(location))
         if previous is None or previous['config'] != raw:
             self._check_instance(candidate, raw)
-        from .native_skills import reconcile_registration
-        from .state import Snapshot
+        else:
+            Snapshot(self).resources(key)
 
         self.db.execute('SAVEPOINT register_instance')
         try:

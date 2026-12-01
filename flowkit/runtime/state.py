@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from .contracts import Data, Owner, Scope
 from .errors import FlowError
+from .ownership import WriteClaim, overlaps
 from .paths import local_path, read_file
 from .registry import Registry, mapping, name
 from .schema import validate
@@ -78,7 +79,8 @@ class Snapshot:
         self.registry = registry
         self.files: dict[tuple[str, str], bytes | None] = {}
         self.docs: dict[tuple[str, str], StateDocument] = {}
-        self.catalog: dict[str, dict[str, ResourceDeclaration]] = {}
+        self.catalog: dict[str, tuple[dict[str, ResourceDeclaration], list[WriteClaim]]] = {}
+        self.checked: set[str] = set()
         self.touched: set[str] = set()
 
     def touch(self, instance: str) -> None:
@@ -137,33 +139,64 @@ class Snapshot:
         return path, value
 
     def resources(self, instance: str) -> dict[str, ResourceDeclaration]:
+        declarations, claims = self._resource_catalog(instance)
+        if instance not in self.checked:
+            self._check_claims(instance, claims)
+            self.checked.add(instance)
+        return declarations
+
+    def write_claims(self, instance: str) -> list[WriteClaim]:
+        return self._resource_catalog(instance)[1]
+
+    def _check_claims(self, instance: str, claims: list[WriteClaim]) -> None:
+        # Ownership checks inspect other registrations without making them sources
+        # of the active project's subject data.
+        peers = Snapshot(self.registry)
+        for record in self.registry.instances():
+            peer = record['id']
+            if peer == instance:
+                continue
+            relevant = [claim for claim in claims if overlaps(claim.path, Path(record['root']))]
+            if relevant:
+                for other in peers.write_claims(peer):
+                    for claim in relevant:
+                        claim.check(other)
+
+    def _resource_catalog(self, instance: str, proposed_index: dict | None = None
+                          ) -> tuple[dict[str, ResourceDeclaration], list[WriteClaim]]:
         self.touch(instance)
-        if instance in self.catalog:
+        if proposed_index is None and instance in self.catalog:
             return self.catalog[instance]
+        record = self.registry.instance(instance)
+        root = Path(record['root'])
         config = self.config(instance)
-        index_path, index = self.state_index(instance)
         static = mapping(config.get('states', {}), 'states')
-        dynamic = index['states']
-        repeated = sorted(static.keys() & dynamic.keys())
-        if repeated:
-            raise FlowError('invalid_resource', 'State IDs collide in static and dynamic resources', states=repeated)
         planned = mapping(config.get('roadmaps', {}), 'roadmaps')
-        paths = {self.instance_owner(instance).path}
-        if 'material_map' in config:
-            paths.add(_yaml_path(config['material_map']))
-        if index_path in paths:
-            raise FlowError('invalid_resource', f'State index overlaps a protected file: {index_path}', path=index_path)
-        if index_path:
-            paths.add(index_path)
+        claims = [WriteClaim(instance, 'config', Path(record['path']))]
+
+        def claim(resource: str, path: str, *, directory: bool = False,
+                  state_type: str | None = None) -> None:
+            candidate = WriteClaim(instance, resource, root / path, directory, state_type)
+            for existing in claims:
+                candidate.check(existing)
+            claims.append(candidate)
+
+        for field in ('material_map', 'state_index'):
+            if field in config:
+                claim(field, _yaml_path(config[field]))
+        for state_type, definition in mapping(config.get('state_types', {}), 'state types').items():
+            name(state_type, 'state type')
+            directory = local_path(mapping(definition, f'state type {state_type}').get('directory'))
+            claim(f'state_types/{state_type}', directory.as_posix(), directory=True, state_type=state_type)
+
         declarations = {}
-        for group, records in [('states', {**static, **dynamic}), ('roadmaps', planned)]:
+
+        def add(group: str, records: dict, *, dynamic: bool = False) -> None:
             for id, definition in records.items():
                 name(id, f'{group} ID')
-                declaration = dict(mapping(definition, f'{group}/{id}'))
+                key = f'{group}/{id}'
+                declaration = dict(mapping(definition, key))
                 path = _yaml_path(declaration.get('path'))
-                if any(path == p or path.startswith(p + '/') or p.startswith(path + '/') for p in paths):
-                    raise FlowError('invalid_resource', f'Resource overlaps another declared file: {path}', path=path)
-                paths.add(path)
                 declaration['path'] = path
                 if group == 'states':
                     name(declaration.get('type'), 'state type')
@@ -171,9 +204,21 @@ class Snapshot:
                         _workflows(declaration['workflows'])
                     if 'roadmap' in declaration and declaration['roadmap'] not in planned:
                         raise FlowError('unknown_roadmap', f'Unknown roadmap: {declaration["roadmap"]}')
-                declarations[f'{group}/{id}'] = declaration
-        self.catalog[instance] = declarations
-        return declarations
+                claim(key, path, state_type=declaration.get('type') if dynamic else None)
+                declarations[key] = declaration
+
+        add('states', static)
+        add('roadmaps', planned)
+        index = proposed_index if proposed_index is not None else self.state_index(instance)[1]
+        dynamic = index['states']
+        repeated = sorted(static.keys() & dynamic.keys())
+        if repeated:
+            raise FlowError('invalid_resource', 'State IDs collide in static and dynamic resources', states=repeated)
+        add('states', dynamic, dynamic=True)
+        result = declarations, claims
+        if proposed_index is None:
+            self.catalog[instance] = result
+        return result
 
     def document(self, instance: str, resource: str) -> StateDocument:
         key = instance, resource
@@ -228,13 +273,18 @@ class Snapshot:
         if path is None:
             raise FlowError('invalid_resource', 'Dynamic states require resources.state_index', instance=instance)
         entries = deepcopy(current['states'])
-        entries[document.id] = dict(declaration)
         resources = self.resources(instance)
-        if document.resource in resources or self.read_optional(instance, document.path) is not None:
+        if document.resource in resources:
             raise FlowError('state_exists', f'Dynamic state ID or path already exists: {document.id}')
-        self.save_bytes(instance, path, dump({'revision': current.get('revision', 0) + 1, 'states': entries}).encode())
-        self.catalog.pop(instance, None)
-        self.resources(instance)
+        entries[document.id] = dict(declaration)
+        index = {'revision': current.get('revision', 0) + 1, 'states': entries}
+        catalog = self._resource_catalog(instance, index)
+        self._check_claims(instance, catalog[1])
+        if self.read_optional(instance, document.path) is not None:
+            raise FlowError('state_exists', f'Dynamic state ID or path already exists: {document.id}')
+        self.save_bytes(instance, path, dump(index).encode())
+        self.catalog[instance] = catalog
+        self.checked.add(instance)
         self.docs[(instance, document.resource)] = document
 
     def select(self, instance: str, work: str, state_id: str | None = None) -> StateDocument:

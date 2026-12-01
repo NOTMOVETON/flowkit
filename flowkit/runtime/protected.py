@@ -6,16 +6,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .ownership import overlaps
 from .paths import local_path
 from .registry import mapping
 from .yamlio import load
 
 if TYPE_CHECKING:
     from .state import Snapshot
-
-
-def overlaps(path: Path, other: Path) -> bool:
-    return path.is_relative_to(other) or other.is_relative_to(path)
 
 
 def protected_paths(snapshot: Snapshot, targets: Sequence[Path], *, include_native: bool = True) -> set[Path]:
@@ -38,11 +35,9 @@ def protected_paths(snapshot: Snapshot, targets: Sequence[Path], *, include_nati
             continue
         instance = record['id']
         config = mapping(record['config'].get('resources', {}), 'resources')
-        protected.add(Path(record['path']))
+        protected.update(claim.path for claim in snapshot.write_claims(instance))
         source_map = config.get('material_map')
-        paths = [source_map, config.get('state_index'), *placements[instance]]
-        paths.extend(decl['path'] for decl in snapshot.resources(instance).values())
-        paths.extend(decl['directory'] for decl in config.get('state_types', {}).values())
+        paths = list(placements[instance])
         if source_map is not None:
             raw = snapshot.read_optional(instance, source_map)
             if raw is not None:

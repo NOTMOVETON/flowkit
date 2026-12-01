@@ -1,7 +1,6 @@
 """Static checks shared by installation and instance registration."""
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .contracts import Data, Owner, Resource, Scope
@@ -351,20 +350,6 @@ def validate_package(registry: Registry, package: PackageRecord) -> list[tuple[s
     return _ontology(declarations, ontology, key)
 
 
-def _check_path(declared: list[tuple[str, tuple[str, ...]]], label: str, source: Data) -> str:
-    path = local_path(source)
-    if path.suffix not in {'.yaml', '.yml'}:
-        raise FlowError('invalid_declaration', f'{label} must identify a YAML file: {path}', path=str(path), resource=label)
-    parts = path.parts
-    for other_label, other in declared:
-        shared = min(len(parts), len(other))
-        if parts[:shared] == other[:shared]:
-            raise FlowError('resource_overlap', f'{label} overlaps {other_label}: {path}', path=str(path),
-                            resource=label, other=other_label)
-    declared.append((label, parts))
-    return str(path)
-
-
 def _map(declarations: _Declarations, instance: InstanceRecord, path: str,
          roles: dict[str, Data], owner: Owner) -> None:
     source = declarations.resolver.read(Owner('instance', instance['id'], path), declarations.snapshot)
@@ -410,10 +395,11 @@ def _map_note(declarations: _Declarations, source: Resource, index: int, value: 
 
 
 def _resources(declarations: _Declarations, instance: InstanceRecord, owner: Owner) -> None:
+    from .state import Snapshot
+
     config = instance['config']
-    root = Path(instance['path']).name
-    declared = [('instance manifest', (root,))]
     resources = mapping(config.get('resources', {}), 'resources')
+    Snapshot(declarations.registry).resources(instance['id'])
     roles = mapping(resources.get('roles', {}), 'resources.roles')
     for role, item in roles.items():
         name(role, 'resource role')
@@ -430,10 +416,8 @@ def _resources(declarations: _Declarations, instance: InstanceRecord, owner: Own
                 if template is not None and not isinstance(template.value, str):
                     raise FlowError('invalid_declaration', f'Template must address Markdown text: {template.address}')
     if 'material_map' in resources:
-        path = _check_path(declared, 'material_map', resources['material_map'])
+        path = local_path(resources['material_map']).as_posix()
         _map(declarations, instance, path, roles, owner)
-    if 'state_index' in resources:
-        _check_path(declared, 'state_index', resources['state_index'])
     process = process_resource(declarations.registry, config['extension'])
     workflows = {} if process is None else mapping(process.value, process.address).get('workflows', {})
     states = mapping(resources.get('states', {}), 'states')
@@ -448,10 +432,6 @@ def _resources(declarations: _Declarations, instance: InstanceRecord, owner: Own
             name(identifier, f'{group} ID')
             label = f'{group}/{identifier}'
             value = mapping(desc, label)
-            if group == 'state_types':
-                local_path(value.get('directory'))
-            else:
-                _check_path(declared, label, value.get('path'))
             if group == 'states':
                 name(value.get('type'), 'state type')
                 if 'roadmap' in value and name(value['roadmap'], 'roadmap') not in plans:
