@@ -37,8 +37,11 @@
 
 <a id="command-1"></a>
 ### 1 · session open alpha
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit session open alpha --context
+/home/dmitriy/.local/bin/flowkit session open alpha --context
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -90,8 +93,11 @@ ALPHA-STYLE. Приводи проверенные байты в кодовом 
 
 <a id="command-2"></a>
 ### 2 · work create alpha
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit --format yaml work create alpha --input-file blue-work.yaml
+/home/dmitriy/.local/bin/flowkit --format yaml work create alpha --input-file blue-work.yaml --session 756856a24ecd439890542dfc5b4263d5
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -149,8 +155,11 @@ result:
 
 <a id="command-3"></a>
 ### 3 · work start alpha w1
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit work start alpha w1 --note "Записываем метку и проверяем результат"
+/home/dmitriy/.local/bin/flowkit work start alpha w1 --note "Записываем метку и проверяем результат" --session 756856a24ecd439890542dfc5b4263d5
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -181,8 +190,11 @@ flowkit work start alpha w1 --note "Записываем метку и пров�
 
 <a id="command-4"></a>
 ### 4 · skill instructions alpha create-marker.marker
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit skill instructions alpha create-marker.marker
+/home/dmitriy/.local/bin/flowkit skill instructions alpha create-marker.marker --session 756856a24ecd439890542dfc5b4263d5
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -219,8 +231,11 @@ ALPHA-STYLE. Приводи проверенные байты в кодовом 
 
 <a id="command-5"></a>
 ### 5 · work create alpha
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit --format yaml work create alpha --parent w1 --input-file check-bytes.yaml
+/home/dmitriy/.local/bin/flowkit --format yaml work create alpha --parent w1 --input-file check-bytes.yaml --session 756856a24ecd439890542dfc5b4263d5
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -277,8 +292,11 @@ result:
 
 <a id="command-5-1"></a>
 ### 5.1 · session open alpha
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit session open alpha
+/home/dmitriy/.local/bin/flowkit session open alpha --parent 756856a24ecd439890542dfc5b4263d5 --parent-call c0251f4c4dcf4cb595e82e200ac61cef
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -306,8 +324,11 @@ flowkit session open alpha
 
 <a id="command-5-2"></a>
 ### 5.2 · work show alpha w2
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit work show alpha w2
+/home/dmitriy/.local/bin/flowkit work show alpha w2 --session 6f8f72f97d84422681fe9e734a8c12a4
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -344,8 +365,11 @@ flowkit work show alpha w2
 
 <a id="command-5-3"></a>
 ### 5.3 · work start alpha w2
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit work start alpha w2 --note "Организуем независимое чтение"
+/home/dmitriy/.local/bin/flowkit work start alpha w2 --note "Организуем независимое чтение" --session 6f8f72f97d84422681fe9e734a8c12a4
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -376,8 +400,11 @@ flowkit work start alpha w2 --note "Организуем независимое 
 
 <a id="command-5-4"></a>
 ### 5.4 · skill instructions alpha create-marker.marker.inspect.check
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit skill instructions alpha create-marker.marker.inspect.check
+/home/dmitriy/.local/bin/flowkit skill instructions alpha create-marker.marker.inspect.check --session 6f8f72f97d84422681fe9e734a8c12a4
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -413,8 +440,11 @@ ALPHA-STYLE. Приводи проверенные байты в кодовом 
 
 <a id="command-5-5"></a>
 ### 5.5 · skill brief alpha create-marker.marker.inspect.check.compare
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit skill brief alpha create-marker.marker.inspect.check.compare
+/home/dmitriy/.local/bin/flowkit skill brief alpha create-marker.marker.inspect.check.compare --session 6f8f72f97d84422681fe9e734a8c12a4
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -445,8 +475,11 @@ flowkit skill brief alpha create-marker.marker.inspect.check.compare
 
 <a id="command-5-5-1"></a>
 ### 5.5.1 · session open alpha
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit session open alpha
+/home/dmitriy/.local/bin/flowkit session open alpha --parent 6f8f72f97d84422681fe9e734a8c12a4 --parent-call c678d396f9984272a2020f49b33a7471
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -474,8 +507,11 @@ flowkit session open alpha
 
 <a id="command-5-5-2"></a>
 ### 5.5.2 · work show alpha w2
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit work show alpha w2
+/home/dmitriy/.local/bin/flowkit work show alpha w2 --session 002b07b6b72340d59e65e79de0bdaf40
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -512,8 +548,11 @@ flowkit work show alpha w2
 
 <a id="command-5-5-3"></a>
 ### 5.5.3 · skill instructions alpha create-marker.marker.inspect.check.compare
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit skill instructions alpha create-marker.marker.inspect.check.compare
+/home/dmitriy/.local/bin/flowkit skill instructions alpha create-marker.marker.inspect.check.compare --session 002b07b6b72340d59e65e79de0bdaf40
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -552,8 +591,11 @@ ALPHA-STYLE. Приводи проверенные байты в кодовом 
 
 <a id="command-5-6"></a>
 ### 5.6 · close w2
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit close w2 --note "Прочитаны четыре байта BLUE, значение совпало"
+/home/dmitriy/.local/bin/flowkit close w2 --note "Прочитаны четыре байта BLUE, значение совпало" --session 6f8f72f97d84422681fe9e734a8c12a4
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -585,8 +627,11 @@ flowkit close w2 --note "Прочитаны четыре байта BLUE, зна
 
 <a id="command-6"></a>
 ### 6 · work update alpha w1
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit work update alpha w1 --revision 2 --situation "Проверка пройдена. Ждём ревью человека"
+/home/dmitriy/.local/bin/flowkit work update alpha w1 --revision 2 --situation "Проверка пройдена. Ждём ревью человека" --session 756856a24ecd439890542dfc5b4263d5
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -617,8 +662,11 @@ flowkit work update alpha w1 --revision 2 --situation "Проверка прой
 
 <a id="command-7"></a>
 ### 7 · work show alpha w1
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit work show alpha w1
+/home/dmitriy/.local/bin/flowkit work show alpha w1 --session 756856a24ecd439890542dfc5b4263d5
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
@@ -660,8 +708,11 @@ flowkit work show alpha w1
 
 <a id="command-8"></a>
 ### 8 · work list alpha
+
+Рабочий каталог · `/home/dmitriy/study/experimental/flowkit-test-workspace`
+
 ```sh
-flowkit work list alpha
+/home/dmitriy/.local/bin/flowkit work list alpha --session 756856a24ecd439890542dfc5b4263d5
 ```
 <details>
 <summary>Прочитанные файлы и сборка</summary>
