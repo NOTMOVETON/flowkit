@@ -1,5 +1,5 @@
 format_version: 1
-revision: 19
+revision: 20
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -647,7 +647,7 @@ files:
   role: contracts
   note:
     id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-    version: 2
+    version: 3
     type: core.note@0.2.0
 - path: process/knowledge/contracts/technical/20-workspace-compatibility.md
   role: contracts
