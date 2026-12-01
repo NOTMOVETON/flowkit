@@ -230,7 +230,7 @@ def _skill(declarations: _Declarations, resource: Resource, known: set[str]) -> 
     for alias, item in mapping(skill.get('use', {}), 'use').items():
         name(alias, 'use alias')
         use = mapping(item, f'use.{alias}')
-        keys(use, {'target', 'optional', 'views'}, f'use.{alias}')
+        keys(use, {'target', 'optional', 'views', 'shared'}, f'use.{alias}')
         connection, target = use_target(use.get('target'))
         optional = use.get('optional', False)
         if type(optional) is not bool or optional and connection is None:
@@ -242,6 +242,8 @@ def _skill(declarations: _Declarations, resource: Resource, known: set[str]) -> 
             locals_.append(target)
         if 'views' in use:
             _views(declarations, section(resource, ('use', alias, 'views')), required=False)
+        if 'shared' in use:
+            declarations.assembly(section(resource, ('use', alias, 'shared')))
     return locals_
 
 
@@ -352,6 +354,8 @@ def validate_package(registry: Registry, package: PackageRecord) -> list[tuple[s
 
 def _map(declarations: _Declarations, instance: InstanceRecord, path: str,
          roles: dict[str, Data], owner: Owner) -> None:
+    from .ownership import overlaps
+
     source = declarations.resolver.read(Owner('instance', instance['id'], path), declarations.snapshot)
     value = mapping(source.value, source.address)
     keys(value, {'format_version', 'revision', 'files'}, source.address)
@@ -369,6 +373,12 @@ def _map(declarations: _Declarations, instance: InstanceRecord, path: str,
                             path=destination, role=role)
         paths.add(destination)
         if 'note' in record:
+            config = instance['config']['resources']
+            if (work_tree := config.get('work_tree')) is not None and overlaps(
+                local_path(work_tree), local_path(destination)
+            ):
+                raise FlowError('resource_overlap', f'Material overlaps the project work tree: {destination}',
+                                instance=instance['id'], resource='works/tree', path=destination)
             _map_note(declarations, source, index, record['note'], destination, notes, owner)
 
 
@@ -454,8 +464,10 @@ def validate_instance(registry: Registry, instance: InstanceRecord) -> None:
     space = mapping(config.get('space', {}), 'space')
     keys(space, {'shared', 'skills', 'native_skills'}, 'space')
     if 'shared' in space:
-        name(space['shared'], 'space.shared')
-        selected = section(root, ('context', 'views', space['shared']))
+        view = name(space['shared'], 'space.shared')
+        selected = declarations.resolver.context(instance['id'], view, declarations.snapshot)
+        if selected is None:
+            selected = section(root, ('context', 'views', view))
         declarations.assembly(selected)
     for alias, target in mapping(space.get('skills', {}), 'space.skills').items():
         name(alias, 'export alias')

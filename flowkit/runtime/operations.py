@@ -63,6 +63,8 @@ def option(flag: str, description: str, *, name: str | None = None,
 
 INSTANCE = positional('instance', 'Registered instance ID')
 TARGET = positional('target', 'Instance owning the work state')
+WORK_PROJECT = positional('target', 'Project owning the work; defaults to the current project', required=False)
+WORK_PROJECT_OPTION = option('--project', 'Select a registered project')
 WORK = positional('work', 'Saved work ID')
 PLAN = positional('plan', 'Registered roadmap ID')
 ITEM = positional('item', 'Stable item ID')
@@ -85,6 +87,24 @@ ROLE = option('--role', 'Exact registered placement role', required=True)
 TYPE = option('--type', 'Exact material type ID including its package version', required=True)
 DESTINATION = option('--to', 'Destination path relative to the recipient instance', required=True)
 MATERIAL = positional('reference', 'Exact material reference ID@VERSION')
+
+WORK_INPUT = option('--input-file', 'Read the work fields from a YAML mapping', kind='yaml')
+WORK_NAME = option('--name', 'Work name used in its path')
+WORK_FIELDS = (
+    option('--title', 'Work title'),
+    option('--description', 'Work description'),
+    option('--question', 'Main question', name='main_question'),
+    option('--questions', 'Complete ordered list of questions as a YAML sequence', kind='inline-yaml'),
+    option('--situation', 'Current situation in one line', name='current_state'),
+)
+WORK_START_FIELDS = (
+    option('--revision', 'Expected current work revision', kind='revision'),
+    option('--note', 'Note to save with the status change'),
+)
+WORK_STATUS_FIELDS = (
+    *WORK_START_FIELDS,
+    option('--outcome-file', 'Read the outcome text and exact material references from YAML', kind='yaml'),
+)
 
 
 @dataclass(frozen=True)
@@ -211,11 +231,13 @@ OPERATIONS = tuple([
     operation('operations', 'operations', 'List operations or read one complete passport',
               [positional('name', 'Operation name or quoted command path', required=False)], 'Operation passports',
               'unknown_operation', 'operations work.create', session=False),
-    operation('session open', 'session.open', 'Open an explicit local session and optionally read project context',
-              [INSTANCE, option('--context', 'Also assemble the configured project entry', kind='flag'),
+    operation('session open', 'session.open', 'Open a local session and read its mandatory project instructions',
+              [INSTANCE, option('--skill', 'Also read the full instructions for this occurrence in the source project'),
+               option('--context', 'Also assemble the configured project entry', kind='flag'),
                option('--parent', 'Link the session to this explicit parent session'), PARENT_CALL],
-              'New opaque session key, route and optionally the entry content',
-              'unknown_instance unknown_session unknown_call session_scope unknown_view source_unavailable', 'session open alpha --context',
+              'New session key, source project route, executor, mandatory instructions and optional entry or skill',
+              'unknown_instance unknown_session unknown_call session_scope unknown_view source_unavailable '
+              'selection_owner_mismatch selection_changed unknown_skill connection_unbound assembly_cycle', 'session open alpha --skill create-marker.check',
               write=True, session=False),
     operation('context', 'context', 'Assemble a registered project context view',
               [INSTANCE, option('--view', 'Select a view; defaults to entry')], 'Rendered Markdown view',
@@ -277,25 +299,60 @@ OPERATIONS = tuple([
               [INSTANCE, PLAN, REVISION, INPUT], 'New roadmap value and revision',
               'unknown_resource invalid_roadmap roadmap_cycle stale_revision', 'roadmap replace alpha release --revision 1 --input-file plan.yaml',
               write=True),
-    operation('work create', 'work.create', 'Save the actual assignment and pin the selected occurrence',
-              [TARGET, option('--workflow', 'Registered workflow ID', required=True),
-               option('--project', 'Source project for occurrence selection; defaults to TARGET'),
-               option('--skill', 'Exact occurrence path in the source project', required=True), INPUT, STATE,
+    operation('work create', 'work.create', 'Save work at the project root or under an existing work item',
+              [WORK_PROJECT, WORK_NAME, *WORK_FIELDS, WORK_INPUT, option('--parent', 'Parent work ID'),
+               option('--workflow', 'Registered legacy workflow ID'),
+               option('--project', 'Project owning the work or source project for a legacy occurrence'),
+               option('--skill', 'Exact legacy occurrence path in the source project'), STATE,
                option('--revision', 'Expected revision of an existing empty state', kind='revision'),
                option('--new-state', 'Create an independent state of this declared type'),
                option('--id', 'Request this work ID', name='work_id'),
                option('--plan', 'Roadmap ID'), option('--item', 'Roadmap item ID'), PLAN_REVISION],
-              'Work and state IDs, pinned workflow and skill, status and revision',
-              'selection_owner_mismatch unknown_workflow stale_revision state_occupied schema_validation',
-              'work create alpha --workflow create-marker --skill create-marker --input-file assignment.yaml --state mark-blue --revision 1',
-              write=True, constraints=('Use --state and --revision together, or --new-state alone.',
-                                       'When connecting a plan, supply --plan, --item and --plan-revision.')),
-    operation('work list', 'work.list', 'List assignment IDs and their current stages',
-              [TARGET, option('--type', 'Filter by state type'), option('--status', 'Filter by current stage')],
-              'Matching work and state IDs, status and revision', 'unknown_instance', 'work list alpha'),
-    operation('work show', 'work.show', 'Read a saved assignment, result and available actions', [TARGET, WORK, STATE],
-              'Saved assignment, result, additional work fields, provenance, stage and instructions command',
-              'unknown_work ambiguous_work', 'work show alpha blue-1 --state mark-blue'),
+              'Stable work ID, fields, status and revision',
+              'ambiguous_instance unknown_instance unknown_work invalid_work work_tree_not_configured work_migration_required',
+              'work create alpha --title "Prepare the blue marker" --situation "Checks are pending"',
+              write=True, constraints=('Supply work fields as flags or in --input-file.',
+                                       'Legacy workflow creation accepts --workflow, --skill and --input-file with a state selection.')),
+    operation('work list', 'work.list', 'List the project work tree',
+              [WORK_PROJECT, WORK_PROJECT_OPTION, option('--all', 'Include completed and cancelled roots', name='include_closed', kind='flag'),
+               option('--type', 'Filter legacy work by state type'), option('--status', 'Filter legacy work by current stage')],
+              'Active roots and their descendants, including completed and cancelled children',
+              'ambiguous_instance unknown_instance', 'work list alpha'),
+    operation('work show', 'work.show', 'Read work fields, status and children',
+              [WORK_PROJECT, WORK, WORK_PROJECT_OPTION, STATE],
+              'Work details and current revision', 'ambiguous_instance unknown_work ambiguous_work', 'work show alpha w17'),
+    operation('work update', 'work.update', 'Update fields of an existing work item',
+              [WORK_PROJECT, WORK, WORK_PROJECT_OPTION, REVISION, *WORK_FIELDS, WORK_INPUT],
+              'Work fields and new revision', 'ambiguous_instance unknown_work stale_revision invalid_work work_migration_required',
+              'work update alpha w17 --revision 2 --situation "Checks are in progress"', write=True),
+    operation('work history', 'work.history', 'Read the saved revisions of a work item',
+              [WORK_PROJECT, WORK, WORK_PROJECT_OPTION], 'Work revisions in order',
+              'ambiguous_instance unknown_work', 'work history alpha w17'),
+    operation('work migrate', 'work.migrate', 'Import legacy workflow work into the project work tree',
+              [WORK_PROJECT, WORK_PROJECT_OPTION], 'Imported IDs and project work tree',
+              'ambiguous_instance unknown_instance work_tree_not_configured', 'work migrate alpha', write=True),
+    *[
+        operation(f'work {action}', f'work.{action}', description,
+                  [WORK_PROJECT, WORK, WORK_PROJECT_OPTION,
+                   *(WORK_START_FIELDS if action == 'start' else WORK_STATUS_FIELDS)], 'Work status and new revision',
+                  'ambiguous_instance unknown_work stale_revision invalid_work invalid_work_status work_closed active_work_children work_migration_required',
+                  f'work {action} alpha w17' + (' --note "Record the outcome"' if action != 'start' else ''), write=True)
+        for action, description in (
+            ('start', 'Start a planned work item'),
+            ('close', 'Complete a work item'),
+            ('cancel', 'Cancel a work item'),
+        )
+    ],
+    *[
+        operation(action, action, description,
+                  [WORK, WORK_PROJECT_OPTION, *WORK_STATUS_FIELDS], 'Work status and new revision',
+                  'ambiguous_instance unknown_work stale_revision invalid_work invalid_work_status work_closed active_work_children work_migration_required',
+                  example, write=True)
+        for action, description, example in (
+            ('close', 'Complete a work item in the selected project', 'close w17 --note "Checks passed"'),
+            ('cancel', 'Cancel a work item in the selected project', 'cancel w17 --note "Scope changed"'),
+        )
+    ],
     operation('work instructions', 'work.instructions', 'Read instructions for the occurrence pinned by a saved assignment',
               [TARGET, WORK, STATE, POINTER], 'Rendered effective full or its selected part',
               'unknown_work selection_changed invalid_pointer',
@@ -308,7 +365,7 @@ OPERATIONS = tuple([
                    *([RESULT, RESULT_FILE] if mode != 'begin' else []),
                    *([option('--publish-file', 'Read an atomic publication request and its draft', kind='yaml')] if mode == 'finish' else [])],
                   'Status, work and plan revisions, accepted result and optional exact material reference',
-                  'unknown_work transition_unavailable schema_validation guard_failed stale_revision',
+                  'unknown_work work_migrated transition_unavailable schema_validation guard_failed stale_revision',
                   example, write=True, constraints=constraints)
         for mode, description, example, constraints in (
             ('begin', 'Apply the begin transition for the current stage', 'work begin alpha blue-1 --revision 2', ()),
@@ -475,6 +532,15 @@ class Request:
         return next(f for f in self.files if f.role == role)
 
 
+def _normalize_work_fields(arguments: dict[str, Data]) -> None:
+    fields = {field.name: arguments.pop(field.name) for field in (WORK_NAME, *WORK_FIELDS)
+              if field.name in arguments}
+    if 'input' in arguments and fields:
+        raise FlowError('invalid_arguments', 'Use work field options or --input-file')
+    if 'input' not in arguments:
+        arguments['input'] = fields
+
+
 def normalize(request: Request) -> None:
     """Capture input bytes once and leave only effect-determining arguments."""
     op = request.operation
@@ -497,7 +563,12 @@ def normalize(request: Request) -> None:
         raise FlowError('invalid_arguments', 'Use exactly one of --result and --result-file')
     if name == 'work.finish' and 'result' not in arguments:
         raise FlowError('invalid_arguments', 'Provide --result or --result-file')
-    if name == 'work.create':
+    if name == 'work.create' and {'workflow', 'skill', 'state_id', 'new_state', 'revision',
+                                  'plan', 'item', 'plan_revision'} & arguments.keys():
+        if not {'target', 'workflow', 'skill', 'input'} <= arguments.keys():
+            raise FlowError('invalid_arguments', 'Legacy work creation requires TARGET, --workflow, --skill and --input-file')
+        if 'parent' in arguments or any(field.name in arguments for field in (WORK_NAME, *WORK_FIELDS)):
+            raise FlowError('invalid_arguments', 'Legacy work creation accepts assignment data through --input-file')
         existing = 'state_id' in arguments and 'revision' in arguments
         new = 'new_state' in arguments and not ({'state_id', 'revision'} & arguments.keys())
         if not (existing ^ new) or (existing and 'new_state' in arguments):
@@ -506,6 +577,13 @@ def normalize(request: Request) -> None:
         if plan_fields and len(plan_fields) != 3:
             raise FlowError('invalid_arguments', 'Use --plan, --item and --plan-revision together')
         arguments.setdefault('project', arguments['target'])
+    elif name in {'work.create', 'work.update'}:
+        _normalize_work_fields(arguments)
+    if name in {'close', 'cancel', 'work.close', 'work.cancel'}:
+        if 'note' in arguments:
+            if 'outcome' in arguments:
+                raise FlowError('invalid_arguments', 'Use --note or --outcome-file')
+            arguments['outcome'] = arguments.pop('note')
     if name == 'instance.move' and len({'parent', 'root'} & arguments.keys()) != 1:
         raise FlowError('invalid_arguments', 'Use exactly one of --parent or --root')
     if name.startswith('upgrade.'):

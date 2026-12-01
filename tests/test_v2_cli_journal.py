@@ -36,7 +36,14 @@ def write(root, name, data):
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
     core = tmp_path / 'core'
-    write(core, 'extension.yaml', {'id': 'core', 'version': '0.2.0', 'ontology': 'ontology.yaml'})
+    write(core, 'extension.yaml', {'id': 'core', 'version': '0.2.0', 'ontology': 'ontology.yaml',
+                                   'process': 'process.yaml'})
+    write(core, 'process.yaml', {'skills': {'flowkit': {'source': 'FlowKit.md', 'views': {
+        'header': {'file': 'skill:/source#/frontmatter/name'},
+        'brief': {'text': 'Read project instructions and record calls.'},
+        'full': {'file': 'skill:/source#/body'},
+    }}}})
+    write(core, 'FlowKit.md', '---\nname: flowkit\ndescription: Read and record work\n---\nOpen the project session.\n')
     write(core, 'ontology.yaml', {'types': {'core.note@0.2.0': {
         'description': 'A note', 'format': 'markdown-frontmatter', 'instructions': {'text': 'Write an exact result.'},
         'schema': {'type': 'object', 'required': ['id', 'version', 'type', 'relations'], 'properties': {
@@ -188,14 +195,17 @@ def test_report_preserves_tree_order_exact_sources_and_parse_rejection(workspace
     result = success(call(location, 'diagnostic', 'report', main, '--output', str(destination)))
     assert result['sessions'] == 4 and result['calls'] == 7
     report = destination.read_text()
-    assert f'\tCall {opening._call_id}: session.open' in report
-    assert f'\t\tSession {child}' in report
-    assert f'\t\t\t\tSession {grandchild}' in report
-    assert f'\tSession {other}' in report
-    sought = [f'<summary>Call {opening._call_id}', f'<summary>Session {child}', f'<summary>Session {grandchild}',
-             f'<summary>Call {selected._call_id}', f'<summary>Session {other}', f'<summary>Call {after._call_id}']
+    outline = report.split('```text\n', 1)[1].split('\n```', 1)[0]
+    assert '├── 1  flowkit session open example --context' in outline
+    assert f'Сессия {child}' in outline
+    assert f'Сессия {grandchild}' in outline
+    assert f'Сессия {other}' in outline
+    assert all(result._call_id not in outline for result in (opening, one, two, deep, selected, after))
+    sought = ['<summary>1 · flowkit', f'<summary>Сессия {child}', f'<summary>Сессия {grandchild}',
+              'skill instructions example record --pointer /task</summary>', f'<summary>Сессия {other}',
+              'state example</summary>']
     assert [report.index(term) for term in sought] == sorted(report.index(term) for term in sought)
-    assert 'Original path: ' + str(package / 'Record.md') in report
+    assert 'Исходный путь · ' + str(package / 'Record.md') in report
     assert str(project / 'guide.md') in report
     assert 'wrong-option' in report and 'invalid_arguments' in report
     assert 'diagnostic.report' not in report
@@ -247,7 +257,7 @@ def test_rollback_captures_persisted_state_and_reports_pending_projection(worksp
     saved_report = tmp_path / 'archive report.md'
     success(call(location, 'diagnostic', 'report', session, '--output', str(saved_report)))
     report = saved_report.read_text()
-    assert 'File projection: pending' in report
+    assert 'Запись файлов · pending' in report
     assert 'cursor: review' in report
     assert state_path.read_bytes().endswith(b'external edit\n')
     for protected in (state_path, project / 'map.yaml', project / 'instance.yaml', location / '.flowkit/v2/workspace.sqlite3'):

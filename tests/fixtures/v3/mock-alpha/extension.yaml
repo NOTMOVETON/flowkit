@@ -1,0 +1,4 @@
+id: mock-alpha
+version: '0.3.0'
+dependencies: [core@0.3.0, mock-beta@0.3.0]
+process: process.yaml

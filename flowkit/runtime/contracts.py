@@ -24,6 +24,7 @@ class Scope:
     session: str | None = None
     occurrence: Occurrence | None = None
     workspace: str | None = None
+    route: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)

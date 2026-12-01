@@ -43,8 +43,9 @@ class Command:
     def scope(self, instance: str | None) -> Scope:
         if instance is not None:
             self.snapshot.touch(instance)
+        route = tuple(self.active.route) if self.active is not None and self.active.project == instance else None
         return Scope(project=instance, instance=instance, session=self.active.id if self.active else None,
-                     workspace=str(self.database.root))
+                     workspace=str(self.database.root), route=route)
 
 
 def _instance_result(record: dict, root: Path) -> dict:
@@ -151,16 +152,25 @@ def _instructions(command: Command, args: dict) -> Output:
 
 
 def _work(command: Command, args: dict) -> Output:
-    from . import work
+    from . import work, work_tree
     snapshot = command.snapshot
     name = command.request.operation.name
     if name == 'work.create':
-        return Output(work.create_work(snapshot, **args))
+        if 'workflow' in args:
+            return Output(work.create_work(snapshot, **args))
+        return _tree_work(command, args)
     if name == 'work.list':
+        if not {'type', 'status'} & args.keys() and work_tree.enabled(snapshot, args['target']):
+            return _tree_work(command, args)
+        args.pop('include_closed', None)
         return Output(work.list_works(snapshot, **args))
     if name == 'work.show':
+        if 'state_id' not in args and work_tree.enabled(snapshot, args['target']):
+            return _tree_work(command, args)
         value, additional = work.saved_work_details(snapshot, **args)
         return Output(value, _work_markdown(command.request, value, additional))
+    if name in _WORK_STATUS or name in {'work.update', 'work.history', 'work.migrate'}:
+        return _tree_work(command, args)
     if name == 'work.instructions':
         document = snapshot.select(args['target'], args['work'], args.get('state_id'))
         selection = document.value['work']['skill']
@@ -174,6 +184,68 @@ def _work(command: Command, args: dict) -> Output:
     else:
         publication = None
     return Output(work.mutate_work(snapshot, **args, operation=name, argument=argument, publication=publication))
+
+
+_WORK_STATUS = {
+    'work.start': 'in_progress',
+    'work.close': 'done',
+    'work.cancel': 'cancelled',
+    'close': 'done',
+    'cancel': 'cancelled',
+}
+_PROJECT_WORK = {'work.create', 'work.list', 'work.show', 'work.update', 'work.history', 'work.migrate', *_WORK_STATUS}
+
+
+def _resolve_work_project(request: Request, registry: Registry, active: Session | None) -> None:
+    args = request.arguments
+    if request.operation.name not in _PROJECT_WORK or 'workflow' in args:
+        return
+    if 'project' in args:
+        if 'target' in args:
+            raise FlowError('invalid_arguments', 'Select the project by position or by --project')
+        args['target'] = args.pop('project')
+    if 'target' in args:
+        return
+    if active is not None:
+        args['target'] = active.project
+        return
+    instances = registry.instances()
+    here = request.cwd.resolve()
+    local = [record for record in instances if here.is_relative_to(Path(record['root']))]
+    if local:
+        depth = max(len(Path(record['root']).parts) for record in local)
+        candidates = [record for record in local if len(Path(record['root']).parts) == depth]
+    else:
+        candidates = instances
+    if len(candidates) != 1:
+        raise FlowError('ambiguous_instance' if candidates else 'unknown_instance',
+                        'Select a registered project with --project' if candidates else 'No project is registered',
+                        instances=[record['id'] for record in candidates])
+    args['target'] = candidates[0]['id']
+
+
+def _tree_work(command: Command, args: dict) -> Output:
+    from . import work_tree
+
+    snapshot = command.snapshot
+    name = command.request.operation.name
+    if name == 'work.history':
+        value = work_tree.work_history(snapshot, **args)
+        return Output(value, _tree_history_markdown(value))
+    if name in {'work.list', 'work.migrate'}:
+        value = (work_tree.list_works if name == 'work.list' else work_tree.migrate_works)(snapshot, **args)
+        return Output(value, _tree_list_markdown(value))
+    if name == 'work.create':
+        value = work_tree.create_work(snapshot, **args)
+    elif name == 'work.show':
+        value = work_tree.show_work(snapshot, **args)
+    elif name == 'work.update':
+        value = work_tree.update_work(snapshot, **args)
+    else:
+        if 'revision' not in args:
+            args['revision'] = work_tree.show_work(snapshot, args['target'], args['work'])['revision']
+        value = work_tree.change_work_status(snapshot, **args, status=_WORK_STATUS[name])
+    return Output(value, _tree_item_markdown(value))
 
 
 def _plans_and_states(command: Command, args: dict) -> Output:
@@ -230,19 +302,45 @@ def _material(command: Command, args: dict) -> Output:
 
 
 def _open(command: Command, args: dict) -> Output:
-    project = args['instance']
-    route = command.registry.route(project)
+    from .assembly import session_view
+    from .occurrence import restore_occurrence, select_occurrence
+
+    requested = args['instance']
+    parent = command.active
+    route = command.registry.route(requested)
+    project = requested
+    executor = requested
+    occurrence = None
+    if parent is not None:
+        opening = journal.opening_result(command.database, parent)
+        parent_executor = opening.get('executor', parent.project)
+        if ('skill' in args or requested in {parent.project, parent_executor}
+                or parent.project not in route):
+            project, route = parent.project, parent.route
+            if requested == project:
+                executor = parent_executor
+            if ('skill' not in args and requested in {project, parent_executor}
+                    and opening.get('selection') is not None):
+                occurrence = restore_occurrence(command.snapshot, opening['selection'], parent_executor)
+    if 'skill' in args:
+        occurrence = select_occurrence(project, args['skill'], command.snapshot)
+        executor = occurrence.instance
+        if requested not in {project, executor}:
+            raise FlowError('selection_owner_mismatch', f"{args['skill']} selects {executor} from {project}",
+                            project=project, requested=requested, executor=executor, skill=args['skill'])
     key = journal.identifier()
     assert command.call_id is not None
     active = Session(key, project, route, args.get('parent'), command.request.parent_call, command.call_id)
     journal.start_session(command.database, active)
     command.active = active
-    details = {'session': key, 'instance': project, 'route': route}
-    if args.get('context'):
-        from .assembly import context_view
-        return Output.rendered(
-            context_view(project, 'entry', command.scope(project), command.snapshot), **details)
-    return Output(details)
+    if executor is not None:
+        _check_scope(command, executor)
+        command.snapshot.touch(executor)
+    details = {'session': key, 'instance': project, 'project': project, 'route': route, 'executor': executor}
+    if occurrence is not None:
+        details['selection'] = occurrence.selection(project)
+    return Output.rendered(session_view(project, command.scope(project), command.snapshot,
+                                        context=args.get('context', False), occurrence=occurrence), **details)
 
 
 def _invoke(command: Command) -> Output:
@@ -289,7 +387,7 @@ def _invoke(command: Command) -> Output:
         return _open(command, args)
     if name in {'context', 'instructions'} or name.startswith('skill.'):
         return _instructions(command, args)
-    if name.startswith('work.'):
+    if name.startswith('work.') or name in _WORK_STATUS:
         return _work(command, args)
     if name.startswith(('state.', 'roadmap.')):
         return _plans_and_states(command, args)
@@ -336,7 +434,6 @@ def _state_evidence(command: Command, include_map: bool,
             result[instance] = {
                 name: {**document, 'path': str(root / document['path'])}
                 for name, document in documents.items()
-                if name.startswith(('states/', 'roadmaps/')) or include_map and name == 'material_map'
             }
         except (OSError, FlowError) as exc:
             result[instance] = {'resources': {'id': instance, 'type': 'catalog', 'error': _error(exc)}}
@@ -353,10 +450,14 @@ def _domain(command: Command, normalization_error: Exception | None) -> CallEven
     request, database = command.request, command.database
     initial_session = command.active
     digest = None
+    reads = {}
+    if command.call_id is not None:
+        command.snapshot.definition_reads = reads
     database.db.execute('SAVEPOINT command_effect')
     try:
         if normalization_error is not None:
             raise normalization_error
+        _resolve_work_project(request, command.registry, command.active)
         prior = None
         if request.request_id is not None:
             digest = journal.fingerprint(request)
@@ -394,6 +495,11 @@ def _domain(command: Command, normalization_error: Exception | None) -> CallEven
         command.snapshot.touched.update(attempted)
         event = CallEvent(error=_error(exc))
     if command.call_id is not None:
+        command.snapshot.definition_reads = None
+        if event.replay_of is None:
+            for _, raw in reads.values():
+                database.snapshot(raw)
+            event = replace(event, definitions=[source for source, _ in reads.values()])
         event = replace(event, post_state=_state_evidence(command, _include_map(request)))
         journal.record_call(database, command.call_id, command.active.id if command.active else None, event)
         if digest and event.error is None and event.replay_of is None:
@@ -484,6 +590,61 @@ def _work_markdown(request: Request, value: dict, additional: dict | None = None
     return '\n\n'.join(lines) + '\n'
 
 
+def _tree_line(work: dict) -> str:
+    status = work.get('status_label', work['status'])
+    return f"`{work['id']}` · {work['title']} · {status} · {work['current_state']}"
+
+
+def _tree_list_markdown(value: dict) -> str:
+    from .work_tree import markdown_tree
+
+    title = f"## Work in `{value['instance']}`"
+    tree = markdown_tree(value['works']).rstrip() or 'No matching work.'
+    sections = [title]
+    if 'imported' in value:
+        imported = ', '.join(f'`{item}`' for item in value['imported']) or 'none'
+        sections.append(f'Imported work IDs — {imported}')
+    return '\n\n'.join([*sections, tree]) + '\n'
+
+
+def _tree_item_markdown(value: dict) -> str:
+    from .work_tree import markdown_tree
+
+    sections = [f"**{_tree_line(value)}** · revision {value['revision']}"]
+    if description := value.get('description'):
+        sections.append(description)
+    if question := value.get('main_question'):
+        sections.append(f'**Main question** — {question}')
+    if questions := value.get('questions'):
+        sections.append('### Questions\n\n' + '\n'.join(f'{index}. {question}' for index, question in enumerate(questions, 1)))
+    if materials := value.get('materials'):
+        sections.append('### Materials\n\n' + '\n'.join(f"- `{ref['id']}@{ref['version']}`" for ref in materials))
+    if outcome := value.get('outcome'):
+        sections.append('### Outcome\n\n' + _display_value(outcome))
+    if children := value.get('children'):
+        sections.append('### Subtasks\n\n' + markdown_tree(children).rstrip())
+    return '\n\n'.join(sections) + '\n'
+
+
+def _tree_history_markdown(value: dict) -> str:
+    heading = f"## History of `{value['work']}`"
+    lines = []
+    previous = {}
+    for revision in value['revisions']:
+        when = f" · {revision['at']}" if 'at' in revision else ''
+        lines.append(f"- Revision {revision['revision']} · {revision['action']}{when} · {_tree_line(revision)}")
+        changes = {
+            key: revision.get(key)
+            for key in ('description', 'main_question', 'questions', 'materials', 'outcome')
+            if revision.get(key) != previous.get(key)
+        }
+        if note := revision.get('note'):
+            changes['note'] = note
+        lines.extend(_bullets(changes, indent=2))
+        previous = revision
+    return '\n'.join([heading, '', *lines]) + '\n'
+
+
 def _state_markdown(request: Request, value: dict) -> str:
     instance = value['instance']
     types = []
@@ -564,6 +725,15 @@ def _markdown(request: Request, result: Data, text: str | None) -> str:
     name = request.operation.name
     if name == 'session.open':
         output = f"Opened session `{result['session']}` for `{result['instance']}`.\n"
+        if 'project' in result:
+            path = ' → '.join(result['route'])
+            output += f"Project route — `{path}`.\n"
+        executor = result.get('executor', result['instance'])
+        if executor != result['instance']:
+            output += f"Executor — `{executor}`.\n"
+        if selection := result.get('selection'):
+            output += (f"Skill — `{selection['occurrence']}` · package `{selection['package']}`"
+                       f" · owner `{selection['owner']}`.\n")
         return output if text is None else output + '\n' + text
     if text is not None:
         return text
@@ -751,6 +921,11 @@ def dispatch(request: Request, database: Database) -> ExecutionResult:
                     except (OSError, FlowError) as exc:
                         normalization_error = exc
                 if recorded:
+                    if normalization_error is None:
+                        try:
+                            _resolve_work_project(request, Registry(database), active)
+                        except FlowError as exc:
+                            normalization_error = exc
                     call_id = journal.identifier()
                     journal.prepare_call(database, call_id, request, active.id if active else None)
     except (OSError, FlowError, sqlite3.Error) as exc:

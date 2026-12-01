@@ -79,12 +79,13 @@ class CallEvent:
     post_state: dict[str, Data] = field(default_factory=dict)
     replay_of: str | None = None
     pending_paths: list[str] = field(default_factory=list)
+    definitions: list[dict[str, Data]] = field(default_factory=list)
 
     def data(self) -> dict[str, Data]:
         return {
             'result': self.result, 'error': self.error, 'text': self.text, 'fragments': self.fragments,
             'post_state': self.post_state, 'replay_of': self.replay_of,
-            'pending_paths': self.pending_paths,
+            'pending_paths': self.pending_paths, 'definitions': self.definitions,
         }
 
 
@@ -111,6 +112,13 @@ def start_session(database: Database, value: Session) -> None:
         'INSERT INTO journal_sessions VALUES (?,?,?,?,?,?)',
         (value.id, value.project, _json(value.route), value.parent, value.parent_call, value.opening_call),
     )
+
+
+def opening_result(database: Database, value: Session) -> dict:
+    row = database.db.execute('SELECT data FROM journal_committed WHERE call_id=?',
+                              (value.opening_call,)).fetchone()
+    result = json.loads(row['data']).get('result') if row is not None else None
+    return result if isinstance(result, dict) else {}
 
 
 def parent_call(database: Database, call_id: str, keys: set[str]) -> None:

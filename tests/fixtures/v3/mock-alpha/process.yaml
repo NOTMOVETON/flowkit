@@ -1,0 +1,24 @@
+skills:
+  create-marker:
+    source: skills/create-marker/SKILL.md
+    views:
+      header:
+        render:
+          data: {skills: '$skill.metadata'}
+          template: 'pkg:core@0.3.0/templates/skill-catalog.md'
+      brief:
+        text: 'Вход — путь и ожидаемый текст метки. Выход — записанный текст и результат проверки.'
+      full:
+        assembly: [guide, baseline, task]
+        guide:
+          include: 'pkg:core@0.3.0/extension.yaml#/context/views/entry/tool'
+        baseline:
+          include: 'context:project/baseline'
+        task:
+          assembly: [header, brief, body]
+          header: {include: 'skill:/header'}
+          brief: {include: 'skill:/brief'}
+          body: {file: 'skill:/source#/body'}
+    use:
+      check:
+        target: 'connection:verifier/verify-marker'

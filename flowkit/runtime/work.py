@@ -6,6 +6,7 @@ import re
 from uuid import uuid4
 
 from .assembly import select_occurrence, skill_view
+from .occurrence import restore_occurrence
 from .contracts import Owner, Scope
 from .errors import FlowError
 from .materials import PublicationRequest, apply_placement, check_refs, prepare_placement
@@ -225,17 +226,8 @@ def show_work(snapshot, target, work, state_id=None):
 def work_instructions(snapshot, target, work, *, state_id=None, pointer='', session=None):
     doc = snapshot.select(target, work, state_id)
     selection = mapping(doc.value['work'].get('skill'), 'saved skill selection')
-    project, path = selection.get('project'), selection.get('occurrence')
-    try:
-        occurrence = select_occurrence(project, path, snapshot)
-    except FlowError as exc:
-        raise FlowError('selection_changed', 'Saved work skill can no longer be selected', previous=selection,
-                        cause={'code': exc.code, 'message': exc.message, **exc.details}) from exc
-    fresh = occurrence.selection(project)
-    if occurrence.instance != target or fresh != selection:
-        raise FlowError('selection_changed', 'Current skill selection differs from the saved work', previous=selection,
-                        observed=fresh)
-    scope = Scope(project, target, session, occurrence, workspace=str(snapshot.registry.store.root))
+    occurrence = restore_occurrence(snapshot, selection, target)
+    scope = Scope(selection['project'], target, session, occurrence, workspace=str(snapshot.registry.store.root))
     return skill_view(occurrence, 'full', scope, snapshot, pointer=pointer)
 
 
@@ -329,8 +321,16 @@ def _effect(key, value, environment, state, plan, item, *, action, status_key):
 
 def mutate_work(snapshot, target, work, *, operation, revision, state_id=None, plan_revision=None,
                 action=None, argument, publication: PublicationRequest | None = None):
+    from .work_tree import migrated_work
+
     if operation not in _OPERATIONS or (operation == 'work.advance') != (action is not None):
         raise FlowError('invalid_arguments', 'Specify a transition name for work.advance only')
+    if 'work_tree' in snapshot.config(target):
+        original = snapshot.select(target, work, state_id)
+        if migrated := migrated_work(snapshot, target, work, original.id, original.path):
+            identifier = migrated['id']
+            raise FlowError('work_migrated', f'Work {work} is managed by the project work tree',
+                            work=identifier, state=original.id, command=f'flowkit work show {target} {identifier}')
     doc, subject, resource, definition, field = _saved(snapshot, target, work, state_id)
     compare_revision(doc.value['revision'], revision, doc.resource)
     stage = subject[field]

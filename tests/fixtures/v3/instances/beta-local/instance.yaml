@@ -1,0 +1,14 @@
+id: beta-local
+extension: mock-beta@0.3.0
+resources:
+  work_tree: work/tree.yaml
+context:
+  views:
+    entry:
+      assembly: [guide, baseline, start]
+      guide: {include: 'pkg:core@0.3.0/extension.yaml#/context/views/entry/tool'}
+      baseline: {include: '#/context/views/baseline'}
+      start:
+        include: 'pkg:mock-beta@0.3.0/process.yaml#/skills/verify-marker/views/header'
+        select: {skill: verify-marker}
+    baseline: {text: 'В проекте beta-local независимо проверяют записанные метки.'}

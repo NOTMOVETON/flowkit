@@ -109,6 +109,35 @@ class Resolver:
             path = Path(self.registry.instance(instance)['path']).name
         return Owner('instance', instance, str(local_path(path)))
 
+    def context(self, instance: str | None, view: str, snapshot: Snapshot | None) -> Resource | None:
+        owner = self.instance_owner(instance)
+        manifest = self.read(owner, snapshot)
+        extension = self.registry.instance(owner.id)['config']['extension']
+        path = ('context', 'views', view)
+        for root in (owner, Owner('package', extension, 'extension.yaml')):
+            resource = manifest if root == owner else self.read(root, snapshot)
+            contexts = mapping(mapping(resource.value, root.path).get('context', {}), 'context')
+            if view in mapping(contexts.get('views', {}), 'context.views'):
+                return section(resource, path)
+        return None
+
+    def session_core(self, project: str) -> str:
+        def has_process(key: str) -> bool:
+            return key.startswith('core@') and 'process' in self.registry.package(key)['manifest']
+
+        owner = self.instance_owner(project)
+        extension = self.registry.instance(project)['config']['extension']
+        if has_process(extension):
+            return extension
+        candidates = [key for key in self.registry.package_scope(owner) if has_process(key)]
+        if not candidates:
+            candidates = [row[0] for row in self.registry.db.execute(
+                "SELECT id FROM packages WHERE id LIKE 'core@%'") if has_process(row[0])]
+        if not candidates:
+            raise FlowError('unknown_package', 'No core package with instructions is available for the session base',
+                            project=project)
+        return max(candidates, key=lambda key: tuple(map(int, key.partition('@')[2].split('.'))))
+
     def resolve(self, address: str, owner: Owner | None, scope: Scope, snapshot: Snapshot | None) -> Resource:
         if not isinstance(address, str) or not address or address.count('#') > 1:
             raise FlowError('invalid_address', f'Invalid resource address: {address!r}', address=address)
@@ -135,8 +164,13 @@ class Resolver:
             context, slash, view = path.partition('/')
             if not slash or context != 'project' or not view:
                 raise FlowError('invalid_address', f'Expected context:project/VIEW in {address}', address=address)
-            context_file = self.read(self.instance_owner(scope.project), snapshot)
-            result = section(context_file, ('context', 'views', decode(view, 'view name'), *(parts or ())))
+            view = decode(view, 'view name')
+            result = self.context(scope.project, view, snapshot)
+            if result is None:
+                context_file = self.read(self.instance_owner(scope.project), snapshot)
+                result = section(context_file, ('context', 'views', view))
+            if parts:
+                result = section(result, parts)
         elif prefix == 'connection':
             instance = owner.id if owner and owner.kind == 'instance' else scope.instance
             aliases, slash, path = path.partition('/')
@@ -164,10 +198,14 @@ class Resolver:
         if scope.project is None:
             raise FlowError('missing_scope', 'space:/ancestors requires an original project')
         result = []
-        for ancestor in self.registry.route(scope.project)[:-1]:
+        route = scope.route if scope.route is not None else self.registry.route(scope.project)
+        for ancestor in route[:-1]:
             config = self.registry.instance(ancestor)['config']
             shared = mapping(config.get('space', {}), 'space').get('shared')
-            if shared is not None:
+            view = self.context(ancestor, 'shared' if shared is None else shared, snapshot)
+            if view is not None:
+                result.append((ancestor, view))
+            elif shared is not None:
                 root = self.read(self.instance_owner(ancestor), snapshot)
                 result.append((ancestor, section(root, ('context', 'views', shared))))
         return result

@@ -62,7 +62,7 @@ class Scenario:
             for name, path in self.markers.items():
                 content = content.replace(f'/tmp/flowkit-fixture-{name}.txt'.encode(), str(path).encode())
             request.write_bytes(content)
-        assert self.run('init', self.workspace).result['core'] == 'core@0.2.1'
+        assert self.run('init', self.workspace).result['core'] == 'core@0.3.0'
         for package in ('mock-beta', 'mock-alpha'):
             assert self.run('install', package).result['id'] == f'{package}@0.2.0'
         for instance in ('mock-root', 'mock-branch', 'beta-mirror', 'beta-local', 'alpha'):
@@ -181,7 +181,7 @@ sys.exit(cli.main())
         assert saved['status'] == 'ready' and saved['revision'] == 2
         opened = self.run('session', 'open', 'alpha', '--parent', parent, '--parent-call', parent_call)
         worker = opened.result['session']
-        assert 'text' not in opened.result
+        assert 'ROOT-SHARED' in opened.result['text']
         return worker
 
     def begin_worker(self, session):
@@ -606,9 +606,9 @@ def test_07_composed_finish_recovers_with_one_report_and_preserves_manual_edit(s
     assert all(raw in diagnostic_path.read_bytes() for raw in documents.values())
     if fault == 'crash':
         assert committed['exit_code'] is None
-        assert 'No final response was recorded' in diagnostic
+        assert 'Итоговый ответ не записан' in diagnostic
     else:
-        assert 'File projection: pending' in diagnostic
+        assert 'Запись файлов · pending' in diagnostic
         assert interrupted.envelope['result']['result']['report'] == reference
 
     plan_path.write_bytes(expected[plan_path])
@@ -640,15 +640,15 @@ def test_07_composed_finish_recovers_with_one_report_and_preserves_manual_edit(s
 
 
 def _call_blocks(report):
-    markers = list(re.finditer(rb'<a id="call-([0-9a-f]{32})"></a>\n', report))
+    markers = list(re.finditer(rb'<a id="call-([0-9]+(?:\.[0-9]+)*)"></a>\n', report))
     return {match[1].decode(): report[match.end(): markers[index + 1].start() if index + 1 < len(markers) else None]
             for index, match in enumerate(markers)}
 
 
 def _stream(block, name):
-    start = f'<summary>Exact {name}</summary>\n\n'.encode()
+    start = f'<summary>Дословный {name}</summary>\n\n'.encode()
     fence, contents = block.split(start, 1)[1].split(b'\n', 1)
-    fenced, _ = contents.split(b'\n' + fence + b'\n\n</details>', 1)
+    fenced, _ = contents.split(b'\n' + re.match(rb'`+', fence)[0] + b'\n\n</details>', 1)
     return fenced + b'\n' if fenced else b''
 
 
@@ -661,13 +661,14 @@ def test_08_report_replays_historical_cli_evidence_after_source_removal(scenario
         declarations = s.json_file(owner, 'instance.yaml').get('resources', {})
         paths = {f'{family}/{name}': value['path'] for family in ('states', 'roadmaps')
                  for name, value in declarations.get(family, {}).items()}
-        if 'material_map' in declarations:
-            paths['material_map'] = declarations['material_map']
+        for resource in ('material_map', 'state_index'):
+            if resource in declarations:
+                paths[resource] = declarations[resource]
         resources[owner] = {key: s.cwd / 'instances' / owner / path for key, path in paths.items()}
     observation = {}
 
     def observe(key):
-        observation[key] = {owner: {name: path.read_bytes() for name, path in paths.items()}
+        observation[key] = {owner: {name: path.read_bytes() for name, path in paths.items() if path.exists()}
                             for owner, paths in resources.items()}
 
     s.observe = observe
@@ -707,26 +708,37 @@ def test_08_report_replays_historical_cli_evidence_after_source_removal(scenario
     diagnostic = s.run('diagnostic', 'report', parent, '--output', output)
     assert diagnostic.result == {'path': str(output), 'sessions': 3, 'calls': len(observation)}
     report = output.read_bytes()
-    blocks = _call_blocks(report)
+    from flowkit.runtime.report import _call_numbers, _nodes
+
+    sessions, entries = s.recorded(parent)
+    numbers = _call_numbers(sessions[0], _nodes(sessions, entries))
+    report_blocks = _call_blocks(report)
+    assert set(report_blocks) == set(numbers.values())
+    blocks = {call_id: report_blocks[number] for call_id, number in numbers.items()}
     assert set(blocks) == observation.keys()
     assert b'diagnostic.report' not in report and b'AFTER-SESSION' not in report
     for key in session_keys:
-        assert report.count(f'<summary>Session {key}</summary>'.encode()) == 1
-    assert f'\t\tSession {worker} (alpha)'.encode() in report
-    assert f'\t\t\t\tSession {grandchild} (alpha)'.encode() in report
-    assert f'Initiating call: [{brief.call_id}](#call-{brief.call_id})'.encode() in blocks[brief.call_id]
-    assert f'Initiating call: [{described.call_id}](#call-{described.call_id})'.encode() in blocks[described.call_id]
+        assert report.count(f'<summary>Сессия {key} (alpha)</summary>'.encode()) == 1
+    outline = report.split(b'```text\n', 1)[1].split(b'\n```', 1)[0]
+    assert f'Сессия {worker} (alpha)'.encode() in outline
+    assert f'Сессия {grandchild} (alpha)'.encode() in outline
+    assert '├──'.encode() in outline and '└──'.encode() in outline
+    assert b'flowkit ' in outline and b'--session' not in outline and b'--parent-call' not in outline
+    assert all(call_id.encode() not in outline for call_id in numbers)
+    assert f'[Инициирующая команда {numbers[brief.call_id]}](#call-{numbers[brief.call_id]})'.encode() in blocks[brief.call_id]
+    assert f'[Инициирующая команда {numbers[described.call_id]}](#call-{numbers[described.call_id]})'.encode() in blocks[described.call_id]
     assert skill_body not in blocks[brief.call_id] and skill_body in blocks[full.call_id]
     assert b'ALPHA-HANDOFF' in blocks[brief.call_id]
     assert b'SINGLE' in blocks[compare.call_id]
-    assert b'<summary>Assembly sources and selected values</summary>' in blocks[full.call_id]
+    assert '**Объявления сборки**'.encode() in blocks[full.call_id]
+    assert '**Выбранные поля источников**'.encode() in blocks[full.call_id]
+    assert b'templates/skill-catalog.md' in blocks[full.call_id]
     assert str(old_skill).encode() in blocks[full.call_id]
-    assert b'Snapshot path at call:' in blocks[full.call_id]
+    assert 'Путь установленной копии на момент вызова'.encode() in blocks[full.call_id]
     assert b'skills/verify-marker/SKILL.md#/body' in blocks[full.call_id]
     assert old_style_data in blocks[full.call_id]
     assert b'historical-report.md' not in report
 
-    sessions, entries = s.recorded(parent)
     assert [value.id for value in sessions] == session_keys
     assert next(item for item in entries if item['id'] == once.call_id)['files'] == next(
         item for item in entries if item['id'] == twice.call_id)['files']
@@ -739,20 +751,21 @@ def test_08_report_replays_historical_cli_evidence_after_source_removal(scenario
         assert entry['exit_code'] == answer.process.returncode
         assert entry['stdout'] == _stream(block, 'stdout') == answer.process.stdout
         assert entry['stderr'] == _stream(block, 'stderr') == answer.process.stderr
-        assert resources['alpha'].keys() - {'material_map'} <= entry['files']['alpha'].keys()
+        assert resources['alpha'].keys() - {'material_map', 'state_index'} <= entry['files']['alpha'].keys()
         for owner, files in entry['files'].items():
-            names = resources[owner].keys() - {'material_map'}
+            names = resources[owner].keys() - {'material_map', 'state_index'}
             assert names <= files.keys()
             for name, data in files.items():
-                assert data == observation[key][owner][name]
+                if name in observation[key][owner]:
+                    assert data == observation[key][owner][name]
                 assert data in block
         for source in entry['prepared']['input_files']:
             data = inputs[Path(source['path'])]
             assert source['digest'] == sha256(data).hexdigest()
             assert data in block
     assert b'**material_map**' in blocks[check.call_id]
-    assert b'#### Instance `beta-local`' in blocks[full.call_id]
-    assert b'#### Instance `beta-mirror`' in blocks[opening.call_id]
+    assert '#### Экземпляр `beta-local`'.encode() in blocks[full.call_id]
+    assert '#### Экземпляр `beta-mirror`'.encode() in blocks[opening.call_id]
     exported = re.findall(rb'\]\((/[^\n]*?/snapshots/[0-9a-f]{64})\)', report)
     historical = {Path(unquote(path.decode())).read_bytes() for path in exported}
     assert {old_skill_data, old_style_data} <= historical
@@ -773,3 +786,30 @@ def test_08_report_replays_historical_cli_evidence_after_source_removal(scenario
     missing = s.run('diagnostic', 'report', parent, '--output', again).rejects('snapshot_missing')
     assert missing['digest'] == digest and missing['call_id'] == check.call_id
     assert again.read_bytes() == report
+
+
+def test_brief_records_route_declarations_separately_from_delivered_text(scenario):
+    opened = scenario.run('session', 'open', 'alpha')
+    key = opened.result['session']
+    brief = scenario.run('skill', 'brief', 'alpha', COMPARE, session=key)
+    _, calls = scenario.recorded(key)
+    event = next(item['event'] for item in calls if item['id'] == brief.call_id)
+    addresses = {source['address'] for source in event['definitions']}
+    assert 'instance:alpha/instance.yaml#/extension' in addresses
+    assert 'instance:alpha/instance.yaml#/connections/verifier' in addresses
+    assert 'instance:beta-local/instance.yaml#/extension' in addresses
+    assert 'pkg:mock-beta@0.2.0/process.yaml#/skills/verify-marker/use/compare' in addresses
+    assert 'pkg:mock-beta@0.2.0/process.yaml#/skills/compare' in addresses
+    assert event['text'] == brief.result['text']
+    fragments = event['fragments']
+    for fragment in fragments:
+        assert event['text'][fragment['start']:fragment['end']] == fragment['text']
+    assert [fragment['text'] for fragment in fragments][-1] == 'Проверь одно чтение в режиме SINGLE.'
+    assert 'SKILL.md' not in event['text']
+    from flowkit.runtime.report import _annotated_instruction
+
+    annotated = _annotated_instruction(event)[1]
+    assert 'Шаблон и данные · pkg:core@0.2.0/templates/skill-catalog.md' in annotated
+    assert 'skills/verify-marker/SKILL.md#/frontmatter/description' in annotated
+    assert 'mode/text -->\nПроверь одно чтение в режиме SINGLE.' in annotated
+    assert '<!-- Источник' not in brief.result['text']

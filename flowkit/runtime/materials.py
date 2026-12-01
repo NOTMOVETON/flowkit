@@ -12,6 +12,7 @@ from .assembly import assemble
 from .contracts import Scope
 from .database import digest, encoded
 from .errors import FlowError
+from .ownership import overlaps
 from .paths import local_path, read_file, utf8
 from .registry import definition_version, mapping
 from .resolver import Resolver
@@ -168,8 +169,15 @@ def _target_path(snapshot, instance, directory, to):
     protected.add(snapshot.instance_owner(instance).path)
     protected.update(snapshot.config(instance)[key] for key in ('material_map', 'state_index')
                      if key in snapshot.config(instance))
+    destination = Path(snapshot.registry.instance(instance)['root']) / path
+    work_trees = (
+        Path(record['root']) / local_path(tree)
+        for record in snapshot.registry.instances()
+        if record['id'] != instance and (tree := record['config'].get('resources', {}).get('work_tree')) is not None
+    )
     if (path == directory or directory not in path.parents or
-            any(path == local_path(p) or path in local_path(p).parents or local_path(p) in path.parents for p in protected)):
+            any(overlaps(path, local_path(p)) for p in protected) or
+            any(overlaps(destination, tree) for tree in work_trees)):
         raise FlowError('placement_not_allowed', f'Path is outside the permitted material destination: {path}',
                         directory=directory.as_posix(), path=path.as_posix())
     return path.as_posix()

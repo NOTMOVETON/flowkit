@@ -74,6 +74,10 @@ class _Assembly:
         self.space_depth = 0
         self.ancestors_count = 0
         self.ancestors_seen: list[str] = []
+        self.session_core_delivered = False
+        self.session_baseline: str | None = None
+        self.session_ancestors_delivered = False
+        self.capture_render_scope = False
         self.sources: dict[tuple[str, str], dict[str, Data]] = {}
 
     def capture(self, resource: Resource, scope: Scope) -> dict[str, Data]:
@@ -96,6 +100,12 @@ class _Assembly:
         if len(self.active) >= 100:
             raise FlowError('assembly_limit', f'Assembly depth exceeds the limit at {resource.address}',
                             address=resource.address)
+        if self.session_baseline == resource.address and scope.project is not None:
+            return []
+        if (self.session_core_delivered and resource.owner.kind == 'package'
+                and resource.owner.id.startswith('core@')
+                and resource.address.endswith('#/skills/flowkit/views/full')):
+            return []
         self.active.append(key)
         try:
             return self._expand(resource, scope, parts, ancestry)
@@ -156,11 +166,15 @@ class _Assembly:
         text = render(template.value, data, template.address)
         if not text:
             return []
-        return [{
+        fragment = {
             'text': text, 'template_text': template.value, 'source': self.capture(template, scope),
             'chain': [self.capture(value, scope) for value in (*ancestry, resource)],
             'data': data, 'dependencies': list(self.sources.values()),
-        }]
+        }
+        if self.capture_render_scope:
+            fragment['_render_scope'] = [scope.project, scope.instance,
+                                         scope.occurrence.path if scope.occurrence else None]
+        return [fragment]
 
     def _data(self, value: Data, owner: Owner, scope: Scope) -> Data:
         if isinstance(value, dict):
@@ -180,6 +194,8 @@ class _Assembly:
         if self.space_depth:
             raise FlowError('assembly_cycle', 'A shared view cannot expand space:/ancestors again',
                             address='space:/ancestors')
+        if self.session_ancestors_delivered:
+            return []
         self.ancestors_count += 1
         self.space_depth += 1
         try:
@@ -212,7 +228,7 @@ class _Assembly:
         if variable in {'$space.route', '$space.skills'}:
             if scope.project is None:
                 raise FlowError('missing_scope', f'{variable} requires an original project', variable=variable)
-            route = self.registry.route(scope.project)
+            route = scope.route if scope.route is not None else self.registry.route(scope.project)
             if variable == '$space.route':
                 for instance in route:
                     self._record(self.resolver.read(self.resolver.instance_owner(instance), self.snapshot), scope)
@@ -295,28 +311,104 @@ def assemble(resource: Resource, scope: Scope, snapshot: Snapshot, *, pointer: s
     return _join(_Assembly(snapshot).expand(resource, scope, parts=parse_pointer(pointer, uri=False)))
 
 
-def context_view(instance: str, name_: str | None, scope: Scope, snapshot: Snapshot) -> Rendered:
+def _context_fragments(instance: str, name_: str | None, scope: Scope, engine: _Assembly) -> list[dict[str, Data]]:
     label = name_ if name_ is not None else 'entry'
     name(label, 'context view')
-    engine = _Assembly(snapshot)
+    snapshot = engine.snapshot
     resolver = engine.resolver
-    instance_root = resolver.read(resolver.instance_owner(instance), snapshot)
-    instance_views = mapping(mapping(mapping(instance_root.value, 'instance').get('context', {}), 'context')
-                             .get('views', {}), 'context.views')
-    if label not in instance_views:
+    selected = resolver.context(instance, label, snapshot)
+    if selected is None:
+        instance_root = resolver.read(resolver.instance_owner(instance), snapshot)
+        instance_views = mapping(mapping(mapping(instance_root.value, 'instance').get('context', {}), 'context')
+                                 .get('views', {}), 'context.views')
         raise FlowError('unknown_view', f'No context view {label} registered for {instance}',
                         instance=instance, view=label, available=list(instance_views))
     scope = replace(scope, project=instance, instance=instance, occurrence=None)
-    selected = section(instance_root, ('context', 'views', label))
     result = engine.expand(selected, scope)
-    route = engine.registry.route(instance)
+    route = scope.route if scope.route is not None else engine.registry.route(instance)
     if label == 'entry' and len(route) > 1:
         expected = [owner for owner, _ in resolver.ancestors(scope, snapshot)]
         if engine.ancestors_count != 1 or engine.ancestors_seen != expected:
             raise FlowError('invalid_ancestor_coverage', f'Entry for {instance} must expand space:/ancestors once',
                             instance=instance, actual=engine.ancestors_count, expected=expected,
                             delivered=engine.ancestors_seen)
-    return _join(result)
+    if label == 'entry':
+        from .work_tree import context_fragment
+
+        if fragment := context_fragment(snapshot, instance, scope):
+            result.append(fragment)
+    return result
+
+
+def context_view(instance: str, name_: str | None, scope: Scope, snapshot: Snapshot) -> Rendered:
+    return _join(_context_fragments(instance, name_, scope, _Assembly(snapshot)))
+
+
+def _shared_uses(occurrence: Occurrence) -> list[tuple[Resource, Occurrence]]:
+    inherited = []
+    current = occurrence
+    while current.parent is not None:
+        wrapper = current.wrapper
+        if wrapper is not None and 'shared' in mapping(wrapper.value, wrapper.address):
+            inherited.append((section(wrapper, ('shared',)), current.parent))
+        current = current.parent
+    return list(reversed(inherited))
+
+
+def _fragment_identity(fragment: dict[str, Data]) -> tuple:
+    source = fragment.get('source', {})
+    return (source.get('address'), source.get('digest'), fragment['text'], fragment.get('data'),
+            fragment.get('dependencies'), fragment.get('_render_scope'))
+
+
+def _core_context_fragment(fragment: dict[str, Data]) -> bool:
+    return any(source['address'].startswith('pkg:core@') and '/extension.yaml#/context/views/' in source['address']
+               for source in fragment.get('chain', []))
+
+
+def session_view(project: str, scope: Scope, snapshot: Snapshot, *, context: bool = False,
+                 occurrence: Occurrence | None = None) -> Rendered:
+    engine = _Assembly(snapshot)
+    inherited = [] if occurrence is None else _shared_uses(occurrence)
+    engine.capture_render_scope = bool(inherited)
+    core = engine.resolver.session_core(project)
+    guide = select_definition(engine.registry, core, 'flowkit', None)
+    snapshot.remember_config(project, ('extension',))
+    snapshot.remember_definition(guide.definition)
+    fragments = engine.expand(effective_view(guide, 'full'), replace(scope, occurrence=guide))
+    core_end = len(fragments)
+    engine.session_core_delivered = True
+    fragments.extend(engine._space(scope, ()))
+    engine.session_ancestors_delivered = True
+    if baseline := engine.resolver.context(project, 'baseline', snapshot):
+        fragments.extend(engine.expand(baseline, scope))
+        engine.session_baseline = baseline.address
+    shared = []
+    if inherited:
+        earlier = [_fragment_identity(fragment) for fragment in fragments]
+        for node, author in inherited:
+            for fragment in engine.expand(node, replace(scope, occurrence=author, instance=author.instance)):
+                identity = _fragment_identity(fragment)
+                if identity not in shared:
+                    shared.append(identity)
+                if identity not in earlier:
+                    earlier.append(identity)
+                    fragments.append(fragment)
+    if context:
+        core_context = []
+        for fragment in _context_fragments(project, 'entry', scope, engine):
+            if shared and _fragment_identity(fragment) in shared:
+                continue
+            destination = core_context if _core_context_fragment(fragment) else fragments
+            destination.append(fragment)
+        fragments[core_end:core_end] = core_context
+    if occurrence is not None:
+        selected = engine.expand(effective_view(occurrence, 'full'),
+                                 replace(scope, occurrence=occurrence, instance=occurrence.instance))
+        fragments.extend(fragment for fragment in selected if not shared or _fragment_identity(fragment) not in shared)
+    for fragment in fragments:
+        fragment.pop('_render_scope', None)
+    return _join(fragments)
 
 
 def skill_view(occurrence: Occurrence, view: str, scope: Scope, snapshot: Snapshot,

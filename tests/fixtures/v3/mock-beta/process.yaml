@@ -1,0 +1,21 @@
+skills:
+  verify-marker:
+    source: skills/verify-marker/SKILL.md
+    views:
+      header:
+        render:
+          data: {skills: '$skill.metadata'}
+          template: 'pkg:core@0.3.0/templates/skill-catalog.md'
+      brief:
+        text: 'Вход — путь и ожидаемый текст метки. Выход — прочитанный текст и признак точного совпадения.'
+      full:
+        assembly: [guide, baseline, task]
+        guide:
+          include: 'pkg:core@0.3.0/extension.yaml#/context/views/entry/tool'
+        baseline:
+          include: 'context:project/baseline'
+        task:
+          assembly: [header, brief, body]
+          header: {include: 'skill:/header'}
+          brief: {include: 'skill:/brief'}
+          body: {file: 'skill:/source#/body'}

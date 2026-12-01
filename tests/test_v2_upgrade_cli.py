@@ -63,7 +63,7 @@ def releases(tmp_path_factory):
 def create_workspace(base, releases):
     base.mkdir()
     checkout = Checkout(base)
-    assert checkout.cli('init', base)['core'] == 'core@0.2.1'
+    assert checkout.cli('init', base)['core'] == 'core@0.3.0'
     for folder in releases:
         checkout.cli('install', folder)
     return checkout
@@ -182,7 +182,10 @@ def test_confirmed_upgrade_and_receipt_rollback_preserve_other_workspaces(projec
     report = checkout.root / 'upgrade-report.md'
     checkout.cli('diagnostic', 'report', session, '--output', report)
     history = report.read_bytes()
-    assert supplied_bytes in history and b'upgrade.apply' in history and b'Replay of' in history
+    outline = history.split(b'```text\n', 1)[1].split(b'\n```', 1)[0]
+    assert supplied_bytes in history
+    assert outline.count(b'flowkit --format yaml upgrade apply ') == 3
+    assert '[Повтор команды 2](#call-2)'.encode() in history
     assert all(result['receipt_id'].encode() in history for result in (receipt, returned))
 
 
@@ -254,6 +257,49 @@ def test_nonterminal_work_blocks_only_when_its_effective_instructions_change(pro
     write_yaml(result, {'answer': 'Which input was preserved?'})
     done = checkout.cli('work', 'finish', 'root', 'question-1', '--revision', 3, '--result-file', result)
     assert done['status'] == 'done' and done['revision'] == 4
+
+
+def test_upgrade_only_retires_a_legacy_slot_after_exact_work_migration(projects):
+    checkout = projects
+    begin(checkout, 'left')
+    project = checkout.root / 'left'
+    manifest = project / 'instance.yaml'
+    config = yaml.safe_load(manifest.read_bytes())
+    config['resources']['work_tree'] = 'work/tree.yaml'
+    registered = next(row for row in checkout.cli('instances')['instances'] if row['id'] == 'left')
+    write_yaml(manifest, config)
+    checkout.cli('register', project, '--expected-config', registered['config_digest'])
+    candidate = checkout.root / 'left-candidate.yaml'
+    replacement = yaml.safe_load(manifest.read_text().replace(OLD, NEW))
+    del replacement['resources']['states']
+    write_yaml(candidate, replacement)
+    options = plan_options('left', candidate=('left', candidate))
+    blocked = checkout.cli('upgrade', 'preview', *options)
+    assert not blocked['applicable']
+    assert any(blocker.get('work') == 'question-1' for blocker in blocked['blockers'])
+
+    assert checkout.cli('work', 'migrate', 'left')['imported'] == ['question-1']
+    legacy = project / 'work' / 'answer.yaml'
+    exact_source = legacy.read_bytes()
+    legacy.write_bytes(exact_source + b'\n# Source changed after import.\n')
+    blocked = checkout.cli('upgrade', 'preview', *options)
+    assert not blocked['applicable']
+    assert any(blocker.get('work') == 'question-1' for blocker in blocked['blockers'])
+    legacy.write_bytes(exact_source)
+
+    replacement['resources']['work_tree'] = 'work/another-tree.yaml'
+    write_yaml(candidate, replacement)
+    blocked = checkout.cli('upgrade', 'preview', *options)
+    assert not blocked['applicable']
+    assert any(blocker.get('work') == 'question-1' for blocker in blocked['blockers'])
+    replacement['resources']['work_tree'] = 'work/tree.yaml'
+    write_yaml(candidate, replacement)
+
+    plan = checkout.cli('upgrade', 'preview', *options)
+    assert plan['applicable'], plan
+    apply_plan(checkout, plan, options)
+    assert checkout.cli('work', 'show', 'left', 'question-1')['status'] == 'in_progress'
+    assert legacy.read_bytes() == exact_source
 
 
 def test_inherited_native_projection_updates_enabled_descendant_only(tmp_path, releases):

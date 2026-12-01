@@ -67,15 +67,40 @@ def select_occurrence(project: str, path: str, snapshot: Snapshot) -> Occurrence
         raise FlowError('invalid_occurrence', 'An occurrence path is required', occurrence=path)
     root, *children = path.split('.')
     snapshot.touch(project)
+    snapshot.remember_config(project, ('extension',))
     occurrence = _root(snapshot.registry, project, root)
+    if occurrence.instance != project:
+        snapshot.remember_config(occurrence.instance, ('space', 'skills', root.split('::')[1]))
+    snapshot.remember_definition(occurrence.definition)
     for alias in children:
-        occurrence = child_occurrence(snapshot.registry, occurrence, name(alias, 'use alias'))
+        previous = occurrence
+        occurrence = child_occurrence(snapshot.registry, previous, name(alias, 'use alias'))
+        snapshot.remember_definition(occurrence.wrapper)
+        for binding in occurrence.bindings[len(previous.bindings):]:
+            if binding['kind'] == 'connection':
+                snapshot.remember_config(binding['owner'], ('connections', binding['alias']))
+                snapshot.remember_config(binding['target'], ('extension',))
+        snapshot.remember_definition(occurrence.definition)
     if occurrence.instance is not None:
         snapshot.touch(occurrence.instance)
     for binding in occurrence.bindings:
         if binding['kind'] == 'connection':
             snapshot.touch(binding['owner'])
             snapshot.touch(binding['target'])
+    return occurrence
+
+
+def restore_occurrence(snapshot: Snapshot, selection: dict, owner: str) -> Occurrence:
+    project = selection.get('project')
+    try:
+        occurrence = select_occurrence(project, selection.get('occurrence'), snapshot)
+    except FlowError as exc:
+        raise FlowError('selection_changed', 'The saved skill path is no longer available', previous=selection,
+                        cause={'code': exc.code, 'message': exc.message, **exc.details}) from exc
+    fresh = occurrence.selection(project)
+    if occurrence.instance != owner or fresh != selection:
+        raise FlowError('selection_changed', 'The effective skill differs from the saved selection',
+                        previous=selection, observed=fresh)
     return occurrence
 
 

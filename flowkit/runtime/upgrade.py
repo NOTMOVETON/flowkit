@@ -210,10 +210,15 @@ def _blocker(instance, exc, **fields):
 
 
 def _validate_resources(snapshot, instance):
+    from .work_tree import validate_tree
+
     registry = snapshot.registry
     record = registry.instance(instance)
     registry._check_instance(record, registry.instance_bytes(instance))
     for resource in snapshot.resources(instance):
+        if resource == 'works/tree':
+            validate_tree(snapshot, instance)
+            continue
         document = snapshot.document(instance, resource)
         if resource.startswith('roadmaps/'):
             validate_plan(snapshot, instance, document.id, document.value, verify_links=True)
@@ -241,6 +246,21 @@ def _schema_binding(snapshot, instance, document, subject):
     return shape
 
 
+def _migration_preserves_work(before, after, owner, doc, work_id):
+    from .work_tree import migrated_work
+
+    original = before.resources(owner).get('works/tree')
+    if original is None or original != after.resources(owner).get('works/tree'):
+        return False
+    if before.registry.instance(owner)['root'] != after.registry.instance(owner)['root']:
+        return False
+    migrated = migrated_work(after, owner, work_id, doc.id, doc.path)
+    if migrated is None:
+        return False
+    legacy = migrated['legacy']
+    return legacy['digest'] == digest(before.read(owner, doc.path)) and legacy['value'] == doc.value
+
+
 def _check_work(before, after, owners, affected, blockers):
     for owner in owners:
         try:
@@ -257,6 +277,8 @@ def _check_work(before, after, owners, affected, blockers):
             stage = None
             command = f'flowkit work show {owner} {work_id} --state {doc.id}'
             try:
+                if _migration_preserves_work(before, after, owner, doc, work_id):
+                    continue
                 _, _, _, definition, field = work._saved(before, owner, work_id, doc.id)
                 stage = subject[field]
                 transitions = definition.get('transitions', {}).values()

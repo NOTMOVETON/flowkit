@@ -3,11 +3,13 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 from typing import TypedDict
+from urllib.parse import quote
 from uuid import uuid4
 
-from .contracts import Data, Owner, Scope
+from .contracts import Data, Owner, Resource, Scope
 from .errors import FlowError
 from .ownership import WriteClaim, overlaps
 from .paths import local_path, read_file
@@ -30,6 +32,7 @@ class DocumentEvidence(TypedDict, total=False):
     path: str
     digest: str
     error: dict[str, Data]
+    exists: bool
 
 
 @dataclass
@@ -82,6 +85,23 @@ class Snapshot:
         self.catalog: dict[str, tuple[dict[str, ResourceDeclaration], list[WriteClaim]]] = {}
         self.checked: set[str] = set()
         self.touched: set[str] = set()
+        self.definition_reads: dict[str, tuple[dict, bytes]] | None = None
+        self._recorded_configs: set[tuple[str, tuple[str, ...]]] = set()
+
+    def remember_definition(self, resource: Resource) -> None:
+        if self.definition_reads is not None and resource.address not in self.definition_reads:
+            self.definition_reads[resource.address] = (resource.source(), resource.raw)
+
+    def remember_config(self, instance: str, parts: tuple[str, ...] = ()) -> None:
+        key = (instance, parts)
+        if self.definition_reads is None or key in self._recorded_configs:
+            return
+        from .resolver import Resolver
+
+        resolver = Resolver(self.registry)
+        resource = resolver.read(resolver.instance_owner(instance), None, parts or None)
+        self.remember_definition(resource)
+        self._recorded_configs.add(key)
 
     def touch(self, instance: str) -> None:
         self.touched.add(instance)
@@ -95,7 +115,9 @@ class Snapshot:
 
     def config(self, instance: str) -> dict:
         self.touch(instance)
-        return mapping(self.registry.instance(instance)['config'].get('resources', {}), 'resources')
+        config = self.registry.instance(instance)['config']
+        self.remember_config(instance, ('resources',) if 'resources' in config else ())
+        return mapping(config.get('resources', {}), 'resources')
 
     def read_optional(self, instance: str, path: str) -> bytes | None:
         path = local_path(path).as_posix()
@@ -108,6 +130,13 @@ class Snapshot:
                 self.files[key] = content if pending else read_file(root, path)
             except FileNotFoundError:
                 self.files[key] = None
+            raw = self.files[key]
+            if self.definition_reads is not None and raw is not None:
+                digest = sha256(raw).hexdigest()
+                address = f'instance:{instance}/{quote(path, safe="/")}'
+                self.remember_definition(Resource(None, Owner('instance', instance, path), address,
+                                                  str(Path(root) / path), str(self.registry.store.snapshot_path(digest)),
+                                                  digest, raw))
         return self.files[key]
 
     def read(self, instance: str, path: str) -> bytes:
@@ -184,12 +213,24 @@ class Snapshot:
         for field in ('material_map', 'state_index'):
             if field in config:
                 claim(field, _yaml_path(config[field]))
+        declarations = {}
+        if 'work_tree' in config:
+            path = _yaml_path(config['work_tree'])
+            claim('works/tree', path)
+            work_path = root / path
+            for record in self.registry.instances():
+                owner = Path(record['root'])
+                if not overlaps(work_path, owner):
+                    continue
+                locations = self.registry.store.db.execute(
+                    'SELECT path FROM material_locations WHERE instance=?', (record['id'],))
+                for placed in locations:
+                    claims[-1].check(WriteClaim(record['id'], 'material', owner / local_path(placed['path'])))
+            declarations['works/tree'] = {'path': path, 'type': 'work_tree'}
         for state_type, definition in mapping(config.get('state_types', {}), 'state types').items():
             name(state_type, 'state type')
             directory = local_path(mapping(definition, f'state type {state_type}').get('directory'))
             claim(f'state_types/{state_type}', directory.as_posix(), directory=True, state_type=state_type)
-
-        declarations = {}
 
         def add(group: str, records: dict, *, dynamic: bool = False) -> None:
             for id, definition in records.items():
@@ -233,7 +274,8 @@ class Snapshot:
                 raise FlowError('resource_missing', f'Missing declared file: {instance}/{path}',
                                 resource=resource, path=path) from exc
             value = mapping(load(raw, source=path), resource)
-            positive_revision(value.get('revision'), f'{resource}.revision')
+            if resource != 'works/tree':
+                positive_revision(value.get('revision'), f'{resource}.revision')
             self.validate(instance, declaration, value)
             doc = StateDocument(resource.split('/', 1)[1], resource, declaration.get('type', 'roadmap'), path, value)
             self.docs[key] = doc
@@ -320,13 +362,17 @@ class Snapshot:
         for key in ('material_map', 'state_index'):
             if (key != 'material_map' or include_map) and (path := state.get(key)):
                 declarations[key] = {'type': key, 'path': path}
+        if (path := state.get('work_tree')) is not None:
+            declarations['works/tree'] = {'type': 'work_tree', 'path': path}
         for key, desc in declarations.items():
             path = desc['path']
             record: DocumentEvidence = {'id': key.split('/', 1)[-1], 'path': path,
                                         'type': desc.get('type', 'roadmap')}
             try:
                 raw = self.read_optional(instance, path)
-                if raw is None:
+                if key == 'works/tree' and raw is None:
+                    record['exists'] = False
+                elif raw is None:
                     record['error'] = {'code': 'resource_missing', 'message': f'Declared file does not exist: {path}'}
                 else:
                     record['digest'] = self.registry.store.snapshot(raw)

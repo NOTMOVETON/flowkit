@@ -1,0 +1,68 @@
+# Манифест пакета core: FlowKit читает при подключении пакета, затем загружает реестры и сборки контекста.
+id: "core" # Идентифицирует базовый пакет при подключении зависимостей.
+version: "0.3.0" # Фиксирует версию для точного разрешения пакета.
+ontology: "ontology/definitions.yaml" # Подключает реестр типов и отношений базового пакета.
+process: "process.yaml" # Подключает реестр навыков и их представлений.
+context: # Предоставляет представления контекста.
+  views: # Содержит сборки доступных представлений.
+    catalog: # Собирает метаданные двух зарегистрированных скиллов core.
+      description: "Каталог навыков flowkit и create-extension." # Объясняет назначение сборки в навигации.
+      assembly: # Задаёт порядок частей каталога в ответе.
+        - "overview" # Выводит краткий список зарегистрированных скиллов.
+      overview: # Получает имена, описания и пути всех зарегистрированных скиллов.
+        render: # Форматирует метаданные реестра по шаблону каталога.
+          data: {skills: '$process.skills'} # Передаёт реестр process.yaml владельца core, без выбора навыка по умолчанию.
+          template: templates/skill-catalog.md # Загружает шаблон каталога.
+    ontology: # Собирает правила материалов, типов и отношений.
+      description: "Правила материалов, типов и шести базовых отношений core." # Объясняет назначение сборки в навигации.
+      assembly: # Задаёт порядок вывода правил в контексте.
+        - "overview" # Сначала выводит общие правила работы с онтологией.
+        - "materials" # Затем выводит правила чтения и публикации материалов.
+        - "note" # Добавляет правила использования общей заметки.
+        - "based_on" # Добавляет правила указания использованных источников.
+        - "part_of" # Добавляет правила связи части с целым.
+        - "requires" # Добавляет правила указания необходимой зависимости.
+        - "refines" # Добавляет правила уточнения существующих положений.
+        - "illustrates" # Добавляет правила связи примера с описываемой идеей.
+        - "about" # Добавляет правила указания основного предмета материала.
+      overview: # Готовит общие правила работы с онтологией.
+        file: "instructions/ontology.md" # Читает общий текст правил относительно extension.yaml.
+      materials: # Готовит правила чтения и публикации материалов.
+        file: "skills/flowkit/references/materials.md" # Читает справочник материалов относительно extension.yaml.
+      note: # Готовит инструкцию для типа общей заметки.
+        include: "ontology/definitions.yaml#/types/core.note@0.3.0/instructions" # Включает инструкцию типа note из реестра онтологии.
+      based_on: # Готовит инструкцию об использованных источниках.
+        include: "ontology/definitions.yaml#/relations/core.based_on@0.3.0/instructions" # Включает инструкцию based_on из реестра отношений.
+      part_of: # Готовит инструкцию о составе целого.
+        include: "ontology/definitions.yaml#/relations/core.part_of@0.3.0/instructions" # Включает инструкцию part_of из реестра отношений.
+      requires: # Готовит инструкцию о необходимых зависимостях.
+        include: "ontology/definitions.yaml#/relations/core.requires@0.3.0/instructions" # Включает инструкцию requires из реестра отношений.
+      refines: # Готовит инструкцию об уточнении положений.
+        include: "ontology/definitions.yaml#/relations/core.refines@0.3.0/instructions" # Включает инструкцию refines из реестра отношений.
+      illustrates: # Готовит инструкцию об иллюстрациях и примерах.
+        include: "ontology/definitions.yaml#/relations/core.illustrates@0.3.0/instructions" # Включает инструкцию illustrates из реестра отношений.
+      about: # Готовит инструкцию об основном предмете материала.
+        include: "ontology/definitions.yaml#/relations/core.about@0.3.0/instructions" # Включает инструкцию about из реестра отношений.
+    navigation: # Собирает команды получения представлений и навыков core.
+      description: "Навигация по сборкам контекста и навыкам core." # Объясняет назначение сборки в навигации.
+      assembly: ["views", "skills"] # Сначала выводит сборки контекста, затем навыки.
+      views: # Готовит список представлений без исполнения их сборок.
+        render: # Форматирует только метаданные представлений core.
+          data: {items: '$context.views'} # Передаёт метаданные views манифеста core, включая name, description и command.
+          template: "templates/context-navigation.md" # Использует общий шаблон навигационных записей.
+      skills: # Готовит список навыков без исполнения их представлений.
+        render: # Форматирует только метаданные реестра core.
+          data: {items: '$process.skills'} # Передаёт метаданные навыков core с name, description, command, path и source.
+          template: "templates/context-navigation.md" # Использует тот же шаблон навигационных записей.
+    entry: # Собирает полный начальный контекст core для нового проекта.
+      description: "Полный начальный контекст core: руководство, онтология, каталог и навигация." # Объясняет назначение сборки в навигации.
+      assembly: ["tool", "ontology", "catalog", "navigation"] # Выдаёт руководство FlowKit, онтологию, каталог и навигацию в этом порядке.
+      tool: # Получает полную инструкцию базового навыка FlowKit.
+        include: "process.yaml#/skills/flowkit/views/full" # Включает full навыка из реестра манифеста core.
+        select: {skill: "flowkit"} # Явно выбирает flowkit из manifest.process владельца include на время раскрытия.
+      ontology: # Получает ранее объявленную сборку правил материалов.
+        include: "extension.yaml#/context/views/ontology" # Включает сборку ontology из этого манифеста.
+      catalog: # Получает ранее объявленную сборку каталога скиллов.
+        include: "extension.yaml#/context/views/catalog" # Включает сборку catalog из этого манифеста.
+      navigation: # Получает ранее объявленную сборку команд навигации.
+        include: "extension.yaml#/context/views/navigation" # Включает сборку navigation из этого манифеста.

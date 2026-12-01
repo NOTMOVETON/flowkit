@@ -8,6 +8,7 @@ from .errors import FlowError
 from .materials import check_refs, parse_ref
 from .registry import mapping, name
 from .state import compare_revision, positive_revision
+from .work_tree import stored_work
 
 
 _PROTECTED = ('work', 'process', 'status', 'result', 'refs')
@@ -96,12 +97,24 @@ def validate_plan(snapshot, instance, plan_id, value, *, verify_links=False, pro
                 raise FlowError('invalid_roadmap', f'Work {work} is bound to more than one plan item', work=work)
             bound.add(work)
             if verify_links:
-                linked = snapshot.select(instance, work).value['work']
-                link = linked.get('plan_item')
-                if (linked['process'] != item.get('process') or
-                        link is not None and link != {'plan': plan_id, 'item': id}):
-                    raise FlowError('roadmap_binding', f'Work {work} does not belong to item {id}', work=work, item=id)
+                _verify_link(snapshot, instance, plan_id, id, item, work)
     _acyclic(dependencies)
+
+
+def _verify_link(snapshot, instance, plan_id, item_id, item, work):
+    stored = stored_work(snapshot, instance, work)
+    if stored is not None and 'legacy' not in stored:
+        return
+    try:
+        linked = snapshot.select(instance, work).value['work']
+    except FlowError as exc:
+        if exc.code != 'unknown_work' or stored is None:
+            raise
+        linked = stored['legacy']['value']['work']
+    link = linked.get('plan_item')
+    if (linked['process'] != item.get('process') or
+            link is not None and link != {'plan': plan_id, 'item': item_id}):
+        raise FlowError('roadmap_binding', f'Work {work} does not belong to item {item_id}', work=work, item=item_id)
 
 
 def _get(snapshot, instance, plan):
@@ -184,9 +197,13 @@ def _save(snapshot, instance, doc, value, item=None):
     return _record(instance, doc, item)
 
 
-def _protect(previous, replacement, item_id):
+def _protect(snapshot, instance, previous, replacement, item_id):
     if previous.get('work') is None:
         return
+    if (stored := stored_work(snapshot, instance, previous['work'])) is not None:
+        legacy = stored.get('legacy')
+        if legacy is None or f"states/{legacy['state']}" not in snapshot.resources(instance):
+            return
     if replacement is None or any(previous.get(k) != replacement.get(k) for k in _PROTECTED):
         raise FlowError('managed_plan_item', f'Use the linked work to change item {item_id}',
                         item=item_id, work=previous['work'])
@@ -219,7 +236,7 @@ def update_item(snapshot, instance, plan, item, *, revision, value):
     if {'id', 'revision'} & changes.keys():
         raise FlowError('invalid_roadmap', 'Item ID and revision are managed by the roadmap', item=item)
     replacement = {**old, **changes}
-    _protect(old, replacement, item)
+    _protect(snapshot, instance, old, replacement, item)
     updated['items'][item] = replacement
     return _save(snapshot, instance, doc, updated, item)
 
@@ -250,7 +267,7 @@ def replace_plan(snapshot, instance, plan, *, revision, value):
     replacement = deepcopy(mapping(value, 'replacement roadmap'))
     new_items = mapping(replacement.get('items'), 'replacement roadmap items')
     for id, item in old['items'].items():
-        _protect(item, new_items.get(id), id)
+        _protect(snapshot, instance, item, new_items.get(id), id)
     return _save(snapshot, instance, doc, replacement)
 
 
