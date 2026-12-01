@@ -1,5 +1,5 @@
 format_version: 1
-revision: 4
+revision: 19
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -63,7 +63,7 @@ files:
   role: work-records
   note:
     id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
-    version: 15
+    version: 17
     type: core.note@0.1.5
 - path: process/knowledge/research/wiki-workflows.md
   role: research
@@ -105,7 +105,7 @@ files:
   role: concepts
   note:
     id: 6814a01b-b2f7-59cd-8c80-259efbb49eb5
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/concepts/instance-route.md
   role: concepts
@@ -219,7 +219,7 @@ files:
   role: contracts
   note:
     id: d3a412e9-cbd8-5719-a807-fa0be9053693
-    version: 8
+    version: 10
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/17-data-format.md
   role: contracts
@@ -411,7 +411,7 @@ files:
   role: work-records
   note:
     id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 6
+    version: 7
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/13-material-map.md
   role: contracts
@@ -613,7 +613,7 @@ files:
   role: architecture
   note:
     id: 2119b84f-7f7a-5356-b381-c915abc85b49
-    version: 1
+    version: 2
     type: core.note@0.1.5
 - path: process/knowledge/concepts/process-state.md
   role: concepts
@@ -643,3 +643,33 @@ files:
     id: 453d692a-b27c-4b52-9d56-b7eb958e3251
     version: 1
     type: code-process.plan@0.2.0
+- path: process/knowledge/contracts/technical/19-workspace-upgrade.md
+  role: contracts
+  note:
+    id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+    version: 2
+    type: core.note@0.2.0
+- path: process/knowledge/contracts/technical/20-workspace-compatibility.md
+  role: contracts
+  note:
+    id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
+    version: 1
+    type: core.note@0.2.0
+- path: process/knowledge/scenarios/runtime/09-project-upgrades.md
+  role: scenarios
+  note:
+    id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
+    version: 2
+    type: core.note@0.2.0
+- path: process/knowledge/contracts/technical/21-bundled-releases.md
+  role: contracts
+  note:
+    id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
+    version: 2
+    type: core.note@0.2.0
+- path: process/knowledge/research/local-upgrades.md
+  role: research
+  note:
+    id: 8d5717b1-0f49-44ca-bbe7-04aa90ea91e8
+    version: 1
+    type: core.note@0.2.0

@@ -1,6 +1,6 @@
 ---
 id: d3a412e9-cbd8-5719-a807-fa0be9053693
-version: 8
+version: 10
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
@@ -23,6 +23,21 @@ relations:
     kind: note
     id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
     version: 2
+- relation: core.requires@0.1.5
+  target:
+    kind: note
+    id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+    version: 2
+- relation: core.requires@0.1.5
+  target:
+    kind: note
+    id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
+    version: 1
+- relation: core.requires@0.1.5
+  target:
+    kind: note
+    id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
+    version: 2
 ---
 
 # Какие команды и ответы получает агент
@@ -33,15 +48,28 @@ relations:
 
 ```text
 flowkit init DIR
-flowkit install PACKAGE_DIR
+flowkit install (PACKAGE_DIR | --bundled EXACT)
 flowkit register INSTANCE_FILE_OR_DIR [--expected-config DIGEST]
 flowkit instances
 flowkit instance move ID (--parent PARENT | --root) --expected-config DIGEST
 flowkit workspace sync
+flowkit workspace inspect
+flowkit workspace adopt --expected-schema DIGEST
 flowkit operations [OPERATION]
 ```
 
-`init` создаёт локальное хранилище и устанавливает включённую в поставку точную версию core. `install` регистрирует неизменяемое содержимое конкретного каталога. `register` закрепляет существующий instance.yaml за ID и рабочим каталогом. При создании нового экземпляра агент может получить инструкцию экспортированного навыка, подготовить необходимые файлы средствами среды и зарегистрировать их. Дополнительная интеграция с харнессом для этого не нужна. `instances` возвращает как минимум ID, точную версию пакета, зарегистрированный путь, parent, доступный digest конфигурации и команду входа. `operations` описывает семейства операций, их публичные имена, обязательные и дополнительные поля, режим чтения/изменения, выходы, ошибки и пример вызова. Локальная справка `--help` описывает поля команды. Паспорта операций получения инструкций перечисляют применимые схемы адресов сборки, в том числе `context:project/VIEW[#/POINTER]` для объявленного view в зарегистрированном манифесте исходного проекта. [Адресация](03-address.md)
+`init` создаёт локальное хранилище и устанавливает объявленные встроенные релизы. `install` регистрирует неизменяемое содержимое конкретного каталога или выбранного точного встроенного релиза. `register` закрепляет существующий instance.yaml за ID и рабочим каталогом. При создании нового экземпляра агент может получить инструкцию экспортированного навыка, подготовить необходимые файлы средствами среды и зарегистрировать их. Дополнительная интеграция с харнессом для этого не нужна. `instances` возвращает как минимум ID, точную версию пакета, зарегистрированный путь, parent, доступный digest конфигурации и команду входа. `operations` описывает семейства операций, их публичные имена, обязательные и дополнительные поля, режим чтения/изменения, выходы, ошибки и пример вызова. Локальная справка `--help` описывает поля команды. Паспорта операций получения инструкций перечисляют применимые схемы адресов сборки, в том числе `context:project/VIEW[#/POINTER]` для объявленного view в зарегистрированном манифесте исходного проекта. [Адресация](03-address.md)
+
+## Обновление действующих проектов
+
+```text
+flowkit upgrade preview --from FROM --to TO --instance ID … [--candidate ID=FILE]…
+flowkit upgrade apply --from FROM --to TO --instance ID … [--candidate ID=FILE]… --expected-plan DIGEST
+flowkit upgrade preview --rollback RECEIPT
+flowkit upgrade apply --rollback RECEIPT --expected-plan DIGEST
+```
+
+Предпросмотр сообщает выбранные и затронутые проекты, оставленные точные источники, файловые действия и предметные блокеры. Применение принимает точный digest и возвращает receipt. Незавершённая несовместимая работа указывается отдельной причиной отказа вместе с командой её чтения. `workspace inspect` помогает проверить физический формат до смены используемой версии CLI. `workspace adopt` возвращает сведения о проверенной резервной копии и применённой адаптации известной схемы. [Пакетное обновление](19-workspace-upgrade.md) · [Совместимость workspace](20-workspace-compatibility.md) · [Встроенные релизы](21-bundled-releases.md)
 
 ## Локальные навыки агентской среды
 

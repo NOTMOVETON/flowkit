@@ -1,13 +1,33 @@
 ---
-type: core.note@0.1.5
 id: 2119b84f-7f7a-5356-b381-c915abc85b49
+version: 2
+type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 6c79c616-5ee6-44ab-afb0-1c91ec8a672d
     version: 2
-version: 1
+- relation: core.requires@0.1.5
+  target:
+    kind: note
+    id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
+    version: 2
+- relation: core.based_on@0.1.5
+  target:
+    kind: note
+    id: 2119b84f-7f7a-5356-b381-c915abc85b49
+    version: 1
+- relation: core.requires@0.1.5
+  target:
+    kind: note
+    id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+    version: 2
+- relation: core.requires@0.1.5
+  target:
+    kind: note
+    id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
+    version: 1
 ---
 
 # Какие модули реализуют границы FlowKit и где расширять runtime?
@@ -23,11 +43,16 @@ version: 1
 | Источники и декларации | Установить неизменяемый пакет, зарегистрировать конфигурацию, разрешить область точных зависимостей, адрес файлов и селектор. | [registry.py](../../../flowkit/runtime/registry.py), [definitions.py](../../../flowkit/runtime/definitions.py), [resolver.py](../../../flowkit/runtime/resolver.py) |
 | Выдача инструкций | Выбрать применение навыка, собрать явный порядок частей, выполнить шаблон над данными и сохранить фактически выданные фрагменты с происхождением. | [occurrence.py](../../../flowkit/runtime/occurrence.py), [assembly.py](../../../flowkit/runtime/assembly.py), [template.py](../../../flowkit/runtime/template.py) |
 | Работа, план и материалы | Проверить ожидаемые ревизии, схемы, ограничения перехода и точные ссылки. Подготовить все предметные изменения одной операции. | [state.py](../../../flowkit/runtime/state.py), [work.py](../../../flowkit/runtime/work.py), [roadmaps.py](../../../flowkit/runtime/roadmaps.py), [materials.py](../../../flowkit/runtime/materials.py), [graph.py](../../../flowkit/runtime/graph.py) |
+| Восстановление индекса материалов | Захватить текущую карту и точное замыкание архивных редакций. Проверить байты, определения, владельцев и размещения, затем восстановить недостающие записи в общей транзакции. | [material_restore.py](../../../flowkit/runtime/material_restore.py), [materials.py](../../../flowkit/runtime/materials.py) |
 | Локальная проекция навыка | Рассчитать применимый выбор для проекта или поддерева, сверить владение и байты, подготовить запись или удаление управляемого входа. | [native_skills.py](../../../flowkit/runtime/native_skills.py), [protected.py](../../../flowkit/runtime/protected.py) |
 | Согласованная запись | Зафиксировать предметные записи, намерения для файлов и данные истории в одной транзакции. Применить или восстановить сохранённые намерения. | [database.py](../../../flowkit/runtime/database.py) |
 | Наблюдение | Сохранить исход вызова, фактический ответ и свидетельства доставки. По явному запросу прочитать эти сведения как историю. | [journal.py](../../../flowkit/runtime/journal.py), [report.py](../../../flowkit/runtime/report.py) |
 
 Форму разделяемых между модулями значений задаёт [contracts.py](../../../flowkit/runtime/contracts.py). [yamlio.py](../../../flowkit/runtime/yamlio.py) разбирает YAML и Markdown-шапки в совместимые с JSON значения, а [schema.py](../../../flowkit/runtime/schema.py) проверяет схемы и точные ссылки на их определения. Один снимок удерживает байты, читаемые повторно в той же команде. Сохранённая история содержит байты прежних источников, поэтому отчёт открывается и после их редактирования.
+
+Восстановление читает опубликованные Markdown-снимки под точными `ID@VERSION`. Владельца текущей редакции определяет зарегистрированная карта, а историческая редакция сохраняет уже известное владение. `material_restore.py` передаёт проверенные записи материалов общему хранилищу и сохраняет исходные байты и ревизию карты. [Контракт восстановления](../contracts/technical/18-material-restore.md)
+
+Для обновления пакета проектная архитектура разделяет установку снимка и пересчёт выбора в зарегистрированной области. Предпросмотр рассматривает предложенные манифесты совместно с действующим деревом. Применение повторяет проверки под блокировкой, согласует нативные файлы и сохраняет receipt в существующей границе транзакции. Совместимость физического формата проверяется до обычной предметной записи. Смена бинарника выполняется в среде. [Смена пакета](../contracts/technical/19-workspace-upgrade.md) · [Совместимость workspace](../contracts/technical/20-workspace-compatibility.md)
 
 ## Где вносить новые правила
 
