@@ -1,35 +1,46 @@
 # Как восстановить экземпляр `flowkit-dev` из Git?
 
-В корне свежей рабочей копии нужны FlowKit 0.2.1 и точный пакет из `extension` в [манифесте экземпляра](../../instance.yaml). Сейчас это `code-process@0.2.0`, проверенный в локальном коммите `09b008bb826779b2b4e71a53027b68574dc9181f` соседнего `flowkit-code`.
+Нужен установленный FlowKit 0.3.0 и соседний локальный репозиторий `../flowkit-code` с точными коммитами выпусков. Текущий [манифест экземпляра](../../instance.yaml) выбирает `code-process@0.3.2`, а локальный навык поставляет `core@0.3.0`. Предыдущие выпуски кода сохраняют точные типы материалов, исторические инструкции и сведения о старом workflow.
 
-Если соседняя рабочая копия содержит этот релиз, используйте `code_package=../flowkit-code/extension`. Если она уже перешла на другой релиз, извлеките точные исходники из локального коммита:
-
-```bash
-code_release=$(mktemp -d)
-git -C ../flowkit-code archive 09b008bb826779b2b4e71a53027b68574dc9181f extension |
-  tar -xf - -C "$code_release"
-code_package="$code_release/extension"
-```
-
-Создайте локальный workspace, зарегистрируйте проект и восстановите индекс сохранённых редакций:
+Из корня свежей рабочей копии установите пакеты и зарегистрируйте проект.
 
 ```bash
+code_releases=$(mktemp -d)
 flowkit init .
-flowkit install "${code_package:-../flowkit-code/extension}"
+for release in \
+  09b008bb826779b2b4e71a53027b68574dc9181f \
+  bdca64cea7c195f6eef140f73c139ba73fdffff0 \
+  274fc7600e20cf15c3296b4e3ad4dfbbd2c4ab1e \
+  f0198c8a2c1008f50440dd696a8597dba08977d6
+do
+  mkdir "$code_releases/$release"
+  git -C ../flowkit-code archive "$release" extension |
+    tar -xf - -C "$code_releases/$release"
+  flowkit install "$code_releases/$release/extension"
+done
 flowkit install process/history/core-0.1.5
 flowkit install process/history/code-process-0.1.4
 flowkit register instance.yaml
-
-map_revision=$(flowkit --format yaml placement context flowkit-dev --role concepts --type core.note@0.2.0 |
-  awk '$1 == "map_revision:" { print $2 }')
-flowkit material restore flowkit-dev --archive archive --map-revision "$map_revision" \
-  --include-ref 6ccc65ba-27ea-463b-a9a2-42d2d55b1508@2 \
-  --include-ref 772af9b6-0b1d-43f7-84c8-5e14772c59d3@12
-flowkit session open flowkit-dev --context
 ```
 
-Дополнительные редакции содержат результат и исходное задание завершённой фазы документации. Карта определяет текущие редакции и размещения. Записи только с путём остаются частью карты и не создают архивных редакций. CLI проверяет и индексирует точные исходящие связи и включает их цели. Для чтения прежней редакции используйте `flowkit read flowkit-dev ID@VERSION`.
+Восстановите точные редакции, включённые в Git, и их текущие размещения из карты. Цели исходящих связей добавляются к восстановлению автоматически. Для редакции вне текущего размещения чистая копия показывает имя файла архивного снимка. Первоначальные пути таких редакций и журнал вызовов хранит резервная копия исходного SQLite.
 
-Исторические поставщики в этом каталоге описывают точные типы и отношения сохранённых шапок: `core.note@0.1.5`, шесть отношений `core.*@0.1.5`, `code-process.concept@0.1.4` и `code-process.contract@0.1.4`. Предметные инструкции, навыки и переходы предоставляет `code-process@0.2.0` вместе с `core@0.2.0`. Общий вход и локальный навык поставляет `core@0.2.1`.
+```bash
+map_revision=$(flowkit --format yaml placement context flowkit-dev --role concepts --type core.note@0.2.0 |
+  awk '$1 == "map_revision:" { print $2 }')
+revisions=()
+while IFS=/ read -r -d '' directory id version file; do
+  if [[ $directory == archive && $version =~ ^v[1-9][0-9]*$ && $file == *.md ]]; then
+    revisions+=(--include-ref "$id@${version#v}")
+  fi
+done < <(git ls-files -z -- archive)
+flowkit material restore flowkit-dev --archive archive --map-revision "$map_revision" "${revisions[@]}"
+flowkit session open flowkit-dev --context
+flowkit work history flowkit-dev instruction-model-runtime
+```
+
+[Дерево работ](../work/tree.yaml) входит в Git и хранит ревизии работы, точные материалы и данные переноса. Срез `instruction-model-runtime` остаётся в работе. Исходная стадия `awaiting_human`, предъявленный кандидат, оценка и полученные замечания сохранены. Файлы старых слотов в `process/work/states/` доступны для исторической сверки. Команда `flowkit read flowkit-dev ID@VERSION` читает любую восстановленную редакцию.
+
+При обновлении действующего workspace сохраните резервную копию SQLite, манифеста, карты, состояний, планов и архива. Проверьте `workspace inspect` и текущий digest регистрации из `flowkit instances`. Сначала зарегистрируйте старый манифест с добавленным `resources.work_tree: process/work/tree.yaml` и выполните `flowkit work migrate flowkit-dev`. Затем используйте `upgrade preview` и `upgrade apply` с переходом `code-process@0.2.0` → `code-process@0.3.2`, точным кандидатом манифеста и возвращённым `plan_digest`.
 
 [Устройство экземпляра](../layout.md) · [Контракт восстановления](../knowledge/contracts/technical/18-material-restore.md)

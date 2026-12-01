@@ -1,13 +1,13 @@
 id: flowkit-dev
-extension: code-process@0.2.0
+extension: code-process@0.3.2
 
 # Локальная точка входа для инструментов, которые читают .agents/skills.
 native_skills:
   entries:
-    flowkit: {package: core@0.2.1, skill: flowkit}
+    flowkit: {package: core@0.3.0, skill: flowkit}
 
 # Точные схемы сохранённых материалов и поставщик локального входа.
-dependencies: [core@0.1.5, code-process@0.1.4, core@0.2.1]
+dependencies: [core@0.1.5, code-process@0.1.4, code-process@0.2.0, core@0.2.1]
 
 resources:
   material_map: process/map.yaml
@@ -16,72 +16,56 @@ resources:
   roles:
     concepts:
       directory: process/knowledge/concepts
-      types: {core.note@0.2.0: {}, core.note@0.1.5: {}, code-process.concept@0.2.0: {}, code-process.concept@0.1.4: {}}
+      types: {core.note@0.2.0: {}, core.note@0.3.0: {}, core.note@0.1.5: {}, code-process.concept@0.2.0: {}, code-process.concept@0.3.0: {}, code-process.concept@0.1.4: {}}
     architecture:
       directory: process/knowledge/architecture
-      types: {core.note@0.2.0: {}, core.note@0.1.5: {}, code-process.architecture@0.2.0: {}}
+      types: {core.note@0.2.0: {}, core.note@0.3.0: {}, core.note@0.1.5: {}, code-process.architecture@0.2.0: {}, code-process.architecture@0.3.0: {}}
     scenarios:
       directory: process/knowledge/scenarios
-      types: {core.note@0.2.0: {}, core.note@0.1.5: {}, code-process.scenario@0.2.0: {}}
+      types: {core.note@0.2.0: {}, core.note@0.3.0: {}, core.note@0.1.5: {}, code-process.scenario@0.2.0: {}, code-process.scenario@0.3.0: {}}
     contracts:
       directory: process/knowledge/contracts
-      types: {core.note@0.2.0: {}, core.note@0.1.5: {}, code-process.contract@0.2.0: {}, code-process.contract@0.1.4: {}}
+      types: {core.note@0.2.0: {}, core.note@0.3.0: {}, core.note@0.1.5: {}, code-process.contract@0.2.0: {}, code-process.contract@0.3.0: {}, code-process.contract@0.1.4: {}}
     extensions:
       directory: process/knowledge/extensions
-      types: {core.note@0.2.0: {}, core.note@0.1.5: {}}
+      types: {core.note@0.2.0: {}, core.note@0.3.0: {}, core.note@0.1.5: {}}
     packages:
       directory: process/knowledge/packages
-      types: {core.note@0.2.0: {}, core.note@0.1.5: {}}
+      types: {core.note@0.2.0: {}, core.note@0.3.0: {}, core.note@0.1.5: {}}
     research:
       directory: process/knowledge/research
-      types: {core.note@0.2.0: {}, core.note@0.1.5: {}}
+      types: {core.note@0.2.0: {}, core.note@0.3.0: {}, core.note@0.1.5: {}}
     work-records:
       directory: process/work/proposals
-      types: {core.note@0.2.0: {}, core.note@0.1.5: {}}
+      types: {core.note@0.2.0: {}, core.note@0.3.0: {}, core.note@0.1.5: {}}
     tasks:
       directory: process/work/tasks
-      types: {code-process.slice@0.2.0: {}}
+      types:
+        code-process.slice@0.2.0: {}
+        code-process.slice@0.3.0:
+          template: pkg:code-process@0.3.2/templates/slice.md
     plans:
       directory: process/work/plans
-      types: {code-process.plan@0.2.0: {}}
+      types: {code-process.plan@0.2.0: {}, code-process.plan@0.3.0: {}}
     candidates:
       directory: process/work/candidates
       types:
         code-process.candidate@0.2.0:
           template: pkg:code-process@0.2.0/templates/candidate.md
+        code-process.candidate@0.3.0:
+          template: pkg:code-process@0.3.2/templates/candidate.md
     assessments:
       directory: process/work/assessments
       types:
         code-process.assessment@0.2.0:
           template: pkg:code-process@0.2.0/templates/assessment.md
+        code-process.assessment@0.3.0:
+          template: pkg:code-process@0.3.2/templates/assessment.md
     decisions:
       directory: process/knowledge/decisions
-      types: {code-process.decision@0.2.0: {}}
+      types: {code-process.decision@0.2.0: {}, code-process.decision@0.3.0: {}}
 
-  # Зарезервированные слоты и типы для отдельных работ.
-  states:
-    discussion:
-      type: discussion
-      path: process/work/states/discussion.yaml
-      workflows: [discussion, discussion-standalone]
-      roadmap: talk
-      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/discussion_state
-    slice:
-      type: slice
-      path: process/work/states/slice.yaml
-      workflows: [delivery, delivery-standalone]
-      roadmap: ship
-      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/slice_state
-  state_index: process/work/state-index.yaml
-  state_types:
-    discussion:
-      directory: process/work/generated/discussion
-      workflows: [discussion, discussion-standalone]
-      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/discussion_state
-    slice:
-      directory: process/work/generated/slice
-      workflows: [delivery, delivery-standalone]
-      schema: pkg:code-process@0.2.0/ontology/definitions.yaml#/schemas/slice_state
+  work_tree: process/work/tree.yaml
 
   roadmaps:
     talk: {path: process/roadmaps/discussions.yaml}
@@ -96,32 +80,25 @@ context:
       purpose: {file: process/project.md}
       rules: {file: AGENTS.md}
       style: {file: process/style.md}
-    baseline:
-      description: Общий маршрут и применимые локальные правила
-      assembly: [route, project]
-      route: {include: space:/ancestors}
-      project: {include: context:project/project}
     entry:
-      description: Вход с правилами разработки и фактическими рабочими слотами
+      description: Вход с правилами разработки и деревом работ
       assembly: [core, baseline, code-rules, code-types, work, catalog, layout]
-      core: {include: pkg:core@0.2.1/extension.yaml#/context/views/entry}
+      core: {include: pkg:core@0.3.0/extension.yaml#/context/views/entry}
       baseline: {include: context:project/baseline}
-      code-rules: {file: pkg:code-process@0.2.0/instructions/work-rules.md}
-      code-types: {include: pkg:code-process@0.2.0/extension.yaml#/context/views/ontology/types}
+      code-rules: {file: pkg:code-process@0.3.2/instructions/work-rules.md}
+      code-types: {include: pkg:code-process@0.3.2/extension.yaml#/context/views/ontology/types}
       work: {include: context:project/work}
       catalog: {include: context:project/catalog}
       layout: {file: process/layout.md}
     catalog:
       description: Представление catalog установленного пакета
-      include: pkg:code-process@0.2.0/extension.yaml#/context/views/catalog
+      include: pkg:code-process@0.3.2/extension.yaml#/context/views/catalog
     ontology:
       description: Правила предметных типов и публикации
-      include: pkg:code-process@0.2.0/extension.yaml#/context/views/ontology
+      include: pkg:code-process@0.3.2/extension.yaml#/context/views/ontology
     work:
-      description: Текущие рабочие слоты и команды для подробностей
+      description: Дерево работ и планы проекта
       render:
         data:
           project: $project.id
-          discussion: resource:states/discussion#/work
-          slice: resource:states/slice#/work
-        template: pkg:code-process@0.2.0/templates/work-summary.md
+        template: pkg:code-process@0.3.2/templates/work-summary.md

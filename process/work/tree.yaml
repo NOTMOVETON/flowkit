@@ -1,0 +1,256 @@
+format: 1
+works:
+  instruction-model-runtime:
+  - id: instruction-model-runtime
+    name: instruction-model-runtime
+    parent: null
+    title: Проверить и предъявить реализации FlowKit 0.2, локальных пакетов и нового
+      экземпляра разработки.
+    description: Проверить и предъявить реализации FlowKit 0.2, локальных пакетов
+      и нового экземпляра разработки.
+    main_question: null
+    questions: []
+    current_state: Исходное состояние — slice, статус — awaiting_human.
+    materials: []
+    status: in_progress
+    outcome: null
+    revision: 1
+    action: migrate
+    legacy:
+      id: instruction-model-runtime
+      instance: flowkit-dev
+      state: slice
+      path: process/work/states/slice.yaml
+      digest: 395ae616d9c979e17f2b5c4ca283cb09497430458e0325e8577511357df0caa6
+      revision: 9
+      status: awaiting_human
+      value:
+        revision: 9
+        work:
+          id: instruction-model-runtime
+          process: delivery
+          process_definition: pkg:code-process@0.2.0/workflows/delivery.yaml
+          status: awaiting_human
+          input:
+            objective: Проверить и предъявить реализации FlowKit 0.2, локальных пакетов
+              и нового экземпляра разработки.
+            basis:
+            - kind: note
+              id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+              version: 15
+            - kind: note
+              id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
+              version: 6
+            - kind: note
+              id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
+              version: 2
+            repository: .
+            criteria:
+            - Чистая рабочая копия восстанавливает точный индекс, карту и рабочий
+              контекст через публичный CLI.
+            - Сквозные сценарии выполняются с реально зарегистрированными проектами,
+              отдельными агентскими сессиями и сохранёнными результатами.
+            - Итоговая чистая установка собранного wheel проходит проверки вне checkout.
+            - Проверенный кандидат предъявлен с точной редакцией исходников и фактическими
+              доказательствами.
+            constraints:
+            - Публичные операции являются входом для испытаний и ведения рабочего
+              состояния.
+            - Сохранить точные ID, редакции и байты достижимых исторических снимков.
+            - Сохранить пользовательские файлы и исследуемую личную wiki.
+          skill:
+            project: flowkit-dev
+            occurrence: prepare
+            owner: flowkit-dev
+            package: code-process@0.2.0
+            definition: prepare
+            bindings: []
+          result: null
+          plan_item:
+            plan: ship
+            item: instruction-model-runtime
+          prepared:
+            task:
+              kind: note
+              id: d10c2f8e-c5ec-47ca-862d-0dcce94828cf
+              version: 1
+            plan:
+              kind: note
+              id: 453d692a-b27c-4b52-9d56-b7eb958e3251
+              version: 1
+            base_commit: da8a56f4b0f88981bb75e693ae0fb7f79441718a
+          step: review
+          submitted:
+            candidate:
+              kind: note
+              id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+              version: 2
+            tested_revision: a9c1e716432dc46e31da870d7fcba6ecd220d584
+            checks:
+            - 106 тестов пройдены в чистом Git-экспорте 0997dfe. Отдельно проверена
+              иерархия итоговой a9c1e71, 102 заметки и 101 точная связь part_of.
+            - На CLI 0.2.1 обсуждение, опыт и исследование воспроизведены с реальными
+              пакетами за 43 внешних вызова. Точная ссылка отчёта кодового проекта
+              ведёт к наблюдению библиотеки.
+            - Три независимые агентские сессии CLI 0.2.1 (корень 756856a24ecd439890542dfc5b4263d5).
+              Обе работы done@4, отчёт c204126f-7115-4189-b2c0-584bb8eb7f9e@1, release/green.
+            - Проверены все 27 сочетаний ролей и типов flowkit-dev, восстановление
+              из Git и выпуск следующей редакции существующего типа 0.1.4.
+            - В локальном wiki@3d4580b совпали шесть digest регистраций; чистое восстановление,
+              три проектных теста, граф и выборочный переход двух проектов с откатом
+              прошли.
+            limitations:
+            - Предметные пакеты доступны в соседних локальных checkout.
+            - Для type и role публикации используются точные объявления владельца.
+          presented_candidate:
+            kind: note
+            id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+            version: 2
+          presentation:
+            candidate:
+              kind: note
+              id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+              version: 2
+            assessment:
+              kind: note
+              id: 31574721-702e-475c-9b01-cf88127e6760
+              version: 2
+            reviewer: Codex review_gaps
+          feedback:
+            decision_by: Dmitriy
+            message: Упростить перегруженный экземпляр, перепроверить результат и
+              дать итоговые файлы сквозных сценариев с командами агента.
+    at: '2026-12-01T23:25:55+00:00'
+  - id: instruction-model-runtime
+    name: instruction-model-runtime
+    parent: null
+    title: Проверить и предъявить реализации FlowKit 0.2, локальных пакетов и нового
+      экземпляра разработки.
+    description: Проверить и предъявить реализации FlowKit 0.2, локальных пакетов
+      и нового экземпляра разработки.
+    main_question: null
+    questions: []
+    current_state: Кандидат предъявлен. Ожидается решение пользователя по исходному
+      срезу. Сохранены редакция кандидата, оценка и полученные замечания.
+    materials:
+    - kind: note
+      id: d10c2f8e-c5ec-47ca-862d-0dcce94828cf
+      version: 1
+    - kind: note
+      id: 453d692a-b27c-4b52-9d56-b7eb958e3251
+      version: 1
+    - kind: note
+      id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+      version: 2
+    - kind: note
+      id: 31574721-702e-475c-9b01-cf88127e6760
+      version: 2
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: update
+    legacy:
+      id: instruction-model-runtime
+      instance: flowkit-dev
+      state: slice
+      path: process/work/states/slice.yaml
+      digest: 395ae616d9c979e17f2b5c4ca283cb09497430458e0325e8577511357df0caa6
+      revision: 9
+      status: awaiting_human
+      value:
+        revision: 9
+        work:
+          id: instruction-model-runtime
+          process: delivery
+          process_definition: pkg:code-process@0.2.0/workflows/delivery.yaml
+          status: awaiting_human
+          input:
+            objective: Проверить и предъявить реализации FlowKit 0.2, локальных пакетов
+              и нового экземпляра разработки.
+            basis:
+            - kind: note
+              id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+              version: 15
+            - kind: note
+              id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
+              version: 6
+            - kind: note
+              id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
+              version: 2
+            repository: .
+            criteria:
+            - Чистая рабочая копия восстанавливает точный индекс, карту и рабочий
+              контекст через публичный CLI.
+            - Сквозные сценарии выполняются с реально зарегистрированными проектами,
+              отдельными агентскими сессиями и сохранёнными результатами.
+            - Итоговая чистая установка собранного wheel проходит проверки вне checkout.
+            - Проверенный кандидат предъявлен с точной редакцией исходников и фактическими
+              доказательствами.
+            constraints:
+            - Публичные операции являются входом для испытаний и ведения рабочего
+              состояния.
+            - Сохранить точные ID, редакции и байты достижимых исторических снимков.
+            - Сохранить пользовательские файлы и исследуемую личную wiki.
+          skill:
+            project: flowkit-dev
+            occurrence: prepare
+            owner: flowkit-dev
+            package: code-process@0.2.0
+            definition: prepare
+            bindings: []
+          result: null
+          plan_item:
+            plan: ship
+            item: instruction-model-runtime
+          prepared:
+            task:
+              kind: note
+              id: d10c2f8e-c5ec-47ca-862d-0dcce94828cf
+              version: 1
+            plan:
+              kind: note
+              id: 453d692a-b27c-4b52-9d56-b7eb958e3251
+              version: 1
+            base_commit: da8a56f4b0f88981bb75e693ae0fb7f79441718a
+          step: review
+          submitted:
+            candidate:
+              kind: note
+              id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+              version: 2
+            tested_revision: a9c1e716432dc46e31da870d7fcba6ecd220d584
+            checks:
+            - 106 тестов пройдены в чистом Git-экспорте 0997dfe. Отдельно проверена
+              иерархия итоговой a9c1e71, 102 заметки и 101 точная связь part_of.
+            - На CLI 0.2.1 обсуждение, опыт и исследование воспроизведены с реальными
+              пакетами за 43 внешних вызова. Точная ссылка отчёта кодового проекта
+              ведёт к наблюдению библиотеки.
+            - Три независимые агентские сессии CLI 0.2.1 (корень 756856a24ecd439890542dfc5b4263d5).
+              Обе работы done@4, отчёт c204126f-7115-4189-b2c0-584bb8eb7f9e@1, release/green.
+            - Проверены все 27 сочетаний ролей и типов flowkit-dev, восстановление
+              из Git и выпуск следующей редакции существующего типа 0.1.4.
+            - В локальном wiki@3d4580b совпали шесть digest регистраций; чистое восстановление,
+              три проектных теста, граф и выборочный переход двух проектов с откатом
+              прошли.
+            limitations:
+            - Предметные пакеты доступны в соседних локальных checkout.
+            - Для type и role публикации используются точные объявления владельца.
+          presented_candidate:
+            kind: note
+            id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+            version: 2
+          presentation:
+            candidate:
+              kind: note
+              id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+              version: 2
+            assessment:
+              kind: note
+              id: 31574721-702e-475c-9b01-cf88127e6760
+              version: 2
+            reviewer: Codex review_gaps
+          feedback:
+            decision_by: Dmitriy
+            message: Упростить перегруженный экземпляр, перепроверить результат и
+              дать итоговые файлы сквозных сценариев с командами агента.
+    at: '2026-12-01T23:26:01+00:00'
