@@ -472,7 +472,7 @@ def validate_instance(registry: Registry, instance: InstanceRecord) -> None:
     root = declarations.resolver.read(declarations.resolver.instance_owner(instance['id']), declarations.snapshot)
     declarations.context(root)
     space = mapping(config.get('space', {}), 'space')
-    keys(space, {'shared', 'skills'}, 'space')
+    keys(space, {'shared', 'skills', 'native_skills'}, 'space')
     if 'shared' in space:
         name(space['shared'], 'space.shared')
         selected = section(root, ('context', 'views', space['shared']))

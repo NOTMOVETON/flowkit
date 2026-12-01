@@ -1,0 +1,505 @@
+"""Public operation passports and command argument normalization."""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass, field
+import os
+from pathlib import Path
+import re
+from typing import Sequence
+
+from .contracts import Data
+from .errors import FlowError
+from .yamlio import load
+
+BUNDLED_CORE = Path(__file__).parent.parent / 'bundled' / 'core'
+_MAX_REVISION = 2 ** 63 - 1
+_POSITIVE = re.compile(r'[1-9][0-9]{0,18}\Z')
+_ADDRESSES = (
+    'relative/file', '#/JSON/Pointer', 'pkg:ID@VERSION/FILE#/POINTER',
+    'instance:/FILE', 'project:/FILE', 'context:project/VIEW[#/POINTER]',
+    'connection:ALIAS[>ALIAS]/FILE', 'resource:states/ID', 'resource:roadmaps/ID',
+    'skill:/VIEW', 'parent:/VIEW', 'space:/ancestors',
+)
+
+
+def positive(raw: str) -> int:
+    if not _POSITIVE.fullmatch(raw) or int(raw) > _MAX_REVISION:
+        raise argparse.ArgumentTypeError('expected a positive decimal revision')
+    return int(raw)
+
+
+def reference(raw: str, *, instance: bool = False) -> dict[str, Data]:
+    if instance and raw.startswith('instance:') and len(raw) > len('instance:'):
+        return {'kind': 'instance', 'id': raw.removeprefix('instance:')}
+    name, separator, version = raw.rpartition('@')
+    if not name or not separator:
+        raise FlowError('invalid_reference', 'Expected a material reference ID@VERSION', reference=raw)
+    try:
+        version_number = positive(version)
+    except argparse.ArgumentTypeError as exc:
+        raise FlowError('invalid_reference', 'Expected a positive version in ID@VERSION', reference=raw) from exc
+    return {'kind': 'note', 'id': name, 'version': version_number}
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    description: str
+    flag: str | None = None
+    required: bool = True
+    kind: str = 'string'
+    choices: tuple[str, ...] = ()
+
+
+def positional(name: str, description: str, *, required: bool = True) -> Field:
+    return Field(name, description, required=required)
+
+
+def option(flag: str, description: str, *, name: str | None = None,
+           required: bool = False, kind: str = 'string', choices: tuple[str, ...] = ()) -> Field:
+    return Field(name or flag.removeprefix('--').replace('-', '_'), description,
+                 flag, required, kind, choices)
+
+
+INSTANCE = positional('instance', 'Registered instance ID')
+TARGET = positional('target', 'Instance owning the work state')
+WORK = positional('work', 'Saved work ID')
+PLAN = positional('plan', 'Registered roadmap ID')
+ITEM = positional('item', 'Stable item ID')
+STATE = option('--state', 'Select one state resource by ID', name='state_id')
+STATE_ID = positional('state_id', 'State resource ID')
+SESSION = option('--session', 'Append the call to this explicit session')
+PARENT_CALL = option('--parent-call', 'Link this call to an explicit earlier call ID')
+REQUEST_ID = option('--request-id', 'Replay the same mutation safely')
+POINTER = option('--pointer', 'Select part of the effective full view with JSON Pointer')
+REVISION = option('--revision', 'Expected current document revision', required=True, kind='revision')
+PLAN_REVISION = option('--plan-revision', 'Expected revision of the affected roadmap', kind='revision')
+MAP_REVISION = option('--map-revision', 'Expected current material map revision',
+                      name='expected_map_revision', required=True, kind='revision')
+INPUT = option('--input-file', 'Read the complete input value from a YAML document',
+               required=True, kind='yaml')
+OPTIONAL_INPUT = option('--input-file', 'Read the transition input value from YAML', kind='yaml')
+RESULT = option('--result', 'Supply a complete result as an inline YAML value', kind='inline-yaml')
+RESULT_FILE = option('--result-file', 'Read the complete result from a YAML document', kind='yaml')
+ROLE = option('--role', 'Exact registered placement role', required=True)
+TYPE = option('--type', 'Exact material type ID including its package version', required=True)
+DESTINATION = option('--to', 'Destination path relative to the recipient instance', required=True)
+MATERIAL = positional('reference', 'Exact material reference ID@VERSION')
+
+
+@dataclass(frozen=True)
+class Operation:
+    path: tuple[str, ...]
+    name: str
+    description: str
+    fields: tuple[Field, ...]
+    outputs: str
+    errors: tuple[str, ...]
+    example: str
+    write: bool = False
+    session: bool = True
+    constraints: tuple[str, ...] = ()
+    instructions: bool = False
+
+    def arguments(self) -> tuple[Field, ...]:
+        fields = self.fields
+        if self.session:
+            fields += (SESSION, PARENT_CALL)
+        if self.write:
+            fields += (REQUEST_ID,)
+        return fields
+
+    def passport(self) -> dict[str, Data]:
+        fields = self.arguments()
+        def public(f: Field) -> dict[str, Data]:
+            item = {'name': f.name, 'type': f.kind, 'description': f.description}
+            if f.flag:
+                item['flag'] = f.flag
+            if f.choices:
+                item['choices'] = list(f.choices)
+            return item
+        result = {
+            'name': self.name,
+            'command': 'flowkit ' + ' '.join(self.path),
+            'description': self.description,
+            'mode': 'write' if self.write else 'read',
+            'required': [public(f) for f in fields if f.required],
+            'optional': [public(f) for f in fields if not f.required],
+            'outputs': self.outputs,
+            'errors': list(dict.fromkeys(('invalid_arguments', *self.errors,
+                                           *(('request_id_conflict', 'busy', 'publication_pending')
+                                             if self.write else ())))),
+            'example': f'flowkit {self.example}',
+        }
+        if self.constraints:
+            result['constraints'] = list(self.constraints)
+        if self.instructions:
+            result['addresses'] = list(_ADDRESSES)
+        return result
+
+
+def operation(path, name, description, fields, outputs, errors, example, **options) -> Operation:
+    return Operation(tuple(path.split()), name, description, tuple(fields), outputs, tuple(errors.split()),
+                     example, **options)
+
+
+OPERATIONS = tuple([
+    operation('init', 'workspace.init', 'Initialize a workspace and install the bundled core',
+              [positional('path', 'Workspace directory')], 'Workspace path and exact installed core ID',
+              'workspace_error package_invalid', 'init ./workspace', write=True, session=False),
+    operation('install', 'extension.install', 'Install an exact, immutable package snapshot',
+              [positional('path', 'Authoring package directory')], 'Package ID, authoring path and installed snapshot path',
+              'immutable_package_conflict unknown_package invalid_yaml', 'install ./packages/example', write=True),
+    operation('register', 'instance.register', 'Register an instance from its manifest or directory',
+              [positional('path', 'Instance directory or instance.yaml'),
+               option('--expected-config', 'Expected prior registered config SHA-256')],
+              'Instance ID, exact package, root, parent and config digest',
+              'instance_conflict config_changed unknown_instance ancestry_cycle', 'register ./project', write=True),
+    operation('instances', 'instance.list', 'List registered instances and their entry commands', [],
+              'Registered ID, exact package, path, parent, config digest and entry command for each instance',
+              '', 'instances'),
+    operation('instance move', 'instance.move', 'Explicitly change the parent of an instance',
+              [INSTANCE, option('--parent', 'Assign this registered parent'),
+               option('--root', 'Remove the parent and make this instance a root', kind='flag'),
+               option('--expected-config', 'Expected current config SHA-256', required=True)],
+              'Updated instance registration and config digest',
+              'unknown_instance config_changed ancestry_cycle', 'instance move alpha --parent branch --expected-config DIGEST',
+              write=True, constraints=('Use exactly one of --parent and --root.',)),
+    operation('workspace sync', 'workspace.sync', 'Resume publication of previously committed file changes',
+              [], 'Count and paths of recovered file projections',
+              'publication_pending busy', 'workspace sync', write=True, session=False),
+    operation('native-skills preview', 'native_skills.preview', 'Preview selected local agent skill files',
+              [INSTANCE, option('--recursive', 'Include all registered descendants', kind='flag')],
+              'Plan digest, applicability and ordered file actions',
+              'unknown_instance invalid_native_skill_policy', 'native-skills preview alpha'),
+    operation('native-skills sync', 'native_skills.sync', 'Apply a previewed native skill file plan',
+              [INSTANCE, option('--recursive', 'Include all registered descendants', kind='flag'),
+               option('--expected-plan', 'Digest returned by preview for the same scope', required=True)],
+              'Applied plan and managed file actions',
+              'unknown_instance stale_native_skill_plan native_skill_conflict publication_pending',
+              'native-skills sync alpha --expected-plan DIGEST', write=True),
+    operation('operations', 'operations', 'List operations or read one complete passport',
+              [positional('name', 'Operation name or quoted command path', required=False)], 'Operation passports',
+              'unknown_operation', 'operations work.create', session=False),
+    operation('session open', 'session.open', 'Open an explicit local session and optionally read project context',
+              [INSTANCE, option('--context', 'Also assemble the configured project entry', kind='flag'),
+               option('--parent', 'Link the session to this explicit parent session'), PARENT_CALL],
+              'New opaque session key, route and optionally the entry content',
+              'unknown_session unknown_call session_scope context_missing', 'session open alpha --context',
+              write=True, session=False),
+    operation('context', 'context', 'Assemble a registered project context view',
+              [INSTANCE, option('--view', 'Select a view; defaults to entry')], 'Rendered Markdown view',
+              'unknown_instance context_missing invalid_address assembly_cycle', 'context alpha --view baseline',
+              instructions=True),
+    operation('instructions', 'instructions', 'Read an exact package assembly or source selection',
+              [positional('package', 'Exact package key as pkg:ID@VERSION'),
+               positional('address', 'File with an optional JSON Pointer')],
+              'Rendered Markdown at the selected address',
+              'unknown_package invalid_address invalid_pointer', "instructions pkg:core@0.2.0 'extension.yaml#/context/views/ontology'",
+              instructions=True),
+    *[
+        operation(f'skill {mode}', f'skill.{mode}', description,
+                  [INSTANCE, positional('skill', 'Definition, qualified export or use path'),
+                   *([POINTER] if mode == 'instructions' else [])], output,
+                  'unknown_skill connection_unbound invalid_pointer selection_changed',
+                  f'skill {mode} alpha create-marker.marker', instructions=True)
+        for mode, description, output in (
+            ('children', 'List the available immediate skill occurrences', 'Immediate child metadata and commands'),
+            ('header', 'Read the effective skill header', 'Rendered metadata and navigation'),
+            ('brief', 'Read the effective skill contract', 'Rendered input, output and applicability rules'),
+            ('describe', 'Read the effective skill header and brief', 'Rendered metadata and contract'),
+            ('instructions', 'Read effective full instructions or a selected part', 'Rendered complete instructions or pointer selection'),
+        )
+    ],
+    operation('diagnostic report', 'diagnostic.report', 'Write an explicit report from stored session events',
+              [positional('session', 'Root session key'), option('--output', 'Output Markdown path', required=True)],
+              'Report path and counts', 'unknown_session output_write_failed snapshot_missing',
+              'diagnostic report SESSION --output report.md', session=False),
+    operation('state', 'state.read', 'List state resources or read one exact document',
+              [INSTANCE, STATE], 'Selected state value or a catalog of state resources',
+              'unknown_instance unknown_state', 'state alpha --state mark-blue'),
+    operation('state replace', 'state.replace', 'Replace an entire ordinary typed state at its expected revision',
+              [INSTANCE, STATE_ID, REVISION, INPUT], 'New document and revision',
+              'unknown_state managed_state stale_revision schema_invalid',
+              'state replace alpha preferences --revision 2 --input-file state.yaml', write=True),
+    operation('roadmap list', 'roadmap.list', 'List registered roadmaps and their revisions', [INSTANCE],
+              'Roadmap catalog', 'unknown_instance', 'roadmap list alpha'),
+    operation('roadmap show', 'roadmap.show', 'Read one roadmap or item', [INSTANCE, PLAN, option('--item', 'Select one item')],
+              'Roadmap value or item details', 'unknown_roadmap unknown_item', 'roadmap show alpha release'),
+    operation('roadmap next', 'roadmap.next', 'Select the next eligible item or report blocking dependencies', [INSTANCE, PLAN],
+              'Eligible item, completion or remaining blockers', 'unknown_roadmap', 'roadmap next alpha release'),
+    operation('roadmap add', 'roadmap.add', 'Add an item at the expected roadmap revision',
+              [INSTANCE, PLAN, REVISION, INPUT, option('--before', 'Insert before this existing item')],
+              'New item ID and revised roadmap', 'unknown_roadmap invalid_plan stale_revision',
+              'roadmap add alpha release --revision 1 --input-file item.yaml', write=True),
+    operation('roadmap update', 'roadmap.update', 'Update an item while retaining its ID',
+              [INSTANCE, PLAN, ITEM, REVISION, INPUT], 'Updated item and roadmap revision',
+              'unknown_item invalid_plan stale_revision', 'roadmap update alpha release blue --revision 1 --input-file changes.yaml',
+              write=True),
+    operation('roadmap reorder', 'roadmap.reorder', 'Move one item without replacing its dependencies',
+              [INSTANCE, PLAN, ITEM, REVISION, option('--before', 'Move before this existing item'),
+               option('--after', 'Move after this existing item'), option('--first', 'Move to the start', kind='flag'),
+               option('--last', 'Move to the end', kind='flag')],
+              'New order and roadmap revision', 'unknown_item invalid_plan stale_revision',
+              'roadmap reorder alpha release blue --revision 1 --first', write=True,
+              constraints=('Use exactly one of --before, --after, --first and --last.',)),
+    operation('roadmap replace', 'roadmap.replace', 'Replace a roadmap atomically at its expected revision',
+              [INSTANCE, PLAN, REVISION, INPUT], 'New roadmap value and revision',
+              'unknown_roadmap invalid_plan stale_revision', 'roadmap replace alpha release --revision 1 --input-file plan.yaml',
+              write=True),
+    operation('work create', 'work.create', 'Save the actual assignment and pin the selected occurrence',
+              [TARGET, option('--workflow', 'Registered workflow ID', required=True),
+               option('--project', 'Source project for occurrence selection; defaults to TARGET'),
+               option('--skill', 'Exact occurrence path in the source project', required=True), INPUT, STATE,
+               option('--revision', 'Expected revision of an existing empty state', kind='revision'),
+               option('--new-state', 'Create an independent state of this declared type'),
+               option('--id', 'Request this work ID', name='work_id'),
+               option('--plan', 'Roadmap ID'), option('--item', 'Roadmap item ID'), PLAN_REVISION],
+              'Work and state IDs, pinned workflow and skill, status and revision',
+              'selection_owner_mismatch unknown_workflow stale_revision state_occupied schema_invalid',
+              'work create alpha --workflow create-marker --skill create-marker --input-file assignment.yaml --state mark-blue --revision 1',
+              write=True, constraints=('Use --state and --revision together, or --new-state alone.',
+                                       'When connecting a plan, supply --plan, --item and --plan-revision.')),
+    operation('work list', 'work.list', 'List assignment IDs and their current stages',
+              [TARGET, option('--type', 'Filter by state type'), option('--status', 'Filter by current stage')],
+              'Matching work and state IDs, status and revision', 'unknown_instance', 'work list alpha'),
+    operation('work show', 'work.show', 'Read a saved assignment, result and available actions', [TARGET, WORK, STATE],
+              'Saved input, output, provenance, stage and instructions command',
+              'unknown_work ambiguous_work', 'work show alpha blue-1 --state mark-blue'),
+    operation('work instructions', 'work.instructions', 'Read instructions for the occurrence pinned by a saved assignment',
+              [TARGET, WORK, STATE, POINTER], 'Rendered effective full or its selected part',
+              'unknown_work selection_changed invalid_pointer',
+              'work instructions beta-local blue-check --state verify-blue', instructions=True),
+    *[
+        operation(f'work {mode}', f'work.{mode}', description,
+                  [TARGET, WORK, *([positional('action', 'Exact workflow transition name')] if mode == 'advance' else []),
+                   REVISION, STATE, PLAN_REVISION,
+                   *([OPTIONAL_INPUT] if mode != 'finish' else []),
+                   *([RESULT, RESULT_FILE] if mode != 'begin' else []),
+                   *([option('--publish-file', 'Read an atomic publication request and its draft', kind='yaml')] if mode == 'finish' else [])],
+                  'Status, work and plan revisions, accepted result and optional exact material reference',
+                  'unknown_work transition_unavailable schema_invalid guard_failed stale_revision',
+                  example, write=True, constraints=constraints)
+        for mode, description, example, constraints in (
+            ('begin', 'Apply the begin transition for the current stage', 'work begin alpha blue-1 --revision 2', ()),
+            ('advance', 'Apply a named transition for the current stage', 'work advance beta-local green-check read-again --revision 3 --input-file first-read.yaml',
+             ('--result and --result-file are mutually exclusive.',)),
+            ('finish', 'Apply the finish transition and optionally publish its report in the same commit',
+             'work finish alpha blue-1 --revision 3 --plan-revision 3 --result-file result.yaml',
+             ('Supply exactly one of --result and --result-file.',
+              '--publish-file contains draft, to, role, type, expected_map_revision and result_field.')),
+        )
+    ],
+    operation('placement context', 'placement.context', 'Read placement permissions, template and current map revision',
+              [INSTANCE, ROLE, TYPE], 'Selected role and exact type, template or null, map_revision',
+              'unknown_role placement_not_allowed placement_type_not_allowed',
+              'placement context alpha --role evidence --type mock-alpha.evidence@0.2.0', instructions=True),
+    operation('place', 'material.place', 'Publish a Markdown draft at the expected map revision',
+              [INSTANCE, positional('draft', 'Draft Markdown file'), DESTINATION, ROLE, TYPE, MAP_REVISION],
+              'Published material ID, exact version, destination and new map revision',
+              'unknown_role placement_not_allowed placement_type_not_allowed stale_revision schema_invalid',
+              'place alpha evidence.md --to materials/evidence.md --role evidence --type mock-alpha.evidence@0.2.0 --map-revision 1',
+              write=True),
+    operation('read', 'material.read', 'Read the exact version of a published material', [INSTANCE, MATERIAL],
+              'Exact material identity, full Markdown and historical placement',
+              'invalid_reference material_missing', 'read alpha ID@1'),
+    operation('graph', 'material.graph', 'Read graph edges pinned to exact material versions',
+              [INSTANCE, positional('reference', 'ID@VERSION or instance:ID'),
+               option('--scope', 'Choose current graph or full history', choices=('current', 'history')),
+               option('--direction', 'Choose which directed edges to include', choices=('incoming', 'outgoing', 'both')),
+               option('--relation', 'Filter by exact relation type')],
+              'Nodes and edges with exact identities and historical targets',
+              'invalid_reference material_missing unknown_relation', 'graph alpha ID@1 --direction outgoing'),
+    operation('material move', 'material.move', 'Change the placement of an exact material',
+              [INSTANCE, MATERIAL, DESTINATION, ROLE, MAP_REVISION], 'Same material reference and new path and map revision',
+              'invalid_reference material_missing stale_revision placement_not_allowed',
+              'material move alpha ID@1 --to materials/new.md --role evidence --map-revision 2', write=True),
+    operation('material rename', 'material.rename', 'Publish a new titled revision of an exact material',
+              [INSTANCE, MATERIAL, option('--title', 'New title of the note', required=True), MAP_REVISION],
+              'Same material ID with its new version and map revision',
+              'invalid_reference material_missing stale_revision',
+              'material rename alpha ID@1 --title "New title" --map-revision 2', write=True),
+    operation('material lineage', 'material.lineage', 'Record explicit ancestry between exact materials',
+              [INSTANCE, option('--kind', 'Relationship of the revisions', required=True, choices=('split', 'merge', 'replacement')),
+               option('--from', 'Exact predecessor ID@VERSION; repeat for more', name='from_refs', required=True, kind='repeat'),
+               option('--to', 'Exact successor ID@VERSION; repeat for more', name='to_refs', required=True, kind='repeat'),
+               option('--reason', 'Reason for the recorded change', required=True)],
+              'New lineage event and exact references', 'invalid_reference material_missing invalid_lineage',
+              'material lineage alpha --kind replacement --from ID@1 --to OTHER@1 --reason "Replaced the draft"', write=True),
+])
+BY_PATH = {o.path: o for o in OPERATIONS}
+BY_NAME = {o.name: o for o in OPERATIONS}
+
+
+def find_operation(name: str) -> Operation:
+    path = tuple(name.removeprefix('flowkit ').split())
+    result = BY_NAME.get(name) or BY_PATH.get(path)
+    if result is None:
+        raise FlowError('unknown_operation', f'Unknown operation: {name}', operation=name)
+    return result
+
+
+class DisplayHelp(Exception):
+    pass
+
+
+class _Help(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        raise DisplayHelp(parser.format_help())
+
+
+class Parser(argparse.ArgumentParser):
+    def __init__(self, **kwargs):
+        super().__init__(add_help=False, allow_abbrev=False, **kwargs)
+        self.add_argument('-h', '--help', action=_Help, nargs=0, help='Show this help')
+
+    def error(self, message):
+        raise FlowError('invalid_arguments', message, usage=self.format_usage().strip())
+
+
+def command_parser(op: Operation) -> Parser:
+    epilog = '\n'.join((*op.constraints, 'Example: flowkit ' + op.example))
+    parser = Parser(prog='flowkit ' + ' '.join(op.path), description=op.description, epilog=epilog,
+                    formatter_class=argparse.RawDescriptionHelpFormatter)
+    for f in op.arguments():
+        kwargs = {'help': f.description, 'default': argparse.SUPPRESS}
+        if f.flag:
+            kwargs.update(dest=f.name, required=f.required)
+        elif not f.required:
+            kwargs['nargs'] = '?'
+        if f.kind == 'flag':
+            kwargs['action'] = 'store_true'
+        elif f.kind == 'revision':
+            kwargs['type'] = positive
+        elif f.kind == 'repeat':
+            kwargs['action'] = 'append'
+        if f.choices:
+            kwargs['choices'] = f.choices
+        if f.kind == 'yaml':
+            kwargs['metavar'] = 'FILE'
+        parser.add_argument(f.flag or f.name, **kwargs)
+    return parser
+
+
+def root_help(prefix: Sequence[str] = ()) -> str:
+    root = 'flowkit' + (' ' + ' '.join(prefix) if prefix else '')
+    entries = [o for o in OPERATIONS if o.path[:len(prefix)] == tuple(prefix)]
+    if not prefix:
+        heading = 'Usage: flowkit [--workspace DIR] [--format markdown|yaml] COMMAND ...\n'
+    else:
+        heading = f'Usage: {root} COMMAND ...\n'
+    lines = [heading, 'Commands:']
+    lines.extend(f'  {" ".join(o.path[len(prefix):]):24} {o.description}' for o in entries)
+    if not prefix:
+        lines.extend(('', 'Options:', '  --workspace DIR          Initialized workspace (default: current directory)',
+                      '  --format markdown|yaml   Response format (default: Markdown)',
+                      '  --version                Show the distribution version'))
+    return '\n'.join(lines) + '\n'
+
+
+@dataclass(frozen=True)
+class InputFile:
+    role: str
+    path: str
+    raw: bytes
+
+
+@dataclass
+class Request:
+    operation: Operation
+    argv: tuple[str, ...]
+    workspace: Path
+    format: str
+    cwd: Path
+    supplied: dict[str, Data]
+    session: str | None = None
+    parent_call: str | None = None
+    request_id: str | None = None
+    core_directory: Path = BUNDLED_CORE
+    parse_error: FlowError | None = None
+    arguments: dict[str, Data] = field(default_factory=dict)
+    files: list[InputFile] = field(default_factory=list)
+
+    def capture(self, role: str, path: str | Path, raw: bytes | None = None) -> bytes:
+        location = self.cwd / path
+        if raw is None:
+            try:
+                raw = location.read_bytes()
+            except OSError as exc:
+                raise FlowError('input_file_error', f'Cannot read {location}: {exc.strerror or exc}',
+                                path=str(location), field=role) from exc
+        self.files.append(InputFile(role, str(location), raw))
+        return raw
+
+    def file(self, role: str) -> InputFile:
+        return next(f for f in self.files if f.role == role)
+
+
+def normalize(request: Request) -> None:
+    """Capture input bytes once and leave only effect-determining arguments."""
+    op = request.operation
+    arguments = request.arguments
+    name = op.name
+    for f in op.fields:
+        if f.name not in request.supplied or f.name == 'parent_call':
+            continue
+        value = request.supplied[f.name]
+        if f.kind == 'yaml':
+            path = str(request.cwd / value)
+            loaded = load(request.capture(f.name, path), source=path)
+            arguments[f.name.removesuffix('_file')] = loaded
+        elif f.kind == 'inline-yaml':
+            arguments[f.name] = load(value, source=f.flag or f.name)
+        else:
+            arguments[f.name] = value
+
+    if name.startswith('work.') and {'result', 'result_file'} <= request.supplied.keys():
+        raise FlowError('invalid_arguments', 'Use exactly one of --result and --result-file')
+    if name == 'work.finish' and 'result' not in arguments:
+        raise FlowError('invalid_arguments', 'Provide --result or --result-file')
+    if name == 'work.create':
+        existing = 'state_id' in arguments and 'revision' in arguments
+        new = 'new_state' in arguments and not ({'state_id', 'revision'} & arguments.keys())
+        if not (existing ^ new) or (existing and 'new_state' in arguments):
+            raise FlowError('invalid_arguments', 'Use --state plus --revision, or use --new-state')
+        plan_fields = {'plan', 'item', 'plan_revision'} & arguments.keys()
+        if plan_fields and len(plan_fields) != 3:
+            raise FlowError('invalid_arguments', 'Use --plan, --item and --plan-revision together')
+        arguments.setdefault('project', arguments['target'])
+    if name == 'instance.move' and len({'parent', 'root'} & arguments.keys()) != 1:
+        raise FlowError('invalid_arguments', 'Use exactly one of --parent or --root')
+    if name == 'roadmap.reorder' and len({'before', 'after', 'first', 'last'} & arguments.keys()) != 1:
+        raise FlowError('invalid_arguments', 'Use exactly one of --before, --after, --first and --last')
+    if name in {'material.read', 'material.graph', 'material.move', 'material.rename'}:
+        arguments['reference'] = reference(arguments['reference'], instance=name == 'material.graph')
+    if name == 'material.lineage':
+        for side in ('from_refs', 'to_refs'):
+            arguments[side] = [reference(x) for x in arguments[side]]
+    if name == 'instructions':
+        if not arguments['package'].startswith('pkg:') or '@' not in arguments['package']:
+            raise FlowError('invalid_arguments', 'Choose a package with pkg:ID@VERSION')
+        arguments['package'] = arguments['package'].removeprefix('pkg:')
+    if name in {'workspace.init', 'extension.install', 'instance.register'}:
+        arguments['path'] = os.path.abspath(request.cwd / arguments['path'])
+    if name == 'instance.register':
+        path = Path(arguments['path'])
+        if path.is_dir():
+            path /= 'instance.yaml'
+        arguments['path'] = str(path)
+        request.capture('manifest', path)
+    if name in {'workspace.init', 'extension.install'}:
+        from .registry import capture_package
+        directory = request.core_directory if name == 'workspace.init' else arguments['path']
+        for relative, raw in sorted(capture_package(directory).items()):
+            request.capture(f'package:{relative}', Path(directory) / relative, raw)
+    if name == 'material.place':
+        arguments['draft'] = os.path.abspath(request.cwd / arguments['draft'])
+        request.capture('draft', arguments['draft'])
+    if name == 'work.finish' and 'publish' in arguments:
+        publication = arguments['publish']
+        if not isinstance(publication, dict) or not isinstance(publication.get('draft'), str) or not publication['draft']:
+            raise FlowError('invalid_arguments', 'Publication request must include a draft path', field='publish.draft')
+        request.capture('draft', publication['draft'])
+    if name == 'diagnostic.report':
+        arguments['output'] = os.path.abspath(request.cwd / arguments['output'])

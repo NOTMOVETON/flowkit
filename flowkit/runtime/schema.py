@@ -119,6 +119,9 @@ def validate_schema(value: Data, resource: Resource, scope: Scope, snapshot: Sna
     except Unresolvable as exc:
         raise FlowError('invalid_schema_reference', f'Cannot resolve schema {resource.address}: {exc}',
                         schema=resource.address) from exc
+    except RecursionError as exc:
+        raise FlowError('schema_validation', f'Schema recursion did not terminate for {resource.address}',
+                        schema=resource.address, reason='recursion_limit') from exc
     if error is not None:
         raise FlowError('schema_validation', f'{resource.address}: {error.message}', schema=resource.address,
                         pointer=selector(tuple(map(str, error.absolute_path))))

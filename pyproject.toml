@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "flowkit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local process state and context for independent agent extensions"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["PyYAML>=6.0,<7", "jsonschema>=4.23,<5"]
+dependencies = ["PyYAML>=6.0,<7", "jsonschema>=4.23,<5", "referencing>=0.36,<1"]
 
 [project.urls]
 Repository = "https://github.com/NOTMOVETON/flowkit"
@@ -19,7 +19,7 @@ packages = ["flowkit"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/flowkit", "/tests", "/examples", "/docs", "/process", "/archive",
+    "/flowkit", "/tests", "/process", "/archive",
     "/README.md", "/AGENTS.md", "/instance.yaml", "/pyproject.toml", "/uv.lock",
 ]
 

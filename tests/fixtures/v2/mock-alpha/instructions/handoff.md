@@ -1,0 +1,1 @@
+ALPHA-HANDOFF. Передай beta-local точные path и expected, проект и ID исходной работы. Сохрани создаваемую проверку с проектом alpha и полным выбранным вхождением; используй тот же путь в origin.occurrence. Верни actual без изменений и matches под именем verified.

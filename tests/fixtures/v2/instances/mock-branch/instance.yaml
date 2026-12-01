@@ -1,0 +1,16 @@
+id: mock-branch                                    # Регистрирует промежуточный узел.
+extension: mock-beta@0.2.0                         # Переиспользует тот же установленный пакет.
+parent: mock-root                                  # Наследует явные общие правила корня.
+space:                                             # Объявляет метаданные пространства.
+  shared: shared                                   # Выбирает собственный блок правил ветви.
+  skills: {rules: repeat-policy}                   # Экспортирует mock-branch::rules.
+context:                                           # Объединяет представления контекста.
+  views:                                           # Хранит именованные сборки для выбора.
+    entry: {include: 'pkg:mock-beta@0.2.0/extension.yaml#/context/views/entry'} # Собирает базовый вход.
+    baseline:                                      # Выделяет общие сведения и стиль этого владельца.
+      assembly: [project, style]                   # Собственный проект и его стиль идут вместе.
+      project: {file: project/project.md}           # Файл ветви.
+      style: {file: project/style.md}               # Политика оформления ветви.
+    shared:                                        # Передаёт выбранные правила потомкам.
+      assembly: [rules]                            # Публикует только выбранное правило.
+      rules: {file: project/shared.md}              # Читает общий текст ветви.

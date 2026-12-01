@@ -1,0 +1,6 @@
+path: /tmp/flowkit-fixture-blue.txt                  # Передаёт значение path от blue-1.
+expected: BLUE                                     # Переносит назначенную marker в expected.
+origin:                                            # Сохраняет переход от исходной работы к исполнителю.
+  project: alpha                                   # Идентифицирует проект исходной работы.
+  work: blue-1                                     # Идентифицирует исходную работу alpha.
+  occurrence: create-marker.marker.inspect.check  # Фиксирует путь передачи для сверки с work.skill.

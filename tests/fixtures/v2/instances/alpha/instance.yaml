@@ -1,0 +1,71 @@
+id: alpha                                          # Идентифицирует проект записи меток.
+extension: mock-alpha@0.2.0                        # Выбирает реестр записи и повторной записи.
+dependencies: [mock-beta@0.2.0]                   # Импортирует точный тип отчёта в область экземпляра.
+parent: mock-branch                                # Создаёт путь mock-root → mock-branch → alpha.
+connections:                                       # Привязывает именованный маршрут к экземплярам.
+  verifier: beta-local                             # Выбирает владельца внешнего навыка.
+resources:                                         # Регистрирует роли, состояния и планы владельца.
+  material_map: map.yaml                           # Индексирует помещённые результаты alpha.
+  roles:                                           # Ограничивает доступные каталоги опубликованных материалов.
+    evidence:                                      # Разрешает публикацию свидетельства записи.
+      directory: materials                        # Выбирает корень разрешённого назначения.
+      types:                                       # Перечисляет точные типы, разрешённые в этой роли.
+        mock-alpha.evidence@0.2.0:                 # Даёт явное разрешение на собственный тип.
+          template: 'pkg:mock-alpha@0.2.0/templates/evidence.md' # Показывает шаблон свидетельства.
+    incoming:                                      # Выделяет каталог входящих отчётов.
+      directory: incoming                         # Даёт собственный корень размещения.
+      types:                                       # Ограничивает разрешение импортированной онтологией.
+        mock-beta.audit@0.2.0: {}                  # Разрешает точный импортированный тип без шаблона.
+    records: {directory: records}                 # Показывает каталог для навигации.
+  states:                                          # Соотносит ID ресурсов с типами и файлами.
+    mark-blue:                                    # Первый независимый слот состояния marker.
+      type: marker                                 # Группирует по предметной схеме.
+      path: work/mark-blue.yaml                    # Привязывает слот к конкретному документу.
+      schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/marker_state' # Проверяет форму документа.
+      workflows: [create-marker]                   # Делает слот управляемым заданным workflow.
+      roadmap: release                             # Связывает работу с внешним планом.
+    mark-green:                                   # Второй слот того же типа.
+      type: marker                                 # Использует ту же форму.
+      path: work/mark-green.yaml                   # Хранит собственный снимок и ревизию.
+      schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/marker_state' # Проверяет его отдельно.
+      workflows: [create-marker]                   # Разрешает только автомат новой записи.
+      roadmap: release                             # Делит план с первым слотом.
+    revise-red:                                   # Слот другого типа для повторной записи.
+      type: revision                               # Имеет отдельную предметную схему.
+      path: work/revise-red.yaml                   # Владеет своим документом.
+      schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/revision_state' # Требует причину изменения.
+      workflows: [revise-marker]                   # Разрешает только автомат повторной записи.
+      roadmap: revisions                           # Относится к другому плану.
+    preferences:                                  # Общее состояние без workflow.
+      type: preferences                            # Группирует проектные настройки.
+      path: work/preferences.yaml                  # Обновляется через state replace.
+      schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/preferences' # Проверяет режим и кодировку.
+  state_index: work/index.yaml                      # При первой динамической записи получает дополнительный индекс.
+  state_types:                                     # Объявляет доступные для создания типы.
+    marker:                                       # Разрешает создавать новые работы той же формы.
+      directory: work/generated-markers            # Ограничивает путь создаваемых документов.
+      workflows: [create-marker]                   # Допускает динамическое состояние только для этого workflow.
+      schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/marker_state' # Проверяет динамический документ.
+  roadmaps:                                        # Связывает имена планов с файлами.
+    release: {path: plans/release.yaml}            # Регистрирует план создания двух меток.
+    revisions: {path: plans/revisions.yaml}        # Регистрирует план повторной записи.
+context:                                           # Объединяет представления контекста.
+  views:                                           # Хранит именованные сборки для выбора.
+    entry: {include: 'pkg:mock-alpha@0.2.0/extension.yaml#/context/views/entry'} # Входит через манифест пакета.
+    baseline:                                      # Выбирается и при запросе из внешнего навыка.
+      assembly: [project, style]                   # Выдаёт общие правила проекта в этом порядке.
+      project: {file: project/project.md}           # Сведения проекта вызова.
+      style: {file: project/style.md}               # Правила оформления проекта вызова.
+    ontology: {include: 'pkg:mock-alpha@0.2.0/extension.yaml#/context/views/ontology'} # Точечный запрос онтологии.
+    dashboard:                                     # Отдельный обзор выбранных проектных ресурсов.
+      assembly: [slots, plan, verifier, mirror]    # Сначала собственные данные, затем связанные стили.
+      slots:                                       # Показывает два явно названных состояния.
+        render:                                    # Собирает фрагмент из выбранных данных и шаблона.
+          data: {blue: 'resource:states/mark-blue#/revision', green: 'resource:states/mark-green#/revision'} # Передаёт только ревизии.
+          template: 'pkg:mock-alpha@0.2.0/templates/slots.md' # Форматирует две позиции.
+      plan:                                        # Читает только ревизию одного плана.
+        render:                                    # Собирает фрагмент из выбранных данных и шаблона.
+          data: {revision: 'resource:roadmaps/release#/revision'} # Разрешает именованный ресурс владельца.
+          template: 'pkg:mock-alpha@0.2.0/templates/plan.md' # Форматирует снимок плана.
+      verifier: {file: 'connection:verifier/project/style.md'} # Читает первый hop из alpha.
+      mirror: {file: 'connection:verifier>mirror/project/style.md'} # Читает второй alias из beta-local.

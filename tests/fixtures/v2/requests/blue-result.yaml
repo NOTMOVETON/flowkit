@@ -1,0 +1,3 @@
+path: /tmp/flowkit-fixture-blue.txt                  # Возвращает путь из ответа beta.
+actual: BLUE                                       # Берёт фактическое значение beta.
+verified: true                                     # Переносит значение matches.

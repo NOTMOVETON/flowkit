@@ -1,36 +1,54 @@
-# Workspaces and instances
+# Workspace, instructions, and sessions
 
-Run `flowkit` from the workspace root or put `--workspace DIR` before the command. Check the CLI version with `flowkit --version`. Use `flowkit --help` and `flowkit COMMAND --help` for command options.
-
-## Set up and select an instance
-
-1. Use the workspace identified in the request or handoff. For a new workspace, run `flowkit init DIR`. FlowKit initializes its store and installs the bundled `core` package.
-2. Run `flowkit call extension.list` in that workspace to see installed package IDs in `name@version` form. Use `flowkit install PATH` to install a snapshot from a directory that contains `extension.yaml`. If package content changes, install it under a new version.
-3. Register an existing instance with `flowkit register PATH`, passing its `instance.yaml` or the containing directory. The configuration supplies the instance ID and exact installed extension version. Registration records the configuration path and subsequent calls read from it.
-4. For a new instance, run `flowkit create EXTENSION ID PATH` with an exact installed package ID and a fresh directory path. FlowKit creates that directory, writes `instance.yaml`, copies any package template files, and registers the instance. Use `--project PATH` to supply a different project path to the template. By default the project path is the instance directory.
-
-Use the instance named in the request, or run `flowkit instances` (`instance.list` with no arguments) to match the requested project to a registered instance by its ID, exact extension, and directory. Request `flowkit context INSTANCE` for project files, skills, runs, and materials. Ask which instance to use if several match the request. If given a run ID, start with `flowkit resume RUN` to read its saved context. FlowKit holds the registrations and run state; load the guidance and project context through its commands instead of browsing `.flowkit/` or opening instruction source paths.
-
-## Read and save project state
-
-Project work can have a local work ID and, if a skill was started, a CLI run ID. Use the work ID with `roadmap.context` and the run ID with `flowkit resume RUN` or `run.get`. The instance layout locates project documents. The `active` role defaults to `state.yaml`. It contains work records that can carry an entry skill, stage, status, pinned task, material references, and links to child state files. A roadmap's ordered `items` can link to active work and define steps for an entry skill.
+Set up a local workspace with `flowkit init DIR`. Run its commands from that directory or prefix each command with `flowkit --workspace DIR`. Install local packages in dependency order and register an instance by giving its configuration file or directory. An instance configuration provides the exact installed extension, resource paths, connections and named context views. Each parent is a registered instance in the same workspace.
 
 ```bash
-flowkit state portal active discussion_plan
-flowkit call roadmap.context --args '{instance: portal, entry: slate-discuss, work: discussion-07}'
-flowkit call roadmap.context --args '{instance: portal, entry: slate-discuss, mode: next}'
+flowkit --workspace WORKSPACE install PACKAGE_DIR
+flowkit --workspace WORKSPACE register INSTANCE_FILE
+flowkit --workspace WORKSPACE instances
+flowkit --workspace WORKSPACE instance move ID --parent PARENT --expected-config DIGEST
 ```
 
-`flowkit state INSTANCE` reads `active` by default. Add the roadmap roles bound to the instance's skills to read the documents together. Each result document contains `role`, `path`, `digest`, and `value`. `roadmap.context` defaults to `mode: resume`, which selects open work or returns `choices` if several records match. Use `work` to select one of them. If there is no open work for the entry, `resume` selects the first available plan item. Use `mode: next` without `work` to find the first available plan item directly. Read the selected `item`, `step`, and exact `task_material` when the response includes them.
+Use `--root` in place of `--parent PARENT` to remove an existing parent. Use `register ... --expected-config DIGEST` for other declared configuration changes. If installed source bytes change, give the package a new version before installing it.
 
-To save a coordinated state and roadmap change, prepare a YAML list with one entry per document. Copy its `role`, set `expected` to the digest you read (or `null` for a new file), and set `value` to the entire updated document. Pass the list to `flowkit state INSTANCE --save CHANGES.yaml`. If a digest changed, reread the documents and reconcile before retrying.
+## Choose skills for a local agent catalog
 
-## Look up operations and diagnose calls
+An instance creates no local `SKILL.md` files by default. Choose names in `native_skills.entries` for the current project. Use `space.native_skills` for the defaults inherited by registered descendants.
 
-Use `flowkit guide runs`, `flowkit guide workspaces`, or `flowkit guide materials` to load the bundled reference for the task. Commands return readable Markdown with the actual requested content, results, or errors. Use `context INSTANCE --section SECTION` for a complete context section and `--source SOURCE` for an exact permitted source ID listed in the overview. Put `--format yaml` before the command when a script needs the compact structured context, or use `--full-context` for the complete diagnostic YAML response.
+```yaml
+native_skills:                        # Applies this policy to the current project.
+  directory: .agents/skills           # Selects a directory relative to this project.
+  entries:                            # Chooses the local names to install.
+    flowkit:                          # Places a local entry under the flowkit name.
+      package: core@0.2.0             # Pins the standalone definition's package version.
+      skill: flowkit                  # Reads its complete packaged instruction.
+    review-guide:                     # Places a local entry under a separate name.
+      skill: discuss.review           # Reads the complete project-specific application.
+```
 
-Use `flowkit operations` for required and optional arguments and `flowkit schema NAME` for the `extension`, `instance`, `material`, or `run` schema. Direct calls accept a YAML mapping as `flowkit call OPERATION --args '{key: value}'` or `--args @request.yaml`. For YAML responses, read `result` on success and `error` on failure. For a write you may need to retry, supply `--request-id ID` and reuse that ID with the same operation and arguments if you lose the response. When a committed write reports `view_errors`, address the reported file issue and call `flowkit call workspace.sync` to finish updating the views.
+In the local policy, `{enabled: false}` under an inherited name disables it. Registration reconciles only the registered project's local files. For an existing project, run `native-skills preview PROJECT`, then `native-skills sync PROJECT --expected-plan DIGEST` with that digest. Add `--recursive` to both commands to include registered descendants. Review any local-file conflict before proceeding. Existing user-owned skills retain their contents.
 
-Put `--trace` before the command to get a local `trace_id`. Use `flowkit trace ID --details` to read the saved arguments and response. For a related call, put `--trace-parent ID` before the command. FlowKit keeps its trace database outside the workspace, under `$XDG_STATE_HOME/flowkit/` or `~/.local/state/flowkit/`. An `instruction_report` Markdown path in the workspace's `flowkit.yaml` records a report after each traced operation and enables tracing automatically. Relative report paths resolve from the workspace root.
+## Read an exact scope
 
-Use `flowkit guide runs` for run and delegation instructions and `flowkit guide materials` for note revisions and publication.
+```bash
+flowkit context SOURCE
+flowkit context SOURCE --view ontology
+flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/ontology'
+flowkit skill children SOURCE CATALOG_PATH
+flowkit skill describe SOURCE CATALOG_PATH.CHILD
+flowkit skill instructions SOURCE CATALOG_PATH.CHILD
+```
+
+A skill can have distinct applications in two workflows. A path component after the first selects a declared `use`. A path like `ANCESTOR::EXPORT` chooses an explicit export on the current ancestry route. In an external application SOURCE is still the calling project; the selected owner supplies the external procedure and its instance-local resources. `context:project/VIEW` in a declaration addresses a named view from the registered source project. `parent:/brief` addresses the effective brief of the immediate parent application. These addresses are used by assemblies, while direct package reads use the `instructions` command above.
+
+Read `flowkit operations` for available families and `flowkit operations OPERATION` for the operation inputs. Read separate `context` views or named skill parts when only those details are needed. A CLI argument containing `#`, `>`, spaces or shell-sensitive characters should be quoted.
+
+## Observe actual calls
+
+Open a session with `flowkit --format yaml session open SOURCE --context` to receive the entry, key and opening call ID. Use the returned `--session KEY`. If the work was handed to a separate performer, pass the originating session and call ID. That performer runs `flowkit session open SOURCE --parent KEY --parent-call CALL` and keeps the new key. Use `--parent-call CALL` on a recorded command to identify its initiating call where the operation accepts it. The original source project, worker's target instance and workspace remain explicit in the handoff.
+
+```bash
+flowkit diagnostic report KEY --output report.md
+```
+
+The report shows exact recorded calls, rendered instruction fragments, their sources, results and post-state. Use it for evidence of recorded FlowKit events, including source bytes from previous versions. Keep separately collected evidence for external tool actions and the actual human decision.

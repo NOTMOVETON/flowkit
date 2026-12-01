@@ -1,0 +1,36 @@
+id: revise-marker                                   # Выбирается для повторной записи.
+initial: ready                                      # Стадия регистрации задания.
+binding: {status: status}                           # Указывает поле стадии.
+input_schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/revise_input' # Проверяет предыдущую метку и причину.
+output_schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/revise_result' # Проверяет акт повторной записи.
+transitions:                                       # Соотносит действия со стадиями и эффектами.
+  begin:                                           # Объявляет переход начала работы.
+    operation: work.begin                           # Начинает выбранное исполнение.
+    from: ready                                     # Требует свободную стадию после создания.
+    to: executing                                   # Открывает сверку старого текста.
+    effects:                                       # Указывает изменения одной транзакции.
+      work.step: check-previous                     # Указывает обязанность до записи.
+      revision: increment                          # Фиксирует отдельный CAS состояния.
+  finish:                                          # Объявляет запись принятого результата.
+    operation: work.finish                          # Применяет результат проверки.
+    from: executing                                 # Требует начатого исполнения.
+    to: done                                        # Сохраняет конечную стадию.
+    argument_schema:                               # Валидирует предметный аргумент перехода.
+      type: object                                 # Проверяет конверт аргумента команды.
+      required: [result]                      # Требует явно переданное предметное значение.
+      additionalProperties: false                  # Ограничивает конверт объявленным полем.
+      properties:                                  # Выбирает схему соответствующего значения.
+        result: {$ref: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/revise_result'} # Проверяет полное содержимое перехода.
+    requires:                                      # Проверяет все условия перед фиксацией.
+      - 'argument.result.path == state.work.input.path' # Проверяет адрес прежней и новой меток.
+      - 'argument.result.previous == state.work.input.previous' # Проверяет прочитанное старое значение.
+      - 'argument.result.actual == state.work.input.marker' # Проверяет новое значение.
+      - 'argument.result.verified == true'           # Требует положительное сравнение.
+    effects:                                       # Указывает изменения одной транзакции.
+      work.result: argument.result                  # Сохраняет результат в работе.
+      work.step: checked                            # Отмечает подтверждение обоих значений.
+      plan_item.status: done                        # Закрывает пункт повторной записи.
+      plan_item.result: argument.result             # Записывает принятую сверку в пункт.
+      roadmap.current: stop                         # Ставит курсор плана revisions на его terminal.
+      roadmap.next: null                            # Очищает авторский указатель следующего шага.
+      revision: increment                          # Меняет state и plan одной транзакцией.

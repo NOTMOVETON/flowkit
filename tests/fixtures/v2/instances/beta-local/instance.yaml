@@ -1,0 +1,46 @@
+id: beta-local                                     # Идентифицирует экземпляр исполнителя проверки.
+extension: mock-beta@0.2.0                         # Выбирает реестр проверки.
+parent: mock-branch                                # Наследует тот же маршрут общих правил.
+connections:                                       # Привязывает именованный маршрут к экземплярам.
+  mirror: beta-mirror                              # Задаёт второй hop и партнёра для сравнения форматов.
+resources:                                         # Регистрирует роли, состояния и планы владельца.
+  material_map: map.yaml                           # Индексирует размещённые отчёты проверки.
+  roles:                                           # Ограничивает доступные каталоги опубликованных материалов.
+    audits:                                        # Разрешает сохранять отчёты о проверках.
+      directory: materials                        # Выбирает корень разрешённого назначения.
+      types:                                       # Ограничивает тип публикуемых отчётов.
+        mock-beta.audit@0.2.0:                     # Разрешает только точный тип beta.
+          template: 'pkg:mock-beta@0.2.0/templates/audit.md' # Показывает шаблон отчёта.
+  states:                                          # Соотносит ID ресурсов с типами и файлами.
+    verify-blue:                                  # Первый независимый слот типа audit.
+      type: audit                                  # Использует схему проверочного состояния.
+      path: work/verify-blue.yaml                   # Привязывает работу к собственному файлу.
+      schema: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/audit_state' # Проверяет его форму.
+      workflows: [verify-marker]                   # Разрешает автомат одного чтения.
+      roadmap: checks                              # Связывает слот с планом проверок.
+    verify-green:                                 # Второй слот проверок.
+      type: audit                                  # Переиспользует тот же тип.
+      path: work/verify-green.yaml                  # Имеет отдельную ревизию.
+      schema: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/audit_state' # Проверяет его независимо.
+      workflows: [verify-copy]                     # Разрешает автомат двух чтений.
+      roadmap: checks                              # Выбирает тот же план.
+    verify-red:                                   # Отдельный слот проверки изменения.
+      type: audit                                  # Переиспользует тот же тип.
+      path: work/verify-red.yaml                     # Сохраняет собственное назначение.
+      schema: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/audit_state' # Проверяет общий конверт beta.
+      workflows: [verify-marker]                   # Сверяет новое значение одним чтением.
+      roadmap: checks                              # Выбирает план проверок.
+    queue:                                        # Данные для ручных наблюдений в beta.
+      type: queue                                  # Состояние очереди не является рабочим слотом.
+      path: work/queue.yaml                        # Хранит отдельную ревизию.
+      schema: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/queue' # Проверяет структуру очереди.
+  roadmaps:                                        # Связывает имена планов с файлами.
+    checks: {path: plans/checks.yaml}              # Регистрирует план двух проверок.
+context:                                           # Объединяет представления контекста.
+  views:                                           # Хранит именованные сборки для выбора.
+    entry: {include: 'pkg:mock-beta@0.2.0/extension.yaml#/context/views/entry'} # Подключает общий вход beta.
+    baseline:                                      # Выделяет общие сведения и стиль этого владельца.
+      assembly: [project, style]                   # Сведения beta-local в локальной выдаче.
+      project: {file: project/project.md}           # Объясняет роль исполнителя.
+      style: {file: project/style.md}               # Показывает буквальную политику локального владельца.
+    ontology: {include: 'pkg:mock-beta@0.2.0/extension.yaml#/context/views/ontology'} # Выдаёт онтологию проверки.

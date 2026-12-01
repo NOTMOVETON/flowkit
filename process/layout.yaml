@@ -14,11 +14,11 @@ roles:
   concepts:
     directory: process/knowledge/
   architecture:
-    directory: process/knowledge/system/architecture/
+    directory: process/knowledge/architecture/
   scenarios:
     directory: process/knowledge/scenarios/
   contracts:
-    directory: process/knowledge/system/contracts/
+    directory: process/knowledge/contracts/
   discussions:
     directory: process/work/proposals/
   slices:
@@ -26,4 +26,4 @@ roles:
   implementation_review:
     directory: process/work/reviews/
   reference_documents:
-    directory: docs/
+    directory: process/knowledge/contracts/technical/

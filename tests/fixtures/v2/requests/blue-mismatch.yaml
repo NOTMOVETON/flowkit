@@ -1,0 +1,3 @@
+path: /tmp/flowkit-fixture-blue.txt                  # Выбирает фактически проверенный файл.
+actual: BLUE                                       # Значение подходит формату результата.
+verified: false                                    # Ложное поле направляет вызов к отказу guard.

@@ -1,0 +1,15 @@
+id: mock-root                                      # Регистрирует верхний узел.
+extension: mock-beta@0.2.0                         # Выбирает точные определения пакета.
+space:                                             # Публикует контекст потомкам.
+  shared: shared                                   # Выбирает местное представление правил.
+  skills: {rules: repeat-policy}                   # Экспортирует mock-root::rules.
+context:                                           # Объединяет представления контекста.
+  views:                                           # Хранит именованные сборки для выбора.
+    entry: {include: 'pkg:mock-beta@0.2.0/extension.yaml#/context/views/entry'} # Подключает вход с core.
+    baseline:                                      # Проектные сведения данного владельца.
+      assembly: [project, style]                   # Сначала цель, затем стиль.
+      project: {file: project/project.md}           # Относительный путь от манифеста.
+      style: {file: project/style.md}               # Редакторская политика корня.
+    shared:                                        # Это представление получает каждый лист.
+      assembly: [rules]                            # Единственный фрагмент правил.
+      rules: {file: project/shared.md}              # Читает текст в корневом экземпляре.

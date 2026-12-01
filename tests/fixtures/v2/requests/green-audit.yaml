@@ -1,0 +1,6 @@
+path: /tmp/flowkit-fixture-green.txt                 # Передаёт значение path от green-1.
+expected: GREEN                                    # Переносит назначенную marker в expected.
+origin:                                            # Сохраняет переход от исходной работы к исполнителю.
+  project: alpha                                   # Идентифицирует проект исходной работы.
+  work: green-1                                    # Идентифицирует исходную работу.
+  occurrence: create-marker.marker.inspect.check-copy # Выбирает внешнее применение двух чтений.

@@ -1,0 +1,28 @@
+id: mock-beta                                       # Регистрирует пакет проверки.
+version: '0.2.0'                                     # Фиксирует точный набор деклараций.
+dependencies: [core@0.2.0]                           # Подключает базовую поставку и шаблон каталога.
+process: process.yaml                                # Загружает реестр определений и автоматов beta.
+ontology: ontology/definitions.yaml                  # Загружает тип отчёта, схемы работы и очереди.
+context:                                           # Объединяет представления контекста.
+  views:                                           # Хранит именованные сборки для выбора.
+    entry:                                         # Определяет полный вход экземпляра.
+      description: Войти в экземпляр проверки       # Описывает назначение полной сборки.
+      assembly: [core, ancestors, baseline, local, catalog] # Выполняет порядок core → общие правила → лист.
+      core: {include: 'pkg:core@0.2.0/extension.yaml#/context/views/entry'} # Вставляет вход точной версии core.
+      ancestors: {include: 'space:/ancestors'}       # Раскрывает общие правила; у корня выдача может быть пустой.
+      baseline: {include: 'instance:/instance.yaml#/context/views/baseline'} # Вставляет назначение и стиль данного экземпляра.
+      local: {file: instructions/ontology.md}       # Добавляет объяснение собственных типов.
+      catalog:                                     # Формирует список доступных команд навыков.
+        render:                                    # Собирает фрагмент из выбранных данных и шаблона.
+          data: {skills: '$process.skills'}         # Выбирает самостоятельные определения владельца.
+          template: 'pkg:core@0.2.0/templates/skill-catalog.md' # Форматирует имена и команды.
+    ontology:                                      # Даёт отдельную выдачу правил типов.
+      description: Правила отчёта о независимой проверке # Делает сборку доступной отдельно.
+      assembly: [core, local]                        # Показывает базовую и предметную части.
+      core: {include: 'pkg:core@0.2.0/extension.yaml#/context/views/ontology'} # Повторяет только правила онтологии.
+      local: {file: instructions/ontology.md}       # Вставляет описание типа audit.
+    policy:                                        # Даёт отдельную выдачу правил оформления.
+      description: Сопоставить стиль пакета и владельца # Позволяет запросить правила без полного входа.
+      assembly: [package, owner]                     # Показывает происхождение обеих частей стиля.
+      package: {file: instructions/style.md}        # Читает установленный источник beta.
+      owner: {file: 'instance:/project/style.md'}   # Читает локальную политику выбранного экземпляра.

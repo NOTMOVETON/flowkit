@@ -1,0 +1,2 @@
+path: /tmp/flowkit-fixture-green.txt                 # Выбирает отдельный файл второй работы.
+marker: GREEN                                      # Назначает независимую метку.

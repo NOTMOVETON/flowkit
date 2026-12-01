@@ -1,0 +1,6 @@
+draft: requests/blue-audit.md                       # Читает исходный отчёт от cwd фикстуры.
+to: materials/blue-audit.md                        # Выбирает путь внутри beta-local.
+role: audits                                       # Применяет разрешение каталога и точного типа.
+type: mock-beta.audit@0.2.0                         # Проверяет шапку и предметные поля отчёта.
+expected_map_revision: 1                           # Проверяет текущий снимок карты до фиксации.
+result_field: report                               # Вставляет точную ссылку в аргумент результата.

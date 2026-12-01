@@ -1,0 +1,33 @@
+id: create-marker                                   # Точный ключ в реестре workflows.
+initial: ready                                      # Стадия после work create.
+binding: {status: status}                           # Читает статус внутри выбранной work.
+input_schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/create_input' # Проверяет вход назначения.
+output_schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/create_result' # Проверяет выдачу завершения.
+transitions:                                       # Соотносит действия со стадиями и эффектами.
+  begin:                                           # Объявляет переход начала работы.
+    operation: work.begin                           # Выбирается командой начала.
+    from: ready                                     # Требует начальной стадии.
+    to: executing                                   # Отмечает работу начатой.
+    effects:                                       # Указывает изменения одной транзакции.
+      work.step: write                              # Формирует следующий предметный шаг.
+      revision: increment                          # Фиксирует новую ревизию состояния.
+  finish:                                          # Объявляет запись принятого результата.
+    operation: work.finish                          # Выбирается явным завершением.
+    from: executing                                 # Требует начатой работы.
+    to: done                                        # Сохраняет конечный статус.
+    argument_schema:                               # Валидирует предметный аргумент перехода.
+      type: object                                 # Проверяет конверт аргумента команды.
+      required: [result]                      # Требует явно переданное предметное значение.
+      additionalProperties: false                  # Ограничивает конверт объявленным полем.
+      properties:                                  # Выбирает схему соответствующего значения.
+        result: {$ref: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/create_result'} # Проверяет полное содержимое перехода.
+    requires:                                      # Проверяет все условия перед фиксацией.
+      - 'argument.result.path == state.work.input.path' # Проверяет точный путь назначения.
+      - 'argument.result.actual == state.work.input.marker' # Сверяет прочитанное с ожидаемым.
+      - 'argument.result.verified == true'           # Требует заявленную положительную проверку.
+    effects:                                       # Указывает изменения одной транзакции.
+      work.result: argument.result                  # Сохраняет принятый ответ целиком.
+      work.step: checked                            # Отмечает предметную проверку.
+      plan_item.status: done                        # Завершает только свой пункт плана.
+      plan_item.result: argument.result             # Фиксирует принятые данные этого пункта.
+      revision: increment                          # Увеличивает ревизии затронутых документов.

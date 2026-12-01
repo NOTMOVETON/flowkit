@@ -137,3 +137,16 @@ def test_ontology_provider_identity_and_offline_recursive_schema(tmp_path, local
     with pytest.raises(FlowError) as undeclared:
         install(r, bad)
     assert undeclared.value.code == 'undeclared_dependency'
+
+
+def test_nonproductive_schema_recursion_reports_the_bounded_failure(tmp_path, local_registry):
+    root = tmp_path / 'recursive'
+    package(root, 'recursive@1.0.0', ontology='ontology.yaml')
+    write(root, 'ontology.yaml', {'schemas': {'loop': {'$ref': '#/schemas/loop'}}})
+    install(local_registry, root)
+    owner = Owner('package', 'recursive@1.0.0', 'ontology.yaml')
+    with pytest.raises(FlowError) as invalid:
+        validate({'value': False}, '#/schemas/loop', owner, Scope(), Snapshot(local_registry))
+    assert invalid.value.code == 'schema_validation'
+    assert invalid.value.details == {'schema': 'pkg:recursive@1.0.0/ontology.yaml#/schemas/loop',
+                                     'reason': 'recursion_limit'}

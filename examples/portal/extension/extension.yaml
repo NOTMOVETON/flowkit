@@ -1,8 +1,0 @@
-format_version: 1
-id: slate
-version: 0.5.1
-instructions:
-- instructions/project.md
-process: process.yaml
-material_types: ontology.yaml
-layout: layout.yaml

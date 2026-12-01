@@ -1,0 +1,37 @@
+id: verify-marker                                   # Выбирает автомат одного чтения.
+initial: ready                                      # Состояние после сохранения задания.
+binding: {status: status}                           # Читает стадию из work.
+input_schema: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/audit_input' # Проверяет фактическое назначение.
+output_schema: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/audit_result' # Проверяет результат одного чтения.
+transitions:                                       # Соотносит действия со стадиями и эффектами.
+  begin:                                           # Объявляет переход начала работы.
+    operation: work.begin                           # Агент подтверждает начало.
+    from: ready                                     # Требует сохранённое задание.
+    to: executing                                   # Отмечает активную проверку.
+    requires:                                      # Сверяет назначение с выбранным определением.
+      - 'state.work.input.origin.project == state.work.skill.project' # Подтверждает проект фактического вызова.
+      - 'state.work.input.origin.occurrence == state.work.skill.occurrence' # Подтверждает сохранённое применение.
+      - 'state.work.skill.definition == "verify-marker"' # Сверяет навык с исполняемым автоматом.
+    effects:                                       # Указывает изменения одной транзакции.
+      work.step: read                               # Объясняет ближайшее действие исполнителя.
+      revision: increment                          # Фиксирует состояние.
+  finish:                                          # Объявляет запись принятого результата.
+    operation: work.finish                          # Принимает явно сообщённый результат.
+    from: executing                                 # Требует начатой проверки.
+    to: done                                        # Сохраняет подтверждение совпадения.
+    argument_schema:                               # Валидирует предметный аргумент перехода.
+      type: object                                 # Проверяет конверт аргумента команды.
+      required: [result]                      # Требует явно переданное предметное значение.
+      additionalProperties: false                  # Ограничивает конверт объявленным полем.
+      properties:                                  # Выбирает схему соответствующего значения.
+        result: {$ref: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/audit_result'} # Проверяет полное содержимое перехода.
+    requires:                                      # Проверяет все условия перед фиксацией.
+      - 'argument.result.path == state.work.input.path' # Сверяет фактически проверенный файл.
+      - 'argument.result.actual == state.work.input.expected' # Сверяет наблюдение с назначением.
+      - 'argument.result.matches == true'            # Проверяет явный boolean.
+    effects:                                       # Указывает изменения одной транзакции.
+      work.result: argument.result                  # Сохраняет машинно читаемый ответ.
+      work.step: reported                           # Отмечает выдачу результата родителю.
+      plan_item.status: done                        # Закрывает только выбранную проверку.
+      plan_item.result: argument.result             # Отражает результат в плане.
+      revision: increment                          # Согласованно меняет работу и план.

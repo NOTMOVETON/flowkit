@@ -1,0 +1,39 @@
+id: mock-alpha                                      # Регистрирует имя предметного пакета.
+version: '0.2.0'                                     # Фиксирует все его файлы этой версии.
+dependencies: [core@0.2.0, mock-beta@0.2.0]            # Объявляет источники общих и внешних сборок.
+process: process.yaml                                # Загружает реестр навыков и workflow.
+ontology: ontology/definitions.yaml                  # Загружает типы и схемы рабочих документов.
+context:                                           # Объединяет представления контекста.
+  views:                                           # Хранит именованные сборки для выбора.
+    entry:                                          # Полная выдача для зарегистрированного проекта alpha.
+      description: Войти в проект записи меток      # Подписывает запись в навигации.
+      assembly: [core, ancestors, baseline, ontology, start, dashboard] # Явный порядок входа.
+      core: {include: 'pkg:core@0.2.0/extension.yaml#/context/views/entry'} # Идёт первым.
+      ancestors: {include: 'space:/ancestors'}       # Ровно один раз раскрывает правила root → branch.
+      baseline: {include: 'instance:/instance.yaml#/context/views/baseline'} # Добавляет правила листа.
+      ontology: {file: instructions/ontology.md}     # Добавляет собственные предметные правила.
+      start:                                         # Даёт конкретный первый навигационный путь.
+        include: 'process.yaml#/skills/create-marker/views/header' # Читает только имя и непосредственных детей.
+        select: {skill: create-marker}               # Делает выбор навыка для этой части явным.
+      dashboard: {include: 'instance:/instance.yaml#/context/views/dashboard'} # Показывает текущие выбранные ресурсы.
+    ontology:                                       # Поддерживает отдельное чтение двух онтологий.
+      description: Правила свидетельств и рабочих данных alpha # Объясняет назначение запроса.
+      assembly: [core, local]                        # Сохраняет порядок общего и предметного.
+      core: {include: 'pkg:core@0.2.0/extension.yaml#/context/views/ontology'} # Читает точный core.
+      local: {file: instructions/ontology.md}       # Читает текст собственного пакета.
+    catalog:                                        # Даёт каталог без открытия полного входа.
+      description: Навыки записи, проверки и итогов # Подписывает навигацию пакета.
+      assembly: [definitions, exports]              # Перечисляет свои определения и экспорты маршрута.
+      definitions:                                 # Включает каталог самостоятельных навыков.
+        render:                                    # Собирает фрагмент из выбранных данных и шаблона.
+          data: {skills: '$process.skills'}         # Выбирает все самостоятельные определения alpha.
+          template: 'pkg:core@0.2.0/templates/skill-catalog.md' # Форматирует выбираемые пути.
+      exports:                                     # Включает каталог квалифицированных экспортов.
+        render:                                    # Собирает фрагмент из выбранных данных и шаблона.
+          data: {skills: '$space.skills'}           # Выбирает видимые квалифицированные пути предков.
+          template: 'pkg:core@0.2.0/templates/skill-catalog.md' # Сохраняет квалификацию команд.
+    styles:                                         # Позволяет запросить только стили.
+      description: Пакетное и локальное оформление  # Даёт отдельную запись в каталоге представлений.
+      assembly: [package, project]                  # Сначала общее требование пакета, затем конкретное.
+      package: {file: instructions/style.md}        # Читает неизменяемый текст пакета.
+      project: {file: 'instance:/project/style.md'} # Читает стиль выбранного экземпляра.

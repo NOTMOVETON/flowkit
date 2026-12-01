@@ -1,6 +1,0 @@
-format_version: 1
-id: portal
-extension: slate@0.5.1
-context_files:
-- state.yaml
-process: process.yaml

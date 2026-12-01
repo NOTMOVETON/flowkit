@@ -1,0 +1,3 @@
+path: /tmp/flowkit-fixture-blue.txt                  # Возвращает прочитанный путь.
+actual: BLUE                                       # Возвращает фактические байты.
+matches: true                                      # Передаёт итог независимого сравнения.

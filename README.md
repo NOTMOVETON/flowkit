@@ -1,75 +1,62 @@
 # FlowKit
 
-FlowKit — локальная CLI для нескольких проектов и параллельных агентских процессов на одном компьютере. Через неё агент получает назначение, инструкции, контракты, материалы и состояние проекта. Агентская среда выполняет внешнюю работу и управляет исполнителями.
+FlowKit — локальная CLI для работы с несколькими проектами и параллельными агентскими процессами на одном компьютере. Агент получает через неё назначение, инструкции, контракты, материалы и состояние проекта. Агентская среда выполняет внешнюю работу и управляет исполнителями.
 
-Начните с [карты продукта](process/knowledge/system/concepts/FlowKit.md). Она связывает понятия, смысловые и технические контракты, архитектуру, пакеты, исследования и сквозные сценарии. [Статус реализации](docs/implementation-status.md) показывает, какие возможности подтверждены действующей программой и какие описаны для следующей поставки.
+## Установка
 
-| Задача | Точка входа |
-|---|---|
-| Понять, что получает агент и как выбирает следующий шаг | [Ответы агенту](process/knowledge/system/contracts/Agent%20responses.md) |
-| Разобраться в пакете, сессии, работе, выборе навыка или версии материала | [Карта понятий](process/knowledge/concepts/index.md) |
-| Сверить точное правило конфигурации целевой модели | [Технические контракты](process/knowledge/contracts/technical/00-index.md) |
-| Выбрать предметный процесс | [Core, wiki, research и code-process](process/knowledge/packages/index.md) |
-| Проверить происхождение решения и направление связи | [Исследования](process/knowledge/research/index.md) и [версионная карта](process/map.yaml) |
-
-## Installation
-
-FlowKit requires Python 3.10 or later. The walkthroughs use Bash on Linux. Start from a local clone of the repository.
+Нужен Python 3.10 или новее. Для запуска из любого каталога установите CLI из локальной копии репозитория.
 
 ```bash
 git clone https://github.com/NOTMOVETON/flowkit.git
 cd flowkit
-```
-
-Run the setup commands from the root of your local checkout. With uv, run `uv sync` and invoke the CLI with `uv run flowkit`. To run the commands below without a prefix, activate the environment in Bash.
-
-```bash
-uv sync
-source .venv/bin/activate
-flowkit --help
-```
-
-To install with pip in a virtual environment, run the following commands.
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-flowkit --help
-```
-
-To make the CLI available from any directory, install it as a standalone tool from the checkout root.
-
-```bash
 uv tool install .
-uv tool update-shell
+flowkit --version
 ```
 
-Open a new shell after updating `PATH`. The walkthrough commands use files from your checkout, so run them from its root.
+Команда `uv tool update-shell` добавляет каталог исполняемых файлов в `PATH`, когда оболочка его ещё не видит. В рабочей копии для разработки можно использовать `uv sync --locked` и `uv run flowkit`.
 
-## Действующая версия
+## Первое чтение
 
-Из корня checkout после установки можно выполнить короткую локальную проверку прежней модели в отдельной временной рабочей области.
+Из корня репозитория скопируйте проверочные пакеты и проекты в отдельный временный каталог. `init` автоматически устанавливает встроенный `core@0.2.0`.
 
 ```bash
 demo="$(mktemp -d)"
-flowkit init "$demo"
-fk() { flowkit --workspace "$demo" "$@"; }
-fk install examples/prototyping/extension
-fk create prototyping@0.1.1 retry-demo "$demo/retry-demo"
-fk context retry-demo
+cp -R tests/fixtures/v2 "$demo/fixtures"
+flowkit init "$demo/workspace"
+
+fk() {
+  flowkit --workspace "$demo/workspace" "$@"
+}
+
+fk install "$demo/fixtures/mock-beta"
+fk install "$demo/fixtures/mock-alpha"
+for instance in mock-root mock-branch beta-mirror beta-local alpha; do
+  fk register "$demo/fixtures/instances/$instance"
+done
+
+fk session open alpha --context
+fk skill describe alpha create-marker.marker
+fk roadmap next alpha release
 ```
 
-Контекст показывает навыки и состояние нового экземпляра. [Пример Portal](examples/README.md) проводит через более длинную цепочку, включая делегирование и публикацию результата. Для установленной версии используйте [справочник CLI](docs/cli.md), [справочник расширений](docs/extension.md) и [форматы рабочих областей](docs/workspace.md). Целевые команды для нового устройства описаны в [отдельном справочнике](docs/reference/commands.md).
+Первый ответ содержит ключ сессии, руководство core, общие правила корня и ветви и контекст проекта. Укажите возвращённый ключ через `--session`, чтобы связать дальнейшие команды с этой сессией. Просмотр контекста и плана сохраняет их текущее состояние. `work create` принимает фактическое назначение из YAML и сохраняет выбранное применение навыка. `work instructions` возвращает инструкции для сохранённого выбора. [Первое задание в alpha](process/knowledge/scenarios/runtime/01-fresh-alpha.md)
 
-## Development
+CLI по умолчанию возвращает читаемый Markdown. Для структурированных ответов укажите `--format yaml` перед командой. `flowkit operations work.create` показывает паспорт операции, а `flowkit work create --help` — её аргументы. Исторический отчёт создаётся по явному запросу `flowkit diagnostic report SESSION --output FILE`. [Команды CLI](process/knowledge/contracts/technical/16-command-api.md)
 
-From the repository root, run the tests in the locked environment and build the packages.
+## Документация
+
+- [Карта продукта](process/knowledge/concepts/flowkit.md) связывает понятия, контракты, архитектуру, пакеты и сценарии.
+- [Ответы агенту](process/knowledge/contracts/semantic/agent-responses.md) описывают выдачу для выбора следующего действия.
+- [Технические контракты](process/knowledge/contracts/technical/00-index.md) и [форматы данных](process/knowledge/contracts/technical/17-data-format.md) определяют входы, проверки и наблюдаемые эффекты.
+- [Пакеты](process/knowledge/packages/index.md) и [сценарии](process/knowledge/scenarios/runtime/index.md) показывают устройство проектов и взаимодействие исполнителей.
+- [Статус реализации](process/work/proposals/instruction-model/status.md) отделяет выполненные проверки от запланированных.
+
+## Разработка
 
 ```bash
 uv sync --locked
-uv run pytest -q
+uv run --locked pytest -q
 uv build
 ```
 
-The tests use temporary workspaces. The `dist/` directory contains an installable wheel and a source archive with documentation, examples, and tests.
+Тесты подготавливают временные рабочие области. Сборка создаёт wheel и исходный архив в `dist/`.

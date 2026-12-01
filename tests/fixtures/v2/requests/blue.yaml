@@ -1,0 +1,2 @@
+path: /tmp/flowkit-fixture-blue.txt                  # Выбирает временный файл первой работы.
+marker: BLUE                                       # Назначает точные байты UTF-8.

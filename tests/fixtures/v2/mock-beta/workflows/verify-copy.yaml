@@ -1,0 +1,53 @@
+id: verify-copy                                     # Выбирает отдельный маршрут сравнения двух чтений.
+initial: ready                                      # Начинается с сохранённого назначения.
+binding: {status: status}                           # Читает поле стадии.
+input_schema: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/audit_input' # У обоих автоматов одинаковый вход.
+output_schema: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/copy_result' # Возврат требует второго чтения.
+transitions:                                       # Соотносит действия со стадиями и эффектами.
+  begin:                                           # Объявляет переход начала работы.
+    operation: work.begin                           # Запускает работу явно.
+    from: ready                                     # Проверяет стадию исходного назначения.
+    to: executing                                   # Регистрирует начало.
+    requires:                                      # Сверяет назначение с выбранным определением.
+      - 'state.work.input.origin.project == state.work.skill.project' # Подтверждает проект фактического вызова.
+      - 'state.work.input.origin.occurrence == state.work.skill.occurrence' # Подтверждает сохранённое применение.
+      - 'state.work.skill.definition == "verify-copy"' # Сверяет навык с исполняемым автоматом.
+    effects:                                       # Указывает изменения одной транзакции.
+      work.step: read-first                         # Отмечает первое чтение.
+      revision: increment                          # Фиксирует новый CAS слота.
+  read-again:                                      # Объявляет явный переход ко второму чтению.
+    operation: work.advance                         # Выбирается действием read-again.
+    from: executing                                 # Требует начать первое чтение.
+    to: reading-copy                                # Разрешает завершение после второго чтения.
+    argument_schema:                               # Валидирует предметный аргумент перехода.
+      type: object                                 # Проверяет конверт аргумента команды.
+      required: [input]                      # Требует явно переданное предметное значение.
+      additionalProperties: false                  # Ограничивает конверт объявленным полем.
+      properties:                                  # Выбирает схему соответствующего значения.
+        input: {$ref: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/first_read'} # Проверяет полное содержимое перехода.
+    requires:                                      # Перед вторым чтением проверяет первое наблюдение.
+      - 'argument.input.observed == state.work.input.expected' # Сверяет первый прочитанный текст.
+    effects:                                       # Указывает изменения одной транзакции.
+      work.step: read-second                        # Отображает следующий предметный шаг.
+      revision: increment                          # Изменяет только state.
+  finish:                                          # Объявляет запись принятого результата.
+    operation: work.finish                          # Принимает оба фактических значения.
+    from: reading-copy                              # Требует явного перехода read-again.
+    to: done                                        # Закрывает проверку.
+    argument_schema:                               # Валидирует предметный аргумент перехода.
+      type: object                                 # Проверяет конверт аргумента команды.
+      required: [result]                      # Требует явно переданное предметное значение.
+      additionalProperties: false                  # Ограничивает конверт объявленным полем.
+      properties:                                  # Выбирает схему соответствующего значения.
+        result: {$ref: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/copy_result'} # Проверяет полное содержимое перехода.
+    requires:                                      # Проверяет все условия перед фиксацией.
+      - 'argument.result.path == state.work.input.path' # Требует проверяемый исходный путь.
+      - 'argument.result.actual == state.work.input.expected' # Проверяет первое чтение.
+      - 'argument.result.repeated == state.work.input.expected' # Проверяет второе чтение.
+      - 'argument.result.matches == true'            # Требует явное подтверждение.
+    effects:                                       # Указывает изменения одной транзакции.
+      work.result: argument.result                  # Хранит оба значения.
+      work.step: reported                           # Отмечает передачу результата.
+      plan_item.status: done                        # Завершает пункт своего плана.
+      plan_item.result: argument.result             # Сохраняет оба наблюдения в пункте.
+      revision: increment                          # Фиксирует общий предметный результат.

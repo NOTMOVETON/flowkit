@@ -1,57 +1,43 @@
-# Materials
+# Materials and versions
 
-## Find, read, and follow exact revisions
+A material's ID is stable across revisions. Use `read INSTANCE ID@VERSION` for the edition you actually received or intend to cite. Use `graph INSTANCE ID@VERSION` to examine exact edges. `--direction incoming|outgoing|both`, `--scope current|history` and `--relation EXACT_TYPE` select the graph view. A relation target may stay historical even though the current map contains a newer edition.
 
-Use `flowkit call material.list --args '{instance: portal}'` to list current revisions in the workspace store. For notes supplied in an instance snapshot, read `flowkit context INSTANCE` for the project map and available roles. The map lists instance-relative paths and gives each current note's `{id, version, type}`. Plain file entries are navigation; `read` and `graph` use only published or mapped notes with matching exact front matter. A Markdown link or a custom map field does not create a graph edge. Use `context INSTANCE --source SOURCE` for an allowed ordinary file returned in context. Read a specific version from the store, map, or archive using the instance ID and exact note reference.
+Published notes have a Markdown body and typed frontmatter with `id`, `version`, `type`, `relations`, and type-specific attributes when permitted. The foundational type `core.note@0.2.0` needs no attributes. Read the type and relation instructions for other kinds. Use `{kind: note, id: ID, version: N}` for an exact note target or `{kind: instance, id: PROJECT}` for a permitted project target.
+
+| Relation | Direction |
+|---|---|
+| `core.based_on` | This material uses an identified source or decision. |
+| `core.part_of` | This part belongs to the target whole. |
+| `core.requires` | This material depends on the target to be understood, applied, or completed. |
+| `core.refines` | This material makes a target statement more precise while retaining its meaning. |
+| `core.illustrates` | This example demonstrates a target idea or behavior. |
+| `core.about` | The target is a main subject of this material. |
+
+Use the exact definition ID, including its version, in `relations`. Markdown links are readable navigation. Graph edges require explicit relation declarations.
+
+## Publish into a registered role
 
 ```bash
-flowkit read portal source-note@2
-flowkit graph portal source-note@2 --direction incoming --relation core.based_on
-flowkit call material.get --args '{instance: portal, id: source-note, revision: 2}'
+flowkit placement context INSTANCE --role ROLE --type EXACT_TYPE
+flowkit place INSTANCE draft.md --to materials/title.md --role ROLE --type EXACT_TYPE --map-revision N
+flowkit read INSTANCE ID@VERSION
 ```
 
-`graph` follows `outgoing` links by default. Choose `incoming` for dependents or `both` to explore in either direction. The `--relation` filter accepts a name or an exact versioned relation ID. Each returned edge has its own source and target revision. Read the notes at those revisions before asserting a direct relationship, especially when the graph reaches one note through several edges.
+Choose the recipient and role from the assignment. Use the returned rules, template when present, and `map_revision`. The destination is instance-relative. Supply required metadata and a nonempty body. For a new revision, retain the established path, ID and type and set `based_on` to the current edition. Omit the published `version` in a draft. If the role, map revision or material version changed, read the latest context and reconcile before retrying.
 
-Use `ID@VERSION` in the `read` and `graph` commands, `{id, revision}` in direct read and graph arguments, and `{id, version}` in project documents. The suffix in a type or relation ID identifies the installed extension version that defines it.
+## Publish a report with completion
 
-## Choose a type and write links
-
-Use `core.note` for general Markdown. For a domain note, look up the type and follow its instructions and `attributes_schema`. With `material.describe`, select exactly one of `instance`, `run`, or `extension`. Supply `relations: true` with a type lookup for the available versioned relation IDs and their definitions, or pass a relation name as `type` to read its definition individually.
-
-```bash
-flowkit call material.describe --args '{instance: portal, type: core.note, relations: true}'
-flowkit call material.describe --args '{instance: portal, type: core.based_on}'
-```
-
-For each link, read the exact target and choose the relation whose direction and meaning the content supports. For example, `core.based_on` points from a note to a source that shaped it. `core.part_of` points to the whole, `core.requires` to something necessary, `core.refines` to a provision made more precise, `core.illustrates` to the idea exemplified, and `core.about` to the main subject. Observe any constraints on source and target types in the definition. Use a distinct entry for each combination of relation and exact target. In the following example, replace `CORE_VERSION` with the installed version from `material.describe`.
+Prepare the ordinary result and a separate publication request. Omit the reserved field from the result. FlowKit inserts the exact reference before validating the transition.
 
 ```yaml
-relations:
-  - relation: core.based_on@CORE_VERSION
-    target: {kind: note, id: source-note, version: 2}
+draft: report.md                  # Reads the report from the command's working directory.
+to: materials/report.md           # Selects the path under the target instance.
+role: reports                     # Selects its declared publication role.
+type: core.note@0.2.0             # Chooses the exact allowed type.
+expected_map_revision: 3          # Protects the current material map.
+result_field: report              # Receives the exact {id, version} in the result.
 ```
 
-## Publish in an instance
+Use `work finish TARGET WORK --revision N --result-file result.yaml --publish-file publication.yaml` with the applicable state and plan selectors. Work, plan, map and material revisions commit together. When an already published report is the result, pass its exact reference using the workflow's result contract.
 
-Run `flowkit context INSTANCE --for place` to get allowed destination directories, role instructions, and the command template. Add `--role ROLE` to focus on one directory and `--type TYPE` to get the selected type's instructions. Placement requires a directory role and a file reference for the `map` role. `--to` takes a Markdown path relative to the recipient instance and inside an allowed directory.
-
-```bash
-flowkit context portal --for place --role research_reports --type core.note
-flowkit place portal draft.md --to 'Research/Retry notes.md' --role research_reports
-```
-
-Write a nonempty Markdown draft. For a new general note, plain Markdown is enough. For a domain type or links, select the type with `--type TYPE` and pass `--metadata FILE.yaml` containing `attributes` or `relations` as needed. A draft can also carry these fields in YAML front matter. FlowKit assigns the new note's ID and version, derives its title from the destination filename, updates the instance map, and saves an immutable copy under `archive/<id>/v<N>/`.
-
-To revise a placed note, keep the same destination and exact type. Pass its existing `id` and the version you read as `based_on` in the metadata or draft front matter. Omit `version` and `revision` from a placement draft. The map and front matter must agree before revising a note brought in with a file snapshot. On a conflict, read the current note and reconcile before retrying. Keep the exact reference returned by `place`.
-
-## Export to workspace storage
-
-Use `material.add` when the workflow calls for a workspace material export. Pass a Markdown file with YAML front matter and a nonempty body. Supply `type: core.note` for a general note or use the domain type and required fields from `material.describe`. Specify exactly one owner, `instance` or `run`.
-
-```bash
-flowkit call material.add --args '{instance: portal, path: draft.md}'
-```
-
-FlowKit assigns an ID when omitted and stores the revision under `materials/<owner>/<id>/v<N>.md` in the workspace. To revise an exported note, keep its ID and type in the draft and set `based_on` to the current version. FlowKit assigns the next revision. Use the returned `id` and `revision` when handing off the export.
-
-Use `flowkit guide workspaces` for instance selection and project state, and `flowkit guide runs` for assignments and delegation.
+Use `material move INSTANCE ID@VERSION --to RELPATH --role ROLE --map-revision N` to record a new location. `material rename INSTANCE ID@VERSION --title TITLE --map-revision N` creates a titled revision. To record a split, merge or replacement, read the exact from/to editions and use `material lineage` with the appropriate `--kind`, repeated `--from` and `--to` arguments, and the reason.

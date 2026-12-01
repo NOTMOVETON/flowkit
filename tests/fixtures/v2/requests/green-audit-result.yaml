@@ -1,0 +1,4 @@
+path: /tmp/flowkit-fixture-green.txt                 # Идентифицирует файл обоих чтений.
+actual: GREEN                                      # Фиксирует первый результат.
+repeated: GREEN                                    # Фиксирует второй результат.
+matches: true                                      # Подтверждает совпадение обоих чтений.

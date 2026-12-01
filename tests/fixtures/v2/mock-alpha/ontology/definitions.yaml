@@ -1,0 +1,114 @@
+schemas:                                           # Хранит адресуемые JSON Schema пакета.
+  create_input:                                    # Объявляет вход новой записи.
+    type: object                                    # Принимает явные данные первой записи.
+    required: [path, marker]                         # Оба значения нужны до создания.
+    additionalProperties: false                     # Выявляет неизвестное поле.
+    properties:                                    # Ограничивает значения именованных полей.
+      path: {type: string, minLength: 1}            # Принимает путь назначения как строку.
+      marker: {type: string, minLength: 1}          # Принимает точные ожидаемые байты UTF-8.
+  revise_input:                                    # Объявляет вход повторной записи.
+    type: object                                    # Проверяет отличающийся вход второй работы.
+    required: [path, previous, marker, reason]     # Требует старое значение и причину.
+    additionalProperties: false                     # Отклоняет незадекларированные поля.
+    properties:                                    # Ограничивает значения именованных полей.
+      path: {type: string, minLength: 1}            # Выбирает существующую метку.
+      previous: {type: string}                      # Может содержать пустой исходный текст.
+      marker: {type: string, minLength: 1}          # Ожидаемые байты после записи.
+      reason: {type: string, minLength: 1}          # Сохраняет основание в назначении.
+  create_result:                                   # Объявляет результат новой записи.
+    type: object                                    # Проверяет ответ об обычной записи.
+    required: [path, actual, verified]              # Факт проверки обязателен.
+    additionalProperties: false                     # Сохраняет согласованную форму результата.
+    properties:                                    # Ограничивает значения именованных полей.
+      path: {type: string, minLength: 1}            # Должен совпасть с path назначения.
+      actual: {type: string}                        # Фактически прочитанный текст.
+      verified: {type: boolean}                     # Boolean, включая корректный вход false для guard.
+  revise_result:                                   # Объявляет результат повторной записи.
+    type: object                                    # Проверяет результат повторной записи.
+    required: [path, actual, verified, previous]   # Требует подтвердить прежнее значение.
+    additionalProperties: false                     # Выявляет опечатки в форме.
+    properties:                                    # Ограничивает значения именованных полей.
+      path: {type: string, minLength: 1}            # Проверенный адрес файла.
+      actual: {type: string}                        # Фактически прочитанная новая метка.
+      verified: {type: boolean}                     # Сообщённый факт совпадения.
+      previous: {type: string}                      # Прочитанное перед записью значение.
+  skill_selection:                                 # Проверяет сохранённый выбор навыка.
+    type: object                                    # Хранит квалифицированный выбор исполнения.
+    required: [project, occurrence, owner, package, definition, bindings] # Требует поля сохранённой привязки.
+    properties:                                     # Проверяет компоненты выбора по отдельности.
+      project: {type: string, minLength: 1}        # Идентифицирует исходный проект вызова.
+      occurrence: {type: string, minLength: 1}     # Фиксирует путь выбранного применения.
+      owner: {type: string, minLength: 1}          # Идентифицирует владельца фактического навыка.
+      package: {const: mock-alpha@0.2.0}          # Фиксирует установленную версию определения.
+      definition: {type: string, minLength: 1}     # Именует определение в точном реестре.
+      bindings: {type: array}                      # Сохраняет цепочку разрешённых подключений.
+  marker_state:                                    # Объявляет схему слота новой записи.
+    type: object                                    # Проверяет контейнер работ первого типа.
+    required: [revision, work]                      # Свободный слот содержит work: null.
+    additionalProperties: false                     # Корень содержит только объявленные поля.
+    properties:                                    # Ограничивает значения именованных полей.
+      revision: {type: integer, minimum: 1}        # Ревизия слота для CAS.
+      work:                                        # Проверяет существующую работу или свободный слот.
+        oneOf:                                     # Принимает ровно одну из перечисленных форм.
+          - {type: 'null'}                          # Разрешает свободный статический слот.
+          - type: object                            # Проверяет предметные данные рабочей записи.
+            required: [id, process, process_definition, status, input, skill]  # Остальные поля задаёт общий конверт runtime.
+            properties:                            # Ограничивает значения именованных полей.
+              id: {type: string, minLength: 1}     # Идентифицирует сохранённую работу.
+              process: {const: create-marker}      # Проверяет совместимость слота и workflow.
+              process_definition: {const: 'pkg:mock-alpha@0.2.0/workflows/create-marker.yaml'} # Закрепляет источник переходов.
+              status: {enum: [ready, executing, done]} # Описывает допустимые стадии.
+              skill: {$ref: '#/schemas/skill_selection'} # Закрепляет выбор реального определения.
+              input: {$ref: '#/schemas/create_input'} # Проверяет сохранённое назначение.
+              result: {oneOf: [{type: 'null'}, {$ref: '#/schemas/create_result'}]} # Проверяет результат, когда он записан.
+  revision_state:                                  # Объявляет схему слота повторной записи.
+    type: object                                    # Проверяет контейнер повторной записи.
+    required: [revision, work]                      # Требует общую ревизию и содержимое слота.
+    additionalProperties: false                     # Отклоняет ошибочные корневые поля.
+    properties:                                    # Ограничивает значения именованных полей.
+      revision: {type: integer, minimum: 1}        # Сохраняет независимую ревизию.
+      work:                                        # Проверяет существующую работу или свободный слот.
+        oneOf:                                     # Принимает ровно одну из перечисленных форм.
+          - {type: 'null'}                          # Свободный слот до назначения.
+          - type: object                            # Проверяет предметную часть работы.
+            required: [id, process, process_definition, status, input, skill]  # Требует рабочий ID, workflow, стадию и вход.
+            properties:                            # Ограничивает значения именованных полей.
+              id: {type: string, minLength: 1}     # Сохраняет точный work ID.
+              process: {const: revise-marker}      # Разрешает автомат повторной записи.
+              process_definition: {const: 'pkg:mock-alpha@0.2.0/workflows/revise-marker.yaml'} # Закрепляет источник переходов.
+              status: {enum: [ready, executing, done]} # Проверяет стадию.
+              skill: {$ref: '#/schemas/skill_selection'} # Закрепляет выбор реального определения.
+              input: {$ref: '#/schemas/revise_input'} # Проверяет полный вход.
+              result: {oneOf: [{type: 'null'}, {$ref: '#/schemas/revise_result'}]} # Проверяет результат этого процесса.
+  preferences:                                     # Объявляет схему редактируемых настроек.
+    type: object                                    # Документ настроек живёт отдельно от work.
+    required: [revision, encoding, ending]          # Все настройки передаются при замене.
+    additionalProperties: false                     # Запрещает случайное поле work.
+    properties:                                    # Ограничивает значения именованных полей.
+      revision: {type: integer, minimum: 1}        # CAS только документа настроек.
+      encoding: {const: utf-8}                     # Фиксирует кодировку файлов метки.
+      ending: {enum: [none, newline]}               # Хранит режим проверочного наблюдения.
+types:                                             # Регистрирует точные типы материалов.
+  mock-alpha.evidence@0.2.0:                       # Объявляет тип свидетельства записи.
+    description: Свидетельство успешной записи метки # Объясняет смысл заметки.
+    format: markdown-frontmatter                    # Хранит атрибуты и пояснение в одном Markdown.
+    instructions: {file: ../instructions/ontology.md} # Даёт автору правила заполнения.
+    schema:                                        # Проверяет весь конверт опубликованного материала.
+      type: object                                  # Проверяет шапку опубликованного материала.
+      required: [id, version, type, attributes, relations] # Фиксирует идентичность и предметные поля.
+      additionalProperties: false                   # Отклоняет неизвестные свойства шапки.
+      properties:                                  # Ограничивает значения именованных полей.
+        id: {type: string, minLength: 1}            # Выдаётся при публикации.
+        version: {type: integer, minimum: 1}       # Закрепляет редакцию.
+        type: {const: mock-alpha.evidence@0.2.0}    # Требует точный тип.
+        attributes: {$ref: '#/schemas/create_result'} # Фиксирует path, actual, verified.
+        relations:                                 # Проверяет форму связей в шапке.
+          type: array                               # Хранит список точных связей.
+          uniqueItems: true                         # Отвергает буквальный дубликат.
+          items: {$ref: 'pkg:core@0.2.0/ontology/definitions.yaml#/schemas/relation'} # Использует базовую форму отношения.
+relations:                                         # Описывает точные ссылки и их семантику.
+  mock-alpha.checked_by@0.2.0:                     # Объявляет связь свидетельства с проверкой.
+    description: Свидетельство использует конкретную проверку beta # Объясняет направление.
+    source_types: [mock-alpha.evidence@0.2.0]       # Начало — опубликованное свидетельство alpha.
+    target_types: [mock-beta.audit@0.2.0]           # Конец — точная версия отчёта beta.
+    instructions: {text: 'Сошлись на редакцию отчёта, которую действительно принял исполнитель alpha.'} # Правило автора связи.

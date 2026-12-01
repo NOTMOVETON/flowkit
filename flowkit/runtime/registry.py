@@ -51,6 +51,10 @@ class InstanceRecord(TypedDict):
     config_digest: str
 
 
+class RegistrationResult(InstanceRecord, total=False):
+    native_skills: dict[str, Data]
+
+
 def name(value: Data, label: str = 'name') -> str:
     if not isinstance(value, str) or not NAME.fullmatch(value):
         raise FlowError('invalid_name', f'Invalid {label}: {value!r}', field=label, value=value)
@@ -138,8 +142,11 @@ def instance_location(path: str | Path) -> Path:
 class Registry:
     @staticmethod
     def initialize(database: Database) -> None:
+        from .native_skills import initialize as initialize_native_skills
+
         for statement in _TABLES:
             database.db.execute(statement)
+        initialize_native_skills(database)
 
     def __init__(self, store: Database) -> None:
         self.store = store
@@ -254,7 +261,7 @@ class Registry:
         return [self.instance(row[0]) for row in self.db.execute('SELECT id FROM instances ORDER BY id')]
 
     def register(self, path: str | Path, *, expected_config: str | None = None,
-                 raw: bytes | None = None) -> InstanceRecord:
+                 raw: bytes | None = None) -> RegistrationResult:
         location = instance_location(path)
         current = self._read_config(location)
         raw = current if raw is None else raw
@@ -268,23 +275,34 @@ class Registry:
             if previous['path'] != str(location):
                 raise FlowError('instance_conflict', f'Instance {key} is registered at {previous["path"]}',
                                 instance=key, registered=previous['path'], requested=str(location))
-            if previous['config'] == raw:
-                return self.instance(key)
-            self._expect_config(key, expected_config, previous['digest'])
-            old_config = mapping(load(previous['config'], source=str(location)), 'registered config')
-            if candidate['config'].get('parent') != old_config.get('parent'):
-                raise FlowError('explicit_move_required', f'Use instance move {key} to change parent',
-                                instance=key, expected_config=previous['digest'])
+            if previous['config'] != raw:
+                self._expect_config(key, expected_config, previous['digest'])
+                old_config = mapping(load(previous['config'], source=str(location)), 'registered config')
+                if candidate['config'].get('parent') != old_config.get('parent'):
+                    raise FlowError('explicit_move_required', f'Use instance move {key} to change parent',
+                                    instance=key, expected_config=previous['digest'])
         elif expected_config is not None:
             self._expect_config(key, expected_config, None)
         claimed = self.db.execute('SELECT id FROM instances WHERE path=?', (str(location),)).fetchone()
         if claimed is not None and claimed[0] != key:
             raise FlowError('instance_conflict', f'{location} is registered as {claimed[0]}', path=str(location))
-        self._check_instance(candidate, raw)
-        self.db.execute('INSERT INTO instances(id,path,config,digest) VALUES (?,?,?,?) ON CONFLICT(id)'
-                        ' DO UPDATE SET config=excluded.config,digest=excluded.digest',
-                        (key, str(location), raw, candidate['config_digest']))
-        return candidate
+        if previous is None or previous['config'] != raw:
+            self._check_instance(candidate, raw)
+        from .native_skills import reconcile_registration
+        from .state import Snapshot
+
+        self.db.execute('SAVEPOINT register_instance')
+        try:
+            self.db.execute('INSERT INTO instances(id,path,config,digest) VALUES (?,?,?,?) ON CONFLICT(id)'
+                            ' DO UPDATE SET config=excluded.config,digest=excluded.digest',
+                            (key, str(location), raw, candidate['config_digest']))
+            native = reconcile_registration(Snapshot(self), key)
+        except BaseException:
+            self.db.execute('ROLLBACK TO register_instance')
+            self.db.execute('RELEASE register_instance')
+            raise
+        self.db.execute('RELEASE register_instance')
+        return {**candidate, 'native_skills': native} if native is not None else candidate
 
     def move(self, key: str, *, parent: str | None, expected_config: str) -> InstanceRecord:
         from .yamlio import dump
@@ -324,6 +342,7 @@ class Registry:
 
     def _check_instance(self, candidate: InstanceRecord, raw: bytes) -> None:
         from .definitions import validate_instance
+        from .native_skills import validate_configuration
 
         key, config = candidate['id'], candidate['config']
         self.package(exact(config.get('extension')))
@@ -338,6 +357,7 @@ class Registry:
         try:
             self.route(key)
             validate_instance(self, candidate)
+            validate_configuration(self, key, config)
         finally:
             del self._validating_instances[key]
 

@@ -1,0 +1,16 @@
+id: beta-mirror                                    # Идентифицирует второго владельца той же версии пакета.
+extension: mock-beta@0.2.0                         # Использует те же исходники навыков.
+parent: mock-branch                                # Живёт рядом с beta-local.
+resources:                                         # Регистрирует роли, состояния и планы владельца.
+  states:                                          # Соотносит ID ресурсов с типами и файлами.
+    queue:                                        # Позволяет сравнить локальные ресурсы одинакового типа.
+      type: queue                                  # Использует ту же объявленную форму.
+      path: work/queue.yaml                        # Читает другой физический документ.
+      schema: 'pkg:mock-beta@0.2.0/ontology/definitions.yaml#/schemas/queue' # Проверяет данные зеркала.
+context:                                           # Объединяет представления контекста.
+  views:                                           # Хранит именованные сборки для выбора.
+    entry: {include: 'pkg:mock-beta@0.2.0/extension.yaml#/context/views/entry'} # Выбирает вход с прежним пакетом.
+    baseline:                                      # Выделяет общие сведения и стиль этого владельца.
+      assembly: [project, style]                   # Сохраняет порядок при других байтах ресурсов.
+      project: {file: project/project.md}           # Объясняет роль зеркала.
+      style: {file: project/style.md}               # Даёт ожидаемый второй локальный стиль.

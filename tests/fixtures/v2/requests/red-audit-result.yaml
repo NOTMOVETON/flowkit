@@ -1,0 +1,3 @@
+path: /tmp/flowkit-fixture-red.txt                   # Возвращает выбранный файл.
+actual: RED-NEW                                    # Фиксирует прочитанное новое значение.
+matches: true                                      # Подтверждает итог проверки.
