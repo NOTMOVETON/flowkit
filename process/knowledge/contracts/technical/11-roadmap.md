@@ -1,12 +1,13 @@
 ---
-type: core.note@0.1.5
 id: 4ab717a5-1595-5f73-b88b-e87cb9a527ef
+version: 5
+type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 4
+    version: 5
 - relation: core.refines@0.1.5
   target:
     kind: note
@@ -17,7 +18,6 @@ relations:
     kind: note
     id: 68d30716-a6bf-50a3-bf93-7e524426cab0
     version: 1
-version: 4
 ---
 
 # Как вести план с несколькими активными пунктами

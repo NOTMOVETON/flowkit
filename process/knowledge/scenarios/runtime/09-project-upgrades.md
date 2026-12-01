@@ -1,13 +1,13 @@
 ---
 id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
-version: 3
+version: 4
 type: core.note@0.2.0
 relations:
 - relation: core.part_of@0.2.0
   target:
     kind: note
     id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 2
+    version: 3
 - relation: core.illustrates@0.2.0
   target:
     kind: note

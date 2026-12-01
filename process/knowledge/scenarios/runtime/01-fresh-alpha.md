@@ -1,12 +1,13 @@
 ---
-type: core.note@0.1.5
 id: f6c100d2-c388-5175-b0d5-8dc6be727ddd
+version: 4
+type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 2
+    version: 3
 - relation: core.illustrates@0.1.5
   target:
     kind: note
@@ -27,7 +28,6 @@ relations:
     kind: note
     id: 68d30716-a6bf-50a3-bf93-7e524426cab0
     version: 3
-version: 3
 ---
 
 # Как основной агент начинает проект с пустым слотом работы?

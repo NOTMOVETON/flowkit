@@ -1,12 +1,13 @@
 ---
-type: core.note@0.1.5
 id: 96a1697b-fc0d-5ca8-8be8-0e59bf85f92c
+version: 4
+type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 2
+    version: 3
 - relation: core.illustrates@0.1.5
   target:
     kind: note
@@ -17,7 +18,6 @@ relations:
     kind: note
     id: 7c8c0594-d310-5be6-826c-af304f076dc4
     version: 2
-version: 3
 ---
 
 # Что доказывает диагностический отчёт после редактирования источников?

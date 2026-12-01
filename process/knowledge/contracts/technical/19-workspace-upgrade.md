@@ -1,13 +1,13 @@
 ---
 id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-version: 3
+version: 4
 type: core.note@0.2.0
 relations:
 - relation: core.part_of@0.2.0
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 4
+    version: 5
 - relation: core.requires@0.2.0
   target:
     kind: note

@@ -1,12 +1,13 @@
 ---
-type: core.note@0.1.5
 id: fe5ddef0-6480-59c1-b034-5648938efc81
+version: 6
+type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 4
+    version: 5
 - relation: core.refines@0.1.5
   target:
     kind: note
@@ -27,7 +28,6 @@ relations:
     kind: note
     id: 7c8c0594-d310-5be6-826c-af304f076dc4
     version: 2
-version: 5
 ---
 
 # Что сессия сохраняет о вызове

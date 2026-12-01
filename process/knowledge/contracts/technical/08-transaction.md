@@ -1,12 +1,13 @@
 ---
-type: core.note@0.1.5
 id: fa1a5336-e2ec-58c2-85df-c0c00bb774ef
+version: 5
+type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 4
+    version: 5
 - relation: core.refines@0.1.5
   target:
     kind: note
@@ -27,7 +28,6 @@ relations:
     kind: note
     id: ab8136e7-3f79-5a2c-9b3b-c80342a67530
     version: 2
-version: 4
 ---
 
 # Что гарантирует локальная транзакция

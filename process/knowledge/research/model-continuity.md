@@ -1,12 +1,13 @@
 ---
 id: e940b979-9dc8-596c-8aa9-0fe10bed2115
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 2
+    version: 3
 - relation: core.based_on@0.1.5
   target:
     kind: note
@@ -27,7 +28,6 @@ relations:
     kind: note
     id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
     version: 17
-version: 3
 ---
 
 # Какие обязательства прежней модели сохраняет переход к явным сборкам?

@@ -1,12 +1,13 @@
 ---
-type: core.note@0.1.5
 id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
+version: 5
+type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 4
+    version: 5
 - relation: core.requires@0.1.5
   target:
     kind: note
@@ -22,7 +23,6 @@ relations:
     kind: note
     id: 1fef378a-52db-5628-ad88-cec35554adf4
     version: 2
-version: 4
 ---
 
 # Как составляется представление

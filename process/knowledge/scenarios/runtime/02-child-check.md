@@ -1,12 +1,13 @@
 ---
-type: core.note@0.1.5
 id: 4127112b-c261-5bc5-8c2a-b15110bdccfd
+version: 3
+type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 2
+    version: 3
 - relation: core.illustrates@0.1.5
   target:
     kind: note
@@ -32,7 +33,6 @@ relations:
     kind: note
     id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
     version: 2
-version: 2
 ---
 
 # Как родитель передаёт проверку alpha независимому исполнителю beta?

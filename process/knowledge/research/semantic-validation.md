@@ -1,13 +1,13 @@
 ---
 id: 3c680bfe-8f0a-5ce0-9ddb-10c244bd49dc
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 2
-version: 3
+    version: 3
 ---
 
 # Какие ошибки графа доказывает проверка структуры и какие требуют чтения?

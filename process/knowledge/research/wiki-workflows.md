@@ -1,13 +1,13 @@
 ---
 id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 2
-version: 3
+    version: 3
 ---
 
 # Какие рабочие циклы различимы в личной вики?

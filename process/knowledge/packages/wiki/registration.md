@@ -1,18 +1,18 @@
 ---
 id: 1eae3af9-f1a9-5378-bc12-58cdb6ff7ed9
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: f69db3c7-8d9a-5c35-8ce4-5bcbe628a4ca
-    version: 2
+    version: 3
 - relation: core.illustrates@0.1.5
   target:
     kind: note
     id: c6b178ca-613f-56fb-b791-8383044462b6
     version: 2
-version: 3
 ---
 
 # Как добавить и проверить новый проект в ветви wiki?
