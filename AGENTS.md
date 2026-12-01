@@ -6,6 +6,10 @@ FlowKit gives an agent the instructions, assignment, contracts, project context,
 
 FlowKit is a local CLI for multiple projects and parallel agent processes on one machine. Agents coordinate execution through their own environments. FlowKit assembles explicitly selected instructions, manages project state, and records its own calls under explicit session keys. Use Markdown for human-facing text and YAML for structured descriptions and state. Maintain the base `core.note` type and the six core relations with their established meanings. Let extensions supply domain contracts, ontologies, styles, and workflows through declared configuration.
 
+## Project entry
+
+Run the installed `flowkit` from `PATH`. From the FlowKit workspace root, open the project with `flowkit session open flowkit-dev --context`. From another directory, use `flowkit --workspace <path-to-workspace> session open flowkit-dev --context` and pass `--workspace <path-to-workspace>` before subsequent subcommands.
+
 ## Product documentation
 
 Maintain the product canon in [FlowKit](process/knowledge/concepts/flowkit.md) and [Agent responses](process/knowledge/contracts/semantic/agent-responses.md), with exact material versions and relations indexed by [process/map.yaml](process/map.yaml). Structure concepts, contracts, and architecture from general to specific. Give each knowledge note one question and link it to relevant notes. Keep research and rationale in separate, related materials. For behavior changes, update the affected scenario, response contract, implementation status, technical reference, and static input example together. Keep README as the entry into this graph. Publish revised knowledge through the `flowkit-dev` instance, preserving its ID and using the source version as `based_on`. Keep current work and verification evidence in the process work records.
