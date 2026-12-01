@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 1
+    version: 3
 - relation: core.requires@0.1.5
   target:
     kind: note
     id: d86a9917-a5c8-5a44-9a9e-4192192b16ec
     version: 1
-version: 2
+version: 3
 ---
 
 # Какое свидетельство позволяет завершить конкретную работу?

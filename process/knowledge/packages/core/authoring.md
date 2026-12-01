@@ -6,8 +6,8 @@ relations:
   target:
     kind: note
     id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
-    version: 2
-version: 2
+    version: 3
+version: 3
 ---
 
 # Что должен передать автор нового расширения?

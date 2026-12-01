@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: b594c9fd-02ac-577d-beae-1cd938a066a2
-    version: 1
+    version: 2
 - relation: core.requires@0.1.5
   target:
     kind: note
     id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
     version: 2
-version: 2
+version: 3
 ---
 
 # Как кодовый проект проходит от вопроса до принятого изменения?

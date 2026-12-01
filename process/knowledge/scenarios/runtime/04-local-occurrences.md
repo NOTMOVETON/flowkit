@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 1
+    version: 2
 - relation: core.illustrates@0.1.5
   target:
     kind: note
@@ -17,7 +17,7 @@ relations:
     kind: note
     id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
     version: 2
-version: 1
+version: 2
 ---
 
 # Как один агент выполняет разные применения одного навыка локально?

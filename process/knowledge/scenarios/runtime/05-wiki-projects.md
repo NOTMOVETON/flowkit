@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 1
+    version: 2
 - relation: core.illustrates@0.1.5
   target:
     kind: note
@@ -22,7 +22,7 @@ relations:
     kind: note
     id: dd0fa634-7377-568f-9d02-90fdce1edb4f
     version: 2
-version: 1
+version: 2
 ---
 
 # Как из общей wiki подключить третий проект и провести исследование?

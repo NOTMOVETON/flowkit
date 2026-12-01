@@ -6,8 +6,8 @@ relations:
   target:
     kind: note
     id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
-    version: 2
-version: 2
+    version: 3
+version: 3
 ---
 
 # Как превратить обсуждение в согласованные знания и порядок работ?

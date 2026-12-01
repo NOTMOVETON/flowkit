@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 1
+    version: 2
 - relation: core.illustrates@0.1.5
   target:
     kind: note
@@ -22,7 +22,7 @@ relations:
     kind: note
     id: e83ffd04-fe79-5b80-b7a7-c5743289a142
     version: 2
-version: 1
+version: 2
 ---
 
 # Что видят два агента, работающие с разными пунктами общего плана?

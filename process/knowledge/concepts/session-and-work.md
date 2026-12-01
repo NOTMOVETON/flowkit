@@ -6,8 +6,8 @@ relations:
   target:
     kind: note
     id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-    version: 1
-version: 2
+    version: 2
+version: 3
 ---
 
 # Что сохраняют процесс, работа и сессия при смене исполнителя?

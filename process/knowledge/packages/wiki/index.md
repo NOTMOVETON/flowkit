@@ -1,18 +1,18 @@
 ---
 id: f69db3c7-8d9a-5c35-8ce4-5bcbe628a4ca
-version: 1
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: b594c9fd-02ac-577d-beae-1cd938a066a2
-    version: 1
+    version: 2
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
     version: 1
+version: 2
 ---
 
 # Что общее пространство wiki предоставляет каждому проекту?

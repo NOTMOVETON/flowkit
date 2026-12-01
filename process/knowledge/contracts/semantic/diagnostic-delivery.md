@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 1
+    version: 3
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
     version: 1
-version: 2
+version: 3
 ---
 
 # Как показать, что FlowKit действительно выдал и сохранил?

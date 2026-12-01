@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 1
+    version: 3
 - relation: core.requires@0.1.5
   target:
     kind: note
     id: a20149d5-a771-5e38-a102-146c2d10e533
     version: 1
-version: 2
+version: 3
 ---
 
 # Каких инструкций достаточно новому исполнителю на выбранной границе?

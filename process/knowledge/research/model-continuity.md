@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 1
+    version: 2
 - relation: core.based_on@0.1.5
   target:
     kind: note
@@ -27,7 +27,7 @@ relations:
     kind: note
     id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
     version: 17
-version: 2
+version: 3
 ---
 
 # Какие обязательства прежней модели сохраняет переход к явным сборкам?

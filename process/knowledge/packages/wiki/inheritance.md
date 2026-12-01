@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: f69db3c7-8d9a-5c35-8ce4-5bcbe628a4ca
-    version: 1
+    version: 2
 - relation: core.refines@0.1.5
   target:
     kind: note
     id: c6b178ca-613f-56fb-b791-8383044462b6
     version: 2
-version: 2
+version: 3
 ---
 
 # Какие инструкции и общие навыки видит агент из листа wiki?

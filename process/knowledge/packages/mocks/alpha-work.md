@@ -1,13 +1,13 @@
 ---
 id: b492e396-afca-5ffc-b5cd-c38a63aaf535
-version: 1
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
-    version: 1
+    version: 4
+version: 2
 ---
 
 # Как alpha хранит две записи, повторную запись и проектные настройки?

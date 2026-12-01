@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: b594c9fd-02ac-577d-beae-1cd938a066a2
-    version: 1
+    version: 2
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
     version: 1
-version: 2
+version: 3
 ---
 
 # Какой результат исследовательский пакет обещает проекту?

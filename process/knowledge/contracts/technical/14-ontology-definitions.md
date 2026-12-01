@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: e9087404-50cf-576f-8347-6001ddeaa123
-    version: 3
+    version: 4
 - relation: core.refines@0.1.5
   target:
     kind: note
     id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
     version: 2
-version: 3
+version: 4
 ---
 
 # Как пакет объявляет типы и допустимые концы отношений?

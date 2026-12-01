@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: b594c9fd-02ac-577d-beae-1cd938a066a2
-    version: 1
+    version: 2
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
     version: 17
-version: 2
+version: 3
 ---
 
 # Какую основу core предоставляет агенту в любом проекте?

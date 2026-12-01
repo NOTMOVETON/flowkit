@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
-    version: 2
+    version: 3
 - relation: core.refines@0.1.5
   target:
     kind: note
     id: 1fef378a-52db-5628-ad88-cec35554adf4
     version: 2
-version: 1
+version: 2
 ---
 
 # Как кодовый экземпляр собирает вход и передаёт одинаковое правило разным исполнителям?

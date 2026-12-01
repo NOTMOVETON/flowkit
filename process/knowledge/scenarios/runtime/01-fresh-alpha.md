@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 1
+    version: 2
 - relation: core.illustrates@0.1.5
   target:
     kind: note
@@ -23,8 +23,11 @@ relations:
     id: e83ffd04-fe79-5b80-b7a7-c5743289a142
     version: 2
 - relation: core.illustrates@0.1.5
-  target: {kind: note, id: 68d30716-a6bf-50a3-bf93-7e524426cab0, version: 3}
-version: 1
+  target:
+    kind: note
+    id: 68d30716-a6bf-50a3-bf93-7e524426cab0
+    version: 3
+version: 2
 ---
 
 # Как основной агент начинает проект с пустым слотом работы?

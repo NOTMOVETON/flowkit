@@ -1,13 +1,13 @@
 ---
 id: b8e25d85-cd76-5d39-8a6b-3d35a71c7133
-version: 1
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
-    version: 1
+    version: 4
+version: 2
 ---
 
 # Какие вызовы подтверждают полный проход от назначения до сохранённого результата?

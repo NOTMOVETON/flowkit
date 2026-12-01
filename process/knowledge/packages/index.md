@@ -1,8 +1,13 @@
 ---
 id: b594c9fd-02ac-577d-beae-1cd938a066a2
-version: 1
 type: core.note@0.1.5
-relations: []
+relations:
+- relation: core.part_of@0.1.5
+  target:
+    kind: note
+    id: a4da1a99-1072-46e8-84b9-18e7548b898d
+    version: 6
+version: 2
 ---
 
 # Как выбрать пакет для конкретного задания?

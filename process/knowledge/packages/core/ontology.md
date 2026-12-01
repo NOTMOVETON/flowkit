@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
-    version: 2
+    version: 3
 - relation: core.based_on@0.1.5
   target:
     kind: note
@@ -17,7 +17,7 @@ relations:
     kind: note
     id: e9087404-50cf-576f-8347-6001ddeaa123
     version: 2
-version: 1
+version: 2
 ---
 
 # Как core проверяет форму заметки и раскрывает смысл её отношений?

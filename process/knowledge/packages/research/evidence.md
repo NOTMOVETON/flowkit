@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: df5aac3b-7180-5ebf-a7f0-d77abe8419f6
-    version: 2
+    version: 3
 - relation: core.requires@0.1.5
   target:
     kind: note
     id: 68d30716-a6bf-50a3-bf93-7e524426cab0
     version: 3
-version: 2
+version: 3
 ---
 
 # Как получить воспроизводимый вывод из разных наблюдений?

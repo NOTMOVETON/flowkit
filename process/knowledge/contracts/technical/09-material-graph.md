@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 2
+    version: 4
 - relation: core.refines@0.1.5
   target:
     kind: note
@@ -27,7 +27,7 @@ relations:
     kind: note
     id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
     version: 2
-version: 3
+version: 4
 ---
 
 # Как публикуется материал и читается его граф

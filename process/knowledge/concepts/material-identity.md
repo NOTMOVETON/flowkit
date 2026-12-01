@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-    version: 1
+    version: 2
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
     version: 1
-version: 2
+version: 3
 ---
 
 # Какая ссылка сохраняет предмет и редакцию проверенного результата?

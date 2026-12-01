@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
-    version: 2
+    version: 3
 - relation: core.based_on@0.1.5
   target:
     kind: note
@@ -17,7 +17,7 @@ relations:
     kind: note
     id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
     version: 2
-version: 1
+version: 2
 ---
 
 # Из каких файлов собирается полный вход core и как выбрать его часть?

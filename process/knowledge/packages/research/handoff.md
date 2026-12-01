@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: df5aac3b-7180-5ebf-a7f0-d77abe8419f6
-    version: 2
+    version: 3
 - relation: core.refines@0.1.5
   target:
     kind: note
     id: dd0fa634-7377-568f-9d02-90fdce1edb4f
     version: 2
-version: 2
+version: 3
 ---
 
 # Что должен получить исследователь от проекта и вернуть заказчику?

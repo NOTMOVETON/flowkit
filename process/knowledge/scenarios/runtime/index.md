@@ -12,7 +12,12 @@ relations:
     kind: note
     id: e83ffd04-fe79-5b80-b7a7-c5743289a142
     version: 2
-version: 1
+- relation: core.part_of@0.1.5
+  target:
+    kind: note
+    id: a4da1a99-1072-46e8-84b9-18e7548b898d
+    version: 6
+version: 2
 ---
 
 # Какие пользовательские пути проверяют целевую модель FlowKit?

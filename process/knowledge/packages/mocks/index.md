@@ -6,8 +6,8 @@ relations:
   target:
     kind: note
     id: b594c9fd-02ac-577d-beae-1cd938a066a2
-    version: 1
-version: 3
+    version: 2
+version: 4
 ---
 
 # Что проверяют пакеты mock-alpha и mock-beta?

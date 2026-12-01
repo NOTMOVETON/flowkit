@@ -6,8 +6,8 @@ relations:
   target:
     kind: note
     id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 1
-version: 2
+    version: 2
+version: 3
 ---
 
 # Какие ошибки графа доказывает проверка структуры и какие требуют чтения?

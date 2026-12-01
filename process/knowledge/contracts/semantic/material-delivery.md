@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 1
+    version: 3
 - relation: core.requires@0.1.5
   target:
     kind: note
     id: b50c74d6-f7d4-5986-ac7c-e07f0525a908
     version: 1
-version: 2
+version: 3
 ---
 
 # Что должен получить читатель опубликованного материала?

@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 1
+    version: 3
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: 99c2b8e9-60e7-5f56-818b-341f319c3cba
     version: 1
-version: 2
+version: 3
 ---
 
 # Что должно быть известно после ошибки до следующей попытки?

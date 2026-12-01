@@ -6,13 +6,13 @@ relations:
   target:
     kind: note
     id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 1
+    version: 3
 - relation: core.requires@0.1.5
   target:
     kind: note
     id: 96d2a772-0350-58b9-9fdf-65484eb32dab
     version: 1
-version: 2
+version: 3
 ---
 
 # Как передать назначение исполнителю, который начинает без истории родителя?

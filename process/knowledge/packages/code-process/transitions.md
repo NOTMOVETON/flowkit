@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: e1ba33b4-432b-597d-be91-a92ee3c0399b
-    version: 3
+    version: 4
 - relation: core.based_on@0.1.5
   target:
     kind: note
@@ -17,7 +17,7 @@ relations:
     kind: note
     id: e83ffd04-fe79-5b80-b7a7-c5743289a142
     version: 2
-version: 2
+version: 3
 ---
 
 # Какие данные и переходы связывают кодовый срез с человеческим решением?

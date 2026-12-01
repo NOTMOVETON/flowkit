@@ -1,13 +1,12 @@
 ---
 type: core.note@0.1.5
 id: 9493f435-a946-5056-a899-bf56ee5789da
-version: 1
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 6c79c616-5ee6-44ab-afb0-1c91ec8a672d
-    version: 1
+    version: 2
 - relation: core.based_on@0.1.5
   target:
     kind: note
@@ -18,6 +17,7 @@ relations:
     kind: note
     id: 1fef378a-52db-5628-ad88-cec35554adf4
     version: 1
+version: 2
 ---
 
 # Как текст проходит от объявления до агента
