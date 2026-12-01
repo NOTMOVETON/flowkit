@@ -1,0 +1,34 @@
+types:  # Проверяемые точные типы сохранённых материалов.
+  code-process.concept@0.1.4:  # Сохраняет тип и версию исторической шапки.
+    description: Intended meaning, observable behavior, responsibilities, and boundaries.  # Объясняет исходный смысл типа.
+    format: markdown-frontmatter  # Проверяет опубликованную шапку Markdown.
+    instructions:  # Даёт исходное правило применения типа.
+      file: instructions/types/concept.md  # Выбирает инструкцию этого определения.
+    schema:  # Уточняет обязательные поля исторической шапки.
+      allOf:  # Объединяет общий конверт и ограничения типа.
+      - {$ref: 'pkg:core@0.2.0/ontology/definitions.yaml#/schemas/material_envelope'}  # Сверяет идентичность, редакцию и отношения.
+      - properties:  # Добавляет ограничения конкретного определения.
+          type: {const: code-process.concept@0.1.4}  # Требует точную версию типа.
+          attributes:  # Проверяет атрибуты исторического определения.
+            type: object  # Хранит атрибуты как соответствие имён и значений.
+            additionalProperties: false  # Принимает поля, заявленные исторической онтологией.
+            properties:  # Определяет точные значения атрибутов.
+              status: {type: string, enum: [draft, accepted, archived]}  # Сохраняет исходный набор значений.
+  code-process.contract@0.1.4:  # Сохраняет тип и версию исторической шапки.
+    description: Obligations of parties at an interaction boundary or the representation of their exchange.  # Объясняет исходный смысл типа.
+    format: markdown-frontmatter  # Проверяет опубликованную шапку Markdown.
+    instructions:  # Даёт исходное правило применения типа.
+      file: instructions/types/contract.md  # Выбирает инструкцию этого определения.
+    schema:  # Уточняет обязательные поля исторической шапки.
+      allOf:  # Объединяет общий конверт и ограничения типа.
+      - {$ref: 'pkg:core@0.2.0/ontology/definitions.yaml#/schemas/material_envelope'}  # Сверяет идентичность, редакцию и отношения.
+      - properties:  # Добавляет ограничения конкретного определения.
+          type: {const: code-process.contract@0.1.4}  # Требует точную версию типа.
+          attributes:  # Проверяет атрибуты исторического определения.
+            type: object  # Хранит атрибуты как соответствие имён и значений.
+            additionalProperties: false  # Принимает поля, заявленные исторической онтологией.
+            required: [level]  # Требует обязательные исторические поля.
+            properties:  # Определяет точные значения атрибутов.
+              status: {type: string, enum: [draft, accepted, archived]}  # Сохраняет исходный набор значений.
+              level: {type: string, enum: [semantic, technical]}  # Сохраняет исходный набор значений.
+        required: [attributes]  # Контракт должен содержать обязательный атрибут уровня.

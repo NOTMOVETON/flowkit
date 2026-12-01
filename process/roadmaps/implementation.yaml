@@ -1,22 +1,24 @@
-id: implementation
-version: 7
+revision: 8
+order:
+- instruction-model-spec
+- instruction-model-runtime
 items:
-- id: instruction-model-spec
-  title: Завершить и проверить полный граф документации до реализации
-  status: done
-  task:
-    id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
-    version: 12
-  result:
-    id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 2
-- id: instruction-model-runtime
-  title: Реализовать ядро, пакеты и локальную вики после проверки документации
-  status: active
-  requires:
-  - instruction-model-spec
-  next_action: Проверить связанные процессы и исправления владения состоянием, затем предъявить проверенную
-    поставку.
-  task:
-    id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
-    version: 15
+  instruction-model-spec:
+    title: Завершить и проверить полный граф документации до реализации
+    status: done
+    task:
+      id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+      version: 12
+    result:
+      id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
+      version: 2
+  instruction-model-runtime:
+    title: Реализовать ядро, пакеты и локальную вики после проверки документации
+    status: active
+    task:
+      id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+      version: 15
+    depends_on:
+    - instruction-model-spec
+    process: delivery
+    work: instruction-model-runtime

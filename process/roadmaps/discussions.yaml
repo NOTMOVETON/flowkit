@@ -1,3 +1,4 @@
-id: discussions
-version: 2
-items: []
+# Независимая шкала ревизий и порядок фактических этапов.
+revision: 2
+order: []
+items: {}

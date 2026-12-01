@@ -53,6 +53,8 @@ CLI по умолчанию возвращает читаемый Markdown. Дл
 
 ## Разработка
 
+[Восстановление `flowkit-dev` из Git](process/history/README.md) подключает локальный кодовый процесс, опубликованные материалы и действующие состояния разработки.
+
 ```bash
 uv sync --locked
 uv run --locked pytest -q

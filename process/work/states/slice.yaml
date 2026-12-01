@@ -1,0 +1,54 @@
+revision: 4
+work:
+  id: instruction-model-runtime
+  process: delivery
+  process_definition: pkg:code-process@0.2.0/workflows/delivery.yaml
+  status: executing
+  input:
+    objective: Проверить и предъявить реализации FlowKit 0.2, локальных пакетов и
+      нового экземпляра разработки.
+    basis:
+    - kind: note
+      id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+      version: 15
+    - kind: note
+      id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
+      version: 6
+    - kind: note
+      id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
+      version: 2
+    repository: .
+    criteria:
+    - Чистая рабочая копия восстанавливает точный индекс, карту и рабочий контекст
+      через публичный CLI.
+    - Сквозные сценарии выполняются с реально зарегистрированными проектами, отдельными
+      агентскими сессиями и сохранёнными результатами.
+    - Итоговая чистая установка собранного wheel проходит проверки вне checkout.
+    - Проверенный кандидат предъявлен с точной редакцией исходников и фактическими
+      доказательствами.
+    constraints:
+    - Публичные операции являются входом для испытаний и ведения рабочего состояния.
+    - Сохранить точные ID, редакции и байты достижимых исторических снимков.
+    - Сохранить пользовательские файлы и исследуемую личную wiki.
+  skill:
+    project: flowkit-dev
+    occurrence: prepare
+    owner: flowkit-dev
+    package: code-process@0.2.0
+    definition: prepare
+    bindings: []
+  result: null
+  plan_item:
+    plan: ship
+    item: instruction-model-runtime
+  prepared:
+    task:
+      kind: note
+      id: d10c2f8e-c5ec-47ca-862d-0dcce94828cf
+      version: 1
+    plan:
+      kind: note
+      id: 453d692a-b27c-4b52-9d56-b7eb958e3251
+      version: 1
+    base_commit: da8a56f4b0f88981bb75e693ae0fb7f79441718a
+  step: execute

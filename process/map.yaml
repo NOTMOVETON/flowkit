@@ -1,11 +1,14 @@
 format_version: 1
+revision: 4
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
+  role: contracts
   note:
     id: b513ec2f-5758-4791-8d45-cc275aa91345
     version: 8
     type: code-process.contract@0.1.4
 - path: process/knowledge/concepts/flowkit.md
+  role: concepts
   note:
     id: a4da1a99-1072-46e8-84b9-18e7548b898d
     version: 6
@@ -18,10 +21,12 @@ files:
   role: instance
 - path: process/project.md
   role: project
-- path: process/layout.yaml
+- path: process/layout.md
   role: layout
-- path: process/state.yaml
-  role: active
+- path: process/work/states/discussion.yaml
+  role: discussion_state
+- path: process/work/states/slice.yaml
+  role: slice_state
 - path: process/roadmaps/discussions.yaml
   role: discussion_plan
 - path: process/roadmaps/implementation.yaml
@@ -55,451 +60,541 @@ files:
 - path: tests/test_v2_assembly.py
   role: worker_context_verification
 - path: process/work/proposals/instruction-model/task.md
+  role: work-records
   note:
     id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
     version: 15
     type: core.note@0.1.5
 - path: process/knowledge/research/wiki-workflows.md
+  role: research
   note:
     id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/extensions/index.md
+  role: extensions
   note:
     id: 4a2563ba-b440-508c-9088-8cc63eb05f49
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/extensions/learning.md
+  role: extensions
   note:
     id: adea470f-6074-5b8f-9f46-5cb2c3b3c5aa
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/extensions/non-code-work.md
+  role: extensions
   note:
     id: 5a984b96-0167-5c93-9009-caf88cff4292
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/extensions/concept-discussion.md
+  role: extensions
   note:
     id: ec716bb3-a558-5f29-91be-50721f310592
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/concepts/index.md
+  role: concepts
   note:
     id: 157714cc-5aca-59f0-b4a8-d71546a583c5
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/concepts/package-and-instance.md
+  role: concepts
   note:
     id: 6814a01b-b2f7-59cd-8c80-259efbb49eb5
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/concepts/instance-route.md
+  role: concepts
   note:
     id: 96d2a772-0350-58b9-9fdf-65484eb32dab
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/concepts/skill-occurrence.md
+  role: concepts
   note:
     id: a20149d5-a771-5e38-a102-146c2d10e533
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/architecture/01-system.md
+  role: architecture
   note:
     id: 6c79c616-5ee6-44ab-afb0-1c91ec8a672d
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/architecture/02-instruction-path.md
+  role: architecture
   note:
     id: 9493f435-a946-5056-a899-bf56ee5789da
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/architecture/03-command-boundary.md
+  role: architecture
   note:
     id: 7e8c8837-1574-54ad-92c4-58bd6d306b0a
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/00-index.md
+  role: contracts
   note:
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/01-package.md
+  role: contracts
   note:
     id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/02-space.md
+  role: contracts
   note:
     id: c6b178ca-613f-56fb-b791-8383044462b6
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/03-address.md
+  role: contracts
   note:
     id: 556f5392-fc2a-5f27-a8cd-0b05a856fb53
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/04-assembly.md
+  role: contracts
   note:
     id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/05-occurrence.md
+  role: contracts
   note:
     id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/06-navigation.md
+  role: contracts
   note:
     id: 47279e4d-4ecf-52cc-9d92-7f48f5a8c9c0
     version: 5
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/07-state-and-workflow.md
+  role: contracts
   note:
     id: 68d30716-a6bf-50a3-bf93-7e524426cab0
     version: 7
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/08-transaction.md
+  role: contracts
   note:
     id: fa1a5336-e2ec-58c2-85df-c0c00bb774ef
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/09-material-graph.md
+  role: contracts
   note:
     id: e9087404-50cf-576f-8347-6001ddeaa123
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/10-session-journal.md
+  role: contracts
   note:
     id: fe5ddef0-6480-59c1-b034-5648938efc81
     version: 5
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/11-roadmap.md
+  role: contracts
   note:
     id: 4ab717a5-1595-5f73-b88b-e87cb9a527ef
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/12-work-lifecycle.md
+  role: contracts
   note:
     id: 122d44b8-1c7f-54a8-8a6c-ff323a44e18f
     version: 5
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/16-command-api.md
+  role: contracts
   note:
     id: d3a412e9-cbd8-5719-a807-fa0be9053693
-    version: 7
+    version: 8
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/17-data-format.md
+  role: contracts
   note:
     id: 915c65a0-26b4-5a42-be73-64b1c23ca33d
     version: 7
     type: core.note@0.1.5
 - path: process/knowledge/concepts/session-and-work.md
+  role: concepts
   note:
     id: d86a9917-a5c8-5a44-9a9e-4192192b16ec
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/concepts/material-identity.md
+  role: concepts
   note:
     id: b50c74d6-f7d4-5986-ac7c-e07f0525a908
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/index.md
+  role: contracts
   note:
     id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/context-delivery.md
+  role: contracts
   note:
     id: 1fef378a-52db-5628-ad88-cec35554adf4
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/assignment-handoff.md
+  role: contracts
   note:
     id: dd0fa634-7377-568f-9d02-90fdce1edb4f
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/work-evidence.md
+  role: contracts
   note:
     id: e83ffd04-fe79-5b80-b7a7-c5743289a142
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/material-delivery.md
+  role: contracts
   note:
     id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/error-recovery.md
+  role: contracts
   note:
     id: ab8136e7-3f79-5a2c-9b3b-c80342a67530
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/diagnostic-delivery.md
+  role: contracts
   note:
     id: 7c8c0594-d310-5be6-826c-af304f076dc4
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/research/index.md
+  role: research
   note:
     id: 38835907-ca96-5a04-bf64-6239ec42a490
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/research/provenance.md
+  role: research
   note:
     id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/research/semantic-validation.md
+  role: research
   note:
     id: 3c680bfe-8f0a-5ce0-9ddb-10c244bd49dc
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/research/reading-paths.md
+  role: research
   note:
     id: 2c091f83-4788-5ac5-b7fc-5f2712648f8b
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/research/local-transactions.md
+  role: research
   note:
     id: 99c2b8e9-60e7-5f56-818b-341f319c3cba
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/index.md
+  role: packages
   note:
     id: b594c9fd-02ac-577d-beae-1cd938a066a2
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/packages/core/index.md
+  role: packages
   note:
     id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/core/operations.md
+  role: packages
   note:
     id: 8c7e9734-bff5-53dd-8a4a-e273b6c859f7
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/core/authoring.md
+  role: packages
   note:
     id: 3f741004-b60d-5189-912b-c66ea1121795
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/index.md
+  role: packages
   note:
     id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/discussion.md
+  role: packages
   note:
     id: b7db4074-d081-5a8a-9b60-77585f006ed3
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/delivery.md
+  role: packages
   note:
     id: e1ba33b4-432b-597d-be91-a92ee3c0399b
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/review.md
+  role: packages
   note:
     id: 6dea9d13-fc83-5475-9add-8c6f47309e0a
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/extensions/work-wiki.md
+  role: extensions
   note:
     id: b4c419b4-d8fc-50b7-aa53-de0ecfe4b436
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/extensions/human-assignments.md
+  role: extensions
   note:
     id: 014448bb-87aa-5bc8-b7aa-a30cd1fb0615
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/extensions/home-operations.md
+  role: extensions
   note:
     id: f9ba305a-83fe-5ad4-83f5-993d0aee51e5
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/extensions/source-reading.md
+  role: extensions
   note:
     id: 568f8f5c-6b93-5e63-a372-8f7f05335861
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/extensions/reader-editions.md
+  role: extensions
   note:
     id: 003245f4-73fc-56cc-97a0-6dcaa0dae03d
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/extensions/feedback.md
+  role: extensions
   note:
     id: b99eca0d-e9a8-5f47-bd22-d9e46d659878
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/research/model-continuity.md
+  role: research
   note:
     id: e940b979-9dc8-596c-8aa9-0fe10bed2115
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/research/code-workflows.md
+  role: research
   note:
     id: e8be289e-ca1c-5963-81d1-b35d88d0a4b5
     version: 4
     type: core.note@0.1.5
 - path: process/work/proposals/instruction-model/status.md
+  role: work-records
   note:
     id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
     version: 6
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/13-material-map.md
+  role: contracts
   note:
     id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
     version: 6
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/transitions.md
+  role: packages
   note:
     id: 7855e75b-f3a7-53b2-ab8b-4755c593a182
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/wiki/index.md
+  role: packages
   note:
     id: f69db3c7-8d9a-5c35-8ce4-5bcbe628a4ca
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/packages/wiki/inheritance.md
+  role: packages
   note:
     id: 1f44b14f-5130-5cb9-bd7c-612d852ae0f4
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/wiki/registration.md
+  role: packages
   note:
     id: 1eae3af9-f1a9-5378-bc12-58cdb6ff7ed9
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/index.md
+  role: packages
   note:
     id: df5aac3b-7180-5ebf-a7f0-d77abe8419f6
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/handoff.md
+  role: packages
   note:
     id: 7664841d-dac7-525b-b5e7-a3dbfe4911c5
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/evidence.md
+  role: packages
   note:
     id: 5f23e758-df51-5f3a-9133-98eaeb754aec
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/core/context.md
+  role: packages
   note:
     id: 8b23096d-da55-5023-be34-59306ed17642
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/packages/core/ontology.md
+  role: packages
   note:
     id: 9e4d2632-0520-5968-9784-27283c15f9fe
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/views.md
+  role: packages
   note:
     id: 00dc38e3-d47a-5c98-855c-8813448cdaf6
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/materials.md
+  role: packages
   note:
     id: 8535b0cf-096b-5e11-aa87-2fd4b7c502f1
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/index.md
+  role: scenarios
   note:
     id: b54eec44-6c40-5163-8d58-24014a75b154
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/01-fresh-alpha.md
+  role: scenarios
   note:
     id: f6c100d2-c388-5175-b0d5-8dc6be727ddd
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/02-child-check.md
+  role: scenarios
   note:
     id: 4127112b-c261-5bc5-8c2a-b15110bdccfd
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/03-grandchild.md
+  role: scenarios
   note:
     id: e7c4b4e7-523e-51fb-8504-67862b837684
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/04-local-occurrences.md
+  role: scenarios
   note:
     id: 8cf45f28-88e7-565b-9fc1-4d6289fc7185
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/05-wiki-projects.md
+  role: scenarios
   note:
     id: ea101248-c35d-5f51-9a69-4a3642641252
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/06-parallel-roadmap.md
+  role: scenarios
   note:
     id: aa561414-5353-5e47-a424-54d6160ea9e0
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/07-recovery.md
+  role: scenarios
   note:
     id: 0dd23230-1a67-523f-8b68-7e439d10f25e
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/08-historical-report.md
+  role: scenarios
   note:
     id: 96a1697b-fc0d-5ca8-8be8-0e59bf85f92c
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/index.md
+  role: packages
   note:
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/instances.md
+  role: packages
   note:
     id: 6676172a-bc44-5711-b935-1fcbc27a79c6
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/alpha-skills.md
+  role: packages
   note:
     id: 7f37458b-7d87-5df9-a7b2-af49e173f3fb
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/beta-skills.md
+  role: packages
   note:
     id: 3926e162-bb1b-5e39-8674-46e34526f5a5
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/alpha-work.md
+  role: packages
   note:
     id: b492e396-afca-5ffc-b5cd-c38a63aaf535
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/beta-work.md
+  role: packages
   note:
     id: e3a77594-36d1-51dd-8bfa-ee9c85743304
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/trace.md
+  role: packages
   note:
     id: b8e25d85-cd76-5d39-8a6b-3d35a71c7133
     version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/14-ontology-definitions.md
+  role: contracts
   note:
     id: 80c075d5-5d3d-5596-9598-0ca2583aa5fa
     version: 4
     type: core.note@0.1.5
 - path: process/knowledge/concepts/native-skill-entry.md
+  role: concepts
   note:
     id: f68ace1f-96fd-5b7f-b497-982062714694
     version: 2
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/15-native-skill-projection.md
+  role: contracts
   note:
     id: 6da19065-98c9-521f-8812-6455d6ed26da
     version: 3
@@ -515,17 +610,36 @@ files:
 - path: flowkit/runtime/report.py
   role: diagnostic_report
 - path: process/knowledge/architecture/04-runtime-composition.md
+  role: architecture
   note:
     id: 2119b84f-7f7a-5356-b381-c915abc85b49
     version: 1
     type: core.note@0.1.5
 - path: process/knowledge/concepts/process-state.md
+  role: concepts
   note:
     id: e0409759-e8d9-4c61-a183-6cc09f10843e
     version: 1
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/18-material-restore.md
+  role: contracts
   note:
     id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
     version: 2
     type: core.note@0.1.5
+- path: process/style.md
+  role: style
+- path: process/history/README.md
+  role: bootstrap
+- path: process/work/tasks/instruction-model-runtime.md
+  role: tasks
+  note:
+    id: d10c2f8e-c5ec-47ca-862d-0dcce94828cf
+    version: 1
+    type: code-process.slice@0.2.0
+- path: process/work/plans/instruction-model-runtime.md
+  role: plans
+  note:
+    id: 453d692a-b27c-4b52-9d56-b7eb958e3251
+    version: 1
+    type: code-process.plan@0.2.0
