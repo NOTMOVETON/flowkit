@@ -190,7 +190,7 @@ def _manifests(snapshot, old, new, selected, candidates, reversal, blockers):
             if before == after:
                 raise FlowError('upgrade_binding_not_found', f'No selected binding changes in {instance}',
                                 instance=instance, package=old)
-            candidate = Registry._instance_record(instance, str(path), after, digest(after))
+            candidate = registry._instance_record(instance, str(path), after, digest(after))
             config = candidate['config']
             if config.get('id') != instance or config.get('parent') != original.get('parent'):
                 raise FlowError('upgrade_identity_changed', 'A candidate must preserve instance ID and parent',

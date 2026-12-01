@@ -45,7 +45,10 @@ class _Schemas:
         self.visited.add(resource.address)
         location = resource.address.partition('#')[0]
         if location not in self.documents:
-            self.documents[location] = load(resource.raw, source=location)
+            self.documents[location] = (
+                self.resolver.registry.parse_yaml(resource.raw, source=location)
+                if resource.owner.kind == 'package' else load(resource.raw, source=location)
+            )
         try:
             Draft202012Validator.check_schema(resource.value)
         except SchemaError as exc:

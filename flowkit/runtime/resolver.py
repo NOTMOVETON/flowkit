@@ -225,6 +225,7 @@ class Resolver:
              *, value: Data = None) -> Resource:
         prefix = 'pkg' if owner.kind == 'package' else 'instance'
         address = f'{prefix}:{owner.id}/{quote(owner.path, safe="/")}'
+        registered_config = False
         if owner.kind == 'package':
             package = self.registry.package(owner.id)
             raw = self.registry.package_file(owner.id, owner.path)
@@ -236,6 +237,7 @@ class Resolver:
             if snapshot is not None:
                 snapshot.touch(owner.id)
             if origin == instance['path']:
+                registered_config = True
                 raw = self.registry.instance_bytes(owner.id)
             elif snapshot is None:
                 raise FlowError('missing_scope', f'Instance resource requires a command snapshot: {address}', address=address)
@@ -247,8 +249,11 @@ class Resolver:
         text = utf8(raw, address)
         suffix = PurePosixPath(owner.path).suffix
         if value is None:
-            if suffix in {'.yaml', '.yml'} or owner.kind == 'instance' and origin == instance['path']:
-                value = load(text, source=address)
+            if suffix in {'.yaml', '.yml'} or registered_config:
+                if owner.kind == 'package' or registered_config:
+                    value = self.registry.parse_yaml(raw, source=address)
+                else:
+                    value = load(text, source=address)
             elif parts and suffix == '.md':
                 value = markdown(text, address)
             else:

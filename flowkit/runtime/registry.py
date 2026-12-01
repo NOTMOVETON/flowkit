@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from copy import deepcopy
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -152,8 +153,19 @@ class Registry:
         self.store = store
         self.db = store.db
         self._candidate_instances = candidate_instances or {}
+        self._parsed_yaml: dict[bytes, Data] = {}
         self._validating_packages: dict[str, tuple[PackageRecord, dict[str, bytes]]] = {}
         self._validating_instances: dict[str, tuple[InstanceRecord, bytes]] = {}
+
+    def parse_yaml(self, raw: bytes, *, source: str) -> Data:
+        # A registry belongs to one command view. Exact bytes keep candidates
+        # independent, and consumers receive their own mutable value.
+        if raw not in self._parsed_yaml:
+            value = load(raw, source=source)
+            if len(self._parsed_yaml) >= 128:
+                return value
+            self._parsed_yaml[raw] = value
+        return deepcopy(self._parsed_yaml[raw])
 
     def package(self, key: str) -> PackageRecord:
         key = exact(key)
@@ -165,7 +177,8 @@ class Registry:
         return self._package_record(key, row['digest'], row['manifest'], row['origin'])
 
     def _package_record(self, key: str, digest: str, raw: bytes, origin: str) -> PackageRecord:
-        return {'id': key, 'digest': digest, 'manifest': mapping(load(raw, source=f'{key}/extension.yaml'), 'extension.yaml'),
+        manifest = self.parse_yaml(raw, source=f'{key}/extension.yaml')
+        return {'id': key, 'digest': digest, 'manifest': mapping(manifest, 'extension.yaml'),
                 'origin': origin, 'snapshot': str(self.store.folder / 'packages' / key)}
 
     def files(self, key: str) -> dict[str, bytes]:
@@ -247,9 +260,8 @@ class Registry:
             raise FlowError('unknown_instance', f'Instance is not registered: {key}', instance=key)
         return self._instance_record(key, row['path'], row['config'], row['digest'])
 
-    @staticmethod
-    def _instance_record(key: str, path: str, raw: bytes, digest: str) -> InstanceRecord:
-        config = mapping(load(raw, source=path), path)
+    def _instance_record(self, key: str, path: str, raw: bytes, digest: str) -> InstanceRecord:
+        config = mapping(self.parse_yaml(raw, source=path), path)
         return {'id': key, 'root': str(Path(path).parent), 'path': path, 'config': config, 'config_digest': digest}
 
     def instance_bytes(self, key: str) -> bytes:

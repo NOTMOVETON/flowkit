@@ -150,3 +150,43 @@ def test_nonproductive_schema_recursion_reports_the_bounded_failure(tmp_path, lo
     assert invalid.value.code == 'schema_validation'
     assert invalid.value.details == {'schema': 'pkg:recursive@1.0.0/ontology.yaml#/schemas/loop',
                                      'reason': 'recursion_limit'}
+
+
+def test_cached_package_yaml_uses_exact_candidate_bytes_and_returns_independent_values(tmp_path, local_registry):
+    registry = local_registry
+    root = tmp_path / 'candidate'
+    package(root, 'sample@1.0.0')
+    write(root, 'content.yaml', {'value': ['first']})
+    resolver = Resolver(registry)
+    address = 'pkg:sample@1.0.0/content.yaml'
+    with pytest.raises(RuntimeError, match='rollback candidate'):
+        with registry.store.transaction():
+            registry.install(root)
+            resolved = resolver.resolve(address, None, Scope(), Snapshot(registry))
+            resolved.value['value'].append('caller edit')
+            assert resolver.resolve(address, None, Scope(), Snapshot(registry)).value == {'value': ['first']}
+            raise RuntimeError('rollback candidate')
+    write(root, 'content.yaml', {'value': ['second']})
+    install(registry, root)
+    assert resolver.resolve(address, None, Scope(), Snapshot(registry)).value == {'value': ['second']}
+
+
+def test_cached_schema_still_validates_fresh_state_bytes(tmp_path, local_registry):
+    registry = local_registry
+    root = tmp_path / 'schemas'
+    project = tmp_path / 'project'
+    package(root, 'sample@1.0.0')
+    write(root, 'state-schema.yaml', {'type': 'object', 'properties': {'stage': {'type': 'string'}}})
+    install(registry, root)
+    write(project, 'instance.yaml', {'id': 'project', 'extension': 'sample@1.0.0', 'resources': {
+        'states': {'review': {'type': 'review', 'path': 'state.yaml',
+                              'schema': 'pkg:sample@1.0.0/state-schema.yaml'}},
+    }})
+    write(project, 'state.yaml', {'revision': 1, 'stage': 'ready'})
+    register(registry, project)
+    assert Snapshot(registry).document('project', 'states/review').value['stage'] == 'ready'
+    write(project, 'state.yaml', {'revision': 2, 'stage': 42})
+    with pytest.raises(FlowError) as rejected:
+        Snapshot(registry).document('project', 'states/review')
+    assert rejected.value.code == 'schema_validation'
+    assert rejected.value.details['pointer'] == '/stage'
