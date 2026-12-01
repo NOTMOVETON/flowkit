@@ -1,6 +1,6 @@
 ---
 id: 4f84a82a-629d-455e-b171-f7a758578864
-version: 1
+version: 2
 type: core.note@0.2.0
 relations:
 - relation: core.part_of@0.2.0
@@ -120,3 +120,7 @@ flowkit graph my-project "$REPORT@1" --direction outgoing --session "$S"
 Итог `json-inquiry · reported · revision 4`. Кодовый проект прочитал `2832276b-ad27-4b87-9b58-b23cb87df3ff@1`. Граф вернул точную связь отчёта `my-project` с наблюдением `research-library`, обе редакции `@1`. Прогон записан в сессии `7959c270114b41e5bde7222ed54d941a`. Ссылка пригодна как точное основание дальнейшего обсуждения. Архитектурное предложение `json-validation` в этом прогоне осталось `proposed`. [Вариант с общей wiki и тремя проектами](05-wiki-projects.md).
 
 [Конфигурация исследовательской библиотеки](../../../../../flowkit-wiki/instances/research-library/instance.yaml) · [Реестр кодового пакета](../../../../../flowkit-code/extension/process.yaml).
+
+## Как воспроизвести прогон
+
+Из корня FlowKit выполните `uv run --offline --locked python tests/replay_code_research.py`. Нужны локальные пакеты `code-process@0.2.0` и `research@0.2.0`. Программа создаёт отдельный workspace, воспроизводит оба последовательных сценария и печатает каталог с исходными входами, журналом `commands.log` и полным отчётом подключённого исследования `research-report.trace.md`. [Программа воспроизведения](../../../../tests/replay_code_research.py)

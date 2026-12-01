@@ -14,6 +14,8 @@ FlowKit — локальная CLI для работы с несколькими
 | Родитель поручает работу подагенту, который запускает ещё одного | [Фактические команды и выдача трём агентам](process/knowledge/scenarios/runtime/12-agent-delegation.md) |
 | Проект переключает пакет и возвращается на прежнюю версию | [Обновление и откат](process/knowledge/scenarios/runtime/13-upgrade-roundtrip.md) |
 
+Для повтора первых двух сценариев выполните `uv run --offline --locked python tests/replay_code_research.py` из корня FlowKit. По умолчанию программа берёт пакеты из соседних `flowkit-code` и `flowkit-wiki`, создаёт отдельный workspace и печатает пути к журналу команд и двум отчётам. Пути к пакетам можно передать через `--code-package` и `--research-package`. [Программа воспроизведения](tests/replay_code_research.py)
+
 ## Установка
 
 Нужен Python 3.10 или новее. Для запуска из любого каталога установите CLI из локальной копии репозитория.

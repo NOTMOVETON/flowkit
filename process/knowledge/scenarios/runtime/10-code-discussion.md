@@ -1,6 +1,6 @@
 ---
 id: 42a21940-adb8-492b-910a-cec113725c72
-version: 1
+version: 2
 type: core.note@0.2.0
 relations:
 - relation: core.part_of@0.2.0
@@ -98,3 +98,7 @@ flowkit work show my-project json-validation --session "$S"
 В фактическом ответе `json-validation · proposed · discussion · revision 4`. `work show` содержит предложение, `result: null` и переходы `revisit → exploring`, `decide → decided`. Автор получил наблюдаемое поведение и предложение общей проверки после разбора JSON. Его решение остаётся условием закрытия обсуждения. Ключ прогона `958f4737ebd54f019a3d7fbc608266ba`. [Продолжение с исследованием в том же проекте](11-code-research.md).
 
 [Шаблон экземпляра](../../../../../flowkit-code/extension/instance/instance.yaml) · [Навык discuss](../../../../../flowkit-code/extension/skills/discuss/SKILL.md).
+
+## Как воспроизвести прогон
+
+Из корня FlowKit выполните `uv run --offline --locked python tests/replay_code_research.py`. Нужны локальные пакеты `code-process@0.2.0` и `research@0.2.0`. Программа создаёт отдельный workspace, воспроизводит оба последовательных сценария и печатает каталог с исходными входами, журналом `commands.log` и полным отчётом кодового обсуждения `code-report.md`. [Программа воспроизведения](../../../../tests/replay_code_research.py)

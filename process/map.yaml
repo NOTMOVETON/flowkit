@@ -1,5 +1,5 @@
 format_version: 1
-revision: 77
+revision: 79
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -665,13 +665,13 @@ files:
   role: scenarios
   note:
     id: 42a21940-adb8-492b-910a-cec113725c72
-    version: 1
+    version: 2
     type: core.note@0.2.0
 - path: process/knowledge/scenarios/runtime/11-code-research.md
   role: scenarios
   note:
     id: 4f84a82a-629d-455e-b171-f7a758578864
-    version: 1
+    version: 2
     type: core.note@0.2.0
 - path: process/knowledge/scenarios/runtime/12-agent-delegation.md
   role: scenarios
