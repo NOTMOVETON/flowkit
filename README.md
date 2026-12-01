@@ -33,11 +33,11 @@ flowkit --version
 
 ## Первое чтение
 
-Из корня репозитория скопируйте проверочные пакеты и проекты в отдельный временный каталог. `init` устанавливает встроенные релизы `core@0.2.0` и `core@0.2.1`. Для новых проектов рекомендуется `core@0.2.1`. В этом примере проверочные пакеты явно выбирают `core@0.2.0`.
+Скопируйте два проверочных пакета в отдельный каталог. Команда `init` устанавливает встроенные релизы, включая рекомендованный `core@0.3.0`. Этот пример использует дерево работ и подключённый навык проверки.
 
 ```bash
 demo="$(mktemp -d)"
-cp -R tests/fixtures/v2 "$demo/fixtures"
+cp -R tests/fixtures/v3 "$demo/fixtures"
 flowkit init "$demo/workspace"
 
 fk() {
@@ -46,16 +46,20 @@ fk() {
 
 fk install "$demo/fixtures/mock-beta"
 fk install "$demo/fixtures/mock-alpha"
-for instance in mock-root mock-branch beta-mirror beta-local alpha; do
-  fk register "$demo/fixtures/instances/$instance"
-done
-
+fk register "$demo/fixtures/instances/beta-local"
+fk register "$demo/fixtures/instances/alpha"
 fk session open alpha --context
-fk skill describe alpha create-marker.marker
-fk roadmap next alpha release
 ```
 
-Первый ответ содержит ключ сессии, руководство core, общие правила корня и ветви и контекст проекта. Укажите возвращённый ключ через `--session`, чтобы связать дальнейшие команды с этой сессией. Просмотр контекста и плана сохраняет их текущее состояние. `work create` принимает фактическое назначение из YAML и сохраняет выбранное применение навыка. `work instructions` возвращает инструкции для сохранённого выбора. [Первое задание в alpha](process/knowledge/scenarios/runtime/01-fresh-alpha.md)
+Первый ответ содержит ключ сессии, руководство FlowKit и правила маршрута проекта. Флаг `--context` добавляет полный вход и текущие работы. Подставьте возвращённый ключ в следующие команды. В проекте alpha проверка принадлежит внешнему исполнителю beta-local.
+
+```bash
+fk work create alpha --title "Сверить текст метки" --situation "Ожидается первая запись" --session "$SESSION"
+fk skill brief alpha create-marker.check --session "$SESSION"
+fk session open alpha --parent "$SESSION" --skill create-marker.check
+```
+
+Последнюю команду выполняет сам дочерний агент. Он получает собственный ключ, унаследованные правила alpha и эффективную полную инструкцию проверки. Чтобы привязать делегирование к определённому вызову, передайте также `--parent-call` с его ключом. По завершении работы запросите `flowkit diagnostic report SESSION --output FILE`: дерево содержит реальные вызовы всех дочерних сессий, отдельные источники инструкций, точную выдачу и состояние после каждой команды. [Пример карты](tests/fixtures/session-report.mock.md)
 
 CLI по умолчанию возвращает читаемый Markdown. Для структурированных ответов укажите `--format yaml` перед командой. `flowkit operations work.create` показывает паспорт операции, а `flowkit work create --help` — её аргументы. Исторический отчёт создаётся по явному запросу `flowkit diagnostic report SESSION --output FILE`. [Команды CLI](process/knowledge/contracts/technical/16-command-api.md)
 
