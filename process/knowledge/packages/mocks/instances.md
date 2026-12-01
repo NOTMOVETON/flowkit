@@ -1,5 +1,6 @@
 ---
 id: 6676172a-bc44-5711-b935-1fcbc27a79c6
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
@@ -7,7 +8,6 @@ relations:
     kind: note
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
     version: 4
-version: 3
 ---
 
 # Какие экземпляры владеют источниками и состояниями?
@@ -233,7 +233,7 @@ context:                                           # Объединяет пре
 | `instances/alpha/project/project.md` | ALPHA-PROJECT. Проект фиксирует запись двух независимых меток и поддерживает повторную запись. |
 | `instances/alpha/project/style.md` | ALPHA-STYLE. Приводи проверенные байты в кодовом выделении. |
 | `instances/alpha/layout.md` | Работы хранятся в work, планы в plans, опубликованные свидетельства в materials. Метку создавай только по пути назначения. |
-| `instances/beta-local/project/project.md` | BETA-LOCAL-PROJECT. Владелец выполняет проверку на переданном пути. |
+| `instances/beta-local/project/project.md` | BETA-LOCAL-PROJECT. Владелец выполняет проверку на переданном пути. Для публикации отчёта запроси `flowkit placement context beta-local --role audits --type mock-beta.audit@0.2.0`. |
 | `instances/beta-local/project/style.md` | BETA-LOCAL-STYLE. Передавай факт совпадения отдельным полем matches. |
 | `instances/beta-local/layout.md` | Состояния лежат в work, план в plans, размещённые отчёты в materials. |
 | `instances/beta-mirror/project/project.md` | BETA-MIRROR-PROJECT. Экземпляр показывает независимый набор правил и собственную очередь. |

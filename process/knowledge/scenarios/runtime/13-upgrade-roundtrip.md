@@ -1,6 +1,6 @@
 ---
 id: 4cda29a0-2b9a-4588-959d-0307a412c2a0
-version: 1
+version: 2
 type: core.note@0.2.0
 relations:
 - relation: core.part_of@0.2.0
@@ -108,3 +108,7 @@ flowkit read demo-reading-index dd9d196e-e6d2-4bfe-a539-89d132fc1057@1
 ```
 
 Обратный план вернул digest `d7a9149f30f1bcc56766f4505269ade7e5ce30db069592be63c37cb6a65ed750`. Второй receipt `7bce992e2d6046ccb6c5a26688fc36a9` сослался на исходный через `rollback_of`. Три дерева проектов после отката совпали с исходными побайтно, все три листа снова выбрали `code-process@0.2.0`. Исторические версии обоих пакетов доступны через установленный реестр. [Сценарий приёмки обновлений](09-project-upgrades.md) · [Контракт обновления пакетов](../../contracts/technical/19-workspace-upgrade.md) · [Контракт совместимости CLI](../../contracts/technical/20-workspace-compatibility.md).
+
+## Проверка после упрощения экземпляров
+
+На копии упрощённой вики `3d4580b` повтор пройден теми же командами. Автоматический предпросмотр снова запросил явный манифест указателя. Применение создало receipt `4236199677d14209b7cdcf56049ab2f8`, обратный переход — `5675ca92f5604bd887cc03dad40e85fc`. Манифесты трёх проектов после отката побайтно совпали с исходными. [Предпросмотр](../../../../../flowkit-scenario-results/wiki/upgrade-preview.yaml) · [применение](../../../../../flowkit-scenario-results/wiki/upgrade-apply.yaml) · [откат](../../../../../flowkit-scenario-results/wiki/rollback-apply.yaml)

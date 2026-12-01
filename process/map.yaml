@@ -1,5 +1,5 @@
 format_version: 1
-revision: 81
+revision: 85
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -496,7 +496,7 @@ files:
   role: scenarios
   note:
     id: ea101248-c35d-5f51-9a69-4a3642641252
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/06-parallel-roadmap.md
   role: scenarios
@@ -526,7 +526,7 @@ files:
   role: packages
   note:
     id: 6676172a-bc44-5711-b935-1fcbc27a79c6
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/alpha-skills.md
   role: packages
@@ -677,11 +677,11 @@ files:
   role: scenarios
   note:
     id: 9d1a3004-885d-46ce-bc76-1cf9640ff474
-    version: 3
+    version: 4
     type: core.note@0.2.0
 - path: process/knowledge/scenarios/runtime/13-upgrade-roundtrip.md
   role: scenarios
   note:
     id: 4cda29a0-2b9a-4588-959d-0307a412c2a0
-    version: 1
+    version: 2
     type: core.note@0.2.0

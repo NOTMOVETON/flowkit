@@ -1,6 +1,6 @@
 ---
 id: 9d1a3004-885d-46ce-bc76-1cf9640ff474
-version: 3
+version: 4
 type: core.note@0.2.0
 relations:
 - relation: core.part_of@0.2.0
@@ -54,6 +54,8 @@ flowkit --format yaml skill instructions alpha create-marker.marker.inspect.chec
 ```
 
 Из `work show` читатель узнал путь и ожидаемое значение. Полная сборка `compare` дала ему базовые правила, заголовок родителя, режим `SINGLE` и собственную процедуру сравнения. Полная процедура проверяющего осталась в родительской сессии. Произвольный запрос роли `reports` вернул `unknown_role`; опубликованная проверка использует роль `audits` и тип `mock-beta.audit@0.2.0`.
+
+Для публикации после этого прогона добавлена явная команда в базовое руководство владельца. При отдельном вызове `flowkit context beta-local --view baseline` выдаёт `flowkit placement context beta-local --role audits --type mock-beta.audit@0.2.0`, а она возвращает каталог, ревизию карты и шаблон отчёта. [Полученный контекст владельца](../../../../../flowkit-scenario-results/delegation-j2m06ud0/publication-context.md)
 
 Итог обеих работ — `done`, ревизия 4. Основной агент прочитал `beta-local/c204126f-7115-4189-b2c0-584bb8eb7f9e@1`, завершил `blue-1` и получил следующий пункт `green` на ревизии 3. Для этого запуска в соседнем локальном каталоге сохранён [полный отчёт с командами, входами, источниками и состояниями](../../../../../flowkit-scenario-results/delegation-j2m06ud0/agent-tree.md). Из каталога этого workspace его воспроизводит команда `flowkit diagnostic report 756856a24ecd439890542dfc5b4263d5 --output agent-tree.md`.
 
