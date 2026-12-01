@@ -481,16 +481,18 @@ def _state_markdown(request: Request, value: dict) -> str:
     title = 'Saved state' if request.operation.name == 'state.replace' else 'State'
     lines = [f"**{title} `{value['state']}`** · {value['type']} · revision {value['revision']}"]
     content = value['value']
-    work = content.get('work')
-    if isinstance(work, dict) and 'id' in work:
-        lines.append('Read work: ' + _next_command(request, 'work', 'show', instance, work['id'],
-                                                   '--state', value['state']))
-    elif 'work' in content and work is None:
-        lines.append('Slot is available.')
-    fields = {key: item for key, item in content.items()
-              if key not in {'revision', 'work', 'roadmap'} and not isinstance(item, (dict, list))}
-    if fields:
-        lines.append(_display_value(fields))
+    if value.get('managed'):
+        if work := value.get('work_summary'):
+            status = f" · {work['status']}" if 'status' in work else ''
+            lines.append(f"Work `{work['id']}`{status}.")
+            lines.append('Read work: ' + _next_command(request, 'work', 'show', instance, work['id'],
+                                                       '--state', value['state']))
+        elif 'work' in content and content['work'] is None:
+            lines.append('Slot is available.')
+    else:
+        fields = {key: item for key, item in content.items() if key != 'revision'}
+        if fields:
+            lines.append(_display_value(fields))
     return '\n\n'.join(lines) + '\n'
 
 

@@ -107,7 +107,7 @@ def _setup(root):
             'roles': {'notes': {'directory': 'content/notes', 'types': {NOTE_TYPE: {}}}, 'entry': {}},
             'states': {'review': {'path': 'state/review.yaml', 'type': 'review', 'workflows': ['review'],
                                   'roadmap': 'release'},
-                       'preferences': {'path': 'state/preferences.yaml', 'type': 'preferences'}},
+                       'checkpoint': {'path': 'state/checkpoint.yaml', 'type': 'review-checkpoint'}},
             'state_index': 'state/index.yaml',
             'state_types': {'review': {'directory': 'state/allocated', 'workflows': ['review']}},
             'roadmaps': {'release': {'path': 'plan/release.yaml'}},
@@ -117,7 +117,7 @@ def _setup(root):
         _write(project, 'project.yaml', config)
         _write(project, 'content/map.yaml', {'format_version': 1, 'revision': 1, 'files': []})
         _write(project, 'state/review.yaml', {'revision': 1, 'work': None})
-        _write(project, 'state/preferences.yaml', {'revision': 1, 'font': 'mono'})
+        _write(project, 'state/checkpoint.yaml', {'revision': 1, 'cursor': 'scan'})
         _write(project, 'plan/release.yaml', {'revision': 1, 'order': ['blue', 'green', 'gate'], 'items': {
             'blue': {'process': 'review', 'status': 'planned'}, 'green': {'process': 'review', 'status': 'planned'},
             'gate': {'kind': 'terminal', 'status': 'planned', 'depends_on': ['blue', 'green']},
@@ -225,8 +225,8 @@ def test_roadmap_mutations_and_state_are_independent(runtime):
         reordered = reorder_item(snapshot, 'reviewer', 'release', 'green', revision=1, first=True)
         assert reordered['revision'] == 2 and reordered['order'] == ['green', 'blue', 'gate']
         assert next_item(snapshot, 'reviewer', 'release')['item'] == 'green'
-        prefs = replace_state(snapshot, 'reviewer', 'preferences', revision=1, value={'font': 'serif'})
-        assert prefs['revision'] == 2 and prefs['value']['font'] == 'serif'
+        checkpoint = replace_state(snapshot, 'reviewer', 'checkpoint', revision=1, value={'cursor': 'review'})
+        assert checkpoint['revision'] == 2 and checkpoint['value']['cursor'] == 'review'
     with pytest.raises(FlowError) as cycle, db.transaction(write=True):
         update_item(Snapshot(registry), 'reviewer', 'release', 'green', revision=2, value={'depends_on': ['gate']})
     assert cycle.value.code == 'roadmap_cycle'

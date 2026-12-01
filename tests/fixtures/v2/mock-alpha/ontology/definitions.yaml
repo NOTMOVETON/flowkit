@@ -80,14 +80,13 @@ schemas:                                           # Хранит адресуе
               skill: {$ref: '#/schemas/skill_selection'} # Закрепляет выбор реального определения.
               input: {$ref: '#/schemas/revise_input'} # Проверяет полный вход.
               result: {oneOf: [{type: 'null'}, {$ref: '#/schemas/revise_result'}]} # Проверяет результат этого процесса.
-  preferences:                                     # Объявляет схему редактируемых настроек.
-    type: object                                    # Документ настроек живёт отдельно от work.
-    required: [revision, encoding, ending]          # Все настройки передаются при замене.
-    additionalProperties: false                     # Запрещает случайное поле work.
-    properties:                                    # Ограничивает значения именованных полей.
-      revision: {type: integer, minimum: 1}        # CAS только документа настроек.
-      encoding: {const: utf-8}                     # Фиксирует кодировку файлов метки.
-      ending: {enum: [none, newline]}               # Хранит режим проверочного наблюдения.
+  verification_checkpoint:                         # Объявляет контрольную точку сверки.
+    type: object                                    # Документ прогресса без отдельной работы.
+    required: [revision, last_verified]             # Сохраняет независимую ревизию и последнее наблюдение.
+    additionalProperties: false                     # Проверяет полную замену.
+    properties:                                     # Ограничивает значения именованных полей.
+      revision: {type: integer, minimum: 1}         # CAS только контрольной точки.
+      last_verified: {enum: [null, blue, green, red]} # null сохраняется до первой сверки.
 types:                                             # Регистрирует точные типы материалов.
   mock-alpha.evidence@0.2.0:                       # Объявляет тип свидетельства записи.
     description: Свидетельство успешной записи метки # Объясняет смысл заметки.

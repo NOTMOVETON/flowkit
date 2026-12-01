@@ -56,7 +56,7 @@ CLI по умолчанию возвращает читаемый Markdown. Дл
 ```bash
 uv sync --locked
 uv run --locked pytest -q
-uv build
+uv build --out-dir /tmp/flowkit-build
 ```
 
-Тесты подготавливают временные рабочие области. Сборка создаёт wheel и исходный архив в `dist/`.
+Тесты подготавливают временные рабочие области. Сборка сохраняет wheel и исходный архив в `/tmp/flowkit-build/`.

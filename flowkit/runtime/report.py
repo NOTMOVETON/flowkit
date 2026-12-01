@@ -220,7 +220,11 @@ def render(database, session_id: str) -> tuple[str, dict]:
             operation = entry['prepared']['operation']
             parts.append(f'<a id="call-{key}"></a>')
             parts.append(f'<details open>\n<summary>Call {key} · {operation}</summary>')
-            parts.extend(_call_details(entry, evidence))
+            try:
+                parts.extend(_call_details(entry, evidence))
+            except FlowError as exc:
+                details = {**exc.details, 'call_id': key}
+                raise FlowError(exc.code, f'Call {key}: {exc.message}', **details) from exc
     return '\n\n'.join(parts) + '\n', {'sessions': len(sessions), 'calls': len(calls)}
 
 

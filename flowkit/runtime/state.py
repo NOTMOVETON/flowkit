@@ -336,17 +336,32 @@ class Snapshot:
         return documents
 
 
-def _document_output(instance, doc):
-    return {'instance': instance, 'state': doc.id, 'type': doc.type, 'path': doc.path,
-            'revision': doc.value['revision'], 'value': deepcopy(doc.value)}
+def _document_output(snapshot, instance, doc):
+    managed = 'workflows' in snapshot.resources(instance)[doc.resource]
+    output = {'instance': instance, 'state': doc.id, 'type': doc.type, 'path': doc.path,
+              'revision': doc.value['revision'], 'value': deepcopy(doc.value), 'managed': managed}
+    work = doc.value.get('work')
+    if managed and isinstance(work, dict) and isinstance(work.get('id'), str):
+        from .work import _saved
+
+        summary = {'id': work['id']}
+        try:
+            _, _, _, _, status_field = _saved(snapshot, instance, work['id'], doc.id)
+        except FlowError:
+            # Keep the state readable when its saved workflow binding needs repair.
+            pass
+        else:
+            summary['status'] = work[status_field]
+        output['work_summary'] = summary
+    return output
 
 
 def get_state(snapshot: Snapshot, instance: str, state_id: str | None = None) -> dict:
     if state_id is not None:
-        return _document_output(instance, snapshot.document(instance, f'states/{state_id}'))
+        return _document_output(snapshot, instance, snapshot.document(instance, f'states/{state_id}'))
     states = [snapshot.document(instance, key) for key in snapshot.resources(instance) if key.startswith('states/')]
     if len(states) == 1:
-        return _document_output(instance, states[0])
+        return _document_output(snapshot, instance, states[0])
     return {'instance': instance, 'states': [
         {'id': doc.id, 'type': doc.type, 'path': doc.path, 'revision': doc.value['revision'],
          'command': f'flowkit state {instance} --state {doc.id}'} for doc in states]}
@@ -361,4 +376,4 @@ def replace_state(snapshot: Snapshot, instance: str, state_id: str, *, revision:
     replacement = deepcopy(mapping(value, 'replacement state'))
     replacement['revision'] = revision + 1
     snapshot.save(instance, doc, replacement)
-    return _document_output(instance, doc)
+    return _document_output(snapshot, instance, doc)

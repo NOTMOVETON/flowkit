@@ -1,3 +1,2 @@
 revision: 7                                        # Даёт видимую независимую ревизию зеркала.
 pending: [mirror-only]                             # Отличает данные от очереди beta-local.
-strict: false                                      # Проверяет отдельное boolean-значение.

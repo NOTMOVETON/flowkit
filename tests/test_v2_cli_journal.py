@@ -85,7 +85,7 @@ def workspace(tmp_path, monkeypatch):
         'id': 'example', 'extension': 'fixture@1.0.0',
         'resources': {
             'states': {
-                'prefs': {'type': 'settings', 'path': 'state/prefs.yaml'},
+                'checkpoint': {'type': 'capture-checkpoint', 'path': 'state/checkpoint.yaml'},
                 'record': {'type': 'notes', 'workflows': ['record'], 'path': 'state/record.yaml', 'roadmap': 'notes'},
             },
             'roadmaps': {'notes': {'path': 'plan.yaml'}},
@@ -94,7 +94,7 @@ def workspace(tmp_path, monkeypatch):
         },
         'context': {'views': {'entry': {'include': 'pkg:fixture@1.0.0/extension.yaml#/context/views/entry'}}},
     })
-    write(project, 'state/prefs.yaml', b'revision: 1\r\nsetting: before\r\n')
+    write(project, 'state/checkpoint.yaml', b'revision: 1\r\ncursor: collect\r\n')
     write(project, 'state/record.yaml', {'revision': 1, 'work': None})
     write(project, 'plan.yaml', {'revision': 1, 'order': ['capture'], 'items': {
         'capture': {'status': 'planned', 'kind': 'work', 'process': 'record', 'depends_on': []},
@@ -117,7 +117,7 @@ def test_operation_passports_and_readable_default(tmp_path, workspace):
     success(listing)
     assert 'example' in listing.stdout and 'fixture@1.0.0' in listing.stdout
     assert '```yaml' not in listing.stdout
-    assert success(call(location, 'state', 'example', '--state', 'prefs'))['revision'] == 1
+    assert success(call(location, 'state', 'example', '--state', 'checkpoint'))['revision'] == 1
     error(call(location, 'state', 'example', '--state', 'missing'), 'unknown_resource')
     error(call(location, 'place', 'example', 'note.md', '--to', 'notes/new.md',
                '--role', 'notes', '--type', 'core.note@0.2.0'), 'invalid_arguments')
@@ -129,20 +129,20 @@ def test_request_replay_uses_file_bytes_and_records_new_delivery(workspace, tmp_
     main = success(first)['session']
     second = call(location, 'session', 'open', 'example', '--parent', main, '--parent-call', first._call_id)
     worker = success(second)['session']
-    payload = write(tmp_path, 'new.yaml', b'setting: recorded\r\n')
+    payload = write(tmp_path, 'new.yaml', b'cursor: recorded\r\n')
     alternate = write(tmp_path, 'another-name.yaml', payload.read_bytes())
-    common = ['state', 'replace', 'example', 'prefs', '--revision', '1', '--request-id', 'save-preferences']
+    common = ['state', 'replace', 'example', 'checkpoint', '--revision', '1', '--request-id', 'save-checkpoint']
     original = call(location, *common, '--input-file', str(payload), '--session', main)
     assert success(original)['revision'] == 2
 
     assert cli.main(['--workspace', str(location), *common, '--input-file', str(alternate),
                      '--session', worker, '--parent-call', original._call_id]) == 0
     delivered = capsys.readouterr()
-    assert 'Saved state `prefs`' in delivered.out
+    assert 'Saved state `checkpoint`' in delivered.out
     assert not delivered.err
-    alternate.write_bytes(b'setting: recorded\r\n# Different source bytes.\r\n')
+    alternate.write_bytes(b'cursor: recorded\r\n# Different source bytes.\r\n')
     error(call(location, *common, '--input-file', str(alternate), '--session', worker), 'request_id_conflict')
-    assert load((project / 'state/prefs.yaml').read_bytes())['revision'] == 2
+    assert load((project / 'state/checkpoint.yaml').read_bytes())['revision'] == 2
     db = Database(location)
     try:
         _, calls = journal.history(db, main)
@@ -207,16 +207,16 @@ def test_report_preserves_tree_order_exact_sources_and_parse_rejection(workspace
 def test_rollback_captures_persisted_state_and_reports_pending_projection(workspace, tmp_path, monkeypatch):
     location, project, _ = workspace
     session = success(call(location, 'session', 'open', 'example'))['session']
-    state_path = project / 'state/prefs.yaml'
+    state_path = project / 'state/checkpoint.yaml'
     original = state_path.read_bytes()
-    payload = write(tmp_path, 'change.yaml', {'setting': 'new'})
+    payload = write(tmp_path, 'change.yaml', {'cursor': 'review'})
     real = state.replace_state
 
     def reject_after_staging(*args, **kwargs):
         real(*args, **kwargs)
         raise FlowError('late_rejection', 'Reject after tentative file staging')
 
-    arguments = ('state', 'replace', 'example', 'prefs', '--revision', '1',
+    arguments = ('state', 'replace', 'example', 'checkpoint', '--revision', '1',
                  '--input-file', str(payload), '--session', session)
     with monkeypatch.context() as patches:
         patches.setattr(state, 'replace_state', reject_after_staging)
@@ -227,7 +227,7 @@ def test_rollback_captures_persisted_state_and_reports_pending_projection(worksp
     try:
         _, calls = journal.history(db, session)
         saved = next(e for e in calls if e['id'] == denied._call_id)
-        digest = saved['event']['post_state']['example']['states/prefs']['digest']
+        digest = saved['event']['post_state']['example']['states/checkpoint']['digest']
         assert db.captured(digest) == original
     finally:
         db.close()
@@ -236,7 +236,7 @@ def test_rollback_captures_persisted_state_and_reports_pending_projection(worksp
 
     def conflicting_write(database):
         if str(state_path) in database.pending_paths():
-            state_path.write_bytes(b'revision: 10\nsetting: external edit\n')
+            state_path.write_bytes(b'revision: 10\ncursor: external edit\n')
         return synchronize(database)
 
     with monkeypatch.context() as patches:
@@ -248,14 +248,14 @@ def test_rollback_captures_persisted_state_and_reports_pending_projection(worksp
     success(call(location, 'diagnostic', 'report', session, '--output', str(saved_report)))
     report = saved_report.read_text()
     assert 'File projection: pending' in report
-    assert 'setting: new' in report
+    assert 'cursor: review' in report
     assert state_path.read_bytes().endswith(b'external edit\n')
     for protected in (state_path, project / 'map.yaml', project / 'instance.yaml', location / '.flowkit/v2/workspace.sqlite3'):
         error(call(location, 'diagnostic', 'report', session, '--output', str(protected)), 'output_write_failed')
     state_path.write_bytes(original)
     assert success(call(location, 'workspace', 'sync'))['recovered'] == 1
     assert success(call(location, *arguments, '--request-id', 'recoverable'))['revision'] == 2
-    assert load(state_path.read_bytes())['setting'] == 'new'
+    assert load(state_path.read_bytes())['cursor'] == 'review'
 
 
 def test_atomic_finish_routes_publication_and_map_compare_and_swap(workspace, tmp_path):
@@ -342,12 +342,12 @@ def test_root_session_registers_descendant_and_opens_its_session(workspace, tmp_
         instance = tmp_path / id
         config = {
             'id': id, 'extension': extension,
-            'resources': {'states': {'metadata': {'type': 'metadata', 'path': 'state.yaml'}}},
+            'resources': {'states': {'checkpoint': {'type': 'phase-checkpoint', 'path': 'state.yaml'}}},
         }
         if parent:
             config['parent'] = parent
         manifest = write(instance, 'instance.yaml', config)
-        write(instance, 'state.yaml', {'revision': 1, 'label': id})
+        write(instance, 'state.yaml', {'revision': 1, 'cursor': f'collect-{id}'})
         options = ('--session', main) if parent else ()
         registered = success(call(location, 'register', str(manifest), *options))
         assert registered['parent'] == parent
@@ -355,8 +355,8 @@ def test_root_session_registers_descendant_and_opens_its_session(workspace, tmp_
     leaf_opened = call(location, 'session', 'open', 'leaf', '--parent', main, '--parent-call', opened._call_id)
     leaf = success(leaf_opened)
     assert leaf['route'] == ['example', 'branch', 'leaf']
-    assert success(call(location, 'state', 'leaf', '--session', main))['value']['label'] == 'leaf'
-    assert success(call(location, 'state', 'leaf', '--session', leaf['session']))['state'] == 'metadata'
+    assert success(call(location, 'state', 'leaf', '--session', main))['value']['cursor'] == 'collect-leaf'
+    assert success(call(location, 'state', 'leaf', '--session', leaf['session']))['state'] == 'checkpoint'
     error(call(location, 'session', 'open', 'unrelated', '--parent', main), 'session_scope')
 
     database = Database(location)
@@ -364,8 +364,8 @@ def test_root_session_registers_descendant_and_opens_its_session(workspace, tmp_
         sessions, calls = journal.history(database, main)
         assert [session.project for session in sessions] == ['example', 'leaf']
         assert sessions[1].parent_call == opened._call_id
-        leaf_state = next(entry['event']['post_state']['leaf']['states/metadata']
+        leaf_state = next(entry['event']['post_state']['leaf']['states/checkpoint']
                           for entry in calls if entry['id'] == leaf_opened._call_id)
-        assert load(database.captured(leaf_state['digest'])) == {'revision': 1, 'label': 'leaf'}
+        assert load(database.captured(leaf_state['digest'])) == {'revision': 1, 'cursor': 'collect-leaf'}
     finally:
         database.close()
