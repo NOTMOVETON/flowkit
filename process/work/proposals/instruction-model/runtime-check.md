@@ -10,3 +10,23 @@
 Эта запись относится к движку, встроенному core, проверочным пакетам и CLI. Полный приёмочный прогон сценариев, поставки wiki, research и code-process, локальная установка навыков агентской среды и самостоятельная работа нескольких агентов учитываются отдельными проверками.
 
 Дополнительный интеграционный прогон текущей поставки после замены старых модулей: `pytest -q` — **42 passed in 23.81s**. Включены пять проверок native-skills и отказ непродуктивной рекурсии схемы. Пять локальных `SKILL.md` в постоянном тестовом workspace получены из явной политики корня и alpha; все команды из этих файлов успешно выполнены. В beta-mirror установка явно отключена, при этом навыки доступны через FlowKit.
+
+# Проверка границы процессного состояния
+
+До обновления примеров CLI был проверен в отдельном временном workspace с bundled core и mock-пакетами. `state alpha --state preferences` вернул исходные `revision: 1`, `encoding: utf-8` и `ending: none`. `state replace alpha preferences --revision 1 --input-file FILE` принял тот же payload и сохранил revision 2. С тем же файлом и совпадающей ревизией `state replace alpha mark-blue --revision 1 --input-file FILE` вернул `managed_state`. `roadmap next alpha release` по-прежнему вернул `blue`.
+
+`Snapshot.document` читает отображение YAML с обязательной положительной revision. `Snapshot.validate` проверяет объявленную schema, когда она задана. `replace_state` отдельно защищает ресурс с workflows и требует ожидаемую revision обычного документа. `show_work` возвращает предметный вход, результат, закреплённый навык и переходы по текущей стадии. `validate_plan` проверяет целостность порядка, зависимостей, курсоров и связей. Семантика процессного поля задаётся пакетом. См. `flowkit/runtime/state.py`, `flowkit/runtime/work.py`, `flowkit/runtime/roadmaps.py`.
+
+В декларациях code-process проверены слоты discussion/slice, wiki — mount/maintenance, research — inquiry/trial. До исправления alpha проверяла обычный CAS на настройках кодировки и окончания строки, а beta смешивала очередь с параметром strict. Публичный пример теперь специфицирует контрольную точку последней сверенной метки для Alpha и процессную очередь для Beta. Динамические типизированные слоты и обычный CAS сохраняются как разные средства для предметного прогресса.
+
+## Проверенная поставка
+
+- Примеры состояния синхронизированы с опубликованными snippets. Alpha показывает занятые и свободные слоты, статусы пунктов и отдельный typed checkpoint. Beta сохраняет независимую очередь ожидания.
+- `uv run --offline pytest -q` завершился с результатом 81 passed in 183.27s. Восемь сквозных сценариев используют реально установленные core/mock-пакеты и CLI; injected faults 07 выполнены в отдельных процессах.
+- Дополнительный публичный прогон подтвердил `operations`, `skill header`, `roadmap list/add/reorder/replace`, `work advance`, `material move/rename/lineage`, `graph` и `instance move`.
+- Свежий playground: `/home/dmitriy/study/experimental/flowkit-test-workspace`. Предыдущая копия и исходный input сохранены в `/tmp/flowkit-test-workspace-before-process-state-pf_z7vtp`. Вход соответствует фактическому AGENTS.md, ссылки ведут к bundled core. Выбранные пять нативных файлов сверены, marker и создающая работа отсутствуют.
+- По просьбе пользователя выполнение остановлено. После возобновления остаются материализация и проверка restore, миграция основного экземпляра, actual agent-run и финальный wheel.
+
+Дополнительный заключительный прогон `tests/test_v2_state_presentation.py tests/test_v2_cli_journal.py`: 8 passed in 8.57s.
+
+Локальные поставки: code-process — `09b008bb826779b2b4e71a53027b68574dc9181f`; wiki — `5bc90aa5b47ff73e44c2139dd5d2a72d69abba63`. Проверены изолированный тест кодового процесса, три тестовых набора демонстрационных проектов, шесть регистраций, точные read/graph исследовательских материалов и init/install/register чистого Git-экспорта. Основной экземпляр ещё не мигрирован; архивы ещё не очищены.
