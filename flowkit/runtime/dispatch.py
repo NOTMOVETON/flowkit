@@ -200,6 +200,10 @@ def _material(command: Command, args: dict) -> Output:
     if name == 'material.place':
         args['raw'] = command.request.file('draft').raw
         return Output(materials.place(snapshot, **args))
+    if name == 'material.restore':
+        from .material_restore import restore
+
+        return Output(restore(snapshot, **args, files=command.request.files))
     if 'reference' in args:
         exact = args.pop('reference')
         args.update(id=exact['id'], version=exact['version'])
@@ -332,7 +336,7 @@ def _state_evidence(command: Command, include_map: bool,
 
 
 def _include_map(request: Request) -> bool:
-    return request.operation.name in {'material.place', 'material.move', 'material.rename'} or (
+    return request.operation.name in {'material.place', 'material.move', 'material.rename', 'material.restore'} or (
         request.operation.name == 'work.finish' and 'publish' in request.arguments
     )
 
@@ -629,13 +633,23 @@ def dispatch(request: Request, database: Database) -> ExecutionResult:
     call_id = None
     active = None
     recorded = request.session is not None or request.request_id is not None or request.operation.name == 'session.open'
+    restore = request.operation.name == 'material.restore'
     try:
-        if request.operation.name == 'workspace.init' or recorded or request.parent_call is not None:
-            with database.transaction(write=True, recover=False):
+        if request.operation.name == 'workspace.init' or recorded or request.parent_call is not None or restore:
+            with database.transaction(write=recorded or not restore, recover=False):
                 if request.operation.name == 'workspace.init':
                     Registry.initialize(database)
                     journal.initialize(database)
                 active = _session_for(database, request)
+                if restore and normalization_error is None:
+                    from .material_restore import collect
+
+                    try:
+                        snapshot = Snapshot(Registry(database))
+                        _check_scope(Command(request, database, snapshot, active, None), request.arguments['instance'])
+                        collect(snapshot, **request.arguments, capture=request.capture)
+                    except (OSError, FlowError) as exc:
+                        normalization_error = exc
                 if recorded:
                     call_id = journal.identifier()
                     journal.prepare_call(database, call_id, request, active.id if active else None)

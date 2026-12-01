@@ -320,6 +320,14 @@ OPERATIONS = tuple([
               'Same material ID with its new version and map revision',
               'invalid_reference material_missing stale_revision',
               'material rename alpha ID@1 --title "New title" --map-revision 2', write=True),
+    operation('material restore', 'material.restore', 'Restore the material index from the current map and exact archived snapshots',
+              [INSTANCE, option('--archive', 'Directory of published ID/vVERSION Markdown snapshots', required=True),
+               MAP_REVISION, option('--include-ref', 'Additional exact ID@VERSION; repeat for more',
+                                    name='include_refs', kind='repeat')],
+              'Instance, map revision and counts of selected versions, restored versions and restored placements',
+              'stale_revision invalid_reference invalid_material_ref invalid_archive material_missing source_changed '
+              'archive_conflict material_import_conflict material_map_mismatch schema_validation',
+              'material restore alpha --archive archive --map-revision 2', write=True),
     operation('material lineage', 'material.lineage', 'Record explicit ancestry between exact materials',
               [INSTANCE, option('--kind', 'Relationship of the revisions', required=True, choices=('split', 'merge', 'replacement')),
                option('--from', 'Exact predecessor ID@VERSION; repeat for more', name='from_refs', required=True, kind='repeat'),
@@ -476,6 +484,10 @@ def normalize(request: Request) -> None:
     if name == 'material.lineage':
         for side in ('from_refs', 'to_refs'):
             arguments[side] = [reference(x) for x in arguments[side]]
+    if name == 'material.restore':
+        arguments['archive'] = os.path.abspath(request.cwd / arguments['archive'])
+        if 'include_refs' in arguments:
+            arguments['include_refs'] = [reference(x) for x in arguments['include_refs']]
     if name == 'instructions':
         if not arguments['package'].startswith('pkg:') or '@' not in arguments['package']:
             raise FlowError('invalid_arguments', 'Choose a package with pkg:ID@VERSION')

@@ -365,13 +365,7 @@ def prepare_placement(snapshot, instance, *, raw, to, role, type, expected_map_r
                             _markdown(metadata, body), _title(body, path), draft)
 
 
-def _store_revision(snapshot, instance, header, raw, path, title, source):
-    db = snapshot.registry.store
-    id, version = header['id'], header['version']
-    if read_record(snapshot, id, version, required=False) is not None:
-        raise FlowError('material_version_exists', f'Material revision already exists: {id}@{version}',
-                        id=id, version=version)
-    archive_path = f'archive/{id}/v{version}/{Path(path).name}'
+def _ensure_archive(db, archive_path, raw, id, version):
     try:
         existing = read_file(db.root, archive_path)
     except FileNotFoundError:
@@ -379,10 +373,20 @@ def _store_revision(snapshot, instance, header, raw, path, title, source):
     if existing is not None and existing != raw:
         raise FlowError('archive_conflict', f'Archive identity already contains different bytes: {id}@{version}',
                         path=archive_path, expected_digest=digest(raw), actual_digest=digest(existing))
+    db.stage(db.root, archive_path, existing, raw)
+
+
+def _store_revision(snapshot, instance, header, raw, path, title, source, *, archive_name=None):
+    db = snapshot.registry.store
+    id, version = header['id'], header['version']
+    if read_record(snapshot, id, version, required=False) is not None:
+        raise FlowError('material_version_exists', f'Material revision already exists: {id}@{version}',
+                        id=id, version=version)
+    archive_path = f'archive/{id}/v{version}/{archive_name or Path(path).name}'
+    _ensure_archive(db, archive_path, raw, id, version)
     digest_key = db.snapshot(raw)
     db.db.execute('INSERT INTO material_revisions VALUES (?,?,?,?,?,?,?,?,?)', (
         id, version, instance, digest_key, encoded(header), title, path, archive_path, encoded(source)))
-    db.stage(db.root, archive_path, existing, raw)
     return digest_key
 
 
@@ -427,6 +431,9 @@ def read_material(snapshot, instance, id, version):
     path = location['path'] if location is not None and location['version'] == version else row['source_path']
     placements = [dict(p) for p in db.db.execute('''SELECT version,path,role,action FROM material_placements
         WHERE instance=? AND id=? AND version=? ORDER BY sequence''', (instance, id, version))]
+    for placement in placements:
+        if placement['role'] == '':
+            del placement['role']
     return {'instance': instance, 'id': id, 'version': version, 'type': header['type'], 'title': row['title'],
             'path': path, 'archive': str(db.root / row['archive_path']), 'digest': row['digest'],
             'header': header, 'markdown': utf8(db.captured(row['digest']), row['archive_path']),
