@@ -1,9 +1,9 @@
-revision: 8
+revision: 9
 work:
   id: instruction-model-runtime
   process: delivery
   process_definition: pkg:code-process@0.2.0/workflows/delivery.yaml
-  status: checking
+  status: awaiting_human
   input:
     objective: Проверить и предъявить реализации FlowKit 0.2, локальных пакетов и
       нового экземпляра разработки.
@@ -76,17 +76,17 @@ work:
   presented_candidate:
     kind: note
     id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
-    version: 1
+    version: 2
   presentation:
     candidate:
       kind: note
       id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
-      version: 1
+      version: 2
     assessment:
       kind: note
       id: 31574721-702e-475c-9b01-cf88127e6760
-      version: 1
-    reviewer: Агент Codex acceptance_medium, независимая техническая проверка
+      version: 2
+    reviewer: Codex review_gaps
   feedback:
     decision_by: Dmitriy
     message: Упростить перегруженный экземпляр, перепроверить результат и дать итоговые

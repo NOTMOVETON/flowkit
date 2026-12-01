@@ -1,5 +1,5 @@
 format_version: 1
-revision: 86
+revision: 89
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -388,7 +388,7 @@ files:
   role: work-records
   note:
     id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 9
+    version: 10
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/13-material-map.md
   role: contracts
@@ -653,13 +653,13 @@ files:
   role: work-records
   note:
     id: 17fa7b4b-ac5d-4018-9968-7cc2ba58f098
-    version: 1
+    version: 2
     type: core.note@0.2.0
 - path: process/work/assessments/instruction-model-runtime.md
   role: assessments
   note:
     id: 31574721-702e-475c-9b01-cf88127e6760
-    version: 1
+    version: 2
     type: code-process.assessment@0.2.0
 - path: process/knowledge/scenarios/runtime/10-code-discussion.md
   role: scenarios
