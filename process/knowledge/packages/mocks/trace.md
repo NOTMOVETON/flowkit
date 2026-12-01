@@ -7,7 +7,7 @@ relations:
     kind: note
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
     version: 4
-version: 2
+version: 3
 ---
 
 # Какие вызовы подтверждают полный проход от назначения до сохранённого результата?
@@ -185,7 +185,7 @@ fk register instances/alpha
 fk session open alpha --context
 ```
 
-Инициализация предоставляет `core@0.2.0`. Первая сессия открывается для главного агента. Начальная выдача по порядку включает вход core, ROOT-SHARED, BRANCH-SHARED, ALPHA-PROJECT, ALPHA-STYLE, ALPHA-ONTOLOGY, заголовок `create-marker` с `marker` и `summarize`, ревизии обоих слотов и плана, BETA-LOCAL-STYLE и BETA-MIRROR-STYLE. Назначений в слотах ещё нет. Эти чтения подтверждают пригодность навигации и происхождение фрагментов.
+Инициализация предоставляет `core@0.2.0`. Первая сессия открывается для главного агента. Начальная выдача по порядку включает вход core, ROOT-SHARED, BRANCH-SHARED, ALPHA-PROJECT, ALPHA-STYLE, ALPHA-ONTOLOGY, заголовок `create-marker` с `marker` и `summarize`, два свободных слота и статусы пунктов плана на их текущих ревизиях, BETA-LOCAL-STYLE и BETA-MIRROR-STYLE. Назначений в слотах ещё нет. Эти чтения подтверждают пригодность навигации и происхождение фрагментов.
 
 ```bash
 fk instructions pkg:core@0.2.0 'extension.yaml#/context/views/ontology' --session "$main"
@@ -212,14 +212,14 @@ fk roadmap next alpha release --session "$main"
 |---|---|
 | Точная онтология core | Выбранная часть core с `core.note@0.2.0` и шестью отношениями. |
 | Каталог alpha | Шесть самостоятельных путей и два экспорта с разными квалификациями. |
-| `styles` и `dashboard` | В первом выводе ALPHA-PACKAGE-STYLE и ALPHA-STYLE. Во втором два beta-стиля из двух hop и ревизии 1. |
+| `styles` и `dashboard` | В первом выводе ALPHA-PACKAGE-STYLE и ALPHA-STYLE. Во втором два свободных слота, три статуса planned, их ревизии 1 и beta-стили из двух hop. |
 | `mock-root::rules` и `mock-branch::rules` | Один исходник пакета, разные instance-стили ROOT-STYLE и BRANCH-STYLE. |
 | Три вызова `children` | Сначала `marker` и `summarize`, затем `prepare` и `inspect`, далее `check` и `check-copy`. Связь второго проверяющего отсутствует, поэтому каталог пропускает `mirror-check`. |
 | `describe marker` и `describe inspect` | Самостоятельные контракты с буквальными полями I/O. |
 | `describe …marker.inspect` | Ближайший `marker` с MODE-CREATE либо MODE-REVISE. После parent снова действует путь inspect. |
 | Внешний `describe …inspect.check` | Заголовок beta с ребёнком compare, контракт beta и ALPHA-HANDOFF из обвязки alpha. |
 | `instructions …marker` | Действующие header, brief и тело marker, включая условие первичной записи. |
-| `state alpha` | Список `mark-blue`, `mark-green`, `revise-red`, `preferences` с независимыми ревизиями 1. |
+| `state alpha` | Список `mark-blue`, `mark-green`, `revise-red`, `verification-checkpoint` с независимыми ревизиями 1. |
 | `roadmap next alpha release` | Первый доступный пункт `blue`, план revision 1. |
 
 Зафиксированные state/roadmap документы `alpha` после всех чтений совпадают с исходными байтами. Невложенное имя `inspect` доступно само по себе. В журнале каталогов показанные метаданные имеют селекторы фронтматтера, а тело marker входит только в явно запрошенное full.
@@ -397,7 +397,6 @@ work: null                                         # Проверяет запр
 ```yaml
 revision: 1                                        # Фиксирует версию редактируемого исходника.
 pending: [red]                                     # Заменяет очередь целиком.
-strict: false                                      # Передаёт boolean false буквально.
 ```
 
 На другой чистой копии оба назначения BLUE и GREEN создаются с `--new-state marker` вместо `--state … --revision 1`, с теми же конкретными `--input-file` и плановыми пунктами. Обе команды дают новые разные state ID и собственные revision 1. В каталоге `work/index.yaml` две записи типа marker, а статические слоты revision 1 остаются свободны. Для каждой динамической работы последующий begin использует возвращённый state ID и revision 1, а finish — revision 2 и текущую ревизию плана. Повтор создания с исходным `--request-id` подтверждает тот же state ID и work ID.

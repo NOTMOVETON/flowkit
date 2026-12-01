@@ -7,14 +7,14 @@ relations:
     kind: note
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
     version: 4
-version: 2
+version: 3
 ---
 
-# Как alpha хранит две записи, повторную запись и проектные настройки?
+# Как alpha хранит две записи, повторную запись и контрольную точку сверки?
 
 *Спецификация целевой поставки.*
 
-`mark-blue` и `mark-green` — два слота типа `marker` с раздельными ревизиями и общим внешним планом `release`. `revise-red` хранит другой тип с отдельным входом и планом `revisions`. `preferences` — обычный типизированный документ. После загрузки этих исходников действительных работ ещё нет. Работа появляется только из явного `work create` с конкретными данными.
+`mark-blue` и `mark-green` — два слота типа `marker` с раздельными ревизиями и общим внешним планом `release`. `revise-red` хранит другой тип с отдельным входом и планом `revisions`. `verification-checkpoint` хранит цвет последней сверенной метки по собственной ревизии. После загрузки этих исходников действительных работ ещё нет. Работа появляется только из явного `work create` с конкретными данными.
 
 ## Онтология и схемы
 
@@ -103,14 +103,13 @@ schemas:                                           # Хранит адресуе
               skill: {$ref: '#/schemas/skill_selection'} # Закрепляет выбор реального определения.
               input: {$ref: '#/schemas/revise_input'} # Проверяет полный вход.
               result: {oneOf: [{type: 'null'}, {$ref: '#/schemas/revise_result'}]} # Проверяет результат этого процесса.
-  preferences:                                     # Объявляет схему редактируемых настроек.
-    type: object                                    # Документ настроек живёт отдельно от work.
-    required: [revision, encoding, ending]          # Все настройки передаются при замене.
-    additionalProperties: false                     # Запрещает случайное поле work.
-    properties:                                    # Ограничивает значения именованных полей.
-      revision: {type: integer, minimum: 1}        # CAS только документа настроек.
-      encoding: {const: utf-8}                     # Фиксирует кодировку файлов метки.
-      ending: {enum: [none, newline]}               # Хранит режим проверочного наблюдения.
+  verification_checkpoint:                         # Объявляет контрольную точку сверки.
+    type: object                                    # Документ прогресса без отдельной работы.
+    required: [revision, last_verified]             # Сохраняет независимую ревизию и последнее наблюдение.
+    additionalProperties: false                     # Проверяет полную замену.
+    properties:                                     # Ограничивает значения именованных полей.
+      revision: {type: integer, minimum: 1}         # CAS только контрольной точки.
+      last_verified: {enum: [null, blue, green, red]} # null сохраняется до первой сверки.
 types:                                             # Регистрирует точные типы материалов.
   mock-alpha.evidence@0.2.0:                       # Объявляет тип свидетельства записи.
     description: Свидетельство успешной записи метки # Объясняет смысл заметки.
@@ -245,13 +244,20 @@ revision: 1                                        # Исходная ревиз
 work: null                                         # Освобождает слот для назначения RED.
 ```
 
-`instances/alpha/work/preferences.yaml`
+`instances/alpha/work/verification-checkpoint.yaml`
 
 ```yaml
-revision: 1                                        # Исходная ревизия настроек.
-encoding: utf-8                                    # Задаёт согласованную кодировку.
-ending: none                                       # Фиксирует исходный режим наблюдения.
+revision: 1                                        # Исходная ревизия контрольной точки.
+last_verified: null                                # Сверка пока не зафиксирована.
 ```
+
+`requests/verified-blue.yaml`
+
+```yaml
+last_verified: blue                                 # Передаёт результат последней сверки.
+```
+
+Команда `state replace alpha verification-checkpoint --revision 1 --input-file requests/verified-blue.yaml` сохраняет результат после сверки BLUE.
 
 `instances/alpha/plans/release.yaml`
 

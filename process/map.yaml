@@ -157,7 +157,7 @@ files:
 - path: process/knowledge/contracts/technical/07-state-and-workflow.md
   note:
     id: 68d30716-a6bf-50a3-bf93-7e524426cab0
-    version: 6
+    version: 7
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/08-transaction.md
   note:
@@ -177,7 +177,7 @@ files:
 - path: process/knowledge/contracts/technical/11-roadmap.md
   note:
     id: 4ab717a5-1595-5f73-b88b-e87cb9a527ef
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/12-work-lifecycle.md
   note:
@@ -282,7 +282,7 @@ files:
 - path: process/knowledge/packages/core/authoring.md
   note:
     id: 3f741004-b60d-5189-912b-c66ea1121795
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/index.md
   note:
@@ -417,7 +417,7 @@ files:
 - path: process/knowledge/scenarios/runtime/01-fresh-alpha.md
   note:
     id: f6c100d2-c388-5175-b0d5-8dc6be727ddd
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/02-child-check.md
   note:
@@ -452,7 +452,7 @@ files:
 - path: process/knowledge/scenarios/runtime/08-historical-report.md
   note:
     id: 96a1697b-fc0d-5ca8-8be8-0e59bf85f92c
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/index.md
   note:
@@ -462,12 +462,12 @@ files:
 - path: process/knowledge/packages/mocks/instances.md
   note:
     id: 6676172a-bc44-5711-b935-1fcbc27a79c6
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/alpha-skills.md
   note:
     id: 7f37458b-7d87-5df9-a7b2-af49e173f3fb
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/beta-skills.md
   note:
@@ -477,17 +477,17 @@ files:
 - path: process/knowledge/packages/mocks/alpha-work.md
   note:
     id: b492e396-afca-5ffc-b5cd-c38a63aaf535
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/beta-work.md
   note:
     id: e3a77594-36d1-51dd-8bfa-ee9c85743304
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/packages/mocks/trace.md
   note:
     id: b8e25d85-cd76-5d39-8a6b-3d35a71c7133
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/14-ontology-definitions.md
   note:

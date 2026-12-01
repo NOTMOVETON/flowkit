@@ -7,7 +7,7 @@ relations:
     kind: note
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
     version: 4
-version: 2
+version: 3
 ---
 
 # Как beta фиксирует назначение внешнего исполнителя и итог чтения?
@@ -102,12 +102,11 @@ schemas:                                           # Хранит адресуе
               result: {oneOf: [{type: 'null'}, {$ref: '#/schemas/audit_result'}, {$ref: '#/schemas/copy_result'}]} # Принимает результат применимого автомата.
   queue:                                           # Объявляет схему самостоятельной очереди.
     type: object                                    # Предметный документ очереди без work.
-    required: [revision, pending, strict]          # Требует исходные настройки и список.
+    required: [revision, pending]                  # Требует ревизию и список ожидающих сверок.
     additionalProperties: false                     # Проверяет полную замену.
     properties:                                    # Ограничивает значения именованных полей.
       revision: {type: integer, minimum: 1}        # Возрастает независимо у каждого владельца.
       pending: {type: array, items: {type: string}, uniqueItems: true} # Содержит уникальные наблюдаемые метки.
-      strict: {type: boolean}                      # Хранит режим очереди буквально.
   report_attributes:                               # Объявляет атрибуты типизированного отчёта.
     type: object                                    # Предметные атрибуты размещаемого отчёта.
     required: [work, path, expected, actual, matches] # Позволяет проверить связи отчёта с назначением.
@@ -273,7 +272,6 @@ work: null                                         # Ожидает фактич
 ```yaml
 revision: 1                                        # Исходная ревизия очереди владельца.
 pending: [blue, green]                             # Даёт два элемента собственного состояния.
-strict: true                                       # Отличает режим от экземпляра beta-mirror.
 ```
 
 `instances/beta-local/plans/checks.yaml`

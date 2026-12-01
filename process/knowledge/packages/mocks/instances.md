@@ -7,7 +7,7 @@ relations:
     kind: note
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
     version: 4
-version: 2
+version: 3
 ---
 
 # Какие экземпляры владеют источниками и состояниями?
@@ -102,10 +102,10 @@ resources:                                         # Регистрирует р
       schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/revision_state' # Требует причину изменения.
       workflows: [revise-marker]                   # Разрешает только автомат повторной записи.
       roadmap: revisions                           # Относится к другому плану.
-    preferences:                                  # Общее состояние без workflow.
-      type: preferences                            # Группирует проектные настройки.
-      path: work/preferences.yaml                  # Обновляется через state replace.
-      schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/preferences' # Проверяет режим и кодировку.
+    verification-checkpoint:                       # Контрольная точка сверки без отдельной работы.
+      type: verification-checkpoint                 # Хранит предметный прогресс проверки.
+      path: work/verification-checkpoint.yaml       # Обновляется через state replace.
+      schema: 'pkg:mock-alpha@0.2.0/ontology/definitions.yaml#/schemas/verification_checkpoint' # Проверяет последнюю сверенную метку.
   state_index: work/index.yaml                      # При первой динамической записи получает дополнительный индекс.
   state_types:                                     # Объявляет доступные для создания типы.
     marker:                                       # Разрешает создавать новые работы той же формы.
@@ -127,11 +127,20 @@ context:                                           # Объединяет пре
       assembly: [slots, plan, verifier, mirror]    # Сначала собственные данные, затем связанные стили.
       slots:                                       # Показывает два явно названных состояния.
         render:                                    # Собирает фрагмент из выбранных данных и шаблона.
-          data: {blue: 'resource:states/mark-blue#/revision', green: 'resource:states/mark-green#/revision'} # Передаёт только ревизии.
+          data:                                     # Передаёт состояние и ревизию каждого слота.
+            blue: 'resource:states/mark-blue#/work' # Читает работу синей метки или null.
+            blue_revision: 'resource:states/mark-blue#/revision' # Показывает ревизию синего слота.
+            green: 'resource:states/mark-green#/work' # Читает работу зелёной метки или null.
+            green_revision: 'resource:states/mark-green#/revision' # Показывает ревизию зелёного слота.
           template: 'pkg:mock-alpha@0.2.0/templates/slots.md' # Форматирует две позиции.
-      plan:                                        # Читает только ревизию одного плана.
+      plan:                                        # Читает статус пунктов одного плана.
         render:                                    # Собирает фрагмент из выбранных данных и шаблона.
-          data: {revision: 'resource:roadmaps/release#/revision'} # Разрешает именованный ресурс владельца.
+          data:                                     # Выбирает проект, ревизию и статусы пунктов.
+            project: '$project.id'                   # Подставляет ID в команду чтения плана.
+            revision: 'resource:roadmaps/release#/revision' # Показывает текущую ревизию плана.
+            blue: 'resource:roadmaps/release#/items/blue/status' # Выбирает статус синего пункта.
+            green: 'resource:roadmaps/release#/items/green/status' # Выбирает статус зелёного пункта.
+            gate: 'resource:roadmaps/release#/items/release-gate/status' # Выбирает статус общей проверки.
           template: 'pkg:mock-alpha@0.2.0/templates/plan.md' # Форматирует снимок плана.
       verifier: {file: 'connection:verifier/project/style.md'} # Читает первый hop из alpha.
       mirror: {file: 'connection:verifier>mirror/project/style.md'} # Читает второй alias из beta-local.
@@ -243,9 +252,8 @@ files: []                                          # До размещения �
 ```yaml
 revision: 7                                        # Даёт видимую независимую ревизию зеркала.
 pending: [mirror-only]                             # Отличает данные от очереди beta-local.
-strict: false                                      # Проверяет отдельное boolean-значение.
 ```
 
-Присутствие списка `workflows` делает слот управляемой записью даже при `work: null`. Его читают через `state` или `work show`, а назначают и изменяют командами работы. Операция `state replace` применяется к обычным состояниям `preferences` и `queue`, которые не объявляют workflows.
+Присутствие списка `workflows` делает слот управляемой записью даже при `work: null`. Его читают через `state` или `work show`, а назначают и изменяют командами работы. Операция `state replace` применяется к обычным состояниям `verification-checkpoint` и `queue`, которые не объявляют workflows.
 
 Остальные исходные состояния, планы и схемы заданы в [работе alpha](alpha-work.md) и [работе beta](beta-work.md). `instances/alpha/work/index.yaml` появляется при первом динамическом создании. `work/generated-markers` служит выделенным каталогом новых состояний. Правила разрешения маршрутов описаны в [контракте регистрации](../../contracts/technical/02-space.md) и [контракте адресации](../../contracts/technical/03-address.md).

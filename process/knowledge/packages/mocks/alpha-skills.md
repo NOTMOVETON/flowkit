@@ -7,7 +7,7 @@ relations:
     kind: note
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
     version: 4
-version: 2
+version: 3
 ---
 
 # Как mock-alpha переиспользует навыки записи и проверки?
@@ -253,13 +253,16 @@ shared:                                             # Вспомогательн
 `packages/mock-alpha/templates/slots.md`
 
 ```text
-Слоты записи — mark-blue revision={{blue}}, mark-green revision={{green}}.
+Слоты записи:
+- mark-blue@{{blue_revision}} — {{#if blue}}`{{blue.id}}` · {{blue.status}}{{else}}свободен{{/if}}.
+- mark-green@{{green_revision}} — {{#if green}}`{{green.id}}` · {{green.status}}{{else}}свободен{{/if}}.
 ```
 
 `packages/mock-alpha/templates/plan.md`
 
 ```text
-План release — revision={{revision}}. Запроси flowkit roadmap show alpha release для чтения пунктов.
+План release@{{revision}} — blue: {{blue}}, green: {{green}}, release-gate: {{gate}}.
+Следующий доступный пункт: `flowkit roadmap next {{project}} release`.
 ```
 
 `packages/mock-alpha/templates/evidence.md`
