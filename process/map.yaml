@@ -187,7 +187,7 @@ files:
 - path: process/knowledge/contracts/technical/16-command-api.md
   note:
     id: d3a412e9-cbd8-5719-a807-fa0be9053693
-    version: 6
+    version: 7
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/17-data-format.md
   note:
@@ -352,7 +352,7 @@ files:
 - path: process/knowledge/contracts/technical/13-material-map.md
   note:
     id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/transitions.md
   note:
@@ -522,5 +522,10 @@ files:
 - path: process/knowledge/concepts/process-state.md
   note:
     id: e0409759-e8d9-4c61-a183-6cc09f10843e
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/contracts/technical/18-material-restore.md
+  note:
+    id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
     version: 1
     type: core.note@0.1.5
