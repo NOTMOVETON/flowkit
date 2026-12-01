@@ -127,7 +127,7 @@ files:
 - path: process/work/proposals/instruction-model/task.md
   note:
     id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
-    version: 13
+    version: 14
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/instruction-model/01-main-agent-work.md
   note:
@@ -262,7 +262,7 @@ files:
 - path: docs/reference/commands.md
   note:
     id: d3a412e9-cbd8-5719-a807-fa0be9053693
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: docs/reference/data-format.md
   note:
@@ -568,4 +568,14 @@ files:
   note:
     id: 80c075d5-5d3d-5596-9598-0ca2583aa5fa
     version: 2
+    type: core.note@0.1.5
+- path: process/knowledge/concepts/native-skill-entry.md
+  note:
+    id: f68ace1f-96fd-5b7f-b497-982062714694
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/contracts/technical/15-native-skill-projection.md
+  note:
+    id: 6da19065-98c9-521f-8812-6455d6ed26da
+    version: 1
     type: core.note@0.1.5
