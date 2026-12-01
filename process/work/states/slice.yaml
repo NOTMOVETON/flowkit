@@ -1,9 +1,9 @@
-revision: 4
+revision: 6
 work:
   id: instruction-model-runtime
   process: delivery
   process_definition: pkg:code-process@0.2.0/workflows/delivery.yaml
-  status: executing
+  status: awaiting_human
   input:
     objective: Проверить и предъявить реализации FlowKit 0.2, локальных пакетов и
       нового экземпляра разработки.
@@ -51,4 +51,46 @@ work:
       id: 453d692a-b27c-4b52-9d56-b7eb958e3251
       version: 1
     base_commit: da8a56f4b0f88981bb75e693ae0fb7f79441718a
-  step: execute
+  step: review
+  submitted:
+    candidate:
+      kind: note
+      id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+      version: 1
+    tested_revision: 73aee5fbc8740c10495109762bfc0e2350d03f85
+    checks:
+    - 'uv run --offline --locked pytest -q из чистого экспорта 73aee5fbc8740c10495109762bfc0e2350d03f85:
+      105 passed in 78.92s (0:01:18)'
+    - 'Изолированный offline wheel smoke: CLI, Python API, паспорта, два точных core,
+      native wrapper, material restore.'
+    - Обычный Markdown установленного CLI показывает обновление нативного файла и
+      выполнимую команду применения.
+    - Два изолированных uv-tool окружения с переключением внешнего исполнителя и проверкой
+      отказа при будущей базе.
+    - SQLite inspect/adopt, резервная копия, сохранённый журнал и продолжение фактической
+      пробной работы.
+    - Переход core при транзитивном прежнем core, две точные версии code-process,
+      сквозной receipt и обратный receipt.
+    - 'Тесты настоящего code-process с внешним FLOWKIT_BIN: 1 passed in 5.440s.'
+    - Измерения одного запуска CLI. Preview первый/повтор 0.382/0.422 с, apply первый/повтор
+      результата 0.450/0.216 с.
+    limitations:
+    - Время измерено на одном тестовом workspace с фиксированными пакетами и окружением.
+    - Глобальный CLI пользователя, исходные checkouts пакетов и рабочие данные живого
+      flowkit-dev не менялись при этом прогоне.
+    - Точный кодовый кандидат 0.2.1 испытывался как локальный пакет из отдельного
+      авторского экспорта.
+  presented_candidate:
+    kind: note
+    id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+    version: 1
+  presentation:
+    candidate:
+      kind: note
+      id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+      version: 1
+    assessment:
+      kind: note
+      id: 31574721-702e-475c-9b01-cf88127e6760
+      version: 1
+    reviewer: Агент Codex acceptance_medium, независимая техническая проверка

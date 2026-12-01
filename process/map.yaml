@@ -1,5 +1,5 @@
 format_version: 1
-revision: 20
+revision: 26
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -411,7 +411,7 @@ files:
   role: work-records
   note:
     id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 7
+    version: 8
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/13-material-map.md
   role: contracts
@@ -613,7 +613,7 @@ files:
   role: architecture
   note:
     id: 2119b84f-7f7a-5356-b381-c915abc85b49
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/concepts/process-state.md
   role: concepts
@@ -659,7 +659,7 @@ files:
   role: scenarios
   note:
     id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
-    version: 2
+    version: 3
     type: core.note@0.2.0
 - path: process/knowledge/contracts/technical/21-bundled-releases.md
   role: contracts
@@ -673,3 +673,21 @@ files:
     id: 8d5717b1-0f49-44ca-bbe7-04aa90ea91e8
     version: 1
     type: core.note@0.2.0
+- path: process/work/candidates/instruction-model-runtime.md
+  role: candidates
+  note:
+    id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+    version: 1
+    type: code-process.candidate@0.2.0
+- path: process/work/proposals/instruction-model/runtime-check.md
+  role: work-records
+  note:
+    id: 17fa7b4b-ac5d-4018-9968-7cc2ba58f098
+    version: 1
+    type: core.note@0.2.0
+- path: process/work/assessments/instruction-model-runtime.md
+  role: assessments
+  note:
+    id: 31574721-702e-475c-9b01-cf88127e6760
+    version: 1
+    type: code-process.assessment@0.2.0
