@@ -1,5 +1,5 @@
 format_version: 1
-revision: 85
+revision: 86
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -647,7 +647,7 @@ files:
   role: candidates
   note:
     id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
-    version: 1
+    version: 2
     type: code-process.candidate@0.2.0
 - path: process/work/proposals/instruction-model/runtime-check.md
   role: work-records
