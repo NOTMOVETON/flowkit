@@ -357,14 +357,20 @@ def _document_output(snapshot, instance, doc):
 
 
 def get_state(snapshot: Snapshot, instance: str, state_id: str | None = None) -> dict:
-    if state_id is not None:
-        return _document_output(snapshot, instance, snapshot.document(instance, f'states/{state_id}'))
-    states = [snapshot.document(instance, key) for key in snapshot.resources(instance) if key.startswith('states/')]
-    if len(states) == 1:
-        return _document_output(snapshot, instance, states[0])
-    return {'instance': instance, 'states': [
+    resources = snapshot.resources(instance)
+    types = mapping(snapshot.config(instance).get('state_types', {}), 'state types')
+    state_types = {key: _workflows(declaration['workflows']) for key, declaration in types.items()}
+    states = [key for key in resources if key.startswith('states/')]
+    if state_id is not None or len(states) == 1:
+        key = f'states/{state_id}' if state_id is not None else states[0]
+        doc = snapshot.document(instance, key)
+        return {**_document_output(snapshot, instance, doc),
+                'workflows': list(resources[key].get('workflows', [])), 'state_types': state_types}
+    documents = [snapshot.document(instance, key) for key in states]
+    return {'instance': instance, 'state_types': state_types, 'states': [
         {'id': doc.id, 'type': doc.type, 'path': doc.path, 'revision': doc.value['revision'],
-         'command': f'flowkit state {instance} --state {doc.id}'} for doc in states]}
+         'workflows': list(resources[doc.resource].get('workflows', [])),
+         'command': f'flowkit state {instance} --state {doc.id}'} for doc in documents]}
 
 
 def replace_state(snapshot: Snapshot, instance: str, state_id: str, *, revision: int, value: dict) -> dict:

@@ -206,13 +206,20 @@ def list_works(snapshot, target, *, type=None, status=None):
     return {'instance': target, 'works': matches}
 
 
-def show_work(snapshot, target, work, state_id=None):
+def saved_work_details(snapshot, target, work, state_id=None):
     doc, subject, _, definition, field = _saved(snapshot, target, work, state_id)
-    output = _info(target, doc, subject, field)
-    return {**output, 'value': deepcopy(subject), 'input': deepcopy(subject['input']),
-            'skill': deepcopy(subject['skill']), 'result': deepcopy(subject.get('result')),
-            'transitions': _found_actions(definition, subject[field]),
-            'instructions': f'flowkit work instructions {target} {work} --state {doc.id}'}
+    value = deepcopy(subject)
+    additional = {key: saved for key, saved in value.items()
+                  if key not in _IMMUTABLE | {field, 'input', 'result'}}
+    output = {**_info(target, doc, subject, field), 'value': value, 'input': deepcopy(subject['input']),
+              'skill': deepcopy(subject['skill']), 'result': deepcopy(subject.get('result')),
+              'transitions': _found_actions(definition, subject[field]),
+              'instructions': f'flowkit work instructions {target} {work} --state {doc.id}'}
+    return output, additional
+
+
+def show_work(snapshot, target, work, state_id=None):
+    return saved_work_details(snapshot, target, work, state_id)[0]
 
 
 def work_instructions(snapshot, target, work, *, state_id=None, pointer='', session=None):

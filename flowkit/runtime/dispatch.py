@@ -159,7 +159,8 @@ def _work(command: Command, args: dict) -> Output:
     if name == 'work.list':
         return Output(work.list_works(snapshot, **args))
     if name == 'work.show':
-        return Output(work.show_work(snapshot, **args))
+        value, additional = work.saved_work_details(snapshot, **args)
+        return Output(value, _work_markdown(command.request, value, additional))
     if name == 'work.instructions':
         document = snapshot.select(args['target'], args['work'], args.get('state_id'))
         selection = document.value['work']['skill']
@@ -442,7 +443,7 @@ def _display_value(value: Data) -> str:
     return str(value).lower() if isinstance(value, bool) else str(value)
 
 
-def _work_markdown(request: Request, value: dict) -> str:
+def _work_markdown(request: Request, value: dict, additional: dict | None = None) -> str:
     name = request.operation.name
     if name == 'work.list':
         lines = [
@@ -459,6 +460,8 @@ def _work_markdown(request: Request, value: dict) -> str:
     if name == 'work.show':
         lines.extend(('### Assignment', _display_value(value['input']),
                       '### Result', _display_value(value['result'])))
+        if additional:
+            lines.extend(('### Additional saved fields', _display_value(additional)))
         if value['transitions']:
             actions = '\n'.join(
                 f"- `{action['operation'].replace('.', ' ')}` · {action['id']} → {action['to']}"
@@ -476,16 +479,31 @@ def _work_markdown(request: Request, value: dict) -> str:
 
 def _state_markdown(request: Request, value: dict) -> str:
     instance = value['instance']
+    types = []
+    if 'state_types' in value:
+        if state_types := value['state_types']:
+            choices = []
+            for kind, workflows in state_types.items():
+                allowed = ', '.join(f'`{workflow}`' for workflow in workflows)
+                choices.append(f'- `{kind}` · workflows {allowed}')
+            types = ['### New state types (`--new-state`)', '\n'.join(choices)]
+        else:
+            types = ['No new state types are configured.']
     if 'states' in value:
         lines = []
         for state in value['states']:
             command = _next_command(request, 'state', instance, '--state', state['id'])
-            lines.append(f"- `{state['id']}` · {state['type']} · revision {state['revision']} · {command}")
-        return '\n'.join([f"## State in `{instance}`", '', *(lines or ['No declared state.'])]) + '\n'
+            workflows = ', '.join(f'`{workflow}`' for workflow in state.get('workflows', []))
+            policy = f' · workflows {workflows}' if workflows else ''
+            lines.append(f"- `{state['id']}` · {state['type']} · revision {state['revision']}{policy} · {command}")
+        return '\n\n'.join([f"## State in `{instance}`", '\n'.join(lines or ['No declared state.']), *types]) + '\n'
     title = 'Saved state' if request.operation.name == 'state.replace' else 'State'
     lines = [f"**{title} `{value['state']}`** · {value['type']} · revision {value['revision']}"]
     content = value['value']
     if value.get('managed'):
+        if workflows := value.get('workflows'):
+            allowed = ', '.join(f'`{workflow}`' for workflow in workflows)
+            lines.append(f'Allowed workflows — {allowed}.')
         if work := value.get('work_summary'):
             status = f" · {work['status']}" if 'status' in work else ''
             lines.append(f"Work `{work['id']}`{status}.")
@@ -497,7 +515,7 @@ def _state_markdown(request: Request, value: dict) -> str:
         fields = {key: item for key, item in content.items() if key != 'revision'}
         if fields:
             lines.append(_display_value(fields))
-    return '\n\n'.join(lines) + '\n'
+    return '\n\n'.join([*lines, *types]) + '\n'
 
 
 def _roadmap_markdown(request: Request, value: dict) -> str:
