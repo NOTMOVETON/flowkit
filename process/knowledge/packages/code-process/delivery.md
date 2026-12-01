@@ -1,6 +1,5 @@
 ---
 id: e1ba33b4-432b-597d-be91-a92ee3c0399b
-version: 1
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
@@ -12,7 +11,8 @@ relations:
   target:
     kind: note
     id: 68d30716-a6bf-50a3-bf93-7e524426cab0
-    version: 1
+    version: 2
+version: 2
 ---
 
 # Как подготовить и выполнить один независимо проверяемый срез?
@@ -34,13 +34,15 @@ relations:
 ```yaml
 resources:                                                        # Ресурсы демонстрационного экземпляра.
   states:                                                         # Объявленные записи.
-    repeat: {type: slice, path: work/repeat.yaml, roadmap: ship}   # Первое изменение.
-    copy: {type: slice, path: work/copy.yaml, roadmap: ship}       # Независимый срез текста.
-    keys: {type: discussion, path: work/keys.yaml, roadmap: talk}  # Вопрос о ключах.
+    repeat: {type: slice, path: work/repeat.yaml, workflows: [delivery], roadmap: ship}   # Первое изменение.
+    copy: {type: slice, path: work/copy.yaml, workflows: [delivery], roadmap: ship}       # Независимый срез текста.
+    keys: {type: discussion, path: work/keys.yaml, workflows: [discussion], roadmap: talk}  # Вопрос о ключах.
   roadmaps:                                                       # Отдельные документы планов.
     ship: {path: plans/delivery.yaml}                              # Порядок поставок.
     talk: {path: plans/discussion.yaml}                            # Порядок вопросов.
 ```
+
+Набор `workflows` объявляет каждый из трёх документов управляемой рабочей записью. Первичное задание сохраняется через `work create` с проверкой допустимого workflow, дальнейшее изменение идёт по его переходам. Полная замена произвольного типизированного состояния не может занять такой слот или подставить в него принятый результат. Пример точных условий разобран в [контракте переходов кодового проекта](transitions.md).
 
 На входе `execute` выбирает work ID и читает точный task, состояние выбранного среза, basis и актуальный кандидат, если работа возвращена из ревью. Исполнитель изменяет код в своей среде, воспроизводит исходный случай, проверяет через обычную пользовательскую точку входа, фиксирует наблюдение и его границы. Для примера с повтором существенны минимум два повторных запроса с одним ключом, иной ключ и поведение после потери ответа. Для другой задачи критерии выбираются по её собственному контракту. Наличие набора проходящих модульных тестов даёт свидетельство только о проверенных путях.
 

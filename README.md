@@ -1,15 +1,16 @@
 # FlowKit
 
-FlowKit gives an agent the project, assignment, applicable instructions, contracts, work state, and available next operations through a local CLI. Extensions package skills and rules; instances apply them to projects; runs preserve execution across sessions and delegated work. Your agent environment launches the workers.
+FlowKit — локальная CLI для нескольких проектов и параллельных агентских процессов на одном компьютере. Через неё агент получает назначение, инструкции, контракты, материалы и состояние проекта. Агентская среда выполняет внешнюю работу и управляет исполнителями.
 
-Начните с [полного описания, сценариев и карты FlowKit](process/knowledge/system/concepts/FlowKit.md) и [контракта ответов агенту](process/knowledge/system/contracts/Agent%20responses.md). [Рабочая карта](process/map.yaml) связывает точные версии материалов с техническими справочниками и примерами.
+Начните с [карты продукта](process/knowledge/system/concepts/FlowKit.md). Она связывает понятия, смысловые и технические контракты, архитектуру, пакеты, исследования и сквозные сценарии. [Статус реализации](docs/implementation-status.md) показывает, какие возможности подтверждены действующей программой и какие описаны для следующей поставки.
 
-- [Installation](#installation) and [quickstart](#quickstart).
-- [Commands and operations](docs/cli.md).
-- [Extensions, instances, contracts, and delegation](docs/extension.md).
-- [State, maps, roadmaps, and materials](docs/workspace.md).
-- [The Portal walkthrough and its delegation chain](examples/README.md).
-- [Agreed requirements for future versions](docs/design.md).
+| Задача | Точка входа |
+|---|---|
+| Понять, что получает агент и как выбирает следующий шаг | [Ответы агенту](process/knowledge/system/contracts/Agent%20responses.md) |
+| Разобраться в пакете, сессии, работе, выборе навыка или версии материала | [Карта понятий](process/knowledge/concepts/index.md) |
+| Сверить точное правило конфигурации целевой модели | [Технические контракты](process/knowledge/contracts/technical/00-index.md) |
+| Выбрать предметный процесс | [Core, wiki, research и code-process](process/knowledge/packages/index.md) |
+| Проверить происхождение решения и направление связи | [Исследования](process/knowledge/research/index.md) и [версионная карта](process/map.yaml) |
 
 ## Installation
 
@@ -46,50 +47,20 @@ uv tool update-shell
 
 Open a new shell after updating `PATH`. The walkthrough commands use files from your checkout, so run them from its root.
 
-## Quickstart
+## Действующая версия
 
-Run these commands from the repository root. You'll create a workspace and work through a short run by hand to test a hypothesis about retrying a request. The example uses local data and shell commands.
+Из корня checkout после установки можно выполнить короткую локальную проверку прежней модели в отдельной временной рабочей области.
 
 ```bash
 demo="$(mktemp -d)"
 flowkit init "$demo"
 fk() { flowkit --workspace "$demo" "$@"; }
-
 fk install examples/prototyping/extension
 fk create prototyping@0.1.1 retry-demo "$demo/retry-demo"
-flowkit guide
-fk instances
 fk context retry-demo
-fk start retry-demo prototype --input 'Check whether retrying with the same key produces one record in a minimal model.'
 ```
 
-The `create` command uses the installed version of the extension to write `instance.yaml` and register the new instance. Use `register` when you already have an `instance.yaml`.
-
-Copy the ID from the `start` response to retrieve the context in a new session. If you opened a new shell, set the `demo` path and define the `fk` function again.
-
-```bash
-run='<ID from the start response>'
-fk resume "$run"
-
-python - <<'PY'
-records = {}
-for key in ("request-1", "request-1"):
-    records.setdefault(key, len(records) + 1)
-assert len(records) == 1
-print(records)
-PY
-
-fk finish "$run" --revision 1 --result 'Two calls with the key request-1 produced one record in a Python dictionary model. The test scope was sequential calls in a standalone model, with concurrency and server behavior outside its scope.'
-fk call run.get --args "{run: '$run'}"
-```
-
-`resume` reads the context, so the revision stays at 1. After `finish`, the run record has status `completed`, a result, and a new revision. Always use the revision from the latest CLI response when updating a record. Scripts can read the current revision explicitly with `run.get`.
-
-Commands return readable Markdown by default. Instance context gives a concise project map; `context INSTANCE --section SECTION` reads a full section, and `context INSTANCE --source SOURCE` reads a permitted source from its catalog. Skill and run context include the assignment, complete applicable instructions, contracts, project context, and available operations. Use `flowkit guide runs`, `flowkit guide workspaces`, or `flowkit guide materials` for the corresponding reference. FlowKit holds the run state; use its commands to discover instances and load context. For scripts, put `--format yaml` before the command to get the compact context as YAML. Use `--full-context` before the command to request the complete diagnostic YAML record.
-
-Continue with the [Portal walkthrough](examples/README.md) to see delegation, planning context, and result publication.
-
-To revisit a published or mapped note, run `flowkit read INSTANCE ID@VERSION`. Use `flowkit graph INSTANCE ID@VERSION --direction both` to explore its exact sources and dependents.
+Контекст показывает навыки и состояние нового экземпляра. [Пример Portal](examples/README.md) проводит через более длинную цепочку, включая делегирование и публикацию результата. Для установленной версии используйте [справочник CLI](docs/cli.md), [справочник расширений](docs/extension.md) и [форматы рабочих областей](docs/workspace.md). Целевые команды для нового устройства описаны в [отдельном справочнике](docs/reference/commands.md).
 
 ## Development
 
