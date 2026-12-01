@@ -267,7 +267,7 @@ files:
 - path: docs/reference/data-format.md
   note:
     id: 915c65a0-26b4-5a42-be73-64b1c23ca33d
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/concepts/session-and-work.md
   note:
