@@ -1,5 +1,7 @@
 """Public CLI checks for confirmed upgrades across existing project files."""
 
+import re
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -336,3 +338,50 @@ def test_future_format_inspection_and_mutation_gate_are_read_only(tmp_path):
     checkout.cli('init', tmp_path, error='unsupported_workspace_format')
     assert database.read_bytes() == before
     assert not (database.parent / 'backups').exists()
+
+
+def test_default_markdown_uses_runnable_commands_for_native_update_and_rollback(tmp_path, releases):
+    checkout = create_workspace(tmp_path / 'workspace with spaces', releases)
+    project = register(checkout, 'one')
+    native = project / WRAPPER
+    options = plan_options('one')
+
+    def snapshot():
+        return {path.relative_to(project).as_posix(): path.read_bytes()
+                for path in project.rglob('*') if path.is_file()}
+
+    original = snapshot()
+
+    def run(*arguments):
+        response = subprocess.run([sys.executable, '-m', 'flowkit', *map(str, arguments)],
+                                  cwd=tmp_path, capture_output=True, text=True, timeout=40)
+        assert response.returncode == 0 and not response.stderr, (response.stdout, response.stderr)
+        return response.stdout
+
+    def follow(response, command):
+        for token in re.findall(r'`([^`\n]+)`', response):
+            if token.startswith('flowkit ') and f' upgrade {command} ' in token:
+                executable, *arguments = shlex.split(token)
+                assert executable == 'flowkit'
+                return run(*arguments)
+        pytest.fail(f'Response has no runnable upgrade {command} command')
+
+    command = ('--workspace', checkout.root, 'upgrade', 'preview', *options)
+    native.write_text('Locally edited instructions.\n', encoding='utf-8')
+    refused = run(*command)
+    assert '### Blockers' in refused and WRAPPER in refused
+    assert ' upgrade apply ' not in refused
+    assert native.read_text() == 'Locally edited instructions.\n'
+    native.write_bytes(original[WRAPPER])
+
+    preview = run(*command)
+    assert 'Preview package update' in preview and f'update `one` · `{WRAPPER}`' in preview
+    applied = follow(preview, 'apply')
+    assert 'Applied package update' in applied and 'Receipt `' in applied and WRAPPER in applied
+    assert NEW.encode() in native.read_bytes()
+
+    inverse = follow(applied, 'preview')
+    assert ' --rollback ' in inverse and WRAPPER in inverse
+    reverted = follow(inverse, 'apply')
+    assert 'Receipt `' in reverted and WRAPPER in reverted
+    assert snapshot() == original

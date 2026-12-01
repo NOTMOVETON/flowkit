@@ -617,6 +617,8 @@ def _upgrade_blockers(blockers: list[dict]) -> str:
         label = f"`{owner}` · " if owner else ''
         if work:
             label += f"work `{work}` ({blocker.get('status') or 'unknown stage'}) · "
+        elif blocker.get('path'):
+            label += f"`{blocker['path']}` · "
         action = f" · `{blocker['command']}`" if blocker.get('command') else ''
         lines.append(f"- {label}{blocker['message']}{action}")
     return '\n'.join(lines)
@@ -637,7 +639,7 @@ def _upgrade_markdown(request: Request, result: dict) -> str:
     changes = [entry for entry in result['native_skills']['entries'] if entry['action'] != 'keep']
     if changes:
         lines.extend(('### Native skills', '\n'.join(
-            f"- {entry['action']} `{entry['location']}`" for entry in changes[:5])))
+            f"- {entry['action']} `{entry['instance']}` · `{entry['path']}`" for entry in changes[:5])))
         if len(changes) > 5:
             lines.append(f'{len(changes) - 5} more native file changes.')
     if result['blockers']:
