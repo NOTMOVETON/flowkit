@@ -12,7 +12,7 @@ roles:
   ideas:
     directory: process/knowledge/ideas/
   concepts:
-    directory: process/knowledge/system/concepts/
+    directory: process/knowledge/
   architecture:
     directory: process/knowledge/system/architecture/
   scenarios:

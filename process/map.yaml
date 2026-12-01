@@ -134,3 +134,48 @@ files:
     id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
     version: 17
     type: core.note@0.1.5
+- path: process/knowledge/research/wiki-workflows.md
+  note:
+    id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/extensions/index.md
+  note:
+    id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/extensions/learning.md
+  note:
+    id: adea470f-6074-5b8f-9f46-5cb2c3b3c5aa
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/extensions/non-code-work.md
+  note:
+    id: 5a984b96-0167-5c93-9009-caf88cff4292
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/extensions/concept-discussion.md
+  note:
+    id: ec716bb3-a558-5f29-91be-50721f310592
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/concepts/index.md
+  note:
+    id: 157714cc-5aca-59f0-b4a8-d71546a583c5
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/concepts/package-and-instance.md
+  note:
+    id: 6814a01b-b2f7-59cd-8c80-259efbb49eb5
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/concepts/instance-route.md
+  note:
+    id: 96d2a772-0350-58b9-9fdf-65484eb32dab
+    version: 1
+    type: core.note@0.1.5
+- path: process/knowledge/concepts/skill-occurrence.md
+  note:
+    id: a20149d5-a771-5e38-a102-146c2d10e533
+    version: 1
+    type: core.note@0.1.5
