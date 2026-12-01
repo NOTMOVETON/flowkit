@@ -1,6 +1,20 @@
 id: implementation
-version: 3
+version: 5
 items:
+- id: instruction-model-spec
+  title: Завершить и проверить полный граф документации до реализации
+  status: active
+  task:
+    id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+    version: 12
+  next_action: Завершить концепты, контракты, архитектуру, исследования и спецификации пакетов; опубликовать
+    и проверить граф.
+- id: instruction-model-runtime
+  title: Реализовать ядро, пакеты и локальную вики после проверки документации
+  status: planned
+  requires:
+  - instruction-model-spec
+  next_action: Не начинать реализацию до завершения и проверки документации.
 - id: agent-context
   title: Discoverable FlowKit development and readable agent context
   status: done
@@ -11,15 +25,14 @@ items:
     id: 31aa6daa-96df-4c37-9772-b1bc8b0088ed
     version: 3
 - id: publish-code-process
-  title: Publish the existing FlowKit Code source once the remote URL is supplied
-  status: waiting
-  reason: needsremote
-  readiness: The user supplies the repository remote URL. Push authorization already exists.
+  title: Внешняя публикация кодового расширения отложена по решению пользователя
+  status: paused
+  reason: explicit_user_decision
+  readiness: Только после нового явного поручения пользователя на внешнюю публикацию.
   repository: ../flowkit-code
   source_commit: c0aa70c19d22bb4380c81d6b21ac54440242e9bb
   originating_result:
     id: 31aa6daa-96df-4c37-9772-b1bc8b0088ed
     version: 3
-  next_action: After receiving the remote URL, inspect it read-only and push the existing main branch
-    while preserving any existing remote history. Do not create a substitute repository or request push
-    authorization again.
+  next_action: Сохранять кодовое расширение локально; не создавать remote и не публиковать его в другом
+    репозитории.

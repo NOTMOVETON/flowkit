@@ -12,6 +12,8 @@ Maintain the product canon in [FlowKit](process/knowledge/system/concepts/FlowKi
 
 ## Collaboration
 
+For the current redesign, finish, publish, and check the complete documentation and specification before implementing the new runtime or extension packages. Preserve unfinished implementation drafts without including them in documentation commits. Documentation authors may work in parallel on separate topics; code work resumes only after this documentation stage is complete.
+
 The root agent orchestrates the work, integrates the results, and verifies delivery. Delegate independent implementation and verification tasks to leads using `gpt-6.2-astra` with `high` reasoning effort. Leads use `gpt-6.2-sol` with `high` reasoning effort for their subagents. Higher reasoning effort requires a new user instruction. Keep file ownership clear between agents.
 
 ## Completing changes
