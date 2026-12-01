@@ -1,5 +1,5 @@
 format_version: 1
-revision: 90
+revision: 94
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -178,7 +178,7 @@ files:
   role: contracts
   note:
     id: fe5ddef0-6480-59c1-b034-5648938efc81
-    version: 6
+    version: 7
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/11-roadmap.md
   role: contracts
@@ -196,7 +196,7 @@ files:
   role: contracts
   note:
     id: d3a412e9-cbd8-5719-a807-fa0be9053693
-    version: 11
+    version: 12
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/17-data-format.md
   role: contracts
@@ -226,7 +226,7 @@ files:
   role: contracts
   note:
     id: 1fef378a-52db-5628-ad88-cec35554adf4
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/assignment-handoff.md
   role: contracts
@@ -484,7 +484,7 @@ files:
   role: scenarios
   note:
     id: e7c4b4e7-523e-51fb-8504-67862b837684
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/04-local-occurrences.md
   role: scenarios

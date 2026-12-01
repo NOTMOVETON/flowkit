@@ -1,6 +1,6 @@
 ---
 id: e7c4b4e7-523e-51fb-8504-67862b837684
-version: 3
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
@@ -50,13 +50,13 @@ flowkit skill describe alpha create-marker.marker.inspect.check.compare --sessio
 По `children` ожидается один непосредственный ребёнок compare. По `describe` проверяющий узнаёт `expected`, `actual`, выход `matches` и режим `SINGLE`. Теперь он читает файл своим инструментом. В проверочном случае содержимое строго равно `BLUE`. Внешнему исполнителю он передаёт наблюдаемые данные `{expected: BLUE, actual: BLUE}`, рабочий ID `blue-check`, полный путь применения и родительские ключи. Идентификатор вызова describe обозначен `$C_CALL`. Назначение содержит уже прочитанное значение: последнее звено отвечает именно за сравнение. Общее указание «посмотри результаты у родителя» не даёт ему входных данных.
 
 ```bash
-flowkit session open alpha --parent "$C" --parent-call "$C_CALL"
+flowkit session open alpha --parent "$C" --parent-call "$C_CALL" --skill create-marker.marker.inspect.check.compare
 flowkit skill instructions alpha create-marker.marker.inspect.check.compare --session "$G"
 flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/ontology' --session "$G"
 flowkit instructions pkg:core@0.2.0 'extension.yaml#/context/views/ontology' --session "$G"
 ```
 
-Новый исполнитель делает полный запрос без `--pointer`, поэтому получает применимые общие инструкции core и пространства, project baseline alpha и правила выбранного владельца. Предметная часть `task` содержит метаданные compare, header его непосредственного фактического родителя `create-marker.marker.inspect.check`, контракт сравнения, правило `SINGLE` и тело compare. Project baseline alpha и локальный стиль `beta-local` приходят в `base`. Полный SKILL.md marker, `MODE-CREATE` из другого header и dashboard работ alpha отсутствуют. Имена более ранних вхождений в адресе и списке источников сохраняются. Они сами не включают авторские инструкции всех предков.
+Первый вызов нового исполнителя уже доставляет базу исходного проекта и полную инструкцию выбранного применения. Следующий вызов заново запрашивает полный текст без `--pointer`. В каждом из этих ответов исполнитель получает применимые общие инструкции core и пространства, project baseline alpha и правила выбранного владельца. Предметная часть `task` содержит метаданные compare, header его непосредственного фактического родителя `create-marker.marker.inspect.check`, контракт сравнения, правило `SINGLE` и тело compare. Project baseline alpha и локальный стиль `beta-local` приходят в `base`. Полный SKILL.md marker, `MODE-CREATE` из другого header и dashboard работ alpha отсутствуют. Имена более ранних вхождений в адресе и списке источников сохраняются. Они сами не включают авторские инструкции всех предков.
 
 Третий и четвёртый запросы показывают одну и ту же полную онтологию core: `core.note` и шесть определений отношений. Предыдущий lookup не превращает повтор в квитанцию «уже выдано». Оба чтения записаны отдельно с прежней предметной revision. Команда не добавляет предметные определения beta, если они не включены выбранным адресом.
 

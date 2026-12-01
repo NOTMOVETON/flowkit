@@ -1,6 +1,6 @@
 ---
 id: d3a412e9-cbd8-5719-a807-fa0be9053693
-version: 11
+version: 12
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
@@ -83,7 +83,7 @@ flowkit native-skills sync INSTANCE [--recursive] --expected-plan DIGEST
 ## Сессия и выбор сведений
 
 ```text
-flowkit session open INSTANCE [--context] [--parent SESSION] [--parent-call CALL]
+flowkit session open INSTANCE [--context] [--parent SESSION] [--parent-call CALL] [--skill OCCURRENCE]
 flowkit context INSTANCE [--view NAME] [--session KEY]
 flowkit instructions pkg:ID@VERSION 'FILE#/POINTER' [--session KEY]
 flowkit skill children|header|brief|describe INSTANCE PATH [--session KEY]
@@ -93,11 +93,16 @@ flowkit diagnostic report SESSION --output FILE
 
 `context` без `--view` выбирает `context.views.entry`. Обязательное отсутствие entry в выбранном контексте даёт ошибку с перечнем доступных именованных представлений. Через `instructions` можно повторить точную пакетную сборку или одну выбранную часть; путь, используемый в навигации, сохраняет соответствующую версию. `skill describe` выводит header и brief, `skill instructions` — full. `children` показывает только непосредственные документированные применения. `PATH` допускает самостоятельное имя, путь через alias или квалифицированный экспорт предка. Доступный каталог исключает необязательные `use`, чей connection alias не привязан. Прямой вызов такого пути даёт `connection_unbound`. Настроенная, но ошибочная привязка даёт ошибку цели и в каталоге, и при прямом выборе. Если внешний исполнитель начинает свою сессию, вызывающий сообщает ему достаточные входные идентификаторы, FlowKit регистрирует только предъявленный ключ и явную связь. Для сессионных команд допустим дополнительный `--parent-call CALL`, когда необходимо зафиксировать причинную связь с вызовом.
 
-Новый исполнитель без выданного ранее контекста запрашивает `skill instructions INSTANCE PATH` целиком. В пакетах поставки авторские части `base` и `task` собирают применимые фундаментальные, пространственные и проектные правила, затем эффективные инструкции работы. При запросе `skill instructions INSTANCE PATH --pointer /task` возвращается только адресуемая предметная часть effective full. Такой выбор делает сам агент. Ранее открытая сессия или наличие прошлого запроса не сокращают последующий полный ответ. В отличие от адреса статического файла эта команда сохраняет фактический путь применения, ближайшего родителя и возможную замену brief. Например, после полного входа владелец `alpha` может вызвать `flowkit skill instructions alpha create-marker.marker --pointer /task --session "$S"`, а свежий исполнитель `alpha → beta` получает `flowkit skill instructions alpha create-marker.marker.inspect.check --session "$C"` целиком. Выбранный путь к отсутствующей части даёт `invalid_pointer` с адресом effective full. Синтаксис JSON Pointer и прохождение через include разобраны в [контракте представления](04-assembly.md).
+Первый ответ новой сессии автоматически содержит руководство FlowKit, маршрут проекта и применимые правила предков и самого проекта. Чтобы сразу получить предметную процедуру, новый исполнитель указывает точный путь в `session open PROJECT --parent SESSION --skill OCCURRENCE`. Родительский ключ идентифицирует исходный проект, а внешний поставщик навыка определяет рабочее применение. Для отдельного чтения или повтора исполнитель запрашивает `skill instructions INSTANCE PATH` целиком. В пакетах поставки авторские части `base` и `task` собирают применимые фундаментальные, пространственные и проектные правила, затем эффективные инструкции работы. При запросе `skill instructions INSTANCE PATH --pointer /task` возвращается только адресуемая предметная часть effective full. Такой выбор делает сам агент. Ранее открытая сессия или наличие прошлого запроса не сокращают последующий полный ответ. В отличие от адреса статического файла эта команда сохраняет фактический путь применения, ближайшего родителя и возможную замену brief. Например, после полного входа владелец `alpha` может вызвать `flowkit skill instructions alpha create-marker.marker --pointer /task --session "$S"`, а свежий исполнитель `alpha → beta` получает `flowkit skill instructions alpha create-marker.marker.inspect.check --session "$C"` целиком. Выбранный путь к отсутствующей части даёт `invalid_pointer` с адресом effective full. Синтаксис JSON Pointer и прохождение через include разобраны в [контракте представления](04-assembly.md).
 
 ## Состояние, материалы и планы
 
 ```text
+flowkit work create PROJECT --title TITLE --situation TEXT [--parent WORK]
+flowkit work list PROJECT [--all]
+flowkit work show|history PROJECT WORK
+flowkit work update PROJECT WORK --revision N --situation TEXT
+flowkit work start|close|cancel PROJECT WORK --note TEXT
 flowkit state INSTANCE [--state ID] [--session KEY]
 flowkit state replace INSTANCE ID --revision N --input-file FILE [--session KEY]
 flowkit roadmap list INSTANCE
