@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 1
+    version: 2
 - relation: core.requires@0.1.5
   target:
     kind: note
@@ -17,7 +17,7 @@ relations:
     kind: note
     id: dd0fa634-7377-568f-9d02-90fdce1edb4f
     version: 2
-version: 2
+version: 3
 ---
 
 # Что выбирает путь применения навыка

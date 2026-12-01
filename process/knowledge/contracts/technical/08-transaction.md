@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 1
+    version: 2
 - relation: core.refines@0.1.5
   target:
     kind: note
@@ -27,7 +27,7 @@ relations:
     kind: note
     id: ab8136e7-3f79-5a2c-9b3b-c80342a67530
     version: 2
-version: 2
+version: 3
 ---
 
 # Что гарантирует локальная транзакция

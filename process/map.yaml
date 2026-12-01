@@ -13,22 +13,22 @@ files:
 - path: docs/cli.md
   note:
     id: b2f8c205-758d-4af0-9227-371b4b72d32b
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: docs/extension.md
   note:
     id: c97fe704-ea68-4caa-acf7-d7ba35589d16
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: docs/workspace.md
   note:
     id: 7feae398-0f5b-497c-968d-044e682e8144
-    version: 1
+    version: 2
     type: core.note@0.1.5
 - path: docs/design.md
   note:
     id: 35b8f97c-8865-4598-8f22-5106d9971600
-    version: 1
+    version: 2
     type: core.note@0.1.5
 - path: process/knowledge/system/contracts/Agent responses.md
   note:
@@ -127,12 +127,12 @@ files:
 - path: process/work/proposals/instruction-model/task.md
   note:
     id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
-    version: 12
+    version: 13
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/instruction-model/01-main-agent-work.md
   note:
     id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 17
+    version: 18
     type: core.note@0.1.5
 - path: process/knowledge/research/wiki-workflows.md
   note:
@@ -197,77 +197,77 @@ files:
 - path: process/knowledge/contracts/technical/00-index.md
   note:
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 1
+    version: 2
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/01-package.md
   note:
     id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/02-space.md
   note:
     id: c6b178ca-613f-56fb-b791-8383044462b6
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/03-address.md
   note:
     id: 556f5392-fc2a-5f27-a8cd-0b05a856fb53
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/04-assembly.md
   note:
     id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/05-occurrence.md
   note:
     id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/06-navigation.md
   note:
     id: 47279e4d-4ecf-52cc-9d92-7f48f5a8c9c0
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/07-state-and-workflow.md
   note:
     id: 68d30716-a6bf-50a3-bf93-7e524426cab0
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/08-transaction.md
   note:
     id: fa1a5336-e2ec-58c2-85df-c0c00bb774ef
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/09-material-graph.md
   note:
     id: e9087404-50cf-576f-8347-6001ddeaa123
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/10-session-journal.md
   note:
     id: fe5ddef0-6480-59c1-b034-5648938efc81
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/11-roadmap.md
   note:
     id: 4ab717a5-1595-5f73-b88b-e87cb9a527ef
-    version: 1
+    version: 2
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/12-work-lifecycle.md
   note:
     id: 122d44b8-1c7f-54a8-8a6c-ff323a44e18f
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: docs/reference/commands.md
   note:
     id: d3a412e9-cbd8-5719-a807-fa0be9053693
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: docs/reference/data-format.md
   note:
     id: 915c65a0-26b4-5a42-be73-64b1c23ca33d
-    version: 2
+    version: 3
     type: core.note@0.1.5
 - path: process/knowledge/concepts/session-and-work.md
   note:
@@ -422,12 +422,12 @@ files:
 - path: docs/implementation-status.md
   note:
     id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 1
+    version: 2
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/13-material-map.md
   note:
     id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/transitions.md
   note:
@@ -567,5 +567,5 @@ files:
 - path: process/knowledge/contracts/technical/14-ontology-definitions.md
   note:
     id: 80c075d5-5d3d-5596-9598-0ca2583aa5fa
-    version: 1
+    version: 2
     type: core.note@0.1.5

@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 1
+    version: 2
 - relation: core.requires@0.1.5
   target:
     kind: note
@@ -17,7 +17,7 @@ relations:
     kind: note
     id: e83ffd04-fe79-5b80-b7a7-c5743289a142
     version: 2
-version: 3
+version: 4
 ---
 
 # Как работа выбирает состояние, план и переход

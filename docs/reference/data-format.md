@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 1
+    version: 2
 - relation: core.refines@0.1.5
   target:
     kind: note
@@ -17,7 +17,7 @@ relations:
     kind: note
     id: 3c680bfe-8f0a-5ce0-9ddb-10c244bd49dc
     version: 1
-version: 2
+version: 3
 ---
 
 # Какие данные принимают YAML, схемы и CLI

@@ -6,7 +6,7 @@ relations:
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 1
+    version: 2
 - relation: core.refines@0.1.5
   target:
     kind: note
@@ -22,7 +22,7 @@ relations:
     kind: note
     id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
     version: 2
-version: 2
+version: 3
 ---
 
 # Какие команды и ответы получает агент

@@ -1,20 +1,25 @@
 id: implementation
-version: 5
+version: 6
 items:
 - id: instruction-model-spec
   title: Завершить и проверить полный граф документации до реализации
-  status: active
+  status: done
   task:
     id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
     version: 12
-  next_action: Завершить концепты, контракты, архитектуру, исследования и спецификации пакетов; опубликовать
-    и проверить граф.
+  result:
+    id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
+    version: 2
 - id: instruction-model-runtime
   title: Реализовать ядро, пакеты и локальную вики после проверки документации
-  status: planned
+  status: active
   requires:
   - instruction-model-spec
-  next_action: Не начинать реализацию до завершения и проверки документации.
+  next_action: Реализовать общую модель CLI и core, затем проверить её через целевые сценарии и фикстуры
+    mock-alpha и mock-beta.
+  task:
+    id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+    version: 13
 - id: agent-context
   title: Discoverable FlowKit development and readable agent context
   status: done
