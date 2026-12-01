@@ -347,7 +347,7 @@ files:
 - path: process/work/proposals/instruction-model/status.md
   note:
     id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/13-material-map.md
   note:
@@ -527,5 +527,5 @@ files:
 - path: process/knowledge/contracts/technical/18-material-restore.md
   note:
     id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
-    version: 1
+    version: 2
     type: core.note@0.1.5
