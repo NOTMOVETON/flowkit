@@ -146,12 +146,15 @@ def _materialize(base, relative, original, content):
 
 class Database:
     def __init__(self, workspace: str | Path, *, create: bool = False) -> None:
+        from .workspace_format import initialize, require
+
         self.root = Path(workspace).resolve()
         self.folder = self.root / '.flowkit' / 'v2'
         self.path = self.folder / 'workspace.sqlite3'
-        if create:
+        fresh = create and not self.path.exists()
+        if fresh:
             self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        elif not self.path.is_file():
+        if not create and not self.path.is_file():
             raise FlowError('workspace_missing', f'Initialize a FlowKit workspace first: {self.root}',
                             workspace=str(self.root))
         self.db = sqlite3.connect(self.path, isolation_level=None, timeout=30)
@@ -159,11 +162,16 @@ class Database:
         try:
             self.db.execute('PRAGMA foreign_keys=ON')
             self.db.execute('PRAGMA synchronous=FULL')
-            if create:
-                self.db.execute('PRAGMA journal_mode=DELETE')
-                with self.transaction(write=True, recover=False):
-                    for statement in _SCHEMA:
-                        self.db.execute(statement)
+            if fresh:
+                # Another initializer may have completed while this connection opened.
+                self.db.execute('BEGIN IMMEDIATE')
+                if self.db.execute('SELECT 1 FROM sqlite_schema LIMIT 1').fetchone() is None:
+                    initialize(self.db)
+                else:
+                    require(self.db, write=True)
+                self.db.commit()
+            else:
+                require(self.db, write=create)
         except BaseException:
             self.db.close()
             raise
@@ -280,12 +288,16 @@ class Database:
 
     @contextmanager
     def transaction(self, *, write: bool = True, recover: bool = True):
+        from .workspace_format import require
+
         try:
             self.db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+            require(self.db, write=write)
             if recover and self.pending_paths():
                 if not write:
                     self.db.rollback()
                     self.db.execute('BEGIN IMMEDIATE')
+                    require(self.db, write=True)
                 self.synchronize()
             yield self
             if write and recover:

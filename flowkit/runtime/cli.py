@@ -12,7 +12,7 @@ from .database import Database
 from .dispatch import operation_catalog, dispatch, response
 from .errors import FlowError
 from .journal import CallEvent, ExecutionResult
-from .operations import BUNDLED_CORE, BY_NAME, BY_PATH, DisplayHelp, Request, command_parser, root_help
+from .operations import BY_NAME, BY_PATH, DisplayHelp, Request, command_parser, root_help
 from .yamlio import dump
 
 
@@ -79,7 +79,7 @@ def _session_options(operation, argv: tuple[str, ...]) -> dict[str, str]:
 
 
 def _request(argv: tuple[str, ...], workspace: Path, format: str, command: tuple[str, ...],
-             program: str, core_directory: Path) -> Request:
+             program: str, core_directory: Path | None) -> Request:
     if command == ('--version',):
         from flowkit import __version__
         raise DisplayHelp(f'FlowKit {__version__}\n')
@@ -127,7 +127,7 @@ def _error_result(error: dict, format: str) -> ExecutionResult:
     return ExecutionResult(1, '', stderr, envelope)
 
 
-def _execute(argv: tuple[str, ...], format: str, core_directory: Path,
+def _execute(argv: tuple[str, ...], format: str, core_directory: Path | None,
              *, program: str = 'flowkit') -> ExecutionResult:
     try:
         # Keep raw argv distinct from the normalized operation and payload.
@@ -139,6 +139,15 @@ def _execute(argv: tuple[str, ...], format: str, core_directory: Path,
         request = _request(argv, workspace, format, command, program, core_directory)
         if request.operation.name == 'operations':
             return response(request, CallEvent(result=operation_catalog(request)))
+        if request.operation.name in {'workspace.inspect', 'workspace.adopt'}:
+            from .workspace_format import adopt, inspect
+
+            if request.parse_error is not None:
+                raise request.parse_error
+            workspace = request.workspace.resolve()
+            result = (inspect(workspace) if request.operation.name == 'workspace.inspect'
+                      else adopt(workspace, request.supplied['expected_schema']))
+            return response(request, CallEvent(result=result))
         database = Database(request.workspace, create=request.operation.name == 'workspace.init')
         try:
             return dispatch(request, database)
@@ -161,7 +170,7 @@ def execute(
 ) -> ExecutionResult:
     """Execute the same operation as the CLI without writing stdout or stderr."""
     return _execute(_facade_arguments(command, argv), format,
-                    Path(core_directory) if core_directory is not None else BUNDLED_CORE)
+                    Path(core_directory) if core_directory is not None else None)
 
 
 def _write_stream(stream, text: str) -> None:
@@ -191,7 +200,7 @@ def _record_delivery(result: ExecutionResult, outcome: dict) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    result = _execute(tuple(sys.argv[1:] if argv is None else argv), 'markdown', BUNDLED_CORE,
+    result = _execute(tuple(sys.argv[1:] if argv is None else argv), 'markdown', None,
                       program=os.fsdecode(sys.argv[0]) if argv is None else 'flowkit')
     delivery = {'status': 'written'}
     stream_name = 'stdout'

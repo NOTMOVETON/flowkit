@@ -1,10 +1,21 @@
 # Как восстановить экземпляр `flowkit-dev` из Git?
 
-В корне свежей рабочей копии нужен установленный FlowKit текущей версии и соседний локальный пакет `../flowkit-code/extension` версии `0.2.0`. Эти команды создают локальный workspace, регистрируют проект и восстанавливают индекс сохранённых редакций.
+В корне свежей рабочей копии нужен установленный FlowKit и точный пакет из `extension` в [манифесте экземпляра](../../instance.yaml). Сейчас это `code-process@0.2.0`, проверенный в локальном коммите `09b008bb826779b2b4e71a53027b68574dc9181f` соседнего `flowkit-code`.
+
+Если соседняя рабочая копия содержит этот релиз, используйте `code_package=../flowkit-code/extension`. Если она уже перешла на другой релиз, извлеките точные исходники из локального коммита:
+
+```bash
+code_release=$(mktemp -d)
+git -C ../flowkit-code archive 09b008bb826779b2b4e71a53027b68574dc9181f extension |
+  tar -xf - -C "$code_release"
+code_package="$code_release/extension"
+```
+
+Создайте локальный workspace, зарегистрируйте проект и восстановите индекс сохранённых редакций:
 
 ```bash
 flowkit init .
-flowkit install ../flowkit-code/extension
+flowkit install "${code_package:-../flowkit-code/extension}"
 flowkit install process/history/core-0.1.5
 flowkit install process/history/code-process-0.1.4
 flowkit register instance.yaml

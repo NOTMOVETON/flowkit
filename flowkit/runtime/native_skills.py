@@ -263,7 +263,7 @@ class Entry:
 
 @dataclass(frozen=True)
 class Plan:
-    root: str
+    root: str | None
     recursive: bool
     instances: list[str]
     entries: list[Entry]
@@ -314,6 +314,16 @@ def plan(snapshot: Snapshot, instance: str, *, recursive: bool = False) -> Plan:
     selected = [instance]
     if recursive:
         selected = sorted(row['id'] for row in registry.instances() if instance in registry.route(row['id']))
+    return _plan_instances(snapshot, selected, root=instance, recursive=recursive)
+
+
+def plan_instances(snapshot: Snapshot, instances: list[str]) -> Plan:
+    return _plan_instances(snapshot, instances)
+
+
+def _plan_instances(snapshot: Snapshot, selected: list[str], *, root: str | None = None,
+                    recursive: bool = False) -> Plan:
+    registry = snapshot.registry
     owned = _owned(registry.store)
     claimed = {row['location']: row['instance'] for row in owned}
     entries = []
@@ -321,7 +331,7 @@ def plan(snapshot: Snapshot, instance: str, *, recursive: bool = False) -> Plan:
     locations: dict[str, Entry] = {}
     for key in selected:
         record = registry.instance(key)
-        root = record['root']
+        directory_root = record['root']
         directory, choices, policies[key] = _effective(registry, key)
         current = {row['path']: row for row in owned if row['instance'] == key}
         desired = {_entry_key(directory, alias): (alias, choice) for alias, choice in choices.items()}
@@ -329,11 +339,11 @@ def plan(snapshot: Snapshot, instance: str, *, recursive: bool = False) -> Plan:
             continue
         snapshot.touch(key)
         paths = sorted(current.keys() | desired.keys())
-        protected = protected_paths(snapshot, [Path(root) / path for path in paths], include_native=False)
+        protected = protected_paths(snapshot, [Path(directory_root) / path for path in paths], include_native=False)
         for path in paths:
             old = current.get(path)
             alias, raw, source = (old['name'], None, None) if path not in desired else _desired(snapshot, key, desired[path])
-            entry = Entry(key, root, alias, path, raw, source, old['digest'] if old is not None else None)
+            entry = Entry(key, directory_root, alias, path, raw, source, old['digest'] if old is not None else None)
             entry.inspect(protected, claimed)
             if entry.location in locations:
                 entry.conflict = 'several selected instances claim the same physical native path'
@@ -342,7 +352,7 @@ def plan(snapshot: Snapshot, instance: str, *, recursive: bool = False) -> Plan:
                 prior.conflict, prior.shared_with = entry.conflict, key
             locations[entry.location] = entry
             entries.append(entry)
-    return Plan(instance, recursive, selected, entries, policies)
+    return Plan(root, recursive, selected, entries, policies)
 
 
 def _desired(snapshot: Snapshot, instance: str, declaration: tuple[str, Choice]) -> tuple:

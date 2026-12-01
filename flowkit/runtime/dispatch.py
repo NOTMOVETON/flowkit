@@ -254,12 +254,15 @@ def _invoke(command: Command) -> Output:
             _check_scope(command, instance)
             command.snapshot.touch(instance)
     if name in {'workspace.init', 'extension.install'}:
-        package_file = {file.role.removeprefix('package:'): file.raw for file in request.files}
-        source = request.core_directory if name == 'workspace.init' else args['path']
-        package = _package_result(registry.install(source, files=package_file))
+        installed = []
+        for index, source in enumerate(request.package_sources):
+            prefix = f'package:{index}:'
+            files = {file.role.removeprefix(prefix): file.raw for file in request.files if file.role.startswith(prefix)}
+            installed.append(_package_result(registry.install(source, files=files)))
         if name == 'workspace.init':
-            return Output({'workspace': str(db.root), 'core': package['id']})
-        return Output(package)
+            return Output({'workspace': str(db.root), 'core': request.default_core or installed[0]['id'],
+                           'packages': [package['id'] for package in installed]})
+        return Output(installed[0])
     if name == 'instance.register':
         record = registry.register(**args, raw=request.file('manifest').raw)
         _check_scope(command, record['id'])
@@ -274,6 +277,10 @@ def _invoke(command: Command) -> Output:
         from .native_skills import preview, sync
 
         return Output((preview if name == 'native_skills.preview' else sync)(command.snapshot, **args))
+    if name.startswith('upgrade.'):
+        from .upgrade import run
+
+        return Output(run(command, args, _check_scope))
     if name == 'workspace.sync':
         pending = db.pending_paths()
         db.synchronize()
@@ -572,6 +579,25 @@ def _markdown(request: Request, result: Data, text: str | None) -> str:
         return f"Initialized `{result['workspace']}` with `{result['core']}`.\n"
     if name == 'workspace.sync':
         return f"Recovered {result['recovered']} file projection(s).\n"
+    if name == 'workspace.inspect':
+        lines = [f"**Workspace format** · {result['status']} · FlowKit {result['runtime_version']}"]
+        if result['format_version'] is not None:
+            lines.append(f"Format version {result['format_version']} · schema `{result['schema_digest']}`.")
+        if result.get('pending_paths'):
+            lines.append(f"{len(result['pending_paths'])} file projection(s) pending.")
+            if result['status'] == 'current':
+                lines.append(_next_command(request, 'workspace', 'sync'))
+        elif result['status'] == 'legacy':
+            lines.append(_next_command(request, 'workspace', 'adopt', '--expected-schema', result['schema_digest']))
+        if result.get('reason'):
+            lines.append(result['reason'])
+        return '\n\n'.join(lines) + '\n'
+    if name == 'workspace.adopt':
+        status = 'Adopted workspace' if result['adopted'] else 'Workspace already adopted'
+        return (f"**{status}** · format {result['format_version']}\n\n"
+                f"Backup `{result['backup_path']}` · SHA-256 `{result['backup_digest']}`.\n")
+    if name.startswith('upgrade.'):
+        return _upgrade_markdown(request, result)
     if name.startswith('work.'):
         return _work_markdown(request, result)
     if name.startswith('state.'):
@@ -581,6 +607,58 @@ def _markdown(request: Request, result: Data, text: str | None) -> str:
     title = find_operation(name).description
     body = _bullets(result)
     return f'## {title}\n' + ('\n' + '\n'.join(body) + '\n' if body else '')
+
+
+def _upgrade_blockers(blockers: list[dict]) -> str:
+    lines = []
+    for blocker in blockers:
+        owner = blocker.get('instance')
+        work = blocker.get('work')
+        label = f"`{owner}` · " if owner else ''
+        if work:
+            label += f"work `{work}` ({blocker.get('status') or 'unknown stage'}) · "
+        action = f" · `{blocker['command']}`" if blocker.get('command') else ''
+        lines.append(f"- {label}{blocker['message']}{action}")
+    return '\n'.join(lines)
+
+
+def _upgrade_markdown(request: Request, result: dict) -> str:
+    action = 'Applied' if 'receipt_id' in result else 'Preview'
+    lines = [f"**{action} package update** · `{result['from']}` → `{result['to']}`",
+             'Selected — ' + ', '.join(f'`{key}`' for key in result['selected']),
+             'Affected — ' + ', '.join(f'`{key}`' for key in result['affected'])]
+    for instance, manifest in result['manifests'].items():
+        pointers = [change['pointer'] or '/' for change in manifest['changes']]
+        changes = ', '.join(f'`{pointer}`' for pointer in pointers[:5])
+        more = f' and {len(pointers) - 5} more' if len(pointers) > 5 else ''
+        pins = ', '.join(f'`{key}`' for key in result['preserved_pins'][instance])
+        lines.append(f"`{instance}` · {changes or 'manifest bytes'}{more}." +
+                     (f' Preserved — {pins}.' if pins else ''))
+    changes = [entry for entry in result['native_skills']['entries'] if entry['action'] != 'keep']
+    if changes:
+        lines.extend(('### Native skills', '\n'.join(
+            f"- {entry['action']} `{entry['location']}`" for entry in changes[:5])))
+        if len(changes) > 5:
+            lines.append(f'{len(changes) - 5} more native file changes.')
+    if result['blockers']:
+        lines.extend(('### Blockers', _upgrade_blockers(result['blockers'])))
+    if 'receipt_id' in result:
+        lines.append(f"Receipt `{result['receipt_id']}`.")
+        lines.append(_next_command(request, 'upgrade', 'preview', '--rollback', result['receipt_id']))
+    else:
+        lines.append(f"Plan `{result['plan_digest']}`.")
+        if result['applicable']:
+            if result['rollback_of'] is not None:
+                options = ['--rollback', result['rollback_of']]
+            else:
+                options = ['--from', result['from'], '--to', result['to']]
+                for instance in result['selected']:
+                    options.extend(('--instance', instance))
+                for file in request.files:
+                    if file.role.startswith('candidate:'):
+                        options.extend(('--candidate', f"{file.role.removeprefix('candidate:')}={file.path}"))
+            lines.append(_next_command(request, 'upgrade', 'apply', *options, '--expected-plan', result['plan_digest']))
+    return '\n\n'.join(lines) + '\n'
 
 
 def response(request: Request, event: CallEvent, *, call_id: str | None = None,
@@ -601,7 +679,9 @@ def response(request: Request, event: CallEvent, *, call_id: str | None = None,
     elif error is not None:
         fields = {k: v for k, v in error.items() if k not in {'code', 'message'}}
         stderr = f"Error [{error['code']}] — {error['message']}\n"
-        if fields:
+        if request.operation.name.startswith('upgrade.') and error.get('blockers'):
+            stderr += _upgrade_blockers(error['blockers']) + '\n'
+        elif fields:
             stderr += '\n'.join(_bullets(fields)) + '\n'
         stdout = '' if projection_error is None else _markdown(request, result, event.text)
     else:

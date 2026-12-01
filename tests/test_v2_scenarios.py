@@ -62,7 +62,7 @@ class Scenario:
             for name, path in self.markers.items():
                 content = content.replace(f'/tmp/flowkit-fixture-{name}.txt'.encode(), str(path).encode())
             request.write_bytes(content)
-        assert self.run('init', self.workspace).result['core'] == 'core@0.2.0'
+        assert self.run('init', self.workspace).result['core'] == 'core@0.2.1'
         for package in ('mock-beta', 'mock-alpha'):
             assert self.run('install', package).result['id'] == f'{package}@0.2.0'
         for instance in ('mock-root', 'mock-branch', 'beta-mirror', 'beta-local', 'alpha'):

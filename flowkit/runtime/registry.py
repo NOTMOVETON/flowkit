@@ -148,9 +148,10 @@ class Registry:
             database.db.execute(statement)
         initialize_native_skills(database)
 
-    def __init__(self, store: Database) -> None:
+    def __init__(self, store: Database, *, candidate_instances: dict[str, tuple[InstanceRecord, bytes]] | None = None) -> None:
         self.store = store
         self.db = store.db
+        self._candidate_instances = candidate_instances or {}
         self._validating_packages: dict[str, tuple[PackageRecord, dict[str, bytes]]] = {}
         self._validating_instances: dict[str, tuple[InstanceRecord, bytes]] = {}
 
@@ -239,6 +240,8 @@ class Registry:
         key = name(key, 'instance ID')
         if key in self._validating_instances:
             return self._validating_instances[key][0]
+        if key in self._candidate_instances:
+            return self._candidate_instances[key][0]
         row = self.db.execute('SELECT path,config,digest FROM instances WHERE id=?', (key,)).fetchone()
         if row is None:
             raise FlowError('unknown_instance', f'Instance is not registered: {key}', instance=key)
@@ -252,6 +255,8 @@ class Registry:
     def instance_bytes(self, key: str) -> bytes:
         if key in self._validating_instances:
             return self._validating_instances[key][1]
+        if key in self._candidate_instances:
+            return self._candidate_instances[key][1]
         row = self.db.execute('SELECT config FROM instances WHERE id=?', (key,)).fetchone()
         if row is None:
             raise FlowError('unknown_instance', f'Instance is not registered: {key}', instance=key)
@@ -400,10 +405,14 @@ class Registry:
 
     def package_scope(self, owner: Owner) -> set[str]:
         if owner.kind == 'package':
-            pending = [owner.id]
+            roots = [owner.id]
         else:
             config = self.instance(owner.id)['config']
-            pending = [exact(config.get('extension')), *dependencies(config.get('dependencies', []))]
+            roots = [exact(config.get('extension')), *dependencies(config.get('dependencies', []))]
+        return self.package_closure(roots)
+
+    def package_closure(self, roots: list[str]) -> set[str]:
+        pending = list(roots)
         seen = set()
         while pending:
             key = pending.pop()

@@ -12,7 +12,6 @@ from .contracts import Data
 from .errors import FlowError
 from .yamlio import load
 
-BUNDLED_CORE = Path(__file__).parent.parent / 'bundled' / 'core'
 _MAX_REVISION = 2 ** 63 - 1
 _POSITIVE = re.compile(r'[1-9][0-9]{0,18}\Z')
 _ADDRESSES = (
@@ -106,7 +105,7 @@ class Operation:
         fields = self.fields
         if self.session:
             fields += (SESSION, PARENT_CALL)
-        if self.write:
+        if self.write and self.name != 'workspace.adopt':
             fields += (REQUEST_ID,)
         return fields
 
@@ -146,11 +145,41 @@ def operation(path, name, description, fields, outputs, errors, example, **optio
 
 OPERATIONS = tuple([
     operation('init', 'workspace.init', 'Initialize a workspace and install the bundled core',
-              [positional('path', 'Workspace directory')], 'Workspace path and exact installed core ID',
+              [positional('path', 'Workspace directory')], 'Workspace path, default core and installed exact releases',
               'invalid_declaration invalid_yaml source_unavailable', 'init ./workspace', write=True, session=False),
+    operation('workspace inspect', 'workspace.inspect', 'Inspect the runtime and workspace format without writing',
+              [], 'Runtime version, format classification, schema digest and pending paths if recognized',
+              'workspace_missing', 'workspace inspect', session=False),
+    operation('workspace adopt', 'workspace.adopt', 'Back up and mark the supported legacy workspace',
+              [option('--expected-schema', 'Expected legacy schema SHA-256', required=True)],
+              'Adoption status, format and durable backup path and digest',
+              'unsupported_workspace_format stale_workspace_schema workspace_projection_pending workspace_backup_failed',
+              'workspace adopt --expected-schema DIGEST', write=True, session=False),
+    *[
+        operation(f'upgrade {mode}', f'upgrade.{mode}', description, [
+            option('--from', 'Exact currently selected package key', name='from_package'),
+            option('--to', 'Exact installed target package key', name='to_package'),
+            option('--instance', 'Selected registered project; repeat to select more', name='instances', kind='repeat'),
+            option('--candidate', 'Full replacement manifest as ID=FILE; repeat for more',
+                   name='candidates', kind='repeat'),
+            option('--rollback', 'Prepare or apply an inverse plan from this receipt ID'),
+            *([option('--expected-plan', 'Exact plan digest returned by preview', required=True)] if mode == 'apply' else []),
+        ], outputs, 'unknown_package unknown_instance unknown_upgrade_receipt source_changed '
+                   'stale_upgrade_plan upgrade_blocked session_scope',
+            f'upgrade {mode} --from code-process@0.2.0 --to code-process@0.2.1 --instance project' +
+            (' --expected-plan DIGEST' if mode == 'apply' else ''),
+            write=mode == 'apply',
+            constraints=('Use --rollback alone, or supply both exact package keys and selected instances.',))
+        for mode, description, outputs in (
+            ('preview', 'Preview a coordinated package update', 'Affected projects, changes, blockers and exact plan digest'),
+            ('apply', 'Apply a previously previewed package update', 'Upgrade receipt and applied project and native changes'),
+        )
+    ],
     operation('install', 'extension.install', 'Install an exact, immutable package snapshot',
-              [positional('path', 'Authoring package directory')], 'Package ID, authoring path and installed snapshot path',
-              'immutable_package_conflict unknown_package invalid_yaml', 'install ./packages/example', write=True),
+              [positional('path', 'Authoring package directory', required=False),
+               option('--bundled', 'Exact package key from the bundled catalog')], 'Package ID, authoring path and installed snapshot path',
+              'immutable_package_conflict unknown_package unknown_bundled_package invalid_yaml',
+              'install ./packages/example', write=True, constraints=('Use a package directory or --bundled, exclusively.',)),
     operation('register', 'instance.register', 'Register an instance from its manifest or directory',
               [positional('path', 'Instance directory or instance.yaml'),
                option('--expected-config', 'Expected prior registered config SHA-256')],
@@ -424,10 +453,12 @@ class Request:
     session: str | None = None
     parent_call: str | None = None
     request_id: str | None = None
-    core_directory: Path = BUNDLED_CORE
+    core_directory: Path | None = None
     parse_error: FlowError | None = None
     arguments: dict[str, Data] = field(default_factory=dict)
     files: list[InputFile] = field(default_factory=list)
+    package_sources: list[Path] = field(default_factory=list)
+    default_core: str | None = None
 
     def capture(self, role: str, path: str | Path, raw: bytes | None = None) -> bytes:
         location = self.cwd / path
@@ -477,6 +508,8 @@ def normalize(request: Request) -> None:
         arguments.setdefault('project', arguments['target'])
     if name == 'instance.move' and len({'parent', 'root'} & arguments.keys()) != 1:
         raise FlowError('invalid_arguments', 'Use exactly one of --parent or --root')
+    if name.startswith('upgrade.'):
+        _upgrade_input(request)
     if name == 'roadmap.reorder' and len({'before', 'after', 'first', 'last'} & arguments.keys()) != 1:
         raise FlowError('invalid_arguments', 'Use exactly one of --before, --after, --first and --last')
     if name in {'material.read', 'material.graph', 'material.move', 'material.rename'}:
@@ -492,7 +525,7 @@ def normalize(request: Request) -> None:
         if not arguments['package'].startswith('pkg:') or '@' not in arguments['package']:
             raise FlowError('invalid_arguments', 'Choose a package with pkg:ID@VERSION')
         arguments['package'] = arguments['package'].removeprefix('pkg:')
-    if name in {'workspace.init', 'extension.install', 'instance.register'}:
+    if name in {'workspace.init', 'extension.install', 'instance.register'} and 'path' in arguments:
         arguments['path'] = os.path.abspath(request.cwd / arguments['path'])
     if name == 'instance.register':
         path = Path(arguments['path'])
@@ -501,10 +534,23 @@ def normalize(request: Request) -> None:
         arguments['path'] = str(path)
         request.capture('manifest', path)
     if name in {'workspace.init', 'extension.install'}:
+        from .bundled import releases
         from .registry import capture_package
-        directory = request.core_directory if name == 'workspace.init' else arguments['path']
-        for relative, raw in sorted(capture_package(directory).items()):
-            request.capture(f'package:{relative}', Path(directory) / relative, raw)
+
+        if name == 'extension.install' and ('path' in arguments) == ('bundled' in arguments):
+            raise FlowError('invalid_arguments', 'Use a package directory or --bundled, exclusively')
+        if name == 'workspace.init' and request.core_directory is not None:
+            directory = (request.cwd / request.core_directory).resolve()
+            packages = [(None, directory, capture_package(directory))]
+        elif 'path' in arguments and name == 'extension.install':
+            directory = Path(arguments['path'])
+            packages = [(None, directory, capture_package(directory))]
+        else:
+            request.default_core, packages = releases(selected=arguments.get('bundled'))
+        for index, (_, directory, captured) in enumerate(packages):
+            request.package_sources.append(directory)
+            for relative, raw in sorted(captured.items()):
+                request.capture(f'package:{index}:{relative}', directory / relative, raw)
     if name == 'material.place':
         arguments['draft'] = os.path.abspath(request.cwd / arguments['draft'])
         request.capture('draft', arguments['draft'])
@@ -515,3 +561,31 @@ def normalize(request: Request) -> None:
         request.capture('draft', publication['draft'])
     if name == 'diagnostic.report':
         arguments['output'] = os.path.abspath(request.cwd / arguments['output'])
+
+
+def _upgrade_input(request: Request) -> None:
+    from .registry import exact, name
+
+    arguments = request.arguments
+    fields = {'from_package', 'to_package', 'instances', 'candidates'} & arguments.keys()
+    if 'rollback' in arguments:
+        if fields or not arguments['rollback']:
+            raise FlowError('invalid_arguments', '--rollback must be used alone with an exact receipt ID')
+        return
+    if not {'from_package', 'to_package', 'instances'} <= fields:
+        raise FlowError('invalid_arguments', 'Provide --from, --to and at least one --instance')
+    old, new = (exact(arguments[key]) for key in ('from_package', 'to_package'))
+    if old == new or old.split('@', 1)[0] != new.split('@', 1)[0]:
+        raise FlowError('invalid_arguments', '--from and --to must be different versions of the same package')
+    instances = sorted(name(value, 'instance ID') for value in arguments['instances'])
+    if len(instances) != len(set(instances)):
+        raise FlowError('invalid_arguments', 'Each selected instance may appear only once')
+    arguments['instances'] = instances
+    selected = set()
+    for candidate in arguments.pop('candidates', []):
+        identifier, separator, path = candidate.partition('=')
+        if not separator or identifier not in instances or not path or identifier in selected:
+            raise FlowError('invalid_arguments', 'Each --candidate must name a different selected instance as ID=FILE',
+                            candidate=candidate)
+        selected.add(identifier)
+        request.capture(f'candidate:{identifier}', os.path.abspath(request.cwd / path))

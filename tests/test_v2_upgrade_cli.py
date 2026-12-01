@@ -1,0 +1,338 @@
+"""Public CLI checks for confirmed upgrades across existing project files."""
+
+import sqlite3
+import subprocess
+import sys
+
+import pytest
+import yaml
+
+from test_v2_restore_cli import Checkout, NOTE, exact, publish, write_yaml
+
+
+OLD = 'recording@1.0.0'
+NEW = 'recording@1.1.0'
+WRAPPER = '.agents/skills/record/SKILL.md'
+
+
+@pytest.fixture(scope='module')
+def releases(tmp_path_factory):
+    base = tmp_path_factory.mktemp('upgrade-releases')
+    roots = []
+    for version, label in (('1.0.0', 'old'), ('1.1.0', 'new')):
+        package = base / label
+        package.mkdir()
+        roots.append(package)
+        write_yaml(package / 'extension.yaml', {
+            'id': 'recording', 'version': version, 'process': 'process.yaml',
+            'dependencies': ['core@0.2.0'],
+            'context': {'views': {'entry': {
+                'assembly': ['ancestors', 'guide'],
+                'ancestors': {'include': 'space:/ancestors'},
+                'guide': {'file': 'Guide.md'},
+            }}},
+        })
+        write_yaml(package / 'process.yaml', {
+            'workflows': {'record': 'workflow.yaml'},
+            'skills': {'record': {'source': 'Record.md', 'views': {
+                'header': {'file': 'skill:/source#/frontmatter/name'},
+                'brief': {'text': 'Record an answer to the assigned question.'},
+                'full': {'file': 'skill:/source#/body'},
+            }}},
+        })
+        write_yaml(package / 'workflow.yaml', {
+            'id': 'record', 'initial': 'ready', 'skills': ['record'],
+            'transitions': {
+                'begin': {'operation': 'work.begin', 'from': 'ready', 'to': 'running',
+                          'effects': {'revision': 'increment'}},
+                'finish': {'operation': 'work.finish', 'from': 'running', 'to': 'done',
+                           'requires': ['argument.result.answer == state.work.input.question'],
+                           'effects': {'work.result': 'argument.result', 'revision': 'increment'}},
+            },
+        })
+        (package / 'Guide.md').write_text(f'{label} version entry\n', encoding='utf-8')
+        (package / 'Record.md').write_text(
+            f'---\nname: record\ndescription: Record a reply in the {label} process.\n---\n\n'
+            f'{label} version work instructions\n', encoding='utf-8',
+        )
+    return roots
+
+
+def create_workspace(base, releases):
+    base.mkdir()
+    checkout = Checkout(base)
+    assert checkout.cli('init', base)['core'] == 'core@0.2.1'
+    for folder in releases:
+        checkout.cli('install', folder)
+    return checkout
+
+
+def register(checkout, instance, *, parent=None, own_native=True, **extra):
+    project = checkout.root / instance
+    project.mkdir()
+    (project / 'work').mkdir()
+    (project / 'work/answer.yaml').write_bytes(b'revision: 1\r\nwork: null\r\n')
+    write_yaml(project / 'questions.yaml', {'revision': 1, 'order': [], 'items': {}})
+    write_yaml(project / 'map.yaml', {'format_version': 1, 'revision': 1, 'files': []})
+    (project / 'AGENTS.md').write_text('Local rules owned by the project.\n', encoding='utf-8')
+    config = {
+        'id': instance, 'extension': OLD,
+        'context': {'views': {'entry': {'include': f'pkg:{OLD}/extension.yaml#/context/views/entry'}}},
+        'resources': {
+            'states': {'answer': {'type': 'answer', 'path': 'work/answer.yaml', 'workflows': ['record']}},
+            'roadmaps': {'questions': {'path': 'questions.yaml'}},
+            'material_map': 'map.yaml',
+            'roles': {'notes': {'directory': 'notes', 'types': {NOTE: {}}}},
+        },
+        **extra,
+    }
+    if parent:
+        config['parent'] = parent
+    if own_native:
+        config['native_skills'] = {'entries': {'record': {'package': OLD, 'skill': 'record'}}}
+    write_yaml(project / 'instance.yaml', config)
+    checkout.cli('register', project)
+    return project
+
+
+@pytest.fixture
+def projects(tmp_path, releases):
+    checkout = create_workspace(tmp_path / 'workspace', releases)
+    register(checkout, 'root', own_native=False, space={'skills': {'record': 'record'}})
+    for name in ('left', 'right', 'quiet'):
+        register(checkout, name, parent='root')
+    return checkout
+
+
+def plan_options(*ids, candidate=None):
+    selectors = tuple(arg for id in ids for arg in ('--instance', id))
+    explicit = ('--candidate', f'{candidate[0]}={candidate[1]}') if candidate else ()
+    return ('--from', OLD, '--to', NEW, *selectors, *explicit)
+
+
+def apply_plan(checkout, plan, options, *session_flags, error=None):
+    return checkout.cli('upgrade', 'apply', *options, '--expected-plan', plan['plan_digest'],
+                        *session_flags, error=error)
+
+
+def project_files(checkout):
+    return {path: path.read_bytes() for name in ('left', 'right', 'quiet')
+            for path in (checkout.root / name).rglob('*') if path.is_file()}
+
+
+def begin(checkout, target, *, source=None, skill='record'):
+    assignment = checkout.root / 'assignment.yaml'
+    write_yaml(assignment, {'question': 'Which input was preserved?'})
+    options = ('--project', source) if source else ()
+    checkout.cli('work', 'create', target, '--workflow', 'record', '--skill', skill, '--id', 'question-1',
+                 '--state', 'answer', '--revision', 1, '--input-file', assignment, *options)
+    return checkout.cli('work', 'begin', target, 'question-1', '--revision', 2)
+
+
+def test_confirmed_upgrade_and_receipt_rollback_preserve_other_workspaces(projects, tmp_path, releases):
+    checkout = projects
+    peer = create_workspace(tmp_path / 'independent', releases)
+    independent = register(peer, 'left')
+    (independent / WRAPPER).write_text('Independent local override.\n', encoding='utf-8')
+    peer_manifest = (independent / 'instance.yaml').read_bytes()
+
+    note = publish(checkout, 'left', 'notes/evidence.md', 'Exact evidence before the upgrade')
+    reference = exact(note)
+    old_note = checkout.cli('read', 'left', reference)
+    left = checkout.root / 'left'
+    right = checkout.root / 'right'
+    before = project_files(checkout)
+    altered = (right / 'instance.yaml').read_bytes().replace(OLD.encode(), NEW.encode())
+    candidate = checkout.root / 'right-candidate.yaml'
+    supplied_bytes = b'# Explicitly reviewed candidate for right.\n' + altered
+    candidate.write_bytes(supplied_bytes)
+    options = plan_options('left', 'right', candidate=('right', candidate))
+    session = checkout.cli('session', 'open', 'root')['session']
+    assert 'old version entry' in checkout.cli('context', 'left')['text']
+    plan = checkout.cli('upgrade', 'preview', *options)
+    assert plan['applicable'] and plan['plan_digest'] == checkout.cli('upgrade', 'preview', *options)['plan_digest']
+    assert project_files(checkout) == before
+
+    peer_options = plan_options('left')
+    peer_plan = peer.cli('upgrade', 'preview', *peer_options)
+    assert not peer_plan['applicable'] and WRAPPER in str(peer_plan['blockers'])
+
+    flags = ('--session', session, '--request-id', 'replace-packages')
+    receipt = apply_plan(checkout, plan, options, *flags)
+    assert receipt['receipt_id']
+    assert apply_plan(checkout, plan, options, *flags) == receipt
+    assert (right / 'instance.yaml').read_bytes() == supplied_bytes
+    assert NEW.encode() in (left / WRAPPER).read_bytes() and 'new version entry' in checkout.cli('context', 'left')['text']
+    assert checkout.cli('read', 'left', reference) == old_note
+    allowed = {left / 'instance.yaml', left / WRAPPER, right / 'instance.yaml', right / WRAPPER}
+    after = project_files(checkout)
+    assert {path for path in before if before[path] != after[path]} == allowed
+    assert (independent / 'instance.yaml').read_bytes() == peer_manifest
+    assert (independent / WRAPPER).read_text() == 'Independent local override.\n'
+
+    rollback = ('--rollback', receipt['receipt_id'])
+    inverse = checkout.cli('upgrade', 'preview', *rollback)
+    assert inverse['applicable']
+    returned = apply_plan(checkout, inverse, rollback, '--session', session)
+    assert returned['receipt_id'] != receipt['receipt_id']
+    assert project_files(checkout) == before
+    assert checkout.cli('read', 'left', reference) == old_note
+    report = checkout.root / 'upgrade-report.md'
+    checkout.cli('diagnostic', 'report', session, '--output', report)
+    history = report.read_bytes()
+    assert supplied_bytes in history and b'upgrade.apply' in history and b'Replay of' in history
+    assert all(result['receipt_id'].encode() in history for result in (receipt, returned))
+
+
+def test_changed_candidate_or_native_file_rejects_the_whole_selection(projects):
+    checkout = projects
+    candidate = checkout.root / 'candidate.yaml'
+    path = checkout.root / 'right/instance.yaml'
+    candidate.write_bytes(path.read_bytes().replace(OLD.encode(), NEW.encode()))
+    options = plan_options('left', 'right', candidate=('right', candidate))
+    verified = checkout.cli('upgrade', 'preview', *options)
+    assert verified['applicable']
+    before = project_files(checkout)
+    candidate.write_bytes(candidate.read_bytes() + b'# Later review comment.\n')
+    apply_plan(checkout, verified, options, error='stale_upgrade_plan')
+    assert project_files(checkout) == before
+    fresh = checkout.cli('upgrade', 'preview', *options)
+    assert fresh['applicable'] and fresh['plan_digest'] != verified['plan_digest']
+
+    native = checkout.root / 'right' / WRAPPER
+    native.write_bytes(b'Independent local instructions.\n')
+    changed = project_files(checkout)
+    apply_plan(checkout, fresh, options, error='stale_upgrade_plan')
+    blocked = checkout.cli('upgrade', 'preview', *options)
+    assert not blocked['applicable'] and WRAPPER in str(blocked['blockers'])
+    assert project_files(checkout) == changed
+    native.write_bytes(before[native])
+
+    path.write_bytes(before[path] + b'# Local manifest edit after review.\n')
+    changed = project_files(checkout)
+    apply_plan(checkout, fresh, options, error='stale_upgrade_plan')
+    assert project_files(checkout) == changed
+    assert all(item['package'] == OLD for item in checkout.cli('instances')['instances'])
+    path.write_bytes(before[path])
+
+    receipt = apply_plan(checkout, fresh, options)
+    begin(checkout, 'right')
+    after = project_files(checkout)
+    rollback = ('--rollback', receipt['receipt_id'])
+    inverse = checkout.cli('upgrade', 'preview', *rollback)
+    assert not inverse['applicable'] and any(item.get('work') == 'question-1' for item in inverse['blockers'])
+    apply_plan(checkout, inverse, rollback, error='upgrade_blocked')
+    assert project_files(checkout) == after
+
+
+def test_nonterminal_work_blocks_only_when_its_effective_instructions_change(projects):
+    checkout = projects
+    begin(checkout, 'left')
+    before = project_files(checkout)
+    options = plan_options('left', 'right')
+    blocked = checkout.cli('upgrade', 'preview', *options)
+    assert not blocked['applicable']
+    active = next(item for item in blocked['blockers'] if item.get('work') == 'question-1')
+    assert active['instance'] == 'left' and active['status'] == 'running' and 'work show' in active['command']
+    apply_plan(checkout, blocked, options, error='upgrade_blocked')
+    assert project_files(checkout) == before
+
+    # A work formed from right still uses the ancestor's exact package and unchanged instructions.
+    begin(checkout, 'root', source='right', skill='root::record')
+    instructions = checkout.cli('work', 'instructions', 'root', 'question-1')
+    saved = checkout.cli('work', 'show', 'root', 'question-1')
+    positive = plan_options('right')
+    plan = checkout.cli('upgrade', 'preview', *positive)
+    assert plan['applicable'], plan
+    apply_plan(checkout, plan, positive)
+    assert checkout.cli('work', 'instructions', 'root', 'question-1') == instructions
+    assert checkout.cli('work', 'show', 'root', 'question-1') == saved
+    assert 'old version work instructions' in checkout.cli('work', 'instructions', 'left', 'question-1')['text']
+    result = checkout.root / 'result.yaml'
+    write_yaml(result, {'answer': 'Which input was preserved?'})
+    done = checkout.cli('work', 'finish', 'root', 'question-1', '--revision', 3, '--result-file', result)
+    assert done['status'] == 'done' and done['revision'] == 4
+
+
+def test_inherited_native_projection_updates_enabled_descendant_only(tmp_path, releases):
+    checkout = create_workspace(tmp_path / 'workspace', releases)
+    root = register(checkout, 'root', own_native=False,
+                    space={'native_skills': {'entries': {'record': {'package': OLD, 'skill': 'record'}}}})
+    leaf = register(checkout, 'leaf', parent='root', own_native=False, dependencies=[NEW])
+    excluded = register(checkout, 'excluded', parent='root', own_native=False,
+                        native_skills={'entries': {'record': {'enabled': False}}})
+    leaf_config = (leaf / 'instance.yaml').read_bytes()
+    excluded_config = (excluded / 'instance.yaml').read_bytes()
+    assert OLD.encode() in (leaf / WRAPPER).read_bytes() and not (excluded / WRAPPER).exists()
+    options = plan_options('root')
+    result = checkout.cli('upgrade', 'preview', *options)
+    assert result['applicable']
+    leaf_session = checkout.cli('session', 'open', 'leaf')['session']
+    session = ('--session', leaf_session)
+    refused = checkout.cli('upgrade', 'preview', *options, *session, error='session_scope')
+    assert refused['instance'] == 'excluded'
+    apply_plan(checkout, result, options, *session, error='session_scope')
+    assert OLD.encode() in (leaf / WRAPPER).read_bytes() and not (excluded / WRAPPER).exists()
+    apply_plan(checkout, result, options)
+    assert NEW.encode() in (root / 'instance.yaml').read_bytes()
+    assert NEW.encode() in (leaf / WRAPPER).read_bytes() and not (excluded / WRAPPER).exists()
+    assert (leaf / 'instance.yaml').read_bytes() == leaf_config
+    assert (excluded / 'instance.yaml').read_bytes() == excluded_config
+    assert 'old version entry' in checkout.cli('context', 'leaf')['text']
+
+
+def test_lost_upgrade_response_replays_same_receipt_after_projection_recovery(projects):
+    checkout = projects
+    options = plan_options('left', 'right')
+    preview = checkout.cli('upgrade', 'preview', *options)
+    assert preview['applicable']
+    before = project_files(checkout)
+    # Kill only the subprocess running apply, after its SQL transaction commits.
+    entry = '''
+import importlib
+import os
+import sys
+
+from flowkit.runtime import cli
+dispatch = importlib.import_module("flowkit.runtime.dispatch")
+dispatch._materialize = lambda database, event: os._exit(73)
+sys.exit(cli.main())
+'''
+    args = ('upgrade', 'apply', *options, '--expected-plan', preview['plan_digest'],
+            '--request-id', 'recover-upgrade')
+    process = subprocess.run([sys.executable, '-c', entry, '--workspace', str(checkout.root),
+                              '--format', 'yaml', *args], cwd=checkout.root, capture_output=True, timeout=40)
+    assert process.returncode == 73 and process.stdout == process.stderr == b''
+    assert project_files(checkout) == before
+    assert checkout.cli('workspace', 'inspect')['pending_paths']
+
+    path = checkout.root / 'right/instance.yaml'
+    local = before[path] + b'# External edit while awaiting projection.\n'
+    path.write_bytes(local)
+    checkout.cli('workspace', 'sync', error='publication_pending')
+    assert path.read_bytes() == local
+    path.write_bytes(before[path])
+    assert checkout.cli('workspace', 'sync')['recovered'] > 0
+    receipt = checkout.cli(*args)
+    assert checkout.cli(*args)['receipt_id'] == receipt['receipt_id']
+    assert checkout.cli('workspace', 'sync')['recovered'] == 0
+    assert 'new version entry' in checkout.cli('context', 'left')['text']
+    assert 'new version entry' in checkout.cli('context', 'right')['text']
+
+
+def test_future_format_inspection_and_mutation_gate_are_read_only(tmp_path):
+    checkout = Checkout(tmp_path)
+    checkout.cli('init', tmp_path)
+    info = checkout.cli('workspace', 'inspect')
+    assert info['status'] == 'current'
+    database = tmp_path / '.flowkit/v2/workspace.sqlite3'
+    with sqlite3.connect(database) as db:
+        db.execute(f"PRAGMA user_version={info['format_version'] + 100}")
+    before = database.read_bytes()
+    future = checkout.cli('workspace', 'inspect')
+    assert future['status'] == 'future' and future['format_version'] == info['format_version'] + 100
+    checkout.cli('workspace', 'adopt', '--expected-schema', future['schema_digest'], error='unsupported_workspace_format')
+    checkout.cli('workspace', 'sync', error='unsupported_workspace_format')
+    checkout.cli('init', tmp_path, error='unsupported_workspace_format')
+    assert database.read_bytes() == before
+    assert not (database.parent / 'backups').exists()
