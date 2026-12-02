@@ -17,7 +17,7 @@ NOTE = 'core.note@0.2.0'
 class Checkout:
     root: Path
 
-    def cli(self, *args, error=None):
+    def cli(self, *args, error=None, mutation=None):
         command = [sys.executable, '-m', 'flowkit', '--workspace', str(self.root),
                    '--format', 'yaml', *map(str, args)]
         process = subprocess.run(command, cwd=self.root, capture_output=True, timeout=40)
@@ -28,6 +28,8 @@ class Checkout:
             assert envelope['error']['code'] == error, envelope
             return envelope['error']
         assert process.returncode == 0 and envelope['ok'], envelope
+        if mutation is not None:
+            assert envelope['mutation']['status'] == mutation
         return envelope['result']
 
 
@@ -112,10 +114,10 @@ def fresh_copy(published, path, *, external_archive=False):
     return checkout, archive, records
 
 
-def restore(checkout, archive, instance='project', *options, error=None):
+def restore(checkout, archive, instance='project', *options, error=None, mutation=None):
     value = yaml.safe_load((checkout.root / instance / 'map.yaml').read_bytes())
     return checkout.cli('material', 'restore', instance, '--archive', archive,
-                        '--map-revision', value['revision'], *options, error=error)
+                        '--map-revision', value['revision'], *options, error=error, mutation=mutation)
 
 
 def catalog_files(checkout):
@@ -142,15 +144,15 @@ def test_restore_public_checkout_rebuilds_exact_graph_and_allows_next_publicatio
 
     session = checkout.cli('session', 'open', 'project')['session']
     command = ('--include-ref', explicit, '--request-id', 'restore-project', '--session', session)
-    receipt = restore(checkout, archive, 'project', *command)
+    receipt = restore(checkout, archive, 'project', *command, mutation='saved')
     assert receipt['map_revision'] == value['revision']
     assert (receipt['versions'], receipt['restored_versions'], receipt['restored_placements']) == (10, 10, 5)
-    foreign_receipt = restore(checkout, archive, 'foreign')
+    foreign_receipt = restore(checkout, archive, 'foreign', mutation='saved')
     assert (foreign_receipt['restored_versions'], foreign_receipt['restored_placements']) == (0, 1)
     detached = checkout.cli('read', 'foreign', foreign)
     assert checkout.cli('read', 'foreign', exact(records['foreign']))['title'] == 'Outside reference'
-    assert restore(checkout, archive, 'project', *command) == receipt
-    repeated = restore(checkout, archive, 'project', '--include-ref', explicit)
+    assert restore(checkout, archive, 'project', *command, mutation='replayed') == receipt
+    repeated = restore(checkout, archive, 'project', '--include-ref', explicit, mutation='unchanged')
     assert repeated['restored_versions'] == repeated['restored_placements'] == 0
     assert catalog_files(checkout) == original
 

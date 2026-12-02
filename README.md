@@ -13,6 +13,7 @@ FlowKit — локальная CLI для работы с несколькими
 | Три кодовых проекта получают правила своей ветви в вики | [Дерево вики и входы проектов](process/knowledge/scenarios/runtime/05-wiki-projects.md) |
 | Родитель поручает работу подагенту, который запускает ещё одного | [Фактические команды и выдача трём агентам](process/knowledge/scenarios/runtime/12-agent-delegation.md) |
 | Проект переключает пакет и возвращается на прежнюю версию | [Обновление и откат](process/knowledge/scenarios/runtime/13-upgrade-roundtrip.md) |
+| Агент продолжает по результату записи и восстанавливает потерянный ответ | [Подтверждение и восстановление](process/knowledge/scenarios/runtime/07-recovery.md) |
 
 Для повтора первых двух сценариев выполните `uv run --offline --locked python tests/replay_code_research.py` из корня FlowKit. По умолчанию программа берёт пакеты из соседних `flowkit-code` и `flowkit-wiki`, создаёт отдельный workspace и печатает пути к журналу команд и двум отчётам. Пути к пакетам можно передать через `--code-package` и `--research-package`. [Программа воспроизведения](tests/replay_code_research.py)
 
@@ -33,7 +34,7 @@ flowkit --version
 
 ## Первое чтение
 
-Скопируйте два проверочных пакета в отдельный каталог. Команда `init` устанавливает встроенные релизы, включая рекомендованный `core@0.3.0`. Этот пример использует дерево работ и подключённый навык проверки.
+Скопируйте два проверочных пакета в отдельный каталог. Команда `init` устанавливает встроенные релизы, включая рекомендованный `core@0.3.1`. Этот пример использует дерево работ и подключённый навык проверки.
 
 ```bash
 demo="$(mktemp -d)"
@@ -54,12 +55,24 @@ fk session open alpha --context
 Первый ответ содержит ключ сессии, руководство FlowKit и правила маршрута проекта. Флаг `--context` добавляет полный вход и текущие работы. Подставьте возвращённый ключ в следующие команды. В проекте alpha проверка принадлежит внешнему исполнителю beta-local.
 
 ```bash
-fk work create alpha --title "Сверить текст метки" --situation "Ожидается первая запись" --session "$SESSION"
+fk work create alpha --id marker-check --title "Уточнить условия проверки метки" --situation "Нужны условия проверки" --session "$SESSION"
 fk skill brief alpha create-marker.check --session "$SESSION"
 fk session open alpha --parent "$SESSION" --skill create-marker.check
 ```
 
-Последнюю команду выполняет сам дочерний агент. Он получает собственный ключ, унаследованные правила alpha и эффективную полную инструкцию проверки. Повторный `fk skill instructions alpha create-marker.check --session "$CHILD_SESSION"` выдаёт полную инструкцию с действующими правилами подключения. Чтобы перечитать только рабочую часть, добавьте `--pointer /task`. Чтобы привязать делегирование к определённому вызову, передайте также `--parent-call` с его ключом. По завершении работы запросите `flowkit diagnostic report SESSION --output FILE`: дерево содержит реальные вызовы всех дочерних сессий, отдельные источники инструкций, точную выдачу и состояние после каждой команды. [Пример карты](tests/fixtures/session-report.mock.md)
+Последнюю команду выполняет сам дочерний агент. Он получает собственный ключ, унаследованные правила alpha и эффективную полную инструкцию проверки. Повторный `fk skill instructions alpha create-marker.check --session "$CHILD_SESSION"` выдаёт полную инструкцию с действующими правилами подключения. Чтобы перечитать только рабочую часть, добавьте `--pointer /task`. Чтобы привязать делегирование к определённому вызову, передайте также `--parent-call` с его ключом. [Пример карты](tests/fixtures/session-report.mock.md)
+
+### Быстрый пример
+
+После получения условий проверки основной агент сохраняет итог.
+
+```bash
+fk close marker-check --project alpha --revision 1 \
+  --note "Условия проверки получены для create-marker.check" \
+  --request-id demo-marker-check-close --session "$SESSION"
+```
+
+Подтверждение сообщает итог для `marker-check`, статус `done` и ревизию 2. Агент берёт итог из ответа и сообщает его человеку. При потере ответа можно повторить ту же команду с исходным `--request-id`. [Ответы агенту](process/knowledge/contracts/semantic/agent-responses.md)
 
 CLI по умолчанию возвращает читаемый Markdown. Для структурированных ответов укажите `--format yaml` перед командой. `flowkit operations work.create` показывает паспорт операции, а `flowkit work create --help` — её аргументы. Исторический отчёт создаётся по явному запросу `flowkit diagnostic report SESSION --output FILE`. [Команды CLI](process/knowledge/contracts/technical/16-command-api.md)
 

@@ -145,7 +145,8 @@ def test_request_replay_uses_file_bytes_and_records_new_delivery(workspace, tmp_
     assert cli.main(['--workspace', str(location), *common, '--input-file', str(alternate),
                      '--session', worker, '--parent-call', original._call_id]) == 0
     delivered = capsys.readouterr()
-    assert 'Saved state `checkpoint`' in delivered.out
+    assert delivered.out.startswith('Повтор запроса. Возвращён результат исходного вызова.\n')
+    assert 'State `checkpoint`' in delivered.out
     assert not delivered.err
     alternate.write_bytes(b'cursor: recorded\r\n# Different source bytes.\r\n')
     error(call(location, *common, '--input-file', str(alternate), '--session', worker), 'request_id_conflict')
@@ -254,6 +255,11 @@ def test_rollback_captures_persisted_state_and_reports_pending_projection(worksp
         pending = call(location, *arguments, '--request-id', 'recoverable')
     error(pending, 'publication_pending')
     assert pending.envelope['committed'] and pending.envelope['result']['revision'] == 2
+    assert 'mutation' not in pending.envelope
+    retried = call(location, *arguments, '--request-id', 'recoverable', response_format='markdown')
+    error(retried, 'publication_pending')
+    assert 'State `checkpoint`' in retried.stdout
+    assert 'Изменения сохранены' not in retried.stdout and 'Повтор запроса' not in retried.stdout
     saved_report = tmp_path / 'archive report.md'
     success(call(location, 'diagnostic', 'report', session, '--output', str(saved_report)))
     report = saved_report.read_text()

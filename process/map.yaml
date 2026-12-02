@@ -1,11 +1,11 @@
 format_version: 1
-revision: 103
+revision: 112
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
   note:
     id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 8
+    version: 9
     type: code-process.contract@0.1.4
 - path: process/knowledge/concepts/flowkit.md
   role: concepts
@@ -166,7 +166,7 @@ files:
   role: contracts
   note:
     id: fa1a5336-e2ec-58c2-85df-c0c00bb774ef
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/09-material-graph.md
   role: contracts
@@ -190,13 +190,13 @@ files:
   role: contracts
   note:
     id: 122d44b8-1c7f-54a8-8a6c-ff323a44e18f
-    version: 7
+    version: 8
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/16-command-api.md
   role: contracts
   note:
     id: d3a412e9-cbd8-5719-a807-fa0be9053693
-    version: 12
+    version: 13
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/17-data-format.md
   role: contracts
@@ -244,7 +244,7 @@ files:
   role: contracts
   note:
     id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
-    version: 3
+    version: 4
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/error-recovery.md
   role: contracts
@@ -388,7 +388,7 @@ files:
   role: work-records
   note:
     id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 12
+    version: 13
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/13-material-map.md
   role: contracts
@@ -508,7 +508,7 @@ files:
   role: scenarios
   note:
     id: 0dd23230-1a67-523f-8b68-7e439d10f25e
-    version: 3
+    version: 5
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/08-historical-report.md
   role: scenarios
@@ -635,7 +635,7 @@ files:
   role: contracts
   note:
     id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
-    version: 4
+    version: 5
     type: core.note@0.2.0
 - path: process/knowledge/research/local-upgrades.md
   role: research

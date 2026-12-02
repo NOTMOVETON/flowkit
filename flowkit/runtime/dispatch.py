@@ -565,8 +565,7 @@ def _work_markdown(request: Request, value: dict, additional: dict | None = None
         ]
         return '\n'.join([f"## Work in `{value['instance']}`", '', *(lines or ['No matching work.'])]) + '\n'
     work, owner, state = value['work'], value['instance'], value['state']
-    title = 'Saved work' if name == 'work.create' else 'Work'
-    lines = [f"**{title} `{work}`** · {value['status']} · state `{state}`, revision {value['revision']}"]
+    lines = [f"**Work `{work}`** · {value['status']} · state `{state}`, revision {value['revision']}"]
     if value.get('plan'):
         revision = f", revision {value['plan_revision']}" if value.get('plan_revision') is not None else ''
         lines.append(f"Plan `{value['plan']}`, item `{value['item']}`{revision}.")
@@ -585,8 +584,6 @@ def _work_markdown(request: Request, value: dict, additional: dict | None = None
         lines.extend(('### Result', _display_value(value['result'])))
     if name == 'work.show':
         lines.append('Instructions: ' + _next_command(request, 'work', 'instructions', owner, work, '--state', state))
-    else:
-        lines.append('Read work: ' + _next_command(request, 'work', 'show', owner, work, '--state', state))
     return '\n\n'.join(lines) + '\n'
 
 
@@ -665,8 +662,7 @@ def _state_markdown(request: Request, value: dict) -> str:
             policy = f' · workflows {workflows}' if workflows else ''
             lines.append(f"- `{state['id']}` · {state['type']} · revision {state['revision']}{policy} · {command}")
         return '\n\n'.join([f"## State in `{instance}`", '\n'.join(lines or ['No declared state.']), *types]) + '\n'
-    title = 'Saved state' if request.operation.name == 'state.replace' else 'State'
-    lines = [f"**{title} `{value['state']}`** · {value['type']} · revision {value['revision']}"]
+    lines = [f"**State `{value['state']}`** · {value['type']} · revision {value['revision']}"]
     content = value['value']
     if value.get('managed'):
         if workflows := value.get('workflows'):
@@ -721,7 +717,7 @@ def _roadmap_markdown(request: Request, value: dict) -> str:
     return '\n\n'.join(lines) + '\n'
 
 
-def _markdown(request: Request, result: Data, text: str | None) -> str:
+def _markdown(request: Request, result: Data, text: str | None, *, publication_pending: bool = False) -> str:
     name = request.operation.name
     if name == 'session.open':
         output = f"Opened session `{result['session']}` for `{result['instance']}`.\n"
@@ -767,7 +763,7 @@ def _markdown(request: Request, result: Data, text: str | None) -> str:
         return (f"**{status}** · format {result['format_version']}\n\n"
                 f"Backup `{result['backup_path']}` · SHA-256 `{result['backup_digest']}`.\n")
     if name.startswith('upgrade.'):
-        return _upgrade_markdown(request, result)
+        return _upgrade_markdown(request, result, publication_pending=publication_pending)
     if name.startswith('work.'):
         return _work_markdown(request, result)
     if name.startswith('state.'):
@@ -794,8 +790,8 @@ def _upgrade_blockers(blockers: list[dict]) -> str:
     return '\n'.join(lines)
 
 
-def _upgrade_markdown(request: Request, result: dict) -> str:
-    action = 'Applied' if 'receipt_id' in result else 'Preview'
+def _upgrade_markdown(request: Request, result: dict, *, publication_pending: bool) -> str:
+    action = 'Committed' if publication_pending else 'Applied' if 'receipt_id' in result else 'Preview'
     lines = [f"**{action} package update** · `{result['from']}` → `{result['to']}`",
              'Selected — ' + ', '.join(f'`{key}`' for key in result['selected']),
              'Affected — ' + ', '.join(f'`{key}`' for key in result['affected'])]
@@ -816,7 +812,8 @@ def _upgrade_markdown(request: Request, result: dict) -> str:
         lines.extend(('### Blockers', _upgrade_blockers(result['blockers'])))
     if 'receipt_id' in result:
         lines.append(f"Receipt `{result['receipt_id']}`.")
-        lines.append(_next_command(request, 'upgrade', 'preview', '--rollback', result['receipt_id']))
+        if not publication_pending:
+            lines.append(_next_command(request, 'upgrade', 'preview', '--rollback', result['receipt_id']))
     else:
         lines.append(f"Plan `{result['plan_digest']}`.")
         if result['applicable']:
@@ -833,17 +830,47 @@ def _upgrade_markdown(request: Request, result: dict) -> str:
     return '\n\n'.join(lines) + '\n'
 
 
+def _mutation_receipt(request: Request, event: CallEvent) -> dict[str, Data] | None:
+    name = request.operation.name
+    if not request.operation.write or not (
+        name.startswith(('work.', 'state.', 'roadmap.', 'material.'))
+        or name in {'close', 'cancel', 'instance.move', 'native_skills.sync', 'upgrade.apply'}
+    ):
+        return None
+    if event.replay_of is not None:
+        return {'status': 'replayed', 'original_call': event.replay_of}
+    # The dispatcher clears earlier file intents before running this operation.
+    changed = bool(event.pending_paths)
+    if name == 'material.restore':
+        # A restore can update the index while reusing the existing archive files.
+        changed = changed or bool(event.result['restored_versions'] or event.result['restored_placements'])
+    return {'status': 'saved' if changed else 'unchanged'}
+
+
+def _mutation_markdown(request: Request, receipt: dict[str, Data]) -> str:
+    if receipt['status'] == 'replayed':
+        return 'Повтор запроса. Возвращён результат исходного вызова.'
+    if receipt['status'] == 'unchanged':
+        return 'Уже в требуемом состоянии.'
+    project = request.arguments.get('target') or request.arguments.get('instance')
+    location = f' в `{project}`' if project else ''
+    return f'Изменения сохранены{location}.'
+
+
 def response(request: Request, event: CallEvent, *, call_id: str | None = None,
              projection_error: dict | None = None) -> ExecutionResult:
     error = projection_error or event.error
     result = event.result
     envelope: dict[str, Data] = {'ok': error is None}
+    receipt = _mutation_receipt(request, event) if error is None else None
     if error is None or projection_error is not None:
         envelope['result'] = result
     if error is not None:
         envelope['error'] = error
     if projection_error is not None:
         envelope['committed'] = True
+    if receipt is not None:
+        envelope['mutation'] = receipt
     if call_id is not None:
         envelope['call_id'] = call_id
     if request.format == 'yaml':
@@ -855,9 +882,11 @@ def response(request: Request, event: CallEvent, *, call_id: str | None = None,
             stderr += _upgrade_blockers(error['blockers']) + '\n'
         elif fields:
             stderr += '\n'.join(_bullets(fields)) + '\n'
-        stdout = '' if projection_error is None else _markdown(request, result, event.text)
+        stdout = '' if projection_error is None else _markdown(request, result, event.text, publication_pending=True)
     else:
         stdout, stderr = _markdown(request, result, event.text), ''
+        if receipt is not None:
+            stdout = f'{_mutation_markdown(request, receipt)}\n\n{stdout}'
     return ExecutionResult(1 if error else 0, stdout, stderr, envelope,
                            _call_id=call_id, _workspace=request.workspace if call_id else None)
 
