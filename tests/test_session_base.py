@@ -1,4 +1,4 @@
-"""Opening a session delivers the source project's mandatory assembly."""
+"""Session and skill reads deliver the selected project's instruction layers."""
 from pathlib import Path
 
 import pytest
@@ -37,7 +37,7 @@ def project_tree(tmp_path, monkeypatch):
             'baseline': {
                 'assembly': ['ancestors', 'style'],
                 'ancestors': {'include': 'space:/ancestors'},
-                'style': {'file': 'instance:/style.md'},
+                'style': {'file': 'project:/style.md'},
             },
             'entry': {
                 'assembly': ['guide', 'baseline', 'extra'],
@@ -62,9 +62,10 @@ def project_tree(tmp_path, monkeypatch):
     write('package/process.yaml', {'skills': {
         'caller': skill('caller', {'file': 'skill:/source#/body'}, {
             'check': {'target': 'connection:worker/check', 'shared': {
-                'assembly': ['handoff', 'owner'],
+                'assembly': ['handoff', 'owner', 'style'],
                 'handoff': {'file': 'project:/handoff.md'},
                 'owner': {'file': 'instance:/policy.md'},
+                'style': {'file': 'project:/style.md'},
             }},
             'sibling': {'target': 'connection:worker/check', 'shared': {'text': 'UNSELECTED SIBLING'}},
         }),
@@ -77,10 +78,11 @@ def project_tree(tmp_path, monkeypatch):
             'prototype': {'target': 'connection:prototype/prototype', 'shared': {'file': 'instance:/policy.md'}},
         }),
         'prototype': skill('prototype', {
-            'assembly': ['guide', 'ancestors', 'baseline', 'local', 'task'],
+            'assembly': ['guide', 'ancestors', 'baseline', 'local-baseline', 'local', 'task'],
             'guide': {'include': 'pkg:core@0.3.0/extension.yaml#/context/views/entry/tool'},
             'ancestors': {'include': 'space:/ancestors'},
-            'baseline': {'include': 'context:project/baseline'},
+            'baseline': {'include': 'extension.yaml#/context/views/baseline'},
+            'local-baseline': {'include': 'instance:/instance.yaml#/context/views/baseline'},
             'local': {'file': 'instance:/style.md'},
             'task': {'file': 'skill:/source#/body'},
         }),
@@ -100,7 +102,7 @@ def project_tree(tmp_path, monkeypatch):
 
     register('root', space={'shared': 'custom-shared'})
     register('branch', parent='root', context={'views': {'shared': {'text': 'BRANCH OVERRIDE'}}})
-    register('prototype')
+    register('prototype', context={'views': {'baseline': {'text': 'PROTOTYPE BASELINE'}}})
     register('worker', connections={'prototype': 'prototype'})
     manifest = register('source', parent='branch', connections={'worker': 'worker'})
     return run, manifest.parent
@@ -167,6 +169,37 @@ def test_mandatory_base_and_executor_across_delegation(project_tree):
              'Получите ID проекта', 'PROTOTYPE BODY')
     positions = [readable.index(line) for line in lines]
     assert positions == sorted(positions)
+
+
+def test_full_skill_reads_inherit_the_selected_use_chain(project_tree):
+    run, _ = project_tree
+    selection = 'caller.check.prototype'
+    full = run('skill', 'instructions', 'source', selection)['text']
+    markers = ('Получите ID проекта', 'SHARED ROOT', 'BRANCH OVERRIDE', 'STYLE SOURCE',
+               'HANDOFF SOURCE', 'POLICY SOURCE', 'POLICY WORKER', 'PROTOTYPE BASELINE',
+               'STYLE PROTOTYPE', 'PROTOTYPE BODY')
+    positions = [full.index(marker) for marker in markers]
+    assert positions == sorted(positions)
+    assert full.count('HANDOFF SOURCE') == 1 and full.count('STYLE SOURCE') == 1
+    assert 'CHECK ONLY' not in full and 'UNSELECTED SIBLING' not in full
+
+    start = run('session', 'open', 'source')
+    assert run('skill', 'instructions', 'source', selection, '--session', start['session'])['text'].count(
+        'POLICY WORKER') == 1
+    assert run('skill', 'instructions', 'source', selection, '--pointer', '/task')['text'] == 'PROTOTYPE BODY\n'
+    assert run('skill', 'header', 'source', selection)['text'] == 'prototype'
+    assert run('skill', 'brief', 'source', selection)['text'] == 'An example of prototype'
+    assert run('skill', 'describe', 'source', selection)['text'] == 'prototype\n\nAn example of prototype'
+
+    check = run('skill', 'instructions', 'source', 'caller.check')['text']
+    assert check.count('HANDOFF SOURCE') == 1
+    assert check.index('HANDOFF SOURCE') < check.index('POLICY SOURCE') < check.index('CHECK ONLY')
+    assert 'POLICY WORKER' not in check and 'UNSELECTED SIBLING' not in check
+    assert run('skill', 'instructions', 'source', 'caller.check', '--pointer', '/handoff')['text'] == 'HANDOFF SOURCE\n'
+
+    sibling = run('skill', 'instructions', 'source', 'caller.sibling.prototype')['text']
+    assert sibling.index('UNSELECTED SIBLING') < sibling.index('POLICY WORKER') < sibling.index('PROTOTYPE BODY')
+    assert 'HANDOFF SOURCE' not in sibling and 'POLICY SOURCE' not in sibling
 
 
 def test_unavailable_mandatory_rule_rejects_open(project_tree):

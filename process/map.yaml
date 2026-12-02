@@ -1,5 +1,5 @@
 format_version: 1
-revision: 102
+revision: 103
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -388,7 +388,7 @@ files:
   role: work-records
   note:
     id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 11
+    version: 12
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/13-material-map.md
   role: contracts

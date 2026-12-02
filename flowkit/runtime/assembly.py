@@ -49,6 +49,7 @@ def _join(fragments: list[dict[str, Data]]) -> Rendered:
     position = 0
     previous = ''
     for fragment in fragments:
+        fragment.pop('_render_scope', None)
         text = fragment['text']
         if previous:
             before = re.search(f'{_LINE_BREAK}+$', previous)
@@ -74,6 +75,7 @@ class _Assembly:
         self.space_depth = 0
         self.ancestors_count = 0
         self.ancestors_seen: list[str] = []
+        self.ancestor_fragments: list[dict[str, Data]] = []
         self.session_core_delivered = False
         self.session_baseline: str | None = None
         self.session_ancestors_delivered = False
@@ -204,6 +206,7 @@ class _Assembly:
                 self.ancestors_seen.append(owner)
                 ancestor = replace(scope, instance=owner, occurrence=None)
                 fragments.extend(self.expand(view, ancestor, ancestry=ancestry))
+            self.ancestor_fragments.extend(fragments)
             return fragments
         finally:
             self.space_depth -= 1
@@ -361,9 +364,35 @@ def _fragment_identity(fragment: dict[str, Data]) -> tuple:
             fragment.get('dependencies'), fragment.get('_render_scope'))
 
 
+def _append_shared_uses(fragments: list[dict[str, Data]], inherited: list[tuple[Resource, Occurrence]],
+                        scope: Scope, engine: _Assembly) -> list[tuple]:
+    shared = []
+    if inherited:
+        earlier = [_fragment_identity(fragment) for fragment in fragments]
+        for node, author in inherited:
+            for fragment in engine.expand(node, replace(scope, occurrence=author, instance=author.instance)):
+                identity = _fragment_identity(fragment)
+                if identity not in shared:
+                    shared.append(identity)
+                if identity not in earlier:
+                    earlier.append(identity)
+                    fragments.append(fragment)
+    return shared
+
+
 def _core_context_fragment(fragment: dict[str, Data]) -> bool:
     return any(source['address'].startswith('pkg:core@') and '/extension.yaml#/context/views/' in source['address']
                for source in fragment.get('chain', []))
+
+
+def _skill_base_fragment(fragment: dict[str, Data], baseline: Resource | None) -> bool:
+    return _core_context_fragment(fragment) or any(
+        (source['address'].startswith('pkg:core@')
+            and source['address'].partition('#')[2].split('/')[:5] == ['', 'skills', 'flowkit', 'views', 'full'])
+        or (baseline is not None
+            and (source['address'] == baseline.address or source['address'].startswith(baseline.address + '/')))
+        for source in fragment.get('chain', [])
+    )
 
 
 def session_view(project: str, scope: Scope, snapshot: Snapshot, *, context: bool = False,
@@ -383,17 +412,7 @@ def session_view(project: str, scope: Scope, snapshot: Snapshot, *, context: boo
     if baseline := engine.resolver.context(project, 'baseline', snapshot):
         fragments.extend(engine.expand(baseline, scope))
         engine.session_baseline = baseline.address
-    shared = []
-    if inherited:
-        earlier = [_fragment_identity(fragment) for fragment in fragments]
-        for node, author in inherited:
-            for fragment in engine.expand(node, replace(scope, occurrence=author, instance=author.instance)):
-                identity = _fragment_identity(fragment)
-                if identity not in shared:
-                    shared.append(identity)
-                if identity not in earlier:
-                    earlier.append(identity)
-                    fragments.append(fragment)
+    shared = _append_shared_uses(fragments, inherited, scope, engine)
     if context:
         core_context = []
         for fragment in _context_fragments(project, 'entry', scope, engine):
@@ -406,8 +425,6 @@ def session_view(project: str, scope: Scope, snapshot: Snapshot, *, context: boo
         selected = engine.expand(effective_view(occurrence, 'full'),
                                  replace(scope, occurrence=occurrence, instance=occurrence.instance))
         fragments.extend(fragment for fragment in selected if not shared or _fragment_identity(fragment) not in shared)
-    for fragment in fragments:
-        fragment.pop('_render_scope', None)
     return _join(fragments)
 
 
@@ -421,7 +438,19 @@ def skill_view(occurrence: Occurrence, view: str, scope: Scope, snapshot: Snapsh
             raise FlowError('invalid_pointer', 'A partial pointer requires a single skill view', pointer=pointer)
         return _join([*engine.expand(effective_view(occurrence, 'header'), scope),
                       *engine.expand(effective_view(occurrence, 'brief'), scope)])
-    return _join(engine.expand(effective_view(occurrence, view), scope, parts=parts))
+    inherited = _shared_uses(occurrence) if view == 'full' and not parts else []
+    engine.capture_render_scope = bool(inherited)
+    selected = engine.expand(effective_view(occurrence, view), scope, parts=parts)
+    if not inherited:
+        return _join(selected)
+    ancestors = {id(fragment) for fragment in engine.ancestor_fragments}
+    baseline = engine.resolver.context(scope.project, 'baseline', snapshot) if scope.project is not None else None
+    base_end = max((index for index, fragment in enumerate(selected, 1)
+                    if id(fragment) in ancestors or _skill_base_fragment(fragment, baseline)), default=0)
+    fragments = selected[:base_end]
+    shared = _append_shared_uses(fragments, inherited, scope, engine)
+    fragments.extend(fragment for fragment in selected[base_end:] if _fragment_identity(fragment) not in shared)
+    return _join(fragments)
 
 
 def skill_children(occurrence: Occurrence, scope: Scope, snapshot: Snapshot,
