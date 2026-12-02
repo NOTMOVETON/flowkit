@@ -1,17 +1,17 @@
 format_version: 1
-revision: 112
+revision: 127
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
   note:
     id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 9
+    version: 10
     type: code-process.contract@0.1.4
 - path: process/knowledge/concepts/flowkit.md
   role: concepts
   note:
     id: a4da1a99-1072-46e8-84b9-18e7548b898d
-    version: 6
+    version: 7
     type: code-process.concept@0.1.4
 - path: README.md
 - path: AGENTS.md
@@ -124,7 +124,7 @@ files:
   role: contracts
   note:
     id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/02-space.md
   role: contracts
@@ -142,13 +142,13 @@ files:
   role: contracts
   note:
     id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/05-occurrence.md
   role: contracts
   note:
     id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
-    version: 7
+    version: 8
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/06-navigation.md
   role: contracts
@@ -190,13 +190,13 @@ files:
   role: contracts
   note:
     id: 122d44b8-1c7f-54a8-8a6c-ff323a44e18f
-    version: 8
+    version: 10
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/16-command-api.md
   role: contracts
   note:
     id: d3a412e9-cbd8-5719-a807-fa0be9053693
-    version: 13
+    version: 15
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/17-data-format.md
   role: contracts
@@ -232,7 +232,7 @@ files:
   role: contracts
   note:
     id: dd0fa634-7377-568f-9d02-90fdce1edb4f
-    version: 3
+    version: 5
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/work-evidence.md
   role: contracts
@@ -388,7 +388,7 @@ files:
   role: work-records
   note:
     id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 13
+    version: 15
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/13-material-map.md
   role: contracts
@@ -677,7 +677,7 @@ files:
   role: scenarios
   note:
     id: 9d1a3004-885d-46ce-bc76-1cf9640ff474
-    version: 4
+    version: 6
     type: core.note@0.2.0
 - path: process/knowledge/scenarios/runtime/13-upgrade-roundtrip.md
   role: scenarios

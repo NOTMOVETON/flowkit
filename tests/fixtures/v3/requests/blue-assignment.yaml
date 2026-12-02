@@ -1,0 +1,17 @@
+name: check-blue
+title: Проверить синюю метку
+description: Сравнить байты файла со значением BLUE и сообщить фактический текст. Путь задан относительно корня workspace.
+current_state: Файл подготовлен к независимой проверке.
+assignment:
+  skill: create-marker.check
+  # Дополняет обязательные входы навыка и его непосредственной обвязки.
+  required_inputs: [path, expected]
+  inputs:
+    path: {text: blue.txt}
+    expected: {text: BLUE}
+    comparison:
+      data:
+        encoding: UTF-8
+        trailing_newline: false
+  result: Вернуть фактический текст и признак точного побайтового совпадения.
+  return: Сообщить результат родителю и сохранить его в работе check-blue.
