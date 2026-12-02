@@ -172,11 +172,7 @@ def _work(command: Command, args: dict) -> Output:
     if name in _WORK_STATUS or name in {'work.update', 'work.history', 'work.migrate'}:
         return _tree_work(command, args)
     if name == 'work.instructions':
-        document = snapshot.select(args['target'], args['work'], args.get('state_id'))
-        selection = document.value['work']['skill']
-        rendered = work.work_instructions(snapshot, **args, session=command.active.id if command.active else None)
-        return Output.rendered(rendered, instance=args['target'], work=args['work'], state=document.id,
-                               selection=selection, pointer=args.get('pointer'))
+        return _work_instructions(command, args)
     argument = {key: args.pop(key) for key in ('input', 'result') if key in args}
     if 'publish' in args:
         from .materials import PublicationRequest
@@ -184,6 +180,42 @@ def _work(command: Command, args: dict) -> Output:
     else:
         publication = None
     return Output(work.mutate_work(snapshot, **args, operation=name, argument=argument, publication=publication))
+
+
+def _work_instructions(command: Command, args: dict) -> Output:
+    from . import work, work_tree
+
+    snapshot = command.snapshot
+    if 'state_id' not in args:
+        details = work_tree.assignment_details(snapshot, args['target'], args['work'])
+        if details is not None:
+            from .assignment_view import render_assignment
+            from .work_assignment import assignment_inputs
+
+            if 'pointer' in args:
+                raise FlowError('invalid_arguments', 'A saved tree assignment is delivered in full')
+            project = args['target']
+            if details.occurrence.instance is not None:
+                _check_scope(command, details.occurrence.instance)
+            inputs = assignment_inputs(snapshot, details.assignment,
+                                       check_scope=lambda instance: _check_scope(command, instance))
+            base = (journal.delivered_base(command.database, command.active)
+                    if command.active and command.active.project == project else [])
+            rendered = render_assignment(snapshot, project, details, inputs, command.scope(project), base)
+            return Output.rendered(rendered, instance=project, work=details.work['id'],
+                                   revision=details.work['revision'], selection=details.assignment['selection'])
+    try:
+        document = snapshot.select(args['target'], args['work'], args.get('state_id'))
+    except FlowError as exc:
+        if (exc.code == 'unknown_work' and 'state_id' not in args
+                and work_tree.stored_work(snapshot, args['target'], args['work'], allow_path=True) is not None):
+            raise FlowError('work_assignment_missing', 'This work has no saved skill assignment',
+                            work=args['work'], instance=args['target']) from exc
+        raise
+    selection = document.value['work']['skill']
+    rendered = work.work_instructions(snapshot, **args, session=command.active.id if command.active else None)
+    return Output.rendered(rendered, instance=args['target'], work=args['work'], state=document.id,
+                           selection=selection, pointer=args.get('pointer'))
 
 
 _WORK_STATUS = {
@@ -236,11 +268,11 @@ def _tree_work(command: Command, args: dict) -> Output:
         value = (work_tree.list_works if name == 'work.list' else work_tree.migrate_works)(snapshot, **args)
         return Output(value, _tree_list_markdown(value))
     if name == 'work.create':
-        value = work_tree.create_work(snapshot, **args)
+        value = work_tree.create_work(snapshot, **args, check_scope=lambda instance: _check_scope(command, instance))
     elif name == 'work.show':
         value = work_tree.show_work(snapshot, **args)
     elif name == 'work.update':
-        value = work_tree.update_work(snapshot, **args)
+        value = work_tree.update_work(snapshot, **args, check_scope=lambda instance: _check_scope(command, instance))
     else:
         if 'revision' not in args:
             args['revision'] = work_tree.show_work(snapshot, args['target'], args['work'])['revision']
@@ -303,7 +335,7 @@ def _material(command: Command, args: dict) -> Output:
 
 def _open(command: Command, args: dict) -> Output:
     from .assembly import session_view
-    from .occurrence import restore_occurrence, select_occurrence
+    from .occurrence import select_occurrence
 
     requested = args['instance']
     parent = command.active
@@ -317,11 +349,6 @@ def _open(command: Command, args: dict) -> Output:
         if ('skill' in args or requested in {parent.project, parent_executor}
                 or parent.project not in route):
             project, route = parent.project, parent.route
-            if requested == project:
-                executor = parent_executor
-            if ('skill' not in args and requested in {project, parent_executor}
-                    and opening.get('selection') is not None):
-                occurrence = restore_occurrence(command.snapshot, opening['selection'], parent_executor)
     if 'skill' in args:
         occurrence = select_occurrence(project, args['skill'], command.snapshot)
         executor = occurrence.instance

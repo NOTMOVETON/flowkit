@@ -154,6 +154,11 @@ def effective_view(occurrence: Occurrence, view: str) -> Resource:
     return section(occurrence.definition, ('views', view))
 
 
+def required_input_sources(occurrence: Occurrence) -> list[Resource]:
+    return [section(resource, ('required_inputs',)) for resource in (occurrence.definition, occurrence.wrapper)
+            if resource is not None and resource.value.get('required_inputs')]
+
+
 def skill_source(occurrence: Occurrence, scope: Scope, snapshot: Snapshot) -> Resource:
     definition = occurrence.definition
     address = mapping(definition.value, definition.address)['source']

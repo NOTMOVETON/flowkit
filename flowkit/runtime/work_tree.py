@@ -6,11 +6,13 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from . import work_assignment
 from .database import digest
 from .errors import FlowError
 from .materials import parse_ref, read_record
 from .registry import mapping, name
 from .state import compare_revision, positive_revision
+from .work_assignment import assignment_inputs as assignment_inputs
 from .yamlio import dump, load
 
 _ACTIVE = {'open', 'in_progress'}
@@ -61,9 +63,11 @@ def _references(snapshot, value):
     return refs
 
 
-def _fields(snapshot, value, *, creating=False):
+def _fields(snapshot, target, value, *, creating=False, check_scope=None):
     original = mapping(value, 'work input')
-    allowed = _FIELDS | {'name'} if creating else _FIELDS
+    allowed = _FIELDS | {'assignment'}
+    if creating:
+        allowed.add('name')
     if extra := sorted(original.keys() - allowed):
         raise FlowError('invalid_work', f'Unknown work fields: {", ".join(extra)}', fields=extra)
     result = {}
@@ -83,6 +87,8 @@ def _fields(snapshot, value, *, creating=False):
         result['questions'] = [_text(question, 'questions') for question in questions]
     if 'materials' in original:
         result['materials'] = _references(snapshot, original['materials'])
+    if 'assignment' in original:
+        result['assignment'] = work_assignment.bind(snapshot, target, original['assignment'], check_scope=check_scope)
     return result
 
 
@@ -247,12 +253,14 @@ class _Tree:
             raise FlowError('unknown_work', f'Unknown work {reference}', work=reference)
         return self.current[identifier]
 
-    def record(self, identifier):
+    def record(self, identifier, *, include_children=True):
         record = self.current[identifier]
-        return {key: deepcopy(value) for key, value in record.items() if key not in {'action', 'note', 'at'}} | {
+        result = {key: deepcopy(value) for key, value in record.items() if key not in {'action', 'note', 'at'}} | {
             'path': self.own_paths[identifier], 'status_label': _STATUS_LABEL[record['status']],
-            'children': [self.record(child) for child in self.children[identifier]],
         }
+        if include_children:
+            result['children'] = [self.record(child) for child in self.children[identifier]]
+        return result
 
     def replace(self, node, action, changes):
         identifier = node['id']
@@ -295,9 +303,9 @@ def _require_import(target, identifier, imported):
                         work=identifier, command=f'flowkit work migrate {target}')
 
 
-def create_work(snapshot, target, *, input, parent=None, work_id=None):
+def create_work(snapshot, target, *, input, parent=None, work_id=None, check_scope=None):
     path, tree, imported = _read(snapshot, target)
-    fields = _fields(snapshot, input, creating=True)
+    fields = _fields(snapshot, target, input, creating=True, check_scope=check_scope)
     identifier = name(work_id, 'work ID') if work_id is not None else uuid4().hex[:8]
     if work_id is None:
         while identifier in tree.current or identifier in tree.paths:
@@ -321,6 +329,21 @@ def show_work(snapshot, target, work):
     return _show(target, tree, tree.resolve(work)['id'])
 
 
+def assignment_details(snapshot, target, work):
+    if not enabled(snapshot, target):
+        return None
+    _, tree = _stored(snapshot, target)
+    try:
+        node = tree.resolve(work)
+    except FlowError as exc:
+        if exc.code != 'unknown_work':
+            raise
+        return None
+    if 'assignment' not in node:
+        return None
+    return work_assignment.restore(snapshot, target, tree.record(node['id'], include_children=False))
+
+
 def list_works(snapshot, target, *, include_closed=False):
     if not enabled(snapshot, target):
         return {'instance': target, 'works': []}
@@ -340,11 +363,11 @@ def _at_revision(tree, work, revision):
     return node
 
 
-def update_work(snapshot, target, work, *, revision, input):
+def update_work(snapshot, target, work, *, revision, input, check_scope=None):
     path, tree, imported = _read(snapshot, target)
     node = _at_revision(tree, work, revision)
     _require_import(target, node['id'], imported)
-    if not (changes := _fields(snapshot, input)):
+    if not (changes := _fields(snapshot, target, input, check_scope=check_scope)):
         raise FlowError('invalid_work', 'Supply at least one work field to update', work=node['id'])
     tree.replace(node, 'update', changes)
     tree.save(snapshot, target, path, omit=set(imported))
@@ -388,11 +411,12 @@ def migrate_works(snapshot, target):
     return {**_list(target, tree, True), 'imported': imported}
 
 
-def stored_work(snapshot, target, identifier):
+def stored_work(snapshot, target, identifier, *, allow_path=False):
     if not enabled(snapshot, target):
         return None
     _, tree = _stored(snapshot, target)
-    return tree.current.get(identifier)
+    key = tree.paths.get(identifier, identifier) if allow_path else identifier
+    return tree.current.get(key)
 
 
 def migrated_work(snapshot, target, identifier, state_id, state_path):

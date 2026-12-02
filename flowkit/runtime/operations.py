@@ -309,7 +309,8 @@ OPERATIONS = tuple([
                option('--id', 'Request this work ID', name='work_id'),
                option('--plan', 'Roadmap ID'), option('--item', 'Roadmap item ID'), PLAN_REVISION],
               'Stable work ID, fields, status and revision',
-              'ambiguous_instance unknown_instance unknown_work invalid_work work_tree_not_configured work_migration_required',
+              'ambiguous_instance unknown_instance unknown_work invalid_work invalid_assignment assignment_input_missing invalid_material_ref material_missing '
+              'work_tree_not_configured work_migration_required',
               'work create alpha --title "Prepare the blue marker" --situation "Checks are pending"',
               write=True, constraints=('Supply work fields as flags or in --input-file.',
                                        'Legacy workflow creation accepts --workflow, --skill and --input-file with a state selection.')),
@@ -323,7 +324,8 @@ OPERATIONS = tuple([
               'Work details and current revision', 'ambiguous_instance unknown_work ambiguous_work', 'work show alpha w17'),
     operation('work update', 'work.update', 'Update fields of an existing work item',
               [WORK_PROJECT, WORK, WORK_PROJECT_OPTION, REVISION, *WORK_FIELDS, WORK_INPUT],
-              'Work fields and new revision', 'ambiguous_instance unknown_work stale_revision invalid_work work_migration_required',
+              'Work fields and new revision', 'ambiguous_instance unknown_work stale_revision invalid_work work_migration_required '
+              'invalid_assignment assignment_input_missing invalid_material_ref material_missing',
               'work update alpha w17 --revision 2 --situation "Checks are in progress"', write=True),
     operation('work history', 'work.history', 'Read the saved revisions of a work item',
               [WORK_PROJECT, WORK, WORK_PROJECT_OPTION], 'Work revisions in order',
@@ -353,10 +355,13 @@ OPERATIONS = tuple([
             ('cancel', 'Cancel a work item in the selected project', 'cancel w17 --note "Scope changed"'),
         )
     ],
-    operation('work instructions', 'work.instructions', 'Read instructions for the occurrence pinned by a saved assignment',
-              [TARGET, WORK, STATE, POINTER], 'Rendered effective full or its selected part',
-              'unknown_work selection_changed invalid_pointer',
-              'work instructions beta-local blue-check --state verify-blue', instructions=True),
+    operation('work instructions', 'work.instructions', 'Read the saved task, effective skill, filled inputs and expected result',
+              [TARGET, WORK, STATE, POINTER], 'Complete Markdown assignment or a legacy workflow instruction',
+              'unknown_work work_assignment_missing selection_changed invalid_pointer invalid_arguments '
+              'assignment_input_missing material_missing session_scope source_unavailable',
+              'work instructions alpha check-blue',
+              constraints=('Tree assignments are delivered in full. --state and --pointer select legacy workflow instructions.',),
+              instructions=True),
     *[
         operation(f'work {mode}', f'work.{mode}', description,
                   [TARGET, WORK, *([positional('action', 'Exact workflow transition name')] if mode == 'advance' else []),

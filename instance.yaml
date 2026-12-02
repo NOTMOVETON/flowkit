@@ -1,10 +1,10 @@
 id: flowkit-dev
-extension: code-process@0.3.3
+extension: code-process@0.3.4
 
 # Локальная точка входа для инструментов, которые читают .agents/skills.
 native_skills:
   entries:
-    flowkit: {package: core@0.3.1, skill: flowkit}
+    flowkit: {package: core@0.3.2, skill: flowkit}
 
 # Точные схемы сохранённых материалов и поставщик локального входа.
 dependencies: [core@0.1.5, code-process@0.1.4, code-process@0.2.0, core@0.2.1]
@@ -43,7 +43,7 @@ resources:
       types:
         code-process.slice@0.2.0: {}
         code-process.slice@0.3.0:
-          template: pkg:code-process@0.3.3/templates/slice.md
+          template: pkg:code-process@0.3.4/templates/slice.md
     plans:
       directory: process/work/plans
       types: {code-process.plan@0.2.0: {}, code-process.plan@0.3.0: {}}
@@ -53,14 +53,14 @@ resources:
         code-process.candidate@0.2.0:
           template: pkg:code-process@0.2.0/templates/candidate.md
         code-process.candidate@0.3.0:
-          template: pkg:code-process@0.3.3/templates/candidate.md
+          template: pkg:code-process@0.3.4/templates/candidate.md
     assessments:
       directory: process/work/assessments
       types:
         code-process.assessment@0.2.0:
           template: pkg:code-process@0.2.0/templates/assessment.md
         code-process.assessment@0.3.0:
-          template: pkg:code-process@0.3.3/templates/assessment.md
+          template: pkg:code-process@0.3.4/templates/assessment.md
     decisions:
       directory: process/knowledge/decisions
       types: {code-process.decision@0.2.0: {}, code-process.decision@0.3.0: {}}
@@ -83,22 +83,22 @@ context:
     entry:
       description: Вход с правилами разработки и деревом работ
       assembly: [core, baseline, code-rules, code-types, work, catalog, layout]
-      core: {include: pkg:core@0.3.1/extension.yaml#/context/views/entry}
+      core: {include: pkg:core@0.3.2/extension.yaml#/context/views/entry}
       baseline: {include: context:project/baseline}
-      code-rules: {file: pkg:code-process@0.3.3/instructions/work-rules.md}
-      code-types: {include: pkg:code-process@0.3.3/extension.yaml#/context/views/ontology/types}
+      code-rules: {file: pkg:code-process@0.3.4/instructions/work-rules.md}
+      code-types: {include: pkg:code-process@0.3.4/extension.yaml#/context/views/ontology/types}
       work: {include: context:project/work}
       catalog: {include: context:project/catalog}
       layout: {file: process/layout.md}
     catalog:
       description: Представление catalog установленного пакета
-      include: pkg:code-process@0.3.3/extension.yaml#/context/views/catalog
+      include: pkg:code-process@0.3.4/extension.yaml#/context/views/catalog
     ontology:
       description: Правила предметных типов и публикации
-      include: pkg:code-process@0.3.3/extension.yaml#/context/views/ontology
+      include: pkg:code-process@0.3.4/extension.yaml#/context/views/ontology
     work:
       description: Дерево работ и планы проекта
       render:
         data:
           project: $project.id
-        template: pkg:code-process@0.3.3/templates/work-summary.md
+        template: pkg:code-process@0.3.4/templates/work-summary.md

@@ -10,7 +10,8 @@ from .contracts import Data, Occurrence, Owner, Rendered, Resource, Scope
 from .definitions import process_resource, shape
 from .errors import FlowError
 from .occurrence import (
-    at_owner, children, effective_view, select_definition, select_occurrence as select_occurrence, skill_source,
+    at_owner, children, effective_view, required_input_sources, select_definition, select_occurrence as select_occurrence,
+    skill_source,
 )
 from .paths import utf8
 from .registry import mapping, name
@@ -44,7 +45,7 @@ def _pkg_command(scope: Scope, resource: Resource) -> str:
     return _argv(scope, 'instructions', package, file)
 
 
-def _join(fragments: list[dict[str, Data]]) -> Rendered:
+def join_fragments(fragments: list[dict[str, Data]]) -> Rendered:
     result = []
     position = 0
     previous = ''
@@ -311,7 +312,7 @@ def assemble(resource: Resource, scope: Scope, snapshot: Snapshot, *, pointer: s
                 and process is not None and process.owner == resource.owner):
             occurrence = at_owner(snapshot.registry, resource.owner, parts[1], scope)
             scope = replace(scope, occurrence=occurrence, instance=occurrence.instance)
-    return _join(_Assembly(snapshot).expand(resource, scope, parts=parse_pointer(pointer, uri=False)))
+    return join_fragments(_Assembly(snapshot).expand(resource, scope, parts=parse_pointer(pointer, uri=False)))
 
 
 def _context_fragments(instance: str, name_: str | None, scope: Scope, engine: _Assembly) -> list[dict[str, Data]]:
@@ -344,7 +345,7 @@ def _context_fragments(instance: str, name_: str | None, scope: Scope, engine: _
 
 
 def context_view(instance: str, name_: str | None, scope: Scope, snapshot: Snapshot) -> Rendered:
-    return _join(_context_fragments(instance, name_, scope, _Assembly(snapshot)))
+    return join_fragments(_context_fragments(instance, name_, scope, _Assembly(snapshot)))
 
 
 def _shared_uses(occurrence: Occurrence) -> list[tuple[Resource, Occurrence]]:
@@ -412,6 +413,8 @@ def session_view(project: str, scope: Scope, snapshot: Snapshot, *, context: boo
     if baseline := engine.resolver.context(project, 'baseline', snapshot):
         fragments.extend(engine.expand(baseline, scope))
         engine.session_baseline = baseline.address
+    for fragment in fragments:
+        fragment['session_base'] = True
     shared = _append_shared_uses(fragments, inherited, scope, engine)
     if context:
         core_context = []
@@ -425,7 +428,7 @@ def session_view(project: str, scope: Scope, snapshot: Snapshot, *, context: boo
         selected = engine.expand(effective_view(occurrence, 'full'),
                                  replace(scope, occurrence=occurrence, instance=occurrence.instance))
         fragments.extend(fragment for fragment in selected if not shared or _fragment_identity(fragment) not in shared)
-    return _join(fragments)
+    return join_fragments(fragments)
 
 
 def skill_view(occurrence: Occurrence, view: str, scope: Scope, snapshot: Snapshot,
@@ -433,16 +436,22 @@ def skill_view(occurrence: Occurrence, view: str, scope: Scope, snapshot: Snapsh
     scope = replace(scope, occurrence=occurrence, instance=occurrence.instance)
     engine = _Assembly(snapshot)
     parts = parse_pointer(pointer, uri=False)
-    if view == 'describe':
-        if parts:
+    if view in {'brief', 'describe'}:
+        if view == 'describe' and parts:
             raise FlowError('invalid_pointer', 'A partial pointer requires a single skill view', pointer=pointer)
-        return _join([*engine.expand(effective_view(occurrence, 'header'), scope),
-                      *engine.expand(effective_view(occurrence, 'brief'), scope)])
+        fragments = engine.expand(effective_view(occurrence, 'header'), scope) if view == 'describe' else []
+        fragments.extend(engine.expand(effective_view(occurrence, 'brief'), scope, parts=parts))
+        if not parts and (sources := required_input_sources(occurrence)):
+            keys = dict.fromkeys(key for source in sources for key in source.value)
+            fragments.append({'text': 'Обязательные входы — ' + ', '.join(f'`{key}`' for key in keys),
+                              'source': engine.capture(sources[0], scope),
+                              'dependencies': [engine.capture(source, scope) for source in sources[1:]]})
+        return join_fragments(fragments)
     inherited = _shared_uses(occurrence) if view == 'full' and not parts else []
     engine.capture_render_scope = bool(inherited)
     selected = engine.expand(effective_view(occurrence, view), scope, parts=parts)
     if not inherited:
-        return _join(selected)
+        return join_fragments(selected)
     ancestors = {id(fragment) for fragment in engine.ancestor_fragments}
     baseline = engine.resolver.context(scope.project, 'baseline', snapshot) if scope.project is not None else None
     base_end = max((index for index, fragment in enumerate(selected, 1)
@@ -450,7 +459,7 @@ def skill_view(occurrence: Occurrence, view: str, scope: Scope, snapshot: Snapsh
     fragments = selected[:base_end]
     shared = _append_shared_uses(fragments, inherited, scope, engine)
     fragments.extend(fragment for fragment in selected[base_end:] if _fragment_identity(fragment) not in shared)
-    return _join(fragments)
+    return join_fragments(fragments)
 
 
 def skill_children(occurrence: Occurrence, scope: Scope, snapshot: Snapshot,

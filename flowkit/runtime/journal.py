@@ -121,6 +121,19 @@ def opening_result(database: Database, value: Session) -> dict:
     return result if isinstance(result, dict) else {}
 
 
+def delivered_base(database: Database, value: Session) -> list[dict]:
+    """Only reuse base fragments from this session's successfully delivered opening."""
+    row = database.db.execute(
+        '''SELECT c.data AS event, d.data AS delivery FROM journal_committed c
+           JOIN journal_responses r ON r.call_id=c.call_id
+           JOIN journal_delivery d ON d.call_id=c.call_id
+           WHERE c.call_id=? AND r.exit_code=0''', (value.opening_call,),
+    ).fetchone()
+    if row is None or json.loads(row['delivery']).get('status') != 'written':
+        return []
+    return [part for part in json.loads(row['event'])['fragments'] if part.get('session_base')]
+
+
 def parent_call(database: Database, call_id: str, keys: set[str]) -> None:
     row = database.db.execute('SELECT session FROM journal_committed WHERE call_id=?', (call_id,)).fetchone()
     if row is None:

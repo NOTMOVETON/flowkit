@@ -254,3 +254,51 @@ works:
             message: Упростить перегруженный экземпляр, перепроверить результат и
               дать итоговые файлы сквозных сценариев с командами агента.
     at: '2026-12-01T23:26:01+00:00'
+  saved-skill-assignment:
+  - id: saved-skill-assignment
+    name: saved-skill-assignment
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Передать поручение, заполненные входы и условия результата вторым вызовом
+    current_state: Договор назначения опубликован, идёт проверка рабочего CLI.
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-02T09:16:19+00:00'
+  - id: saved-skill-assignment
+    name: saved-skill-assignment
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Передать поручение, заполненные входы и условия результата вторым вызовом
+    current_state: Проверяем выдачу с точной редакцией большого материала и сохранение
+      истории.
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-02T09:16:19+00:00'
+    note: Проверяем выдачу с точной редакцией большого материала и сохранение истории.
+  - id: saved-skill-assignment
+    name: saved-skill-assignment
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Передать поручение, заполненные входы и условия результата вторым вызовом
+    current_state: Проверяем выдачу с точной редакцией большого материала и сохранение
+      истории.
+    status: done
+    outcome: Установлен FlowKit 0.4.0. В копии вики исполнитель получил полное назначение
+      двумя командами, воспроизвёл шесть запросов и подтвердил точную редакцию вложенного
+      материала. Все 119 тестов прошли.
+    revision: 3
+    action: status
+    at: '2026-12-02T09:26:57+00:00'

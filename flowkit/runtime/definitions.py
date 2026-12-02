@@ -215,7 +215,9 @@ def _views(declarations: _Declarations, resource: Resource, *, required: bool) -
 
 def _skill(declarations: _Declarations, resource: Resource, known: set[str]) -> list[str]:
     skill = mapping(resource.value, resource.address)
-    keys(skill, {'source', 'views', 'use'}, resource.address)
+    keys(skill, {'source', 'views', 'use', 'required_inputs'}, resource.address)
+    if 'required_inputs' in skill:
+        unique(skill['required_inputs'], f'{resource.address}/required_inputs')
     source = declarations.address(string(skill.get('source'), 'skill.source'), resource.owner)
     if source is None or not source.owner.path.endswith('.md') or '#' in source.address or not isinstance(source.value, str):
         raise FlowError('invalid_skill_source', f'Skill source must address a Markdown file: {resource.address}',
@@ -230,7 +232,9 @@ def _skill(declarations: _Declarations, resource: Resource, known: set[str]) -> 
     for alias, item in mapping(skill.get('use', {}), 'use').items():
         name(alias, 'use alias')
         use = mapping(item, f'use.{alias}')
-        keys(use, {'target', 'optional', 'views', 'shared'}, f'use.{alias}')
+        keys(use, {'target', 'optional', 'views', 'shared', 'required_inputs'}, f'use.{alias}')
+        if 'required_inputs' in use:
+            unique(use['required_inputs'], f'{resource.address}/use/{alias}/required_inputs')
         connection, target = use_target(use.get('target'))
         optional = use.get('optional', False)
         if type(optional) is not bool or optional and connection is None:

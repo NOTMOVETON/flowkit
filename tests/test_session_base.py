@@ -146,14 +146,13 @@ def test_mandatory_base_and_executor_across_delegation(project_tree):
     assert 'CHECK ONLY' not in text and 'UNSELECTED SIBLING' not in text
 
     followup = run('session', 'open', 'source', '--parent', prototype['session'])
-    assert followup['executor'] == 'prototype'
-    assert followup['selection'] == prototype['selection']
-    assert 'PROTOTYPE BODY' in mandatory(followup) and 'POLICY SOURCE' in followup['text']
+    assert followup['executor'] == 'source' and 'selection' not in followup
+    assert 'PROTOTYPE BODY' not in mandatory(followup) and 'POLICY WORKER' not in followup['text']
     revision = next(item['config_digest'] for item in run('instances')['instances'] if item['id'] == 'prototype')
     run('instance', 'move', 'prototype', '--parent', 'source', '--expected-config', revision)
     followup = run('session', 'open', 'prototype', '--parent', prototype['session'])
     assert followup['executor'] == 'prototype'
-    assert 'PROTOTYPE BODY' in mandatory(followup)
+    assert 'selection' not in followup and 'PROTOTYPE BODY' not in mandatory(followup)
 
     expanded = run('session', 'open', 'source', '--parent', worker['session'],
                    '--context', '--skill', 'caller.check.prototype')
@@ -209,7 +208,7 @@ def test_unavailable_mandatory_rule_rejects_open(project_tree):
     assert 'style.md' in error['address']
 
 
-def test_inherited_occurrence_cannot_silently_change_executor(project_tree):
+def test_base_open_is_independent_of_the_parents_old_skill_binding(project_tree):
     from flowkit.runtime.yamlio import load
 
     run, project = project_tree
@@ -220,7 +219,7 @@ def test_inherited_occurrence_cannot_silently_change_executor(project_tree):
     digest = next(row['config_digest'] for row in run('instances')['instances'] if row['id'] == 'source')
     manifest.write_text(dump(config))
     run('register', manifest, '--expected-config', digest)
-    error = run('session', 'open', 'source', '--parent', start['session'], error='selection_changed')
-    assert error['previous']['owner'] == 'worker' and error['observed']['owner'] == 'prototype'
+    base = run('session', 'open', 'source', '--parent', start['session'])
+    assert 'selection' not in base and 'CHECK BODY' not in mandatory(base)
     explicit = run('session', 'open', 'source', '--parent', start['session'], '--skill', 'caller.check')
     assert explicit['executor'] == 'prototype'
