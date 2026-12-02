@@ -1,12 +1,13 @@
 ---
 id: 8535b0cf-096b-5e11-aa87-2fd4b7c502f1
+version: 3
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 5f23e758-df51-5f3a-9133-98eaeb754aec
-    version: 3
+    version: 4
 - relation: core.refines@0.1.5
   target:
     kind: note
@@ -17,7 +18,6 @@ relations:
     kind: note
     id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
     version: 1
-version: 2
 ---
 
 # Как получатель отличает отчёт о модели от наблюдения в действующей системе?

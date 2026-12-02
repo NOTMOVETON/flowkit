@@ -1,18 +1,18 @@
 ---
 id: 00dc38e3-d47a-5c98-855c-8813448cdaf6
+version: 3
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
-    version: 3
+    version: 4
 - relation: core.refines@0.1.5
   target:
     kind: note
     id: 1fef378a-52db-5628-ad88-cec35554adf4
     version: 2
-version: 2
 ---
 
 # Как кодовый экземпляр собирает вход и передаёт одинаковое правило разным исполнителям?

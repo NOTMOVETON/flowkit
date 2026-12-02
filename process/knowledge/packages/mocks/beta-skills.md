@@ -1,13 +1,13 @@
 ---
 id: 3926e162-bb1b-5e39-8674-46e34526f5a5
+version: 3
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
-    version: 4
-version: 2
+    version: 5
 ---
 
 # Как исполнитель beta получает инструкцию внешней проверки?

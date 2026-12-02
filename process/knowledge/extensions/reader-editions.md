@@ -1,18 +1,18 @@
 ---
 id: 003245f4-73fc-56cc-97a0-6dcaa0dae03d
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 4a2563ba-b440-508c-9088-8cc63eb05f49
-    version: 2
+    version: 3
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
     version: 1
-version: 3
 ---
 
 # Как выпускать читаемое издание из выбранных редакций заметок?

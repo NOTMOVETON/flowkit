@@ -1,6 +1,6 @@
 ---
 id: b54eec44-6c40-5163-8d58-24014a75b154
-version: 3
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.illustrates@0.2.0
@@ -17,7 +17,7 @@ relations:
   target:
     kind: note
     id: a4da1a99-1072-46e8-84b9-18e7548b898d
-    version: 6
+    version: 7
 - relation: core.based_on@0.2.0
   target:
     kind: note

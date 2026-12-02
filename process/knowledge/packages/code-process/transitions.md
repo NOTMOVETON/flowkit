@@ -1,12 +1,13 @@
 ---
 id: 7855e75b-f3a7-53b2-ab8b-4755c593a182
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: e1ba33b4-432b-597d-be91-a92ee3c0399b
-    version: 4
+    version: 5
 - relation: core.based_on@0.1.5
   target:
     kind: note
@@ -17,7 +18,6 @@ relations:
     kind: note
     id: e83ffd04-fe79-5b80-b7a7-c5743289a142
     version: 2
-version: 3
 ---
 
 # Какие данные и переходы связывают кодовый срез с человеческим решением?

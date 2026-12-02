@@ -1,12 +1,13 @@
 ---
 id: 9e4d2632-0520-5968-9784-27283c15f9fe
+version: 3
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
-    version: 3
+    version: 4
 - relation: core.based_on@0.1.5
   target:
     kind: note
@@ -17,7 +18,6 @@ relations:
     kind: note
     id: e9087404-50cf-576f-8347-6001ddeaa123
     version: 2
-version: 2
 ---
 
 # Как core проверяет форму заметки и раскрывает смысл её отношений?

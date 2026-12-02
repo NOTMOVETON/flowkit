@@ -1,13 +1,13 @@
 ---
 id: a20149d5-a771-5e38-a102-146c2d10e533
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-    version: 2
-version: 3
+    version: 3
 ---
 
 # Почему одинаковый навык даёт разные инструкции в разных подключениях?

@@ -1,18 +1,18 @@
 ---
 id: 6dea9d13-fc83-5475-9add-8c6f47309e0a
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
-    version: 3
+    version: 4
 - relation: core.illustrates@0.1.5
   target:
     kind: note
     id: 68d30716-a6bf-50a3-bf93-7e524426cab0
     version: 3
-version: 3
 ---
 
 # Как человек принимает или возвращает конкретную редакцию результата?

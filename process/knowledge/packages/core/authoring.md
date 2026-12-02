@@ -1,13 +1,13 @@
 ---
 id: 3f741004-b60d-5189-912b-c66ea1121795
+version: 5
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
-    version: 3
-version: 4
+    version: 4
 ---
 
 # Что должен передать автор нового расширения?

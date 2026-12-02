@@ -1,18 +1,18 @@
 ---
-type: core.note@0.1.5
 id: f68ace1f-96fd-5b7f-b497-982062714694
+version: 3
+type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-    version: 2
+    version: 3
 - relation: core.refines@0.1.5
   target:
     kind: note
     id: 6814a01b-b2f7-59cd-8c80-259efbb49eb5
     version: 2
-version: 2
 ---
 
 # Как локальный навык среды приводит к полной инструкции FlowKit?

@@ -1,13 +1,13 @@
 ---
 id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
-version: 3
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
-    version: 8
+    version: 9
 ---
 
 # Как восстановить точные редакции из опубликованных файлов?

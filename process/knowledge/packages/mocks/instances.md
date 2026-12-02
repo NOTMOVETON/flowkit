@@ -1,13 +1,13 @@
 ---
 id: 6676172a-bc44-5711-b935-1fcbc27a79c6
-version: 4
+version: 5
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
-    version: 4
+    version: 5
 ---
 
 # Какие экземпляры владеют источниками и состояниями?

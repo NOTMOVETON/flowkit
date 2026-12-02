@@ -1,18 +1,18 @@
 ---
 id: 7c8c0594-d310-5be6-826c-af304f076dc4
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 3
+    version: 4
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
     version: 1
-version: 3
 ---
 
 # Как показать, что FlowKit действительно выдал и сохранил?

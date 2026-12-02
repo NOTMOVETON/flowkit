@@ -1,13 +1,13 @@
 ---
 id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
+version: 5
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: b594c9fd-02ac-577d-beae-1cd938a066a2
-    version: 2
-version: 4
+    version: 3
 ---
 
 # Что проверяют пакеты mock-alpha и mock-beta?

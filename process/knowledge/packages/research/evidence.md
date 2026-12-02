@@ -1,18 +1,18 @@
 ---
 id: 5f23e758-df51-5f3a-9133-98eaeb754aec
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: df5aac3b-7180-5ebf-a7f0-d77abe8419f6
-    version: 3
+    version: 4
 - relation: core.requires@0.1.5
   target:
     kind: note
     id: 68d30716-a6bf-50a3-bf93-7e524426cab0
     version: 3
-version: 3
 ---
 
 # Как получить воспроизводимый вывод из разных наблюдений?

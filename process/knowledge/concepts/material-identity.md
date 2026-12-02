@@ -1,18 +1,18 @@
 ---
 id: b50c74d6-f7d4-5986-ac7c-e07f0525a908
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-    version: 2
+    version: 3
 - relation: core.based_on@0.1.5
   target:
     kind: note
     id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
     version: 1
-version: 3
 ---
 
 # Какая ссылка сохраняет предмет и редакцию проверенного результата?

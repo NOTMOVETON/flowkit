@@ -1,13 +1,13 @@
 ---
 id: b7db4074-d081-5a8a-9b60-77585f006ed3
+version: 4
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
-    version: 3
-version: 3
+    version: 4
 ---
 
 # Как превратить обсуждение в согласованные знания и порядок работ?
