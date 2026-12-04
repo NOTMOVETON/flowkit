@@ -1,7 +1,8 @@
-revision: 8
+revision: 9
 order:
 - instruction-model-spec
 - instruction-model-runtime
+- add-uninstall-command
 items:
   instruction-model-spec:
     title: Завершить и проверить полный граф документации до реализации
@@ -22,3 +23,6 @@ items:
     - instruction-model-spec
     process: delivery
     work: instruction-model-runtime
+  add-uninstall-command:
+    title: Добавить команду flowkit uninstall
+    status: planned
