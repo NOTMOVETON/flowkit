@@ -43,7 +43,7 @@ class Workspace:
         if declared_inputs:
             add_required_input_packages(self.fixtures)
         monkeypatch.chdir(base)
-        assert self.result('init', self.root)['core'] == 'core@0.3.2'
+        assert self.result('init', self.root)['core'] == 'core@0.3.3'
         for name in ('mock-beta', 'mock-alpha'):
             self.result('install', self.fixtures / name)
         self.register('beta-local')

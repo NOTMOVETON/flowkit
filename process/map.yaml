@@ -1,5 +1,5 @@
 format_version: 1
-revision: 231
+revision: 238
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -244,7 +244,7 @@ files:
   role: contracts
   note:
     id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/error-recovery.md
   role: contracts
@@ -635,7 +635,7 @@ files:
   role: contracts
   note:
     id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
-    version: 7
+    version: 8
     type: core.note@0.2.0
 - path: process/knowledge/research/local-upgrades.md
   role: research
@@ -685,3 +685,21 @@ files:
     id: 4cda29a0-2b9a-4588-959d-0307a412c2a0
     version: 3
     type: core.note@0.2.0
+- path: process/knowledge/contracts/technical/22-human-acceptance.md
+  role: contracts
+  note:
+    id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
+    version: 2
+    type: core.note@0.3.0
+- path: process/knowledge/scenarios/runtime/14-human-acceptance.md
+  role: scenarios
+  note:
+    id: ee686c20-9921-44b5-b361-a2a85f210d98
+    version: 1
+    type: core.note@0.3.0
+- path: process/work/proposals/human-acceptance/status.md
+  role: work-records
+  note:
+    id: a69ebb88-4286-45f0-9d67-afbfef86d2c0
+    version: 2
+    type: core.note@0.3.0

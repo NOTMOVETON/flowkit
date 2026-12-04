@@ -1,0 +1,40 @@
+skills:
+  flowkit:
+    source: skills/flowkit/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        assembly: [input, output, rules]
+        input: {text: 'Obtain the project ID, question or assignment, exact references and your own session key.'}
+        output: {text: 'Return the observed outcome, exact result reference or concrete continuation condition.'}
+        rules: {text: 'Check the current revision before writing. Instructions, saved assignments, execution and human acceptance are distinct facts.'}
+      full:
+        assembly: [header, brief, body]
+        header: {include: 'skill:/header'}
+        brief: {include: 'skill:/brief'}
+        body: {file: 'skill:/source#/body'}
+  create-extension:
+    source: skills/create-extension/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        assembly: [input, output, rules]
+        input: {text: 'Identify the user need, scenario, constraints, authorized directory, package ID and version.'}
+        output: {text: 'Return the package location, available assemblies, covered scenario and verification results.'}
+        rules: {text: 'Create files using your agent environment. Declare resources and verify complete instructions in a clean project.'}
+      full:
+        assembly: [base, task]
+        base:
+          assembly: [tool, ontology]
+          tool: {include: 'extension.yaml#/context/views/entry/tool'}
+          ontology: {include: 'extension.yaml#/context/views/ontology'}
+        task:
+          assembly: [header, brief, body]
+          header: {include: 'skill:/header'}
+          brief: {include: 'skill:/brief'}
+          body: {file: 'skill:/source#/body'}
+shared:
+  header:
+    render:
+      data: {skills: '$skill.metadata'}
+      template: templates/skill-catalog.md

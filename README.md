@@ -13,6 +13,7 @@ FlowKit — локальная CLI для работы с несколькими
 | Три кодовых проекта получают правила своей ветви в вики | [Дерево вики и входы проектов](process/knowledge/scenarios/runtime/05-wiki-projects.md) |
 | Родитель поручает работу подагенту, который запускает ещё одного | [Фактические команды и выдача трём агентам](process/knowledge/scenarios/runtime/12-agent-delegation.md) |
 | Проект переключает пакет и возвращается на прежнюю версию | [Обновление и откат](process/knowledge/scenarios/runtime/13-upgrade-roundtrip.md) |
+| Автор фиксирует человеческое принятие конкретной редакции | [Отметка human_accepted](process/knowledge/scenarios/runtime/14-human-acceptance.md) |
 | Агент продолжает по результату записи и восстанавливает потерянный ответ | [Подтверждение и восстановление](process/knowledge/scenarios/runtime/07-recovery.md) |
 
 Для повтора первых двух сценариев выполните `uv run --offline --locked python tests/replay_code_research.py` из корня FlowKit. По умолчанию программа берёт пакеты из соседних `flowkit-code` и `flowkit-wiki`, создаёт отдельный workspace и печатает пути к журналу команд и двум отчётам. Пути к пакетам можно передать через `--code-package` и `--research-package`. [Программа воспроизведения](tests/replay_code_research.py)
@@ -34,7 +35,7 @@ flowkit --version
 
 ## Первое чтение
 
-Скопируйте два проверочных пакета в отдельный каталог. Команда `init` устанавливает встроенные релизы, включая рекомендованный `core@0.3.2`. Этот пример использует дерево работ и подключённый навык проверки.
+Скопируйте два проверочных пакета в отдельный каталог. Команда `init` устанавливает встроенные релизы, включая рекомендованный `core@0.3.3`. Этот пример использует дерево работ и подключённый навык проверки.
 
 ```bash
 demo="$(mktemp -d)"
@@ -91,6 +92,7 @@ CLI по умолчанию возвращает читаемый Markdown. Дл
 - [Технические контракты](process/knowledge/contracts/technical/00-index.md) и [форматы данных](process/knowledge/contracts/technical/17-data-format.md) определяют входы, проверки и наблюдаемые эффекты.
 - [Пакеты](process/knowledge/packages/index.md) и [сценарии](process/knowledge/scenarios/runtime/index.md) показывают устройство проектов и взаимодействие исполнителей.
 - [Статус реализации](process/work/proposals/instruction-model/status.md) отделяет выполненные проверки от запланированных.
+- [Человеческое принятие редакции](process/knowledge/contracts/technical/22-human-acceptance.md) описывает boolean `human_accepted` в `core.note@0.3.3`; [проверки этого изменения](process/work/proposals/human-acceptance/status.md) не подменяют прежний статус реализации.
 
 ## Обновление действующих проектов
 

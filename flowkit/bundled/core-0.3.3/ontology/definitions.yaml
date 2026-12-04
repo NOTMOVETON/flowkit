@@ -1,0 +1,48 @@
+schemas:
+  # Reuse primitives, not the historical closed material envelope.
+  material_envelope:
+    type: object
+    additionalProperties: false
+    required: [id, version, type, relations]
+    properties:
+      id: {$ref: 'pkg:core@0.3.0/ontology/definitions.yaml#/schemas/material_id'}
+      version: {$ref: 'pkg:core@0.3.0/ontology/definitions.yaml#/schemas/version'}
+      type: {$ref: 'pkg:core@0.3.0/ontology/definitions.yaml#/schemas/exact_name'}
+      relations: {$ref: 'pkg:core@0.3.0/ontology/definitions.yaml#/schemas/relations'}
+      attributes: {type: object}
+      human_accepted:
+        type: boolean
+        description: Explicitly recorded human acceptance of this edition; absence does not establish acceptance.
+  draft_envelope:
+    type: object
+    additionalProperties: false
+    required: [type]
+    properties:
+      type: {$ref: 'pkg:core@0.3.0/ontology/definitions.yaml#/schemas/exact_name'}
+      relations: {$ref: 'pkg:core@0.3.0/ontology/definitions.yaml#/schemas/relations'}
+      attributes: {type: object}
+      id: {$ref: 'pkg:core@0.3.0/ontology/definitions.yaml#/schemas/material_id'}
+      based_on: {$ref: 'pkg:core@0.3.0/ontology/definitions.yaml#/schemas/version'}
+      human_accepted: {type: boolean}
+    dependentRequired: {id: [based_on], based_on: [id]}
+types:
+  core.note@0.3.3:
+    description: General Markdown note with exact relations and optional human acceptance.
+    format: markdown-frontmatter
+    instructions:
+      assembly: [rule]
+      rule:
+        text: >-
+          Answer one question and link the exact materials actually used.
+          Set human_accepted to true only after explicit human acceptance of the
+          content being published. False or absence records no human acceptance.
+          An agent decision or successful publication is not human acceptance.
+          Do not copy a previous edition's true into a changed draft without new
+          human acceptance. The CLI validates the boolean, not the person's identity.
+    schema:
+      allOf:
+        - {$ref: '#/schemas/material_envelope'}
+        - properties:
+            type: {const: core.note@0.3.3}
+            attributes: false
+relations: {}

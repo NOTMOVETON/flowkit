@@ -1,0 +1,10 @@
+id: human-acceptance-demo
+extension: core@0.3.3
+resources:
+  material_map: map.yaml
+  roles:
+    notes:
+      directory: notes
+      types:
+        core.note@0.3.3: {}
+        core.note@0.3.0: {}

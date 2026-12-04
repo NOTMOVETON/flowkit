@@ -1,0 +1,47 @@
+id: core
+version: 0.3.3
+# Preserve historical definitions and the six core relations exactly.
+dependencies: [core@0.3.2]
+ontology: ontology/definitions.yaml
+process: process.yaml
+context:
+  views:
+    catalog:
+      description: Core skill catalog.
+      assembly: [overview]
+      overview:
+        render:
+          data: {skills: '$process.skills'}
+          template: templates/skill-catalog.md
+    ontology:
+      description: Material publication, human acceptance and the six core relations.
+      assembly: [overview, materials, note, based_on, part_of, requires, refines, illustrates, about]
+      overview: {file: instructions/ontology.md}
+      materials: {file: skills/flowkit/references/materials.md}
+      note: {include: 'ontology/definitions.yaml#/types/core.note@0.3.3/instructions'}
+      based_on: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.based_on@0.3.0/instructions'}
+      part_of: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.part_of@0.3.0/instructions'}
+      requires: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.requires@0.3.0/instructions'}
+      refines: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.refines@0.3.0/instructions'}
+      illustrates: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.illustrates@0.3.0/instructions'}
+      about: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.about@0.3.0/instructions'}
+    navigation:
+      description: Commands for core context views and skills.
+      assembly: [views, skills]
+      views:
+        render:
+          data: {items: '$context.views'}
+          template: templates/context-navigation.md
+      skills:
+        render:
+          data: {items: '$process.skills'}
+          template: templates/context-navigation.md
+    entry:
+      description: Core guide, ontology, catalog and navigation.
+      assembly: [tool, ontology, catalog, navigation]
+      tool:
+        include: 'process.yaml#/skills/flowkit/views/full'
+        select: {skill: flowkit}
+      ontology: {include: 'extension.yaml#/context/views/ontology'}
+      catalog: {include: 'extension.yaml#/context/views/catalog'}
+      navigation: {include: 'extension.yaml#/context/views/navigation'}

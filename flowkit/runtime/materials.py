@@ -345,8 +345,10 @@ def prepare_placement(snapshot, instance, *, raw, to, role, type, expected_map_r
     header, body = _parts(raw, draft or '<draft>')
     if not body.strip():
         raise FlowError('invalid_material', 'Material draft must have a nonempty Markdown body', path=draft)
-    if set(header) - {'type', 'attributes', 'relations', 'id', 'based_on'} or header.get('type', type) != type:
+    if set(header) - {'type', 'attributes', 'relations', 'id', 'based_on', 'human_accepted'} or header.get('type', type) != type:
         raise FlowError('invalid_material', 'Draft metadata contains a mismatched type or unsupported field', path=draft)
+    if 'human_accepted' in header and not isinstance(header['human_accepted'], bool):
+        raise FlowError('invalid_material', 'human_accepted must be a boolean in a material draft', path=draft)
     old = by_path.get(path)
     if 'id' in header and 'based_on' in header:
         id = _id(header['id'])
@@ -367,6 +369,8 @@ def prepare_placement(snapshot, instance, *, raw, to, role, type, expected_map_r
     metadata = {'id': id, 'version': version, 'type': type, 'relations': header.get('relations', [])}
     if 'attributes' in header:
         metadata['attributes'] = header['attributes']
+    if 'human_accepted' in header:
+        metadata['human_accepted'] = header['human_accepted']
     _validate_header(snapshot, instance, metadata)
     row = {'path': path, 'role': role, 'note': {'id': id, 'version': version, 'type': type}}
     return PreparedMaterial(instance, path, role, map_path, _replace_row(value, old, row), metadata,
@@ -490,6 +494,8 @@ def rename_material(snapshot, instance, id, version, *, title, expected_map_revi
         body = '# ' + title.strip() + '\n\n' + body
     header.pop('version')
     header['based_on'] = version
+    if 'human_accepted' in header:
+        header['human_accepted'] = False
     prepared = prepare_placement(snapshot, instance, raw=_markdown(header, body), to=row['path'],
                                  role=row.get('role'), type=header['type'], expected_map_revision=expected_map_revision)
     return apply_placement(snapshot, prepared, action='rename')

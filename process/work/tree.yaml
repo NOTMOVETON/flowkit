@@ -302,3 +302,189 @@ works:
     revision: 3
     action: status
     at: '2026-12-02T09:26:57+00:00'
+  05c316b7:
+  - id: 05c316b7
+    name: 05c316b7
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Add exact-edition human acceptance to core notes
+    current_state: Documenting the boolean header contract before implementation;
+      existing package bytes and historical materials must remain unchanged.
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-04T15:13:22+00:00'
+  - id: 05c316b7
+    name: 05c316b7
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Add exact-edition human acceptance to core notes
+    current_state: Specify and publish human_accepted semantics, scenario and compatibility
+      before implementation.
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-04T15:18:20+00:00'
+    note: Specify and publish human_accepted semantics, scenario and compatibility
+      before implementation.
+  - id: 05c316b7
+    name: 05c316b7
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials:
+    - kind: note
+      id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
+      version: 1
+    - kind: note
+      id: ee686c20-9921-44b5-b361-a2a85f210d98
+      version: 1
+    - kind: note
+      id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
+      version: 6
+    - kind: note
+      id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
+      version: 8
+    - kind: note
+      id: a69ebb88-4286-45f0-9d67-afbfef86d2c0
+      version: 1
+    title: Add exact-edition human acceptance to core notes
+    current_state: Specification published and checked (1 passed); core@0.3.3 and
+      runtime changes implemented, targeted tests and independent review running.
+    status: in_progress
+    outcome: null
+    revision: 3
+    action: update
+    at: '2026-12-04T15:39:16+00:00'
+  - id: 05c316b7
+    name: 05c316b7
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials:
+    - kind: note
+      id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
+      version: 1
+    - kind: note
+      id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
+      version: 2
+    - kind: note
+      id: ee686c20-9921-44b5-b361-a2a85f210d98
+      version: 1
+    - kind: note
+      id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
+      version: 6
+    - kind: note
+      id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
+      version: 8
+    - kind: note
+      id: a69ebb88-4286-45f0-9d67-afbfef86d2c0
+      version: 1
+    title: Add exact-edition human acceptance to core notes
+    current_state: 'Initial suite passed (132 tests) and wheel smoke passed. Independent
+      review corrections implemented after publishing contract v2: strict publication
+      boolean check for open schemas and qualified guidance. Final suite, rebuild
+      and reviewer recheck running.'
+    status: in_progress
+    outcome: null
+    revision: 4
+    action: update
+    at: '2026-12-04T16:03:14+00:00'
+  - id: 05c316b7
+    name: 05c316b7
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials:
+    - kind: note
+      id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
+      version: 1
+    - kind: note
+      id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
+      version: 2
+    - kind: note
+      id: ee686c20-9921-44b5-b361-a2a85f210d98
+      version: 1
+    - kind: note
+      id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
+      version: 6
+    - kind: note
+      id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
+      version: 8
+    - kind: note
+      id: a69ebb88-4286-45f0-9d67-afbfef86d2c0
+      version: 1
+    - kind: note
+      id: a69ebb88-4286-45f0-9d67-afbfef86d2c0
+      version: 2
+    title: Add exact-edition human acceptance to core notes
+    current_state: 'Implementation verified: 134 tests passed, final wheel/sdist and
+      isolated wheel smoke passed, historical package bytes unchanged, independent
+      recheck has no remaining blockers. Result published as a69ebb88-4286-45f0-9d67-afbfef86d2c0@2.
+      No live instance or installed CLI upgrade.'
+    status: in_progress
+    outcome: null
+    revision: 5
+    action: update
+    at: '2026-12-04T16:09:59+00:00'
+  - id: 05c316b7
+    name: 05c316b7
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials:
+    - kind: note
+      id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
+      version: 1
+    - kind: note
+      id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
+      version: 2
+    - kind: note
+      id: ee686c20-9921-44b5-b361-a2a85f210d98
+      version: 1
+    - kind: note
+      id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
+      version: 6
+    - kind: note
+      id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
+      version: 8
+    - kind: note
+      id: a69ebb88-4286-45f0-9d67-afbfef86d2c0
+      version: 1
+    - kind: note
+      id: a69ebb88-4286-45f0-9d67-afbfef86d2c0
+      version: 2
+    title: Add exact-edition human acceptance to core notes
+    current_state: 'Implementation verified: 134 tests passed, final wheel/sdist and
+      isolated wheel smoke passed, historical package bytes unchanged, independent
+      recheck has no remaining blockers. Result published as a69ebb88-4286-45f0-9d67-afbfef86d2c0@2.
+      No live instance or installed CLI upgrade.'
+    status: done
+    outcome:
+      text: Added optional exact-edition human_accepted boolean in core@0.3.3, strict
+        new-publication validation, rename reset and historical preservation. Published
+        specification and final result. 134 tests passed; final artifacts and isolated
+        wheel smoke passed; independent review corrections verified. Existing instance
+        selections and installed CLI were not changed.
+      materials:
+      - kind: note
+        id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
+        version: 2
+      - kind: note
+        id: a69ebb88-4286-45f0-9d67-afbfef86d2c0
+        version: 2
+    revision: 6
+    action: status
+    at: '2026-12-04T16:10:00+00:00'
