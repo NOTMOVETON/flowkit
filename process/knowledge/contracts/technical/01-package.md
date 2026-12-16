@@ -1,13 +1,13 @@
 ---
 id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
-version: 7
+version: 8
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 6
+    version: 7
 - relation: core.based_on@0.1.5
   target:
     kind: note
@@ -21,6 +21,8 @@ relations:
 ---
 
 # Что фиксирует установка пакета
+
+[Профиль пространства](23-space-profiles.md) уточняет границы процесса и видимых знаний. Регистрация, подключение навыка и формальный workflow сами по себе не объединяют графы.
 
 Статус — спецификация целевой модели.
 

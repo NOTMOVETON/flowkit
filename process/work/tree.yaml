@@ -488,3 +488,58 @@ works:
     revision: 6
     action: status
     at: '2026-12-04T16:10:00+00:00'
+  spaces-spec:
+  - id: spaces-spec
+    name: spaces-spec
+    parent: null
+    description: null
+    main_question: Как агент ведёт знания и работу самостоятельно, не смешивая полномочия
+      пространств?
+    questions: []
+    materials: []
+    title: Определить пространства, процессы и ведение знаний в FlowKit
+    current_state: Сверяю канон с действующими экземплярами и примерами. Публикация
+      спецификации и проверка предшествуют коду.
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-16T10:49:10+00:00'
+  - id: spaces-spec
+    name: spaces-spec
+    parent: null
+    description: null
+    main_question: Как агент ведёт знания и работу самостоятельно, не смешивая полномочия
+      пространств?
+    questions: []
+    materials: []
+    title: Определить пространства, процессы и ведение знаний в FlowKit
+    current_state: Уточняю документацию, статические входы и условия приёмки относительно
+      a354772.
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-16T10:49:10+00:00'
+    note: Уточняю документацию, статические входы и условия приёмки относительно a354772.
+  - id: spaces-spec
+    name: spaces-spec
+    parent: null
+    description: null
+    main_question: Как агент ведёт знания и работу самостоятельно, не смешивая полномочия
+      пространств?
+    questions: []
+    materials: []
+    title: Определить пространства, процессы и ведение знаний в FlowKit
+    current_state: Уточняю документацию, статические входы и условия приёмки относительно
+      a354772.
+    status: done
+    outcome: 'Опубликованы модель пространств и активного агента, совместное ведение
+      документации и кода, границы общего графа, профили процессов, поиск и регистрация
+      правки. После двух независимых ревью уточнены правила внешнего изменения и вложенной
+      вики. На карте 354 сверены 121 материал со снимками, 310 точных ссылок и 584
+      локальных перехода, приёмочный вход cards.yaml. pytest tests/test_documentation_hierarchy.py:
+      1 passed. Это проверка спецификации, не работающего CLI.'
+    revision: 3
+    action: status
+    at: '2026-12-16T11:14:47+00:00'

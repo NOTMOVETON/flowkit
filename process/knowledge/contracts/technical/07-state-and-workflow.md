@@ -1,13 +1,13 @@
 ---
 id: 68d30716-a6bf-50a3-bf93-7e524426cab0
-version: 9
+version: 10
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 6
+    version: 7
 - relation: core.requires@0.1.5
   target:
     kind: note
@@ -21,6 +21,8 @@ relations:
 ---
 
 # Как работа выбирает состояние, план и переход
+
+[Профиль пространства](23-space-profiles.md) уточняет границы процесса и видимых знаний. Регистрация, подключение навыка и формальный workflow сами по себе не объединяют графы.
 
 Статус — спецификация целевой модели.
 

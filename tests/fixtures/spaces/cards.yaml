@@ -1,0 +1,97 @@
+# Статический приёмочный вход: не конфигурация установленного CLI.
+request: Уточни, можно ли сохранять черновик карточки без ссылки на книгу. После решения обнови только контракт и пример. Код не трогай.
+processes:
+  development:
+    discuss:
+      when: Нужно уточнить смысл, примеры или документацию.
+      input: Вопрос и наблюдаемый случай.
+      method: Сопоставить основания, предложить правило, проверить границу.
+      result: Согласованное правило и затронутые материалы либо открытый вопрос.
+      stop: Нет решения или полномочия; не переходить к поставке.
+    deliver:
+      when: Есть поручение изменить приложение.
+      input: Задание, точные редакции оснований, условия проверки и приёмки.
+      method: Подготовить, выполнить и проверить ограниченное изменение.
+      result: Проверенный кандидат и фактические свидетельства.
+      stop: Нет проверяемого основания или обязательного решения.
+  books: {}
+spaces:
+  wiki: {extension: wiki, knowledge: descendants}
+  cards:
+    extension: development
+    parent: wiki
+    connections: {research: lab}
+    settings: {deliver: {review_required: true}}
+    plans: [talk, ship]
+  manual:
+    extension: development
+    settings:
+      deliver: {enabled: false}
+      discuss:
+        replace:
+          when: Требуется уточнение руководства.
+          input: Вопрос читателя и раздел.
+          method: Воспроизвести шаги читателя и исправить руководство.
+          result: Проверенный пример и готовый раздел.
+          stop: Не подтверждено поведение приложения.
+  books: {extension: books, parent: wiki}
+  lab: {extension: research}
+  payroll: {extension: development}
+materials:
+  cards:
+    - path: docs/card.md
+      role: contracts
+      note: {id: 39bfb34d-07b6-4b79-a128-49fa2aacd1de, version: 2, type: core.note@0.3.0}
+      relations: []
+      body: |
+        # Карточка
+
+        При каждом сохранении карточки нужна ссылка на книгу.
+    - path: examples/draft.md
+      role: scenarios
+      note: {id: 35859765-4e4c-4c61-a5ce-5c8c0fcd2a98, version: 1, type: core.note@0.3.0}
+      relations:
+        - relation: core.illustrates@0.3.0
+          target: {kind: note, id: 39bfb34d-07b6-4b79-a128-49fa2aacd1de, version: 1}
+      body: |
+        # Черновик
+
+        Черновик без ссылки на книгу сохранён.
+  books:
+    - path: docs/card.md
+      note: {id: 613611da-7acd-4662-84d0-81d47c2837be, version: 1, type: core.note@0.3.0}
+      relations: []
+      body: Ссылка указывает на конкретное издание. Условия публикации определяет проект.
+  payroll:
+    - path: docs/card.md
+      note: {id: c51d411b-d36b-40ff-8016-beaa4c64380d, version: 1, type: core.note@0.3.0}
+      relations: []
+      body: Ссылка на платёжный документ.
+expected:
+  local_find: {query: ссылк, paths: [docs/card.md, examples/draft.md]}
+  local_impact: {path: docs/card.md, incoming_from: examples/draft.md, target_version: 1, current_version: 2}
+  shared_search: {root: wiki, include: [wiki, cards, books], exclude: [payroll, lab, manual]}
+  shared_hit: {instance: books, path: docs/card.md, id: 613611da-7acd-4662-84d0-81d47c2837be, version: 1}
+  added_to_wiki: {id: shelf, parent: books, visible_from: cards}
+  outside_wiki: {detach: cards, include: [cards], still_connected: lab, shared_hit: false}
+  manual: {discuss_method: Воспроизвести шаги читателя и исправить руководство., deliver: disabled}
+  cards: {deliver: enabled, slice_without_review: rejected}
+  target_cases:
+    - {archived_v1: true, exact_target: 1, current: 2}
+    - {archived_v1: false, unresolved: true, current: 2}
+  external_edit:
+    path: docs/card.md
+    append: Правка из редактора.
+    query: редактора
+    published_matches: []
+    on_use: show_diff_and_ask
+    until_decision: preserve_both
+  concurrent:
+    - {paths: [docs/card.md, docs/card.md], candidates: [A, B], result: conflict, preserve: [A, B]}
+    - {paths: [docs/card.md, examples/draft.md], candidates: [A, B], result: saved, preserve: [A, B]}
+  decision: Для черновика ссылка необязательна, при публикации обязательна.
+  unchanged: [ship, code, books, payroll]
+  edit_cases:
+    - {base: 2, current: 2, changed: true, result: saved, version: 3}
+    - {base: 3, current: 3, changed: false, result: unchanged, version: 3}
+    - {base: 2, current: 3, changed: true, result: conflict, version: 3}

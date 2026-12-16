@@ -1,16 +1,18 @@
 ---
 id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-version: 6
+version: 7
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
   target:
     kind: note
     id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 4
+    version: 5
 ---
 
 # Как читать техническую спецификацию
+
+Для модели пространств начните с [процессов и объединений](23-space-profiles.md), [поиска и влияния](24-material-navigation.md), [регистрации правки](25-file-edit.md). Это дополнения к действующим форматам, а не переопределение старых снимков. [Статус](../../../work/proposals/spaces/status.md) показывает, какие операции уже доступны.
 
 Статус — спецификация целевой модели.
 
