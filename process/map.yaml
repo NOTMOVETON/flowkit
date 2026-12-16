@@ -1,11 +1,11 @@
 format_version: 1
-revision: 354
+revision: 363
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
   note:
     id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 12
+    version: 13
     type: code-process.contract@0.1.4
 - path: process/knowledge/concepts/flowkit.md
   role: concepts
@@ -172,7 +172,7 @@ files:
   role: contracts
   note:
     id: e9087404-50cf-576f-8347-6001ddeaa123
-    version: 7
+    version: 8
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/10-session-journal.md
   role: contracts
@@ -214,7 +214,7 @@ files:
   role: concepts
   note:
     id: b50c74d6-f7d4-5986-ac7c-e07f0525a908
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/index.md
   role: contracts
@@ -635,7 +635,7 @@ files:
   role: contracts
   note:
     id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
-    version: 9
+    version: 10
     type: core.note@0.2.0
 - path: process/knowledge/research/local-upgrades.md
   role: research
@@ -725,25 +725,25 @@ files:
   role: scenarios
   note:
     id: 00641334-6bc4-4799-9e07-07b6e843100a
-    version: 1
+    version: 2
     type: core.note@0.3.0
 - path: process/knowledge/contracts/technical/23-space-profiles.md
   role: contracts
   note:
     id: 76280d06-13d3-4829-bd20-d5b438aa1a50
-    version: 2
+    version: 3
     type: core.note@0.3.0
 - path: process/knowledge/contracts/technical/24-material-navigation.md
   role: contracts
   note:
     id: fb60c343-0067-4c73-a5e1-edeff1a8dea8
-    version: 2
+    version: 3
     type: core.note@0.3.0
 - path: process/knowledge/contracts/technical/25-file-edit.md
   role: contracts
   note:
     id: f6777de1-de65-4c8d-be06-4c481ec2f3d2
-    version: 2
+    version: 3
     type: core.note@0.3.0
 - path: process/knowledge/packages/core/choose-extension.md
   role: packages
@@ -755,5 +755,5 @@ files:
   role: work-records
   note:
     id: bac6800d-b627-4136-84bd-35c98fb5a762
-    version: 1
+    version: 2
     type: core.note@0.3.0

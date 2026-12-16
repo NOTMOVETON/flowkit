@@ -30,7 +30,7 @@ class Workspace:
     def __init__(self, root):
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
-        assert self.result('init', root)['core'] == 'core@0.3.3'
+        assert self.result('init', root)['core'] == 'core@0.3.4'
         self.projects = {}
 
     def run(self, *args):

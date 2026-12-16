@@ -5,7 +5,7 @@ from collections import defaultdict, deque
 import json
 
 from .errors import FlowError
-from .materials import material_map, parse_ref, read_record
+from .materials import material_map, parse_ref, visible_record
 
 
 def _key(ref):
@@ -19,7 +19,7 @@ def _reference(key):
 
 def _source_records(snapshot, instance, scope, current):
     if scope == 'current':
-        return [read_record(snapshot, id, v) for kind,id,v in current]
+        return [visible_record(snapshot, instance, id, v) for kind,id,v in current]
     return snapshot.registry.store.db.execute('''SELECT DISTINCT r.* FROM material_revisions r
         LEFT JOIN material_imports i ON r.id=i.id AND r.version=i.version AND i.instance=?
         WHERE r.instance=? OR i.instance IS NOT NULL ORDER BY r.id,r.version''', (instance, instance))
@@ -36,9 +36,9 @@ def material_graph(snapshot, instance, ref, *, scope='current', direction='both'
         current = {_key(parse_ref({'id': id, 'version': row['note']['version']})): row['path'] for id,row in by_id.items()}
     requested = _key(parse_ref(ref))
     if requested[0] == 'note':
-        read_record(snapshot, requested[1], requested[2])
-    else:
-        snapshot.registry.instance(requested[1])
+        visible_record(snapshot, instance, requested[1], requested[2])
+    elif requested[1] != instance:
+        raise FlowError('unknown_instance', 'Select a local starting instance', instance=requested[1])
     outgoing, incoming = defaultdict(list), defaultdict(list)
     edges = []
     for row in _source_records(snapshot, instance, scope, current):
@@ -60,20 +60,19 @@ def material_graph(snapshot, instance, ref, *, scope='current', direction='both'
     def describe(node):
         kind,id,version = node
         if kind == 'instance':
-            try:
-                live = snapshot.registry.instance(id)
-            except FlowError as exc:
-                return {**_reference(node), 'unresolved': True, 'message': exc.message}
+            if id != instance:
+                return {**_reference(node), 'unresolved': True, 'message': 'Outside the local graph'}
+            live = snapshot.registry.instance(id)
             return {**_reference(node), 'path': str(live['path']), 'instance': id}
-        row = read_record(snapshot, id, version, required=False)
+        row = visible_record(snapshot, instance, id, version, required=False)
         if row is None:
-            return {**_reference(node), 'unresolved': True, 'message': f'Archived material is missing: {id}@{version}'}
+            return {**_reference(node), 'unresolved': True, 'message': 'Edition unavailable in the local graph'}
         return {**_reference(node), 'current': node in current, 'historical': node not in current,
                 'instance': row['instance'], 'path': current.get(node, row['source_path']), 'digest': row['digest'],
                 'title': row['title'], 'type': json.loads(row['header'])['type']}
 
     def status(source, id):
-        row = read_record(snapshot, source[1], source[2])
+        row = visible_record(snapshot, instance, source[1], source[2])
         try:
             snapshot.registry.definition('relation', id, owner=snapshot.instance_owner(row['instance']))
         except FlowError as exc:

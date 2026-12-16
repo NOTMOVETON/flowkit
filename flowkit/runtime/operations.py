@@ -239,6 +239,10 @@ OPERATIONS = tuple([
               'unknown_instance unknown_session unknown_call session_scope unknown_view source_unavailable '
               'selection_owner_mismatch selection_changed unknown_skill connection_unbound assembly_cycle', 'session open alpha --skill create-marker.check',
               write=True, session=False),
+    operation('processes', 'processes', 'Choose a local process or read its effective rules',
+              [INSTANCE, positional('process', 'Name of the active process', required=False)],
+              'Package, project, conditions for choosing a process or the selected process description',
+              'unknown_instance unknown_process invalid_declaration', 'processes cards discuss'),
     operation('context', 'context', 'Assemble a registered project context view',
               [INSTANCE, option('--view', 'Select a view; defaults to entry')], 'Rendered Markdown view',
               'unknown_instance unknown_view source_unavailable invalid_address assembly_cycle', 'context alpha --view baseline',
@@ -392,9 +396,10 @@ OPERATIONS = tuple([
               'unknown_role placement_not_allowed placement_type_not_allowed stale_revision schema_validation',
               'place alpha evidence.md --to materials/evidence.md --role evidence --type mock-alpha.evidence@0.2.0 --map-revision 1',
               write=True),
-    operation('read', 'material.read', 'Read the exact version of a published material', [INSTANCE, MATERIAL],
+    operation('read', 'material.read', 'Read the exact version of a published material',
+              [INSTANCE, MATERIAL, option('--wiki', 'Resolve an exact edition within the enclosing wiki', kind='flag')],
               'Exact material identity, full Markdown and historical placement',
-              'invalid_reference invalid_material_ref material_missing', 'read alpha ID@1'),
+              'invalid_reference invalid_material_ref material_missing wiki_unavailable', 'read alpha ID@1'),
     operation('graph', 'material.graph', 'Read graph edges pinned to exact material versions',
               [INSTANCE, positional('reference', 'ID@VERSION or instance:ID'),
                option('--scope', 'Choose current graph or full history', choices=('current', 'history')),
@@ -402,6 +407,33 @@ OPERATIONS = tuple([
                option('--relation', 'Filter by exact relation type')],
               'Nodes and edges with exact identities and historical targets',
               'invalid_reference invalid_material_ref material_missing unknown_instance', 'graph alpha ID@1 --direction outgoing'),
+    operation('material open', 'material.open', 'Remember a plain Markdown file before editing (map format 2)',
+              [INSTANCE, positional('path', 'Instance-relative Markdown path'),
+               option('--role', 'Resolve an ambiguous role for a new file'),
+               option('--type', 'Resolve an ambiguous type for a new file')],
+              'Selected placement, saved reference and any external difference',
+              'invalid_path session_required invalid_material_map placement_not_allowed material_missing',
+              'material open cards docs/card.md --session KEY', constraints=('Requires --session.',)),
+    operation('material save', 'material.save', 'Register an opened Markdown file without rewriting it',
+              [INSTANCE, positional('path', 'Path opened in this session'),
+               option('--metadata-file', 'Set relations, attributes or human_accepted', kind='yaml'),
+               option('--accept-external', 'Accept the exact external change shown by open', kind='flag')],
+              'Saved or unchanged reference, path and map revision',
+              'session_required material_not_open source_changed stale_revision invalid_material schema_validation',
+              'material save cards docs/card.md --session KEY', write=True,
+              constraints=('Requires an earlier material open for this path and --session.',)),
+    operation('material find', 'material.find', 'Search published paths, titles and text; show external changes separately',
+              [INSTANCE, positional('query', 'Literal case-insensitive substring'),
+               option('--wiki', 'Include members of the enclosing wiki', kind='flag')],
+              'Instance, map revision, matching notes and unpublished differences',
+              'invalid_arguments map_missing material_missing material_map_mismatch wiki_unavailable',
+              'material find cards book'),
+    operation('material impact', 'material.impact', 'Inspect direct incoming and outgoing relations by path',
+              [INSTANCE, positional('path', 'Published note path relative to the instance root'),
+               option('--wiki', 'Include members of the enclosing wiki', kind='flag')],
+              'Published note, exact targets, current placements and unpublished differences',
+              'invalid_path map_missing material_missing material_map_mismatch wiki_unavailable',
+              'material impact cards docs/card.md'),
     operation('material move', 'material.move', 'Change the placement of an exact material',
               [INSTANCE, MATERIAL, DESTINATION, ROLE, MAP_REVISION], 'Same material reference and new path and map revision',
               'invalid_reference material_missing stale_revision placement_not_allowed',
@@ -521,6 +553,8 @@ class Request:
     files: list[InputFile] = field(default_factory=list)
     package_sources: list[Path] = field(default_factory=list)
     default_core: str | None = None
+    # Compare-and-swap against the observation before input capture, not a later session update.
+    edit_basis: str | None = None
 
     def capture(self, role: str, path: str | Path, raw: bytes | None = None) -> bytes:
         location = self.cwd / path
@@ -634,6 +668,11 @@ def normalize(request: Request) -> None:
             request.package_sources.append(directory)
             for relative, raw in sorted(captured.items()):
                 request.capture(f'package:{index}:{relative}', directory / relative, raw)
+    if name in {'material.open', 'material.save'}:
+        from .paths import local_path
+        if request.session is None:
+            raise FlowError('session_required', 'Open a session and supply --session for file edits')
+        arguments['path'] = local_path(arguments['path']).as_posix()
     if name == 'material.place':
         arguments['draft'] = os.path.abspath(request.cwd / arguments['draft'])
         request.capture('draft', arguments['draft'])

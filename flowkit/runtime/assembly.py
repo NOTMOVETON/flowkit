@@ -315,6 +315,38 @@ def assemble(resource: Resource, scope: Scope, snapshot: Snapshot, *, pointer: s
     return join_fragments(_Assembly(snapshot).expand(resource, scope, parts=parse_pointer(pointer, uri=False)))
 
 
+def process_view(snapshot: Snapshot, instance: str, scope: Scope, process: str | None = None):
+    from .profiles import effective_processes
+
+    resolver = Resolver(snapshot.registry)
+    project = resolver.read(resolver.instance_owner(instance), snapshot)
+    package = project.value['extension']
+    extension = resolver.read(Owner('package', package, 'extension.yaml'), snapshot)
+    active = effective_processes(extension.value, project.value)
+    if process is not None and process not in active:
+        raise FlowError('unknown_process', f'No active process {process} in {instance}',
+                        instance=instance, process=process, available=list(active))
+    result = {'instance': instance, 'package': package}
+    if process is None:
+        result['processes'] = {key: value['when'] for key, value in active.items()}
+        lines = [f'## Processes · `{instance}` · `{package}`']
+        for key, description in result['processes'].items():
+            lines.append(f"- **{key}** — {description} · `{_argv(scope, 'processes', instance, key)}`")
+        if not active:
+            lines.append('No active processes.')
+    else:
+        result.update(process=process, description=active[process])
+        lines = [f'## {process} · `{instance}` · `{package}`']
+        for key, value in active[process].items():
+            lines.append(f'- **{key}** — {value}')
+    for resource in (extension, project):
+        snapshot.remember_definition(resource)
+        if scope.session is not None:
+            snapshot.registry.store.snapshot(resource.raw)
+    fragment = {'text': '\n'.join(lines), 'origin': extension.source(), 'dependencies': [project.source()]}
+    return result, fragment
+
+
 def _context_fragments(instance: str, name_: str | None, scope: Scope, engine: _Assembly) -> list[dict[str, Data]]:
     label = name_ if name_ is not None else 'entry'
     name(label, 'context view')
@@ -339,6 +371,11 @@ def _context_fragments(instance: str, name_: str | None, scope: Scope, engine: _
     if label == 'entry':
         from .work_tree import context_fragment
 
+        config = engine.registry.instance(instance)['config']
+        manifest = engine.registry.package(config['extension'])['manifest']
+        if 'processes' in manifest or 'settings' in config:
+            _, menu = process_view(snapshot, instance, scope)
+            result.append(menu)
         if fragment := context_fragment(snapshot, instance, scope):
             result.append(fragment)
     return result

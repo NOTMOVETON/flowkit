@@ -1,0 +1,14 @@
+id: cards
+extension: development@0.1.0
+settings:
+  deliver: {review_required: true}
+resources:
+  work_tree: work/tree.yaml
+  material_map: map.yaml
+  roles:
+    contracts:
+      directory: docs
+      types: {core.note@0.3.0: {}}
+    scenarios:
+      directory: examples
+      types: {core.note@0.3.0: {}}

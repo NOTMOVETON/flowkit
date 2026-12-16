@@ -132,7 +132,13 @@ def _instructions(command: Command, args: dict) -> Output:
                       fragments=[{'origin': resource.source(), 'value': resource.value}])
     instance = args['instance']
     scope = command.scope(instance)
+    if name == 'processes':
+        from .assembly import process_view
+        result, fragment = process_view(snapshot, instance, scope, args.get('process'))
+        return Output(result, fragment['text'] + '\n', fragments=[fragment])
     if name == 'context':
+        # The opening event keeps its historical route; a new context follows the current tree.
+        scope = replace(scope, route=tuple(command.registry.route(instance)))
         return Output.rendered(context_view(instance, args.get('view', 'entry'), scope, snapshot),
                                instance=instance, view=args.get('view', 'entry'))
     occurrence = select_occurrence(instance, args['skill'], snapshot)
@@ -298,6 +304,16 @@ def _material(command: Command, args: dict) -> Output:
     from . import materials
     name = command.request.operation.name
     snapshot = command.snapshot
+    if name == 'material.open':
+        from .file_edit import open_file
+        return Output(open_file(snapshot, **args))
+    if name == 'material.save':
+        from .file_edit import save_file
+        return Output(save_file(snapshot, **args, session=command.active.id, edit_basis=command.request.edit_basis,
+                                candidate=command.request.file('candidate').raw))
+    if name in {'material.find', 'material.impact'}:
+        from .navigation import navigate
+        return Output(navigate(snapshot, **args, session_project=command.active.project if command.active else None))
     if name == 'material.graph':
         from .graph import material_graph
         args['ref'] = args.pop('reference')
@@ -321,16 +337,17 @@ def _material(command: Command, args: dict) -> Output:
             fragments.append({'text': template['text'], 'origin': template['source']})
         return Output(result, fragments=fragments)
     functions = {
-        'material.read': materials.read_material,
         'material.move': materials.move_material, 'material.rename': materials.rename_material,
         'material.lineage': materials.record_lineage,
     }
-    result = functions[name](snapshot, **args)
     if name == 'material.read':
-        for field in ('markdown', 'text', 'content'):
-            if isinstance(result.get(field), str):
-                return Output(result, result[field])
-    return Output(result)
+        if args.pop('wiki', False):
+            from .navigation import read_wiki
+            result = read_wiki(snapshot, **args, session_project=command.active.project if command.active else None)
+        else:
+            result = materials.read_material(snapshot, **args)
+        return Output(result, result['markdown'])
+    return Output(functions[name](snapshot, **args))
 
 
 def _open(command: Command, args: dict) -> Output:
@@ -412,7 +429,7 @@ def _invoke(command: Command) -> Output:
         return Output({'recovered': len(pending), 'paths': pending})
     if name == 'session.open':
         return _open(command, args)
-    if name in {'context', 'instructions'} or name.startswith('skill.'):
+    if name in {'context', 'instructions', 'processes'} or name.startswith('skill.'):
         return _instructions(command, args)
     if name.startswith('work.') or name in _WORK_STATUS:
         return _work(command, args)
@@ -468,7 +485,7 @@ def _state_evidence(command: Command, include_map: bool,
 
 
 def _include_map(request: Request) -> bool:
-    return request.operation.name in {'material.place', 'material.move', 'material.rename', 'material.restore'} or (
+    return request.operation.name in {'material.place', 'material.move', 'material.rename', 'material.restore', 'material.save'} or (
         request.operation.name == 'work.finish' and 'publish' in request.arguments
     )
 
@@ -760,6 +777,12 @@ def _markdown(request: Request, result: Data, text: str | None, *, publication_p
         return output if text is None else output + '\n' + text
     if text is not None:
         return text
+    if name in {'material.open', 'material.save'}:
+        from .file_edit import markdown
+        return markdown(result)
+    if name in {'material.find', 'material.impact'}:
+        from .navigation import markdown
+        return markdown(result)
     if name == 'placement.context':
         summary = {k: v for k, v in result.items() if k not in {'instructions', 'template'}}
         parts = ['## Placement context', '\n'.join(_bullets(summary)), result['instructions']]
@@ -967,13 +990,16 @@ def dispatch(request: Request, database: Database) -> ExecutionResult:
                     Registry.initialize(database)
                     journal.initialize(database)
                 active = _session_for(database, request)
-                if restore and normalization_error is None:
-                    from .material_restore import collect
-
+                if (restore or request.operation.name == 'material.save') and normalization_error is None:
                     try:
                         snapshot = Snapshot(Registry(database))
                         _check_scope(Command(request, database, snapshot, active, None), request.arguments['instance'])
-                        collect(snapshot, **request.arguments, capture=request.capture)
+                        if restore:
+                            from .material_restore import collect
+                            collect(snapshot, **request.arguments, capture=request.capture)
+                        else:
+                            from .file_edit import capture_candidate
+                            capture_candidate(snapshot, request)
                     except (OSError, FlowError) as exc:
                         normalization_error = exc
                 if recorded:

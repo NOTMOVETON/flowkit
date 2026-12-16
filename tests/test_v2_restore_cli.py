@@ -167,7 +167,11 @@ def test_restore_public_checkout_rebuilds_exact_graph_and_allows_next_publicatio
     graph = checkout.cli('graph', 'project', main, '--direction', 'outgoing')
     assert any(node['historical'] and exact(node) == historical for node in graph['nodes'])
     graph = checkout.cli('graph', 'project', exact(records['cross']), '--direction', 'outgoing')
-    assert {node['version'] for node in graph['nodes'] if node.get('instance') == 'foreign'} == {1, 2}
+    # Restore preserves both exact references, not permission to inspect the foreign project.
+    targets = [node for node in graph['nodes'] if node['id'] == records['foreign']['id']]
+    assert {node['version'] for node in targets} == {1, 2}
+    assert all(node['unresolved'] and not {'instance', 'title', 'digest', 'path'} & node.keys() for node in targets)
+    checkout.cli('graph', 'project', foreign, error='material_missing')
     assert checkout.cli('read', 'foreign', foreign) == detached
 
     revised = publish(checkout, 'project', 'notes/main.md', 'Revised decision summary',

@@ -1,0 +1,18 @@
+id: manual
+extension: development@0.1.0
+settings:
+  deliver: {enabled: false}
+  discuss:
+    replace:
+      when: Требуется уточнение руководства.
+      input: Вопрос читателя и раздел.
+      method: Воспроизвести шаги читателя и исправить руководство.
+      result: Проверенный пример и готовый раздел.
+      stop: Не подтверждено поведение приложения.
+resources:
+  work_tree: work/tree.yaml
+  material_map: map.yaml
+  roles:
+    guide:
+      directory: docs
+      types: {core.note@0.3.3: {}}

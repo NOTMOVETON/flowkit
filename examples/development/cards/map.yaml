@@ -1,0 +1,16 @@
+format_version: 2
+revision: 3
+files:
+  - path: docs/card.md
+    role: contracts
+    digest: 79c55ddfac55542f4a6843e8b48706f06dbdc9dc01fbfeae825d41f726a7245e
+    metadata: {relations: []}
+    note: {id: 39bfb34d-07b6-4b79-a128-49fa2aacd1de, version: 2, type: core.note@0.3.0}
+  - path: examples/draft.md
+    role: scenarios
+    digest: c1dba72ffaf89142f28a031b94524a31e662912c75fb4d3710f63ebe04a4b2de
+    metadata:
+      relations:
+        - relation: core.illustrates@0.3.0
+          target: {kind: note, id: 39bfb34d-07b6-4b79-a128-49fa2aacd1de, version: 1}
+    note: {id: 35859765-4e4c-4c61-a5ce-5c8c0fcd2a98, version: 1, type: core.note@0.3.0}

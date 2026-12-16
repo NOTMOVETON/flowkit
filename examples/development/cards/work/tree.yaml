@@ -1,0 +1,18 @@
+format: 1
+works:
+  talk:
+    - id: talk
+      name: talk
+      parent: null
+      title: Уточнить правило сохранения черновика
+      description: После решения обновить только контракт карточки и связанный пример. Код не менять.
+      main_question: Можно ли сохранять черновик карточки без ссылки на книгу?
+      questions: []
+      current_state: Действующий контракт и пример расходятся; решение владельца ещё не получено.
+      materials:
+        - {kind: note, id: 39bfb34d-07b6-4b79-a128-49fa2aacd1de, version: 2}
+        - {kind: note, id: 35859765-4e4c-4c61-a5ce-5c8c0fcd2a98, version: 1}
+      status: open
+      outcome: null
+      revision: 1
+      action: create

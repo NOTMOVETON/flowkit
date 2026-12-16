@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from .contracts import Data, Owner, Resource, Scope
 from .errors import FlowError
 from .paths import local_path, read_file
+from .profiles import effective_processes
 from .registry import definition_version, mapping, name
 from .resolver import Resolver, markdown, section
 from .schema import check_schema
@@ -335,6 +336,7 @@ def _ontology(declarations: _Declarations, resource: Resource, provider: str) ->
 def validate_package(registry: Registry, package: PackageRecord) -> list[tuple[str, str, str]]:
     declarations = _Declarations(registry)
     key, manifest = package['id'], package['manifest']
+    effective_processes(manifest, {})
     root = declarations.resolver.read(Owner('package', key, 'extension.yaml'), None)
     if 'description' in manifest:
         string(manifest['description'], 'description')
@@ -362,10 +364,17 @@ def _map(declarations: _Declarations, instance: InstanceRecord, path: str,
 
     source = declarations.resolver.read(Owner('instance', instance['id'], path), declarations.snapshot)
     value = mapping(source.value, source.address)
+    format_version = value.get('format_version')
+    if type(format_version) is int and format_version == 2:
+        from .materials import _indexed_rows
+        from .state import Snapshot
+
+        _indexed_rows(Snapshot(declarations.registry), instance['id'], path, value, check_files=True)
+        return
     keys(value, {'format_version', 'revision', 'files'}, source.address)
     revision = value.get('revision')
-    if type(value.get('format_version')) is not int or value['format_version'] != 1 or type(revision) is not int or not 1 <= revision < 2**63:
-        raise FlowError('invalid_material_map', f'Map requires format_version 1 and a positive revision: {path}', path=path)
+    if type(format_version) is not int or format_version != 1 or type(revision) is not int or not 1 <= revision < 2**63:
+        raise FlowError('invalid_material_map', f'Map requires format_version 1 or 2 and a positive revision: {path}', path=path)
     paths, notes = set(), set()
     for index, row in enumerate(sequence(value.get('files'), 'material_map.files')):
         record = mapping(row, f'files/{index}')
@@ -462,6 +471,7 @@ def validate_instance(registry: Registry, instance: InstanceRecord) -> None:
     config = instance['config']
     for field in {'process', 'skills', 'use', 'workflows', 'ontology'} & config.keys():
         raise FlowError('invalid_declaration', f'Instance may not override package field {field}', field=field)
+    effective_processes(registry.package(config['extension'])['manifest'], config)
     declarations = _Declarations(registry, instance['id'])
     root = declarations.resolver.read(declarations.resolver.instance_owner(instance['id']), declarations.snapshot)
     declarations.context(root)

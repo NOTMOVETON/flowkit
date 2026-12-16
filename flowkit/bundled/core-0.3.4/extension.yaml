@@ -1,0 +1,41 @@
+id: core
+version: 0.3.4
+dependencies: [core@0.3.3]
+process: process.yaml
+context:
+  views:
+    entry:
+      description: Choose the next action without loading every procedure.
+      assembly: [tool, ancestors, catalog]
+      tool:
+        include: 'process.yaml#/skills/flowkit/views/full'
+        select: {skill: flowkit}
+      ancestors: {include: 'space:/ancestors'}
+      catalog: {include: 'extension.yaml#/context/views/catalog'}
+    catalog:
+      description: Core instructions and extension authoring.
+      render:
+        data: {skills: '$process.skills'}
+        template: templates/skill-catalog.md
+    ontology:
+      description: Editing modes, accepted editions and exact relations.
+      assembly: [materials, note, based_on, part_of, requires, refines, illustrates, about]
+      materials: {file: skills/flowkit/references/materials.md}
+      note: {include: 'pkg:core@0.3.3/ontology/definitions.yaml#/types/core.note@0.3.3/instructions'}
+      based_on: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.based_on@0.3.0/instructions'}
+      part_of: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.part_of@0.3.0/instructions'}
+      requires: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.requires@0.3.0/instructions'}
+      refines: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.refines@0.3.0/instructions'}
+      illustrates: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.illustrates@0.3.0/instructions'}
+      about: {include: 'pkg:core@0.3.0/ontology/definitions.yaml#/relations/core.about@0.3.0/instructions'}
+    navigation:
+      description: Commands for more details.
+      assembly: [views, skills]
+      views:
+        render:
+          data: {items: '$context.views'}
+          template: templates/context-navigation.md
+      skills:
+        render:
+          data: {items: '$process.skills'}
+          template: templates/context-navigation.md

@@ -6,10 +6,10 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 
-from .database import digest
+from .database import digest, encoded
 from .errors import FlowError
 from .materials import (
-    _ensure_archive, _location, _parts, _role, _store_revision, _target_path, _title,
+    _check_indexed_body, _ensure_archive, _location, _parts, _role, _store_revision, _target_path, _title,
     _validate_header, material_map, parse_ref, read_record,
 )
 from .paths import read_file
@@ -23,6 +23,7 @@ class Revision:
     raw: bytes
     header: dict
     title: str
+    body: bytes
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class CurrentClaim:
     instance: str
     entry: dict
     raw: bytes | None
+    format_version: int
 
 
 def _read_archive_file(archive: Path, identifier: str, version: int) -> tuple[Path, bytes]:
@@ -78,7 +80,7 @@ def _read_revision(archive: Path, identifier: str, version: int, capture) -> Rev
         raise FlowError('invalid_material', f'Archive snapshot must declare its exact type and relations: {path}',
                         path=str(path), **details)
     definition_version(header['type'])
-    return Revision(path, raw, header, _title(body, path))
+    return Revision(path, raw, header, _title(body, path), body.encode('utf-8'))
 
 
 def collect(snapshot, instance, *, archive, expected_map_revision, include_refs=(), capture):
@@ -114,11 +116,11 @@ def collect(snapshot, instance, *, archive, expected_map_revision, include_refs=
             target = parse_ref(mapping(relation, 'material relation').get('target'))
             if target['kind'] == 'note':
                 pending.append((target['id'], target['version']))
-    claims = _current_claims(snapshot, instance, by_id, revisions, capture)
+    claims = _current_claims(snapshot, instance, current['format_version'], by_id, revisions, capture)
     return by_id, claims, revisions
 
 
-def _current_claims(snapshot, instance, by_id, revisions, capture) -> dict[str, list[CurrentClaim]]:
+def _current_claims(snapshot, instance, format_version, by_id, revisions, capture) -> dict[str, list[CurrentClaim]]:
     claims: dict[str, list[CurrentClaim]] = {identifier: [] for identifier, _ in revisions}
     if not claims:
         return claims
@@ -129,11 +131,13 @@ def _current_claims(snapshot, instance, by_id, revisions, capture) -> dict[str, 
         if owner == instance:
             reader = snapshot
             rows = by_id
+            owner_format = format_version
         else:
             reader = peers
             if peers.config(owner).get('material_map') is None:
                 continue
-            map_path, _, _, rows = material_map(peers, owner, check_files=False)
+            map_path, owner_map, _, rows = material_map(peers, owner, check_files=False)
+            owner_format = owner_map['format_version']
             if claims.keys() & rows.keys():
                 capture(f'material_map:{owner}', root / map_path, reader.read(owner, map_path))
         for identifier in sorted(claims.keys() & rows.keys()):
@@ -146,7 +150,7 @@ def _current_claims(snapshot, instance, by_id, revisions, capture) -> dict[str, 
                     raise FlowError('material_missing', f'Current material file does not exist: {owner}/{path}',
                                     instance=owner, path=path)
                 capture(f'current:{owner}:{identifier}', root / path, raw)
-            claims[identifier].append(CurrentClaim(owner, row, raw))
+            claims[identifier].append(CurrentClaim(owner, row, raw, owner_format))
     return claims
 
 
@@ -190,11 +194,19 @@ def restore(snapshot, instance, *, archive, expected_map_revision, include_refs=
             row, owner = claim.entry, claim.instance
             path, note = row['path'], row['note']
             revision = revisions[identifier, note['version']]
-            if claim.raw != revision.raw:
+            indexed = claim.format_version == 2
+            if indexed:
+                _check_indexed_body(owner, row, claim.raw)
+            expected = revision.body if indexed else revision.raw
+            if claim.raw != expected:
                 raise FlowError('source_changed', f'Current material differs from its archived snapshot: {owner}/{path}',
                                 instance=owner, path=path, archive=str(revision.path),
-                                expected_digest=digest(revision.raw), actual_digest=digest(claim.raw))
-            if note['type'] != revision.header['type']:
+                                expected_digest=digest(expected), actual_digest=digest(claim.raw))
+            if indexed:
+                header_matches = encoded({**note, **row['metadata']}) == encoded(revision.header)
+            else:
+                header_matches = note['type'] == revision.header['type']
+            if not header_matches:
                 raise FlowError('material_map_mismatch', f'Material header and map differ at {owner}/{path}',
                                 instance=owner, path=path)
             if 'role' in row:

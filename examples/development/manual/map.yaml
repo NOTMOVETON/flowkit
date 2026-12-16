@@ -1,0 +1,8 @@
+format_version: 2
+revision: 1
+files:
+  - path: docs/save-draft.md
+    role: guide
+    digest: 30d8c4e4def30b28aaa7849d59f9092faa86af8408f594464b3600026e0217c6
+    metadata: {relations: []}
+    note: {id: 731753ce-97cb-4c5f-91e8-8eb22b7709c8, version: 1, type: core.note@0.3.3}

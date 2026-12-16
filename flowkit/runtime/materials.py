@@ -183,7 +183,70 @@ def _target_path(snapshot, instance, directory, to):
     return path.as_posix()
 
 
+def _check_indexed_body(instance, row, raw: bytes) -> None:
+    path = row['path']
+    actual = digest(raw)
+    if actual != row['digest']:
+        raise FlowError('source_changed', f'Current material was changed outside FlowKit: {path}',
+                        instance=instance, path=path, reference=row['note'],
+                        expected_digest=row['digest'], actual_digest=actual)
+    utf8(raw, path)
+
+
+def _indexed_rows(snapshot, instance, path, value, *, check_files):
+    if set(value) != {'format_version', 'revision', 'files'}:
+        raise FlowError('invalid_material_map', f'Unsupported material map structure: {path}', path=path)
+    revision = positive_revision(value['revision'], 'material_map.revision')
+    if revision >= 2**63 or not isinstance(value['files'], list):
+        raise FlowError('invalid_material_map', 'Expected a supported revision and a list of files', path=path)
+    roles = mapping(snapshot.config(instance).get('roles', {}), 'roles')
+    by_path, by_id = {}, {}
+    identities = set()
+    for index, entry in enumerate(value['files']):
+        row = mapping(entry, f'{path} files/{index}')
+        if set(row) != {'path', 'role', 'note', 'digest', 'metadata'}:
+            raise FlowError('invalid_material_map', 'Expected path, role, note, digest, and metadata', path=path, index=index)
+        local = local_path(row['path']).as_posix()
+        if local in by_path or local != row['path']:
+            raise FlowError('invalid_material_map', f'Duplicate or non-normalized map path: {local}', path=path, index=index)
+        role = row['role']
+        if not isinstance(role, str) or role not in roles:
+            raise FlowError('unknown_role', f'Unknown map role: {role}', path=path, index=index)
+        note = mapping(row['note'], f'{path} files/{index}/note')
+        if set(note) != {'id', 'version', 'type'} or not isinstance(note['type'], str):
+            raise FlowError('invalid_material_map', 'Expected exact ID, version, and type in map', path=path, index=index)
+        identity = _id(note['id']).lower()
+        version = positive_revision(note['version'], 'material version')
+        definition_version(note['type'])
+        if version >= 2**63 or identity in identities:
+            raise FlowError('invalid_material_map', f'Invalid or repeated material identity in {local}', path=path, index=index)
+        if not isinstance(row['digest'], str) or not re.fullmatch(r'[0-9a-f]{64}', row['digest']):
+            raise FlowError('invalid_material_map', f'Expected a SHA-256 body digest at {local}', path=path, index=index)
+        metadata = mapping(row['metadata'], f'{path} files/{index}/metadata')
+        if ('relations' not in metadata or set(metadata) - {'relations', 'attributes', 'human_accepted'}
+                or 'human_accepted' in metadata and not isinstance(metadata['human_accepted'], bool)):
+            raise FlowError('invalid_material_map', f'Invalid material metadata at {local}', path=path, index=index)
+        for _ in _relation_targets(metadata):
+            pass
+        identities.add(identity)
+        by_path[local] = row
+        by_id[note['id']] = row
+        if check_files:
+            directory, _ = _role(snapshot, instance, role, note['type'])
+            _target_path(snapshot, instance, directory, local)
+            _definition(snapshot, instance, 'type', note['type'])
+            stored = snapshot.read_optional(instance, local)
+            if stored is None:
+                raise FlowError('material_missing', f'Current material file does not exist: {local}', path=local)
+            _check_indexed_body(instance, row, stored)
+    return by_path, by_id
+
+
 def material_map(snapshot, instance, *, check_files=True):
+    return _material_map(snapshot, instance, check_files=check_files)
+
+
+def _material_map(snapshot, instance, *, check_files=True, legacy_operation=None):
     resources = snapshot.config(instance)
     path = resources.get('material_map')
     if not path:
@@ -194,7 +257,15 @@ def material_map(snapshot, instance, *, check_files=True):
     except FileNotFoundError as exc:
         raise FlowError('map_missing', f'Material map does not exist: {path}', instance=instance, path=path) from exc
     value = mapping(load(raw, source=path), 'material map')
-    if set(value) != {'format_version', 'revision', 'files'} or type(value['format_version']) is not int or value['format_version'] != 1:
+    format_version = value.get('format_version')
+    if type(format_version) is int and format_version == 2:
+        if legacy_operation is not None:
+            raise FlowError('unsupported_material_map_format',
+                            f'{legacy_operation} does not support material map format 2: {path}',
+                            instance=instance, path=path, format_version=format_version, operation=legacy_operation)
+        by_path, by_id = _indexed_rows(snapshot, instance, path, value, check_files=check_files)
+        return path, value, by_path, by_id
+    if set(value) != {'format_version', 'revision', 'files'} or type(format_version) is not int or format_version != 1:
         raise FlowError('invalid_material_map', f'Unsupported material map structure: {path}', path=path)
     positive_revision(value['revision'], 'material_map.revision')
     if not isinstance(value['files'], list):
@@ -262,10 +333,7 @@ def check_refs(snapshot, instance, value, *, provisional=()):
                 stack.extend(subject.values())
 
 
-def _validate_header(snapshot, instance, header):
-    owner, scope = _scope(snapshot, instance)
-    definition = _definition(snapshot, instance, 'type', header['type'])
-    validate(header, definition.address + '/schema', definition.owner, scope, snapshot)
+def _relation_targets(header):
     if not isinstance(header.get('relations'), list):
         raise FlowError('invalid_material', 'Material relations must be a list')
     if 'attributes' in header and not isinstance(header['attributes'], dict):
@@ -273,7 +341,8 @@ def _validate_header(snapshot, instance, header):
     seen = set()
     for relation in header['relations']:
         rel = mapping(relation, 'material relation')
-        if set(rel) != {'relation', 'target'} or not isinstance(rel['target'], dict) or 'kind' not in rel['target']:
+        if (set(rel) != {'relation', 'target'} or not isinstance(rel['relation'], str)
+                or not isinstance(rel['target'], dict) or 'kind' not in rel['target']):
             raise FlowError('invalid_material', 'Relation must contain its exact name and a typed target', relation=rel)
         relation_id = rel['relation']
         definition_version(relation_id)
@@ -282,6 +351,14 @@ def _validate_header(snapshot, instance, header):
         if key in seen:
             raise FlowError('duplicate_relation', f'Duplicate relation: {rel}', relation=relation_id)
         seen.add(key)
+        yield relation_id, target
+
+
+def _validate_header(snapshot, instance, header):
+    owner, scope = _scope(snapshot, instance)
+    definition = _definition(snapshot, instance, 'type', header['type'])
+    validate(header, definition.address + '/schema', definition.owner, scope, snapshot)
+    for relation_id, target in _relation_targets(header):
         rules = mapping(snapshot.registry.definition('relation', relation_id, owner=owner).value, relation_id)
         if target['kind'] == 'note':
             row = read_record(snapshot, target['id'], target['version'])
@@ -340,7 +417,7 @@ def _check_current(snapshot, instance, row):
 def prepare_placement(snapshot, instance, *, raw, to, role, type, expected_map_revision, draft=None):
     directory, _ = _role(snapshot, instance, role, type)
     path = _target_path(snapshot, instance, directory, to)
-    map_path, value, by_path, by_id = material_map(snapshot, instance)
+    map_path, value, by_path, by_id = _material_map(snapshot, instance, legacy_operation='place')
     compare_revision(value['revision'], expected_map_revision, 'material_map')
     header, body = _parts(raw, draft or '<draft>')
     if not body.strip():
@@ -429,16 +506,27 @@ def place(snapshot, instance, *, raw, to, role, type, expected_map_revision, dra
     return apply_placement(snapshot, prepared)
 
 
+def visible_record(snapshot, instance, id, version, *, required=True):
+    """An exact reference is not permission to inspect a different project's record."""
+    key = _id(id), positive_revision(version, 'version')
+    row = snapshot.registry.db.execute('''SELECT r.* FROM material_revisions r
+        WHERE r.id=? AND r.version=? AND (r.instance=? OR EXISTS (
+            SELECT 1 FROM material_imports i WHERE i.id=r.id AND i.version=r.version AND i.instance=?
+        ))''', (*key, instance, instance)).fetchone()
+    if row is None and required:
+        raise FlowError('material_missing', f'Material {id}@{version} is not available in {instance}',
+                        id=id, version=version)
+    return row
+
+
 def read_material(snapshot, instance, id, version):
     snapshot.registry.instance(instance)
     snapshot.touch(instance)
-    row = read_record(snapshot, id, version)
+    row = visible_record(snapshot, instance, id, version)
     db = snapshot.registry.store
     location = db.db.execute('SELECT path,version FROM material_locations WHERE instance=? AND id=?', (instance,id)).fetchone()
     imported = db.db.execute('SELECT provenance FROM material_imports WHERE instance=? AND id=? AND version=?',
                              (instance, id, version)).fetchone()
-    if row['instance'] != instance and imported is None:
-        raise FlowError('material_missing', f'Material {id}@{version} is outside instance {instance}', id=id, version=version)
     header = json.loads(row['header'])
     path = location['path'] if location is not None and location['version'] == version else row['source_path']
     placements = [dict(p) for p in db.db.execute('''SELECT version,path,role,action FROM material_placements
@@ -453,8 +541,8 @@ def read_material(snapshot, instance, id, version):
             'placements': placements}
 
 
-def _selected(snapshot, instance, id, version, expected_map_revision):
-    map_path, value, by_path, by_id = material_map(snapshot, instance)
+def _selected(snapshot, instance, id, version, expected_map_revision, *, operation):
+    map_path, value, by_path, by_id = _material_map(snapshot, instance, legacy_operation=operation)
     compare_revision(value['revision'], expected_map_revision, 'material_map')
     if id not in by_id:
         raise FlowError('material_missing', f'Material {id} has no current location in {instance}', id=id)
@@ -464,7 +552,7 @@ def _selected(snapshot, instance, id, version, expected_map_revision):
 
 
 def move_material(snapshot, instance, id, version, *, to, role, expected_map_revision):
-    map_path, value, by_path, row, stored = _selected(snapshot, instance, id, version, expected_map_revision)
+    map_path, value, by_path, row, stored = _selected(snapshot, instance, id, version, expected_map_revision, operation='move')
     directory, _ = _role(snapshot, instance, role, row['note']['type'])
     path = _target_path(snapshot, instance, directory, to)
     if path == row['path'] and row.get('role') == role:
@@ -483,7 +571,7 @@ def move_material(snapshot, instance, id, version, *, to, role, expected_map_rev
 def rename_material(snapshot, instance, id, version, *, title, expected_map_revision):
     if not isinstance(title, str) or not title.strip() or '\n' in title or '\r' in title:
         raise FlowError('invalid_title', 'Material title must be a nonempty single line')
-    _, _, _, row, stored = _selected(snapshot, instance, id, version, expected_map_revision)
+    _, _, _, row, stored = _selected(snapshot, instance, id, version, expected_map_revision, operation='rename')
     header, body = _parts(snapshot.registry.store.captured(stored['digest']), row['path'], published=True)
     if title.strip() == stored['title']:
         raise FlowError('invalid_title', 'Material already uses the requested title', title=title)
@@ -534,8 +622,8 @@ def import_materials(snapshot, instance, source_snapshot, source_instance, *, ex
     store = snapshot.registry.store
     if source_store.root == store.root:
         raise FlowError('invalid_import', 'Select a different local source workspace')
-    src_map = material_map(source_snapshot, source_instance, check_files=False)
-    map_path, current, paths, identities = material_map(snapshot, instance)
+    src_map = _material_map(source_snapshot, source_instance, check_files=False, legacy_operation='import')
+    map_path, current, paths, identities = _material_map(snapshot, instance, legacy_operation='import')
     if expected_map_revision is not None:
         compare_revision(current['revision'], expected_map_revision, 'material_map')
     records = source_store.db.execute('''SELECT DISTINCT r.* FROM material_revisions r

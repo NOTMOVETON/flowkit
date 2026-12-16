@@ -72,7 +72,9 @@ expected:
   local_impact: {path: docs/card.md, incoming_from: examples/draft.md, target_version: 1, current_version: 2}
   shared_search: {root: wiki, include: [wiki, cards, books], exclude: [payroll, lab, manual]}
   shared_hit: {instance: books, path: docs/card.md, id: 613611da-7acd-4662-84d0-81d47c2837be, version: 1}
+  shared_read: {from: cards, owner: books, instance_relative_path: docs/card.md, outside: payroll}
   added_to_wiki: {id: shelf, parent: books, visible_from: cards}
+  hierarchy: {relation: core.part_of, archived_parent: 3, current_parent: 4, republish_child: false}
   outside_wiki: {detach: cards, include: [cards], still_connected: lab, shared_hit: false}
   manual: {discuss_method: Воспроизвести шаги читателя и исправить руководство., deliver: disabled}
   cards: {deliver: enabled, slice_without_review: rejected}

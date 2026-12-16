@@ -7,7 +7,27 @@ FlowKit — локальная CLI для пространств с разным
 - **Понять модель:** [что такое пространство](process/knowledge/concepts/flowkit.md), [когда проекты видят знания друг друга](process/knowledge/concepts/knowledge-scope.md) и [откуда берутся процессы](process/knowledge/concepts/process-choice.md).
 - **Поставить задачу:** [уточнить контракт карточки, не начав реализацию](process/knowledge/scenarios/runtime/15-spaces.md). Пример показывает, как агент находит противоречие, предлагает решение и [выбирает, о чём спросить](process/knowledge/contracts/semantic/initiative.md).
 - **Расширить FlowKit:** [когда достаточно шаблона, а когда нужен пакет](process/knowledge/packages/core/choose-extension.md). [Документация и код продукта](process/knowledge/packages/code-process/index.md) принадлежат одному расширению.
-- **Попробовать CLI:** [что уже работает и что пока спецификация](process/work/proposals/spaces/status.md). На карте формата 1 для исправления опубликованных заметок по-прежнему нужен `place` с отдельным черновиком.
+- **Попробовать CLI 0.5.0:** [разобрать противоречие и исправить два Markdown-файла](examples/development/README.md) или [собрать своё расширение для двух проектов](flowkit/bundled/core-0.3.4/skills/create-extension/references/minimal-package.md). [Границы реализации и проверок](process/work/proposals/spaces/status.md).
+
+## Один вопрос — от поиска до правки
+
+В [проекте карточек](examples/development/README.md) спрашивают: «Можно ли сохранить черновик без ссылки на книгу?» После `flowkit session open cards --context` сохраните ключ как `SESSION`. Процесс `discuss` подходит для уточнения правила. Наличие второго процесса `deliver` не означает, что нужно менять код.
+
+```bash
+flowkit processes cards discuss --session "$SESSION"
+flowkit material find cards 'ссылк' --session "$SESSION"
+flowkit material impact cards docs/card.md --session "$SESSION"
+```
+
+Контракт требует ссылку при любом сохранении, а пример опирается на прежнюю редакцию. Агент объясняет разницу и предлагает требовать ссылку только при публикации. После решения автора для карты формата 2:
+
+```bash
+flowkit material open cards docs/card.md --session "$SESSION"
+# Если нет незарегистрированной правки, измените Markdown в редакторе.
+flowkit material save cards docs/card.md --session "$SESSION"
+```
+
+FlowKit ведёт индекс и архив. Агент проверяет смысл связанного примера. При неожиданной правке он показывает разницу и спрашивает, что с ней делать. Проекты с картой формата 1, включая `flowkit-dev`, продолжают использовать отдельный черновик и `place`. Установка новой версии сама не переводит файлы или проекты на другой формат.
 
 ## Как выглядит работа агента
 
@@ -40,9 +60,9 @@ flowkit --version
 
 Если установщик добавил каталог команд в `PATH`, откройте новый терминал или выполните напечатанную команду `export` в текущем. Чтобы обновить FlowKit после изменения исходников, снова запустите `./install.sh`. [Установочный скрипт](install.sh)
 
-## Первое чтение
+## Как передать поручение исполнителю
 
-Скопируйте два проверочных пакета в отдельный каталог. Команда `init` устанавливает встроенные релизы, включая рекомендованный `core@0.3.3`. Этот пример использует дерево работ и подключённый навык проверки.
+Скопируйте два проверочных пакета в отдельный каталог. Команда `init` устанавливает встроенные релизы, включая рекомендованный `core@0.3.4`. Этот пример использует дерево работ и подключённый навык проверки.
 
 ```bash
 demo="$(mktemp -d)"
@@ -98,7 +118,7 @@ CLI по умолчанию возвращает читаемый Markdown. Дл
 - [Ответы агенту](process/knowledge/contracts/semantic/agent-responses.md) описывают выдачу для выбора следующего действия.
 - [Технические контракты](process/knowledge/contracts/technical/00-index.md) и [форматы данных](process/knowledge/contracts/technical/17-data-format.md) определяют входы, проверки и наблюдаемые эффекты.
 - [Пакеты](process/knowledge/packages/index.md) и [сценарии](process/knowledge/scenarios/runtime/index.md) показывают устройство проектов и взаимодействие исполнителей.
-- [Статус реализации](process/work/proposals/instruction-model/status.md) отделяет выполненные проверки от запланированных.
+- [Статус пространств](process/work/proposals/spaces/status.md) и [проверки прежней модели инструкций](process/work/proposals/instruction-model/status.md) относятся к разным этапам разработки.
 - [Человеческое принятие редакции](process/knowledge/contracts/technical/22-human-acceptance.md) описывает boolean `human_accepted` в `core.note@0.3.3`; [проверки этого изменения](process/work/proposals/human-acceptance/status.md) не подменяют прежний статус реализации.
 
 ## Обновление действующих проектов

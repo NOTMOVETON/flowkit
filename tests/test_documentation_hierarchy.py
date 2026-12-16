@@ -9,7 +9,7 @@ KNOWLEDGE = Path('process/knowledge')
 CANON = KNOWLEDGE / 'concepts/flowkit.md'
 
 
-def test_current_knowledge_forms_one_exact_material_tree():
+def test_current_knowledge_forms_one_tree_with_archived_parent_editions():
     material_map = yaml.safe_load((ROOT / 'process/map.yaml').read_text(encoding='utf-8'))
     placements = {
         Path(row['path']): row['note']
@@ -23,7 +23,7 @@ def test_current_knowledge_forms_one_exact_material_tree():
     assert len(by_id) == len(placements), 'A knowledge material can have only one current placement'
 
     children = defaultdict(list)
-    stale_parents = []
+    archives = {}
     for path, ref in placements.items():
         opening, front_matter, _ = (ROOT / path).read_text(encoding='utf-8').split('---\n', 2)
         assert not opening, f'{path} must begin with published front matter'
@@ -40,12 +40,18 @@ def test_current_knowledge_forms_one_exact_material_tree():
         parent = parents[0]
         assert parent['kind'] == 'note' and parent['id'] in by_id, f'{path} has no knowledge parent'
         parent_path, parent_version = by_id[parent['id']]
-        if parent['version'] != parent_version:
-            stale_parents.append(
-                f'{path} points to {parent_path}@{parent["version"]} instead of @{parent_version}'
-            )
+        # Navigation follows identities. The actual edge must still resolve to its original edition.
+        version = parent['version']
+        assert type(version) is int and 1 <= version <= parent_version, path
+        key = parent['id'], version
+        if key not in archives:
+            directory = ROOT / 'archive' / parent['id'] / f'v{version}'
+            editions = list(directory.glob('*.md'))
+            assert len(editions) == 1, f'{path} has no unique archived parent in {directory}'
+            header = yaml.safe_load(editions[0].read_text(encoding='utf-8').split('---\n', 2)[1])
+            archives[key] = (header['id'], header['version'])
+        assert archives[key] == key, f'{path} points to the wrong archived edition'
         children[parent_path].append(path)
-    assert not stale_parents, '\n'.join(stale_parents)
 
     seen = set()
     pending = [CANON]
