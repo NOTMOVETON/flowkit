@@ -1,0 +1,114 @@
+types:
+  code-process.concept@0.4.0:
+    description: Понятие и граница его применения
+    format: markdown-frontmatter
+    instructions:
+      text: Объясните различие через пример, соседний случай и следствие для читателя.
+    schema:
+      allOf:
+        - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
+        - properties:
+            type: {const: code-process.concept@0.4.0}
+            attributes: false
+  code-process.scenario@0.4.0:
+    description: Наблюдаемое поведение для участника
+    format: markdown-frontmatter
+    instructions:
+      text: Покажите один путь, значимое отклонение и условие продолжения. Не называйте иллюстрацию проверкой.
+    schema:
+      allOf:
+        - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
+        - properties:
+            type: {const: code-process.scenario@0.4.0}
+            attributes: false
+  code-process.contract@0.4.0:
+    description: Проверяемое обещание или интерфейс
+    format: markdown-frontmatter
+    instructions:
+      text: Укажите attributes.level — semantic или technical. Назовите ответственную сторону, предусловие, наблюдаемый эффект и отказ.
+    schema:
+      allOf:
+        - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
+        - properties:
+            type: {const: code-process.contract@0.4.0}
+            attributes:
+              type: object
+              additionalProperties: false
+              required: [level]
+              properties:
+                level: {enum: [semantic, technical]}
+          required: [attributes]
+  code-process.architecture@0.4.0:
+    description: Границы ответственности и взаимодействия
+    format: markdown-frontmatter
+    instructions:
+      text: Покажите один уровень системы, владельца каждого состояния и существенную границу отказа.
+    schema:
+      allOf:
+        - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
+        - properties:
+            type: {const: code-process.architecture@0.4.0}
+            attributes: false
+  code-process.decision@0.4.0:
+    description: Выбор, основание и область полномочий
+    format: markdown-frontmatter
+    instructions:
+      text: Различайте предложенное и принятое. Укажите кем, на каком основании и для какой области сделан выбор.
+    schema:
+      allOf:
+        - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
+        - properties:
+            type: {const: code-process.decision@0.4.0}
+            attributes: false
+  code-process.slice@0.4.0:
+    description: Проверяемый результат одного поручения
+    format: markdown-frontmatter
+    instructions:
+      text: В attributes задайте два логических поля — review_required для человека, independent_review для независимой проверки. Сверьте с профилем и полномочиями.
+    schema:
+      allOf:
+        - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
+        - properties:
+            type: {const: code-process.slice@0.4.0}
+            attributes:
+              type: object
+              additionalProperties: false
+              required: [review_required, independent_review]
+              properties:
+                review_required: {type: boolean}
+                independent_review: {type: boolean}
+          required: [attributes]
+  code-process.plan@0.4.0:
+    description: Порядок исполнения отдельного задания
+    format: markdown-frontmatter
+    instructions:
+      text: Привяжите план к точной редакции задания. При изменении критерия вернитесь к заданию, а не исправляйте его в плане.
+    schema:
+      allOf:
+        - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
+        - properties:
+            type: {const: code-process.plan@0.4.0}
+            attributes: false
+  code-process.candidate@0.4.0:
+    description: Предъявляемая редакция результата
+    format: markdown-frontmatter
+    instructions:
+      text: Сверьте с точными заданием и планом. Укажите фактические команды и наблюдения, а не намерения.
+    schema:
+      allOf:
+        - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
+        - properties:
+            type: {const: code-process.candidate@0.4.0}
+            attributes: false
+  code-process.assessment@0.4.0:
+    description: Независимая оценка кандидата
+    format: markdown-frontmatter
+    instructions:
+      text: Назовите проверенную редакцию, отделите самостоятельные наблюдения от предоставленных. Не присваивайте принятие человеку.
+    schema:
+      allOf:
+        - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
+        - properties:
+            type: {const: code-process.assessment@0.4.0}
+            attributes: false
+relations: {}

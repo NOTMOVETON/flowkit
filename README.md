@@ -6,6 +6,7 @@ FlowKit — локальная CLI для пространств с разным
 
 - **Понять модель:** [что такое пространство](process/knowledge/concepts/flowkit.md), [когда проекты видят знания друг друга](process/knowledge/concepts/knowledge-scope.md) и [откуда берутся процессы](process/knowledge/concepts/process-choice.md).
 - **Поставить задачу:** [уточнить контракт карточки, не начав реализацию](process/knowledge/scenarios/runtime/15-spaces.md). Пример показывает, как агент находит противоречие, предлагает решение и [выбирает, о чём спросить](process/knowledge/contracts/semantic/initiative.md).
+- **Начать свой проект:** [установить готовые расширения 0.4.0](extensions/README.md) для CLI 0.5.0. [Разработка и проектная документация](extensions/code-process/README.md) — один пакет с двумя вариантами входа. [Вики](extensions/wiki/README.md) и [исследования](extensions/research/README.md) подключаются независимо.
 - **Расширить FlowKit:** [когда достаточно шаблона, а когда нужен пакет](process/knowledge/packages/core/choose-extension.md). [Документация и код продукта](process/knowledge/packages/code-process/index.md) принадлежат одному расширению.
 - **Попробовать CLI 0.5.0:** [разобрать противоречие и исправить два Markdown-файла](examples/development/README.md) или [собрать своё расширение для двух проектов](flowkit/bundled/core-0.3.4/skills/create-extension/references/minimal-package.md). [Границы реализации и проверок](process/work/proposals/spaces/status.md).
 
@@ -43,7 +44,7 @@ FlowKit ведёт индекс и архив. Агент проверяет с�
 | Автор фиксирует человеческое принятие конкретной редакции | [Отметка human_accepted](process/knowledge/scenarios/runtime/14-human-acceptance.md) |
 | Агент продолжает по результату записи и восстанавливает потерянный ответ | [Подтверждение и восстановление](process/knowledge/scenarios/runtime/07-recovery.md) |
 
-Первые два прогона закреплены за `code-process@0.2.0` и `research@0.2.0`. Для их повтора с этими версиями выполните `uv run --offline --locked python tests/replay_code_research.py` из корня FlowKit. Соседние checkout могут содержать другие версии. По умолчанию программа берёт пакеты из соседних `flowkit-code` и `flowkit-wiki`, создаёт отдельный workspace и печатает пути к журналу команд и двум отчётам. Пути к пакетам можно передать через `--code-package` и `--research-package`. [Программа воспроизведения](tests/replay_code_research.py)
+Для новых пакетов смотрите [задание из проекта в лабораторию и проверку области вики](extensions/README.md#связать-три-пространства). Первые два исторических прогона в таблице закреплены за `code-process@0.2.0` и `research@0.2.0`. Для их повтора с этими версиями выполните `uv run --offline --locked python tests/replay_code_research.py` из корня FlowKit. Соседние checkout могут содержать другие версии. По умолчанию программа берёт пакеты из соседних `flowkit-code` и `flowkit-wiki`, создаёт отдельный workspace и печатает пути к журналу команд и двум отчётам. Пути к пакетам можно передать через `--code-package` и `--research-package`. [Программа воспроизведения](tests/replay_code_research.py)
 
 ## Установка
 

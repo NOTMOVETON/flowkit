@@ -19,7 +19,7 @@ packages = ["flowkit"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/flowkit", "/tests", "/process", "/archive", "/examples",
+    "/flowkit", "/tests", "/process", "/archive", "/examples", "/extensions",
     "/README.md", "/AGENTS.md", "/install.sh", "/instance.yaml", "/pyproject.toml", "/uv.lock",
 ]
 

@@ -24,6 +24,10 @@ research:
     sources: 'Список: Orwell → book-1; Wells → book-2.'
     criterion: У обоих запросов единственный результат book-1.
     destination: lab, reports/comparison.md, research.report@0.4.0
+  steps:
+    inspect-source: {source: 'Каталог, снимок 1', claim: 'Orwell → book-1', access: 'Только переданная копия'}
+    prototype: {hypothesis: 'Регистр не влияет на результат', scope: 'Изолированная модель', inputs: 'ORWELL, Orwell', snapshot: 'Orwell → book-1; Wells → book-2.', criterion: 'Оба результата — book-1'}
+    synthesize: {question: 'Какие ID найдены?', criterion: 'Сравнить оба списка', observations: 'Точные редакции обоих наблюдений'}
   observation: {attributes: {origin: model}}
   report: {attributes: {evidence_origin: model}}
 acceptance:

@@ -1,0 +1,52 @@
+skills:
+  orient:
+    source: skills/orient/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Вход — вопрос, исходный проект или известный участок дерева, при необходимости ключ поиска. Результат — точный источник или варианты, применимые правила и команда продолжения. Без записи.
+      full: {include: '#/shared/full'}
+  curate:
+    source: skills/curate/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Вход — вопрос или материал, его основание и исходный проект; для правки — владелец, согласованные объём и место записи. Результат — существующая точная ссылка, обоснованное предложение или сохранённая редакция с проверкой соседей.
+      full: {include: '#/shared/full'}
+  create-instance:
+    source: skills/create-instance/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Вход — самостоятельное назначение, родитель (или корень), свободный ID, точный пакет и разрешённый каталог. Результат — проверенная регистрация с командой входа либо конкретное препятствие. Не перезаписывать занятый каталог.
+      full: {include: '#/shared/full'}
+  review-space:
+    source: skills/review-space/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Вход — корень проверки, границы и ожидаемая политика. Результат — проверенные маршруты, отклонения и адресные действия владельцев. Без исправлений по умолчанию.
+      full: {include: '#/shared/full'}
+  edit-guidance:
+    source: skills/edit-guidance/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Вход — изменение правила, его обоснование, владелец и область действия. Результат — согласованный и проверенный источник правила либо конфликт, требующий решения. Запись только по поручению.
+      full: {include: '#/shared/full'}
+shared:
+  header:
+    render:
+      data: {skills: '$skill.metadata'}
+      template: 'pkg:core@0.3.4/templates/skill-catalog.md'
+  full:
+    assembly: [base, task]
+    base:
+      assembly: [ancestors, authority]
+      ancestors: {include: 'space:/ancestors'}
+      authority: {file: instructions/authority.md}
+    task:
+      assembly: [header, brief, body]
+      header: {include: 'skill:/header'}
+      brief: {include: 'skill:/brief'}
+      body: {file: 'skill:/source#/body'}

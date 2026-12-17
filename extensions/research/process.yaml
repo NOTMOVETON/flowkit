@@ -1,0 +1,70 @@
+skills:
+  investigate:
+    source: skills/investigate/SKILL.md
+    required_inputs: [question, scope, sources, criterion, destination]
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: >-
+          Передайте question (что выяснить), scope (где и что разрешено проверять),
+          sources (доступные материалы или данные), criterion (как определить исход)
+          и destination (ID экземпляра, путь и точный тип отчёта).
+          Верните ответ, ограничения и точные ссылки на отчёт и наблюдения;
+          если проверка или сохранение заблокированы, назовите препятствие.
+      full: {include: '#/shared/full'}
+    use:
+      inspect-source: {target: inspect-source}
+      prototype: {target: prototype}
+      synthesize: {target: synthesize}
+  inspect-source:
+    source: skills/inspect-source/SKILL.md
+    required_inputs: [source, claim, access]
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: >-
+          Передайте источник с редакцией (source), утверждение (claim) и разрешённые способы чтения (access).
+          Не читайте источник, если условия доступа неясны или противоречат поручению.
+          Верните наблюдение с точным местом, свидетельством и пределом интерпретации
+          либо укажите недостающий источник.
+      full: {include: '#/shared/full'}
+  prototype:
+    source: skills/prototype/SKILL.md
+    required_inputs: [hypothesis, scope, inputs, snapshot, criterion]
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: >-
+          Передайте гипотезу (hypothesis), разрешённую область (scope), буквальные входы (inputs),
+          снимок данных (snapshot) и критерий (criterion). При неполных или несовместимых условиях
+          не начинайте опыт. Верните фактические ответы и способ повторения
+          либо укажите, почему опыт не состоялся.
+      full: {include: '#/shared/full'}
+  synthesize:
+    source: skills/synthesize/SKILL.md
+    required_inputs: [question, criterion, observations]
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: >-
+          Передайте вопрос (question), критерий (criterion) и точные редакции наблюдений (observations),
+          включая противоречащие. Если основания недоступны, назовите пробел, не подменяйте редакции.
+          Верните подготовленный отчёт с ответом, силой свидетельств и открытыми вопросами.
+      full: {include: '#/shared/full'}
+shared:
+  header:
+    render:
+      data: {skills: '$skill.metadata'}
+      template: 'pkg:core@0.3.4/templates/skill-catalog.md'
+  full:
+    assembly: [base, task]
+    base:
+      assembly: [baseline, method]
+      baseline: {include: 'context:project/baseline'}
+      method: {include: 'extension.yaml#/context/views/limits'}
+    task:
+      assembly: [header, brief, evidence, body]
+      header: {include: 'skill:/header'}
+      brief: {include: 'skill:/brief'}
+      evidence: {include: 'extension.yaml#/context/views/evidence'}
+      body: {file: 'skill:/source#/body'}

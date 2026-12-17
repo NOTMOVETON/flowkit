@@ -1,0 +1,20 @@
+id: wiki
+version: '0.4.0'
+dependencies: [core@0.3.4]
+knowledge: descendants
+process: process.yaml
+context:
+  views:
+    entry:
+      description: Порядок работы и выбор навыка без загрузки процедур.
+      assembly: [baseline, navigation, local, exports]
+      baseline: {include: 'context:project/baseline'}
+      navigation: {file: instructions/entry.md}
+      local:
+        render:
+          data: {skills: '$process.skills'}
+          template: 'pkg:core@0.3.4/templates/skill-catalog.md'
+      exports:
+        render:
+          data: {skills: '$space.skills'}
+          template: 'pkg:core@0.3.4/templates/skill-catalog.md'

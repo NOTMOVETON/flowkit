@@ -1,0 +1,43 @@
+types:
+  research.observation@0.4.0:
+    description: Один проверяемый факт с указанным происхождением.
+    format: markdown-frontmatter
+    instructions:
+      text: >-
+        Зафиксируйте источник или среду, редакцию либо момент проверки, буквальный вход,
+        конкретное свидетельство, способ повторения и предел результата. Укажите attributes.origin:
+        document для утверждения источника, observed для наблюдения в заявленной целевой системе,
+        model для опыта на модели.
+    schema:
+      allOf:
+        - {$ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'}
+        - required: [attributes]
+          properties:
+            type: {const: research.observation@0.4.0}
+            attributes:
+              type: object
+              additionalProperties: false
+              required: [origin]
+              properties:
+                origin: {enum: [document, observed, model]}
+  research.report@0.4.0:
+    description: Ответ на ограниченный вопрос с точными редакциями свидетельств.
+    format: markdown-frontmatter
+    instructions:
+      text: >-
+        Начните с ответа в оговорённой области. Сопоставьте факт с критерием и привяжите
+        использованные наблюдения через core.based_on@0.3.0 к их точным редакциям.
+        Укажите attributes.evidence_origin: document, observed, model или mixed.
+        В смешанном отчёте пометьте происхождение каждого существенного утверждения в тексте.
+    schema:
+      allOf:
+        - {$ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'}
+        - required: [attributes]
+          properties:
+            type: {const: research.report@0.4.0}
+            attributes:
+              type: object
+              additionalProperties: false
+              required: [evidence_origin]
+              properties:
+                evidence_origin: {enum: [document, observed, model, mixed]}

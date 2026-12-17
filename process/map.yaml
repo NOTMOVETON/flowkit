@@ -1,5 +1,5 @@
 format_version: 1
-revision: 372
+revision: 383
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -322,19 +322,19 @@ files:
   role: packages
   note:
     id: b7db4074-d081-5a8a-9b60-77585f006ed3
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/delivery.md
   role: packages
   note:
     id: e1ba33b4-432b-597d-be91-a92ee3c0399b
-    version: 6
+    version: 7
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/review.md
   role: packages
   note:
     id: 6dea9d13-fc83-5475-9add-8c6f47309e0a
-    version: 6
+    version: 7
     type: core.note@0.1.5
 - path: process/knowledge/extensions/work-wiki.md
   role: extensions
@@ -400,7 +400,7 @@ files:
   role: packages
   note:
     id: 7855e75b-f3a7-53b2-ab8b-4755c593a182
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/packages/wiki/index.md
   role: packages
@@ -412,13 +412,13 @@ files:
   role: packages
   note:
     id: 1f44b14f-5130-5cb9-bd7c-612d852ae0f4
-    version: 6
+    version: 7
     type: core.note@0.1.5
 - path: process/knowledge/packages/wiki/registration.md
   role: packages
   note:
     id: 1eae3af9-f1a9-5378-bc12-58cdb6ff7ed9
-    version: 6
+    version: 7
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/index.md
   role: packages
@@ -430,13 +430,13 @@ files:
   role: packages
   note:
     id: 7664841d-dac7-525b-b5e7-a3dbfe4911c5
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/evidence.md
   role: packages
   note:
     id: 5f23e758-df51-5f3a-9133-98eaeb754aec
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/packages/core/context.md
   role: packages
@@ -454,13 +454,13 @@ files:
   role: packages
   note:
     id: 00dc38e3-d47a-5c98-855c-8813448cdaf6
-    version: 4
+    version: 5
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/materials.md
   role: packages
   note:
     id: 8535b0cf-096b-5e11-aa87-2fd4b7c502f1
-    version: 4
+    version: 5
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/index.md
   role: scenarios
@@ -755,5 +755,5 @@ files:
   role: work-records
   note:
     id: bac6800d-b627-4136-84bd-35c98fb5a762
-    version: 3
+    version: 4
     type: core.note@0.3.0

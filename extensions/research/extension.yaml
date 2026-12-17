@@ -1,0 +1,43 @@
+id: research
+version: '0.4.0'
+dependencies: [core@0.3.4]
+process: process.yaml
+ontology: ontology/definitions.yaml
+processes:
+  investigate:
+    when: Для ответа на конкретный вопрос нужно проверить источник или провести ограниченный опыт.
+    input: Вопрос, границы проверки, доступные разрешённые источники, критерий и место публикации.
+    method: Прочитайте исследовательское назначение, соберите отдельные наблюдения и сопоставьте их с критерием навыком investigate.
+    result: 'Ответ или обоснованная неопределённость, предел применимости и точные редакции сохранённых наблюдений и отчёта.'
+    stop: Не расширяйте область проверки и не меняйте назначение результата без согласования. Если продолжать нельзя, назовите конкретное препятствие.
+context:
+  views:
+    baseline:
+      description: Общие правила проекта, в том числе для заданий вне лаборатории.
+      assembly: [ancestors, scope]
+      ancestors: {include: 'space:/ancestors'}
+      scope: {text: 'Проверяйте только согласованный вопрос. В лаборатории действуют ограничения из method.md.'}
+    limits:
+      description: Обязательные условия владельца лаборатории для местных и внешних исследований.
+      file: 'instance:/method.md'
+    entry:
+      description: Короткий вход в лабораторию.
+      assembly: [baseline, limits, layout, catalog]
+      baseline: {include: 'context:project/baseline'}
+      limits: {include: '#/context/views/limits'}
+      layout: {file: layout.md}
+      catalog: {include: '#/context/views/catalog'}
+    catalog:
+      description: Исследовательские навыки без их полных инструкций.
+      render:
+        data: {skills: '$process.skills'}
+        template: 'pkg:core@0.3.4/templates/skill-catalog.md'
+    evidence:
+      description: Правила проверки, синтеза и публикации свидетельств.
+      file: instructions/evidence.md
+    ontology:
+      description: Правила материалов, наблюдений и отчётов.
+      assembly: [core, observation, report]
+      core: {include: 'pkg:core@0.3.4/extension.yaml#/context/views/ontology'}
+      observation: {include: 'ontology/definitions.yaml#/types/research.observation@0.4.0/instructions'}
+      report: {include: 'ontology/definitions.yaml#/types/research.report@0.4.0/instructions'}

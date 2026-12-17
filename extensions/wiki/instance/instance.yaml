@@ -1,0 +1,26 @@
+id: library
+extension: wiki@0.4.0
+space:
+  shared: shared
+  skills:
+    curate: curate
+    create-instance: create-instance
+context:
+  views:
+    baseline:
+      description: Обязательные правила предков и этой библиотеки.
+      assembly: [ancestors, shared, local]
+      ancestors: {include: 'space:/ancestors'}
+      shared: {include: '#/context/views/shared'}
+      local: {file: rules/local.md}
+    shared:
+      description: Собственные правила библиотеки для её потомков.
+      file: rules/shared.md
+resources:
+  material_map: map.yaml
+  work_tree: work/tree.yaml
+  roles:
+    notes:
+      directory: notes
+      types:
+        core.note@0.3.3: {template: templates/note.md}

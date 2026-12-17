@@ -1,0 +1,108 @@
+skills:
+  initialize:
+    source: skills/initialize/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Из цели, существующих правил и реальных путей соберите точку входа, границы полномочий и способы проверки. Не придумывайте недостающие данные.
+      full: {include: '#/shared/full'}
+  discuss:
+    source: skills/discuss/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Сопоставьте вопрос с надёжными основаниями. Верните различие, рекомендацию и один решающий вопрос либо уже принятое решение с областью действия.
+      full: {include: '#/shared/full'}
+    use:
+      scenarios: {target: scenarios}
+      architecture: {target: architecture}
+      document: {target: document}
+      investigate:
+        target: connection:research/investigate
+        optional: true
+        shared: {include: 'context:project/research-handoff'}
+        views:
+          brief:
+            assembly: [contract, boundaries]
+            contract:
+              text: Передайте вопрос, границы, источники, критерий и место публикации. Получите вывод, предел применимости и точные редакции свидетельств и отчёта.
+            boundaries: {include: 'context:project/research-handoff'}
+  scenarios:
+    source: skills/scenarios/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Для заданного участника, цели и ограничения покажите наблюдаемый исход, значимый отказ и условие продолжения. Отделяйте пример от фактического прогона.
+      full: {include: '#/shared/writing'}
+  architecture:
+    source: skills/architecture/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: От сценария и ограничений перейдите к границам компонентов, владельцам данных, передачам между ними и проверяемым обещаниям. Различайте проект и действующую систему.
+      full: {include: '#/shared/writing'}
+  document:
+    source: skills/document/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: По принятому решению или проверенному факту выберите владельца текста и связанные материалы. Верните согласованные редакции и предел проверки либо требуемое решение.
+      full: {include: '#/shared/writing'}
+  roadmap:
+    source: skills/roadmap/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Уточните цель и существующий план. Предложите порядок проверяемых результатов с зависимостями и внесите только разрешённые изменения.
+      full: {include: '#/shared/full'}
+  prepare:
+    source: skills/prepare/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Зафиксируйте согласованный результат, исходную редакцию, критерии, полномочия и проверки. Верните отдельные точные ссылки на задание и план.
+      full: {include: '#/shared/delivery'}
+  execute:
+    source: skills/execute/SKILL.md
+    required_inputs: [task, plan, checkout]
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: По точным редакциям задания и плана в указанной рабочей копии подготовьте кандидата. Для каждого критерия предъявите проверку, наблюдение и ограничения.
+      full: {include: '#/shared/delivery'}
+  review:
+    source: skills/review/SKILL.md
+    required_inputs: [task, plan, checkout, candidate]
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: Независимо проверьте конкретную редакцию кандидата по заданию и плану в воспроизводимой среде. Верните оценку, нарушения и границы проверки, не приёмку за человека.
+      full: {include: '#/shared/delivery'}
+shared:
+  header:
+    render:
+      data: {skills: '$skill.metadata'}
+      template: 'pkg:core@0.3.4/templates/skill-catalog.md'
+  base:
+    assembly: [project, behavior]
+    project: {include: 'context:project/baseline'}
+    behavior: {file: instructions/behavior.md}
+  task:
+    assembly: [header, brief, body]
+    header: {include: 'skill:/header'}
+    brief: {include: 'skill:/brief'}
+    body: {file: 'skill:/source#/body'}
+  full:
+    assembly: [base, task]
+    base: {include: '#/shared/base'}
+    task: {include: '#/shared/task'}
+  writing:
+    assembly: [base, writing, task]
+    base: {include: '#/shared/base'}
+    writing: {file: instructions/writing.md}
+    task: {include: '#/shared/task'}
+  delivery:
+    assembly: [base, boundary, task]
+    base: {include: '#/shared/base'}
+    boundary: {file: instructions/delivery.md}
+    task: {include: '#/shared/task'}

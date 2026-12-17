@@ -1,0 +1,54 @@
+id: code-process
+version: 0.4.0
+description: Обсуждение, документация и поставка продукта по отдельным поручениям.
+dependencies: [core@0.3.4]
+process: process.yaml
+ontology: ontology/definitions.yaml
+processes:
+  discuss:
+    when: Нужно понять поведение, устранить противоречие или изменить документацию.
+    input: Вопрос читателя, границы поручения и доступные основания.
+    method: Начните с discuss. Сверьте правило с примером; для согласованных правок выберите document.
+    result: Ответ с основанием, необходимое решение либо проверенные редакции затронутых документов.
+    stop: Не превращайте предложение в правило, а решение о документации — в поручение на код.
+  deliver:
+    when: Есть отдельное поручение изменить реализацию с проверяемым результатом.
+    input: Согласованные критерии, границы доступа, точные основания и условия приёмки.
+    method: prepare фиксирует задание и план; execute предъявляет проверенного кандидата. Для независимой оценки вызовите review.
+    result: Конкретная редакция кандидата, свидетельства по критериям и требуемые решения.
+    stop: При изменении критерия вернитесь к подготовке. До обязательной проверки или приёмки не закрывайте работу.
+    review_required: true
+context:
+  views:
+    baseline:
+      description: Ограничения, применимые и к внешнему поручению.
+      assembly: [ancestors, project]
+      ancestors: {include: 'space:/ancestors'}
+      project: {file: 'project:/project.md'}
+    entry:
+      description: Выбор действия по цели, доступные навыки и текущая работа.
+      assembly: [baseline, behavior, catalog, steps, inherited]
+      baseline: {include: 'context:project/baseline'}
+      behavior: {file: instructions/behavior.md}
+      catalog: {include: 'context:project/catalog'}
+      steps:
+        render:
+          data: {project: '$project.id'}
+          template: templates/discussion-steps.md
+      inherited:
+        render:
+          data: {skills: '$space.skills'}
+          template: 'pkg:core@0.3.4/templates/skill-catalog.md'
+    catalog:
+      description: Навыки разработки и команды получения методик.
+      render:
+        data: {skills: '$process.skills'}
+        template: 'pkg:core@0.3.4/templates/skill-catalog.md'
+    ontology:
+      description: Как выбрать заметку и сохранить её вместе со связями.
+      assembly: [writing, editing]
+      writing: {file: instructions/writing.md}
+      editing: {file: 'pkg:core@0.3.4/skills/flowkit/references/materials.md'}
+    research-handoff:
+      description: Условия заказчика для исследователя и его помощников.
+      file: 'project:/research.md'
