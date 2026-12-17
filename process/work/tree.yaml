@@ -602,3 +602,38 @@ works:
     revision: 3
     action: status
     at: '2026-12-16T13:43:20+00:00'
+  extension-release:
+  - id: extension-release
+    name: extension-release
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Объединить документы и разработку, обновить вики и исследования под FlowKit
+      0.5.0
+    current_state: Новые переносимые пакеты и проверка на чистых экземплярах, без
+      миграции живых проектов.
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-17T00:26:52+00:00'
+  - id: extension-release
+    name: extension-release
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Объединить документы и разработку, обновить вики и исследования под FlowKit
+      0.5.0
+    current_state: 'Основание: 8462578, спецификация пространств и ответы о процессах,
+      вики и редакциях. Проверить доставку методики, смену условий, изоляцию и отказ.'
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-17T00:26:52+00:00'
+    note: 'Основание: 8462578, спецификация пространств и ответы о процессах, вики
+      и редакциях. Проверить доставку методики, смену условий, изоляцию и отказ.'

@@ -1,5 +1,5 @@
 format_version: 1
-revision: 363
+revision: 372
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -226,7 +226,7 @@ files:
   role: contracts
   note:
     id: 1fef378a-52db-5628-ad88-cec35554adf4
-    version: 7
+    version: 8
     type: core.note@0.1.5
 - path: process/knowledge/contracts/semantic/assignment-handoff.md
   role: contracts
@@ -292,7 +292,7 @@ files:
   role: packages
   note:
     id: b594c9fd-02ac-577d-beae-1cd938a066a2
-    version: 4
+    version: 5
     type: core.note@0.1.5
 - path: process/knowledge/packages/core/index.md
   role: packages
@@ -316,7 +316,7 @@ files:
   role: packages
   note:
     id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/discussion.md
   role: packages
@@ -334,7 +334,7 @@ files:
   role: packages
   note:
     id: 6dea9d13-fc83-5475-9add-8c6f47309e0a
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/extensions/work-wiki.md
   role: extensions
@@ -406,7 +406,7 @@ files:
   role: packages
   note:
     id: f69db3c7-8d9a-5c35-8ce4-5bcbe628a4ca
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/packages/wiki/inheritance.md
   role: packages
@@ -424,7 +424,7 @@ files:
   role: packages
   note:
     id: df5aac3b-7180-5ebf-a7f0-d77abe8419f6
-    version: 5
+    version: 6
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/handoff.md
   role: packages
@@ -725,13 +725,13 @@ files:
   role: scenarios
   note:
     id: 00641334-6bc4-4799-9e07-07b6e843100a
-    version: 2
+    version: 3
     type: core.note@0.3.0
 - path: process/knowledge/contracts/technical/23-space-profiles.md
   role: contracts
   note:
     id: 76280d06-13d3-4829-bd20-d5b438aa1a50
-    version: 3
+    version: 4
     type: core.note@0.3.0
 - path: process/knowledge/contracts/technical/24-material-navigation.md
   role: contracts
@@ -755,5 +755,5 @@ files:
   role: work-records
   note:
     id: bac6800d-b627-4136-84bd-35c98fb5a762
-    version: 2
+    version: 3
     type: core.note@0.3.0

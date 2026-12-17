@@ -1,0 +1,35 @@
+# Установка каждого пакета начинается с чистого workspace FlowKit 0.5.0.
+core: core@0.3.4
+packages:
+  wiki: [orient, curate, create-instance, review-space, edit-guidance]
+  research: [investigate, inspect-source, prototype, synthesize]
+  code-process: [initialize, discuss, scenarios, architecture, document, roadmap, prepare, execute, review]
+projects:
+  library: {package: wiki, template: instance, processes: []}
+  books: {package: wiki, template: instance, parent: library, processes: []}
+  lab: {package: research, template: instance, processes: [investigate]}
+  cards: {package: code-process, template: instance, parent: books, connections: {research: lab}, processes: [discuss, deliver]}
+  manual: {package: code-process, template: docs-only, processes: [discuss]}
+knowledge:
+  query: ISBN
+  wiki_members: [books, cards, library]
+  text: 'У опубликованной карточки обязателен ISBN.'
+  path: knowledge/contracts/publication.md
+  metadata: {attributes: {level: semantic}}
+research:
+  skill: discuss.investigate
+  inputs:
+    question: Совпадают ли результаты для ORWELL и Orwell?
+    scope: Только локальная модель, не работающая библиотека.
+    sources: 'Список: Orwell → book-1; Wells → book-2.'
+    criterion: У обоих запросов единственный результат book-1.
+    destination: lab, reports/comparison.md, research.report@0.4.0
+  observation: {attributes: {origin: model}}
+  report: {attributes: {evidence_origin: model}}
+acceptance:
+  strict: {attributes: {review_required: false, independent_review: true}}
+  human: {attributes: {review_required: true, independent_review: false}}
+  invalid:
+    - {attributes: {review_required: null, independent_review: true}}
+    - {attributes: {review_required: 'false', independent_review: true}}
+    - {attributes: {review_required: false}}
