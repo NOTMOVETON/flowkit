@@ -1,6 +1,6 @@
 ---
 id: d3a412e9-cbd8-5719-a807-fa0be9053693
-version: 17
+version: 18
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
@@ -89,6 +89,7 @@ flowkit session open INSTANCE [--context] [--parent SESSION] [--parent-call CALL
 flowkit context INSTANCE [--view NAME] [--session KEY]
 flowkit instructions pkg:ID@VERSION 'FILE#/POINTER' [--session KEY]
 flowkit skill children|header|brief|describe INSTANCE PATH [--session KEY]
+flowkit skill view INSTANCE PATH NAME [--session KEY]
 flowkit skill instructions INSTANCE PATH [--pointer JSON_POINTER] [--session KEY]
 flowkit diagnostic report SESSION --output FILE
 ```
@@ -103,6 +104,8 @@ flowkit diagnostic report SESSION --output FILE
 flowkit work create PROJECT --title TITLE --situation TEXT [--parent WORK]
 flowkit work create PROJECT --input-file FILE [--parent WORK]
 flowkit work list PROJECT [--all]
+flowkit work overview PROJECT
+flowkit work defer PROJECT WORK --revision N --note TEXT
 flowkit work show|history PROJECT WORK
 flowkit work update PROJECT WORK --revision N (--situation TEXT | --input-file FILE)
 flowkit work instructions PROJECT WORK [--session KEY]
@@ -162,3 +165,5 @@ Python-facade использует тот же диспетчер: `execute(comm
 ## Работа вне движка
 
 Тексты навыков, карта, заметки и объявленные шаблоны читаются в локальном редакторе и допускают ручную предметную работу. Гарантии согласованной публикации, контроля версий и журнала появляются при использовании соответствующей операции или после явной сверки импортированных результатов. Опциональные роли `inbox` и `tmp` выделяются владельцем экземпляра. Неразобранная обратная связь сохраняется: очистка временного каталога не удаляет содержимое inbox и не переводит заметку в обработанные без явного решения. Политика маршрутизации и сроки хранения обработанных обращений остаются задачей конкретного пакета. Дистрибутив и его локальные зависимости должны позволять установку и чтение установленного workspace без обращения к сети. Автоматический распределённый обмен и внешние интеграции новых расширений относятся к последующему развитию.
+
+Для [обезличенного перечня операций](../semantic/diagnostic-delivery.md) используйте `flowkit diagnostic report SESSION --summary --output report.md`. Без `--summary` запрос сохраняет прежний полный отчёт.

@@ -661,3 +661,37 @@ works:
     revision: 3
     action: status
     at: '2026-12-17T01:22:01+00:00'
+  method-coordinators:
+  - id: method-coordinators
+    name: method-coordinators
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Вернуть цельную поставку по документации и раскрыть методики по ролям
+    current_state: В code-process@0.4.0 нет implement, discuss даёт отдельные шаги.
+      Нужен один вход и проверяемые самостоятельные поручения без запуска агентов
+      ядром.
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-17T12:59:28+00:00'
+  - id: method-coordinators
+    name: method-coordinators
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Вернуть цельную поставку по документации и раскрыть методики по ролям
+    current_state: Уточнить спецификацию и пример, выпустить новую версию пакета и
+      проверить маршрут из чистой сессии. Не переносить действующие проекты.
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-17T12:59:29+00:00'
+    note: Уточнить спецификацию и пример, выпустить новую версию пакета и проверить
+      маршрут из чистой сессии. Не переносить действующие проекты.

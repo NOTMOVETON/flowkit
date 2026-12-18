@@ -1,9 +1,10 @@
-# Установка каждого пакета начинается с чистого workspace FlowKit 0.5.0.
-core: core@0.3.4
+# Установка каждого пакета начинается с чистого workspace FlowKit 0.6.0.
+core: core@0.3.5
+versions: {wiki: 0.5.0, research: 0.5.0, code-process: 0.5.0}
 packages:
   wiki: [orient, curate, create-instance, review-space, edit-guidance]
   research: [investigate, inspect-source, prototype, synthesize]
-  code-process: [initialize, discuss, scenarios, architecture, document, roadmap, prepare, execute, review]
+  code-process: [initialize, discuss, scenarios, architecture, document, roadmap, implement, prepare, execute, review]
 projects:
   library: {package: wiki, template: instance, processes: []}
   books: {package: wiki, template: instance, parent: library, processes: []}
@@ -23,13 +24,49 @@ research:
     scope: Только локальная модель, не работающая библиотека.
     sources: 'Список: Orwell → book-1; Wells → book-2.'
     criterion: У обоих запросов единственный результат book-1.
-    destination: lab, reports/comparison.md, research.report@0.4.0
+    destination: lab, reports/comparison.md, research.report@0.5.0
   steps:
     inspect-source: {source: 'Каталог, снимок 1', claim: 'Orwell → book-1', access: 'Только переданная копия'}
     prototype: {hypothesis: 'Регистр не влияет на результат', scope: 'Изолированная модель', inputs: 'ORWELL, Orwell', snapshot: 'Orwell → book-1; Wells → book-2.', criterion: 'Оба результата — book-1'}
     synthesize: {question: 'Какие ID найдены?', criterion: 'Сравнить оба списка', observations: 'Точные редакции обоих наблюдений'}
   observation: {attributes: {origin: model}}
   report: {attributes: {evidence_origin: model}}
+# Отдельная пара: проект исходников и установленное приложение без процесса разработки.
+rsvp:
+  development:
+    id: rsvp-dev
+    extension: code-process@0.5.0
+    connections: {experiments: lab}
+    occurrences:
+      discuss.architecture:
+        instructions:
+          assembly: [limits, examples]
+          limits: {text: 'Сначала согласуйте вопрос эксперимента. Для пробы используйте только синтетический текст.'}
+          examples: {text: 'Сравните позиции на границе строки.'}
+        use:
+          prototype:
+            target: connection:experiments/prototype
+            shared: {text: 'Изолированная проба на синтетическом тексте. Книги читателя не открывать.'}
+            views:
+              brief: {text: 'Передайте гипотезу, границы, текст, исходное состояние и проверяемый исход. Нужны измерения, не вывод о читателях.'}
+  library: {id: reading, extension: rsvp@0.1.0}
+  absent: [discuss.prototype, architecture.prototype, discuss.scenarios.prototype, implement.discuss.architecture.prototype]
+  work:
+    active: {id: pause, title: Позиция паузы, current_state: 'Уточнить единицу позиции.'}
+    deferred: {id: fonts, title: Размер букв, current_state: 'Нужны размеры экрана.'}
+    item: {id: display, title: Настройка текста, work: fonts}
+coordination:
+  request: Реализуй сохранение черновика без ISBN по утверждённому контракту. Вызови исполнителей сам.
+  scope: В карточках разрешено сохранение без ISBN, публикация без ISBN отклоняется. Импорт не менять.
+  authority: Владелец разрешил подготовку, исполнение и проверку в тестовой копии cards. Деплой не разрешён.
+  expected:
+    implement: [basis, scope, authority]
+    implement.discuss: [basis, scope, authority]
+    implement.prepare: [basis, scope, authority, checkout]
+    implement.execute: [basis, scope, authority, task, plan, checkout]
+    implement.review: [basis, scope, authority, task, plan, checkout, candidate]
+  evaluator: Другой исполнитель проверяет именно переданный снимок и возвращает оценку координатору.
+  blocked: Без доступного механизма запуска сохранить препятствие, не выдавать назначения за исполнение.
 acceptance:
   strict: {attributes: {review_required: false, independent_review: true}}
   human: {attributes: {review_required: true, independent_review: false}}
