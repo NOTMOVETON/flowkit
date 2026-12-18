@@ -73,7 +73,8 @@ def ref(note):
 @pytest.mark.parametrize('name', ['library', 'lab', 'cards', 'manual'])
 def test_package_is_independent_and_has_executable_views(fk, tmp_path, name):
     package = CASE['projects'][name]['package']
-    assert fk('install', PACKAGES / package)['id'] == f'{package}@0.5.0'
+    version = CASE['versions'][package]
+    assert fk('install', PACKAGES / package)['id'] == f'{package}@{version}'
     manifest = project(fk, tmp_path, name)
     entry = fk('session', 'open', name, '--context')['text']
     for process in CASE['projects'][name]['processes']:
@@ -103,7 +104,7 @@ def test_package_is_independent_and_has_executable_views(fk, tmp_path, name):
         fk('processes', name, 'deliver', error='unknown_process')
         assert 'ship' not in manifest['resources']['roadmaps'] and 'tasks' not in manifest['resources']['roles']
         assert 'Граница поставки' not in entry
-        fk('placement', 'context', name, '--role', 'tasks', '--type', 'code-process.slice@0.5.0',
+        fk('placement', 'context', name, '--role', 'tasks', '--type', f'code-process.slice@{version}',
            error='unknown_role')
 
 
@@ -210,7 +211,8 @@ def test_research_steps_require_their_own_inputs(family, tmp_path):
             assert error['missing'] == [missing]
 
 
-def test_two_checks_and_exact_delivery_inputs(fk, tmp_path):
+@pytest.mark.parametrize('independent_review', [True, False])
+def test_two_checks_and_exact_delivery_inputs(fk, tmp_path, independent_review):
     fk('install', PACKAGES / 'code-process')
     project(fk, tmp_path, 'cards', settings={'deliver': {'review_required': False}})
     assert fk('processes', 'cards', 'deliver')['description']['review_required'] is False
@@ -220,7 +222,8 @@ def test_two_checks_and_exact_delivery_inputs(fk, tmp_path):
     for invalid in check['invalid']:
         save(fk, tmp_path, 'cards', task_path, '# Подготовка', invalid, session=session, error='schema_validation')
         (tmp_path / 'cards' / task_path).unlink()
-    task = save(fk, tmp_path, 'cards', task_path, '# Проверка повторного ввода', check['strict'], session=session)
+    metadata = {'attributes': {**check['strict']['attributes'], 'independent_review': independent_review}}
+    task = save(fk, tmp_path, 'cards', task_path, '# Проверка повторного ввода', metadata, session=session)
     plan = save(fk, tmp_path, 'cards', 'work/plans/repeat.md', '# Повторить один ввод дважды')
     inputs = {field: {'material': {'instance': 'cards', 'ref': ref(note)}} for field, note in [('task', task), ('plan', plan)]}
     job = {'title': 'Проверить повтор', 'current_state': 'Критерии согласованы.', 'assignment': {
@@ -237,7 +240,7 @@ def test_two_checks_and_exact_delivery_inputs(fk, tmp_path):
     handoff = fk('work', 'instructions', 'cards', job_id, '--session', worker)['text']
     assert 'Проверка повторного ввода' in handoff and 'Другая задача' not in handoff
     assert 'Выполни ровно согласованный срез' in handoff and 'Оцени и предъяви' not in handoff
-    assert 'independent_review: true' in handoff and 'review_required: false' in handoff
+    assert f'independent_review: {str(independent_review).lower()}' in handoff and 'review_required: false' in handoff
     job['assignment']['skill'] = 'review'
     write(tmp_path / 'job.yaml', job)
     assert fk(*create, error='assignment_input_missing')['missing'] == ['candidate']

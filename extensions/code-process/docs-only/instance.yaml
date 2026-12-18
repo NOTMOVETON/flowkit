@@ -1,5 +1,5 @@
 id: manual
-extension: code-process@0.5.0
+extension: code-process@0.5.1
 native_skills:
   entries:
     flowkit: {package: core@0.3.5, skill: flowkit}
@@ -11,7 +11,7 @@ context:
       description: Навыки для работы с проектными документами.
       render:
         data: {project: '$project.id'}
-        template: 'pkg:code-process@0.5.0/templates/docs-catalog.md'
+        template: 'pkg:code-process@0.5.1/templates/docs-catalog.md'
 resources:
   material_map: map.yaml
   work_tree: work/tree.yaml
@@ -21,20 +21,20 @@ resources:
     concepts:
       directory: knowledge/concepts
       types:
-        code-process.concept@0.5.0: {template: 'pkg:code-process@0.5.0/templates/concept.md'}
+        code-process.concept@0.5.1: {template: 'pkg:code-process@0.5.1/templates/concept.md'}
     scenarios:
       directory: knowledge/scenarios
       types:
-        code-process.scenario@0.5.0: {template: 'pkg:code-process@0.5.0/templates/scenario.md'}
+        code-process.scenario@0.5.1: {template: 'pkg:code-process@0.5.1/templates/scenario.md'}
     contracts:
       directory: knowledge/contracts
       types:
-        code-process.contract@0.5.0: {template: 'pkg:code-process@0.5.0/templates/contract.md'}
+        code-process.contract@0.5.1: {template: 'pkg:code-process@0.5.1/templates/contract.md'}
     architecture:
       directory: knowledge/architecture
       types:
-        code-process.architecture@0.5.0: {template: 'pkg:code-process@0.5.0/templates/architecture.md'}
+        code-process.architecture@0.5.1: {template: 'pkg:code-process@0.5.1/templates/architecture.md'}
     decisions:
       directory: knowledge/decisions
       types:
-        code-process.decision@0.5.0: {template: 'pkg:code-process@0.5.0/templates/decision.md'}
+        code-process.decision@0.5.1: {template: 'pkg:code-process@0.5.1/templates/decision.md'}

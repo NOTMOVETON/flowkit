@@ -55,7 +55,8 @@ def rsvp_dev(fk, tmp_path):
     shutil.copytree(PACKAGES / 'code-process/instance', folder)
     manifest_file = folder / 'instance.yaml'
     manifest = yaml.safe_load(manifest_file.read_text(encoding='utf-8'))
-    write(manifest_file, {**manifest, **development})
+    occurrences = {**manifest['occurrences'], **development['occurrences']}
+    write(manifest_file, {**manifest, **development, 'occurrences': occurrences})
     assert fk('register', folder)['id'] == name
     return name
 
@@ -255,3 +256,59 @@ def test_implement_assignment_requires_role_inputs_and_can_be_read_again(fk, tmp
     for field, value in values.items():
         if 'text' in value:
             assert (value['text'] in first['text']) == (field in required)
+
+
+def test_implement_launch_inputs_are_local_to_the_coordinator_and_assignment(fk, tmp_path):
+    install(fk, 'code-process')
+    manifest = project(fk, tmp_path, 'cards')
+    project(fk, tmp_path, 'manual')
+    assert manifest['occurrences']['implement']['instructions'] == {'file': 'instance:/implement.md'}
+    assert fk('processes', 'cards', 'deliver')['description']['review_required'] is True
+    spec = CASE['coordination']
+    defaults = spec['launch']['defaults']
+    once = spec['launch']['once']
+    (tmp_path / 'cards/implement.md').write_text(defaults, encoding='utf-8')
+
+    parent = fk('session', 'open', 'cards')['session']
+    key = ('--session', parent)
+    note = save(fk, tmp_path, 'cards', CASE['knowledge']['path'], CASE['knowledge']['text'],
+                CASE['knowledge']['metadata'], session=parent)
+    inputs = {
+        'basis': {'material': {'instance': 'cards', 'ref': ref(note)}},
+        'scope': {'text': spec['scope']},
+        'authority': {'text': spec['authority']},
+    }
+    create = ('work', 'create', 'cards', '--input-file', tmp_path / 'launch.yaml')
+    job = {'title': spec['request'], 'current_state': 'Проверяем входы запуска.', 'assignment': {
+        'skill': 'implement', 'inputs': {**inputs, 'run': once}, 'result': 'Подготовить кандидата.',
+        'return': 'Вернуть инициатору назначения.'}}
+    write(tmp_path / 'launch.yaml', job)
+    work = fk(*create, *key)
+    coordinator = fk('session', 'open', 'cards', '--parent', parent)['session']
+    coordinator_key = ('--session', coordinator)
+    full = fk('skill', 'instructions', 'cards', 'implement', *coordinator_key)['text']
+    handoff = fk('work', 'instructions', 'cards', work['id'], *coordinator_key)['text']
+    assert full.count(defaults.strip()) == handoff.count(defaults.strip()) == 1
+    run_heading = '### run\n\n```yaml\n'
+    _, heading, body = handoff.partition(run_heading)
+    assert heading
+    delivered = yaml.safe_load(body.split('\n```', 1)[0])
+    assert delivered == once['data'] and delivered['independent_review'] is False
+
+    job['assignment']['inputs'] = inputs
+    write(tmp_path / 'launch.yaml', job)
+    next_work = fk(*create, *coordinator_key)
+    next_handoff = fk('work', 'instructions', 'cards', next_work['id'], *coordinator_key)['text']
+    assert defaults.strip() in next_handoff and run_heading not in next_handoff
+
+    job['assignment'].update(skill='implement.prepare', inputs={
+        **inputs, 'checkout': {'text': 'Выделенная тестовая копия cards.'}})
+    write(tmp_path / 'launch.yaml', job)
+    child = fk(*create, '--parent', work['id'], *coordinator_key)
+    worker = fk('session', 'open', 'cards', '--parent', coordinator)['session']
+    child_handoff = fk('work', 'instructions', 'cards', child['id'], '--session', worker)['text']
+    for text in (child_handoff, fk('skill', 'instructions', 'cards', 'implement.prepare', *key)['text'],
+                 fk('skill', 'brief', 'cards', 'implement', *coordinator_key)['text'],
+                 fk('skill', 'instructions', 'manual', 'implement')['text']):
+        assert all(line not in text for line in defaults.splitlines())
+        assert run_heading not in text

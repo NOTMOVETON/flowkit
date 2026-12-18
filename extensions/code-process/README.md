@@ -1,4 +1,4 @@
-# Проектная документация и разработка · `code-process@0.5.0`
+# Проектная документация и разработка · `code-process@0.5.1`
 
 Одна практика для двух результатов: понять и описать продукт или поставить проверяемое изменение. Если нужен только справочник, установите тот же пакет и скопируйте [docs-only](docs-only/instance.yaml). Второй процесс или отдельный пакет `project-docs` для этого не нужны.
 
@@ -31,7 +31,7 @@ flowkit --workspace "$W" skill instructions cards initialize
 | Проверить выбор на случае или распределить ответственность | `discuss.scenarios`, `discuss.architecture` | Наблюдаемый исход или описание взаимодействия |
 | Обновить знания | `document` или `discuss.document` | Понятия, сценарии, архитектура, решения, контракты в `knowledge/` |
 | Расставить приоритеты | `roadmap` | `talk` для вопросов, отдельно `ship` для поставок |
-| Поставить изменение | `implement`; для отдельного поручения — `prepare`, `execute` или `review` | Задание, план, кандидат и оценка в разных каталогах `work/`; требуемая приёмка по точному кандидату |
+| Поставить изменение | `implement`; для отдельного поручения — `prepare`, `execute` или `review` | Задание, план, кандидат и при необходимости оценка в разных каталогах `work/`; требуемая приёмка по точному кандидату |
 
 `docs-only` отключает `deliver`, не заводит `ship` и не предлагает навыки поставки. Это не контроль доступа: прямое чтение определения самого навыка возможно. Перед правкой реализации исполнитель проверяет процесс и отдельное поручение. Уточнение контракта не разрешает реализацию автоматически.
 
@@ -41,7 +41,7 @@ flowkit --workspace "$W" skill instructions cards initialize
 
 ```bash
 fk() { flowkit --workspace "$W" "$@" --session "$SESSION"; }
-fk placement context cards --role contracts --type code-process.contract@0.5.0
+fk placement context cards --role contracts --type code-process.contract@0.5.1
 fk material open cards knowledge/contracts/publication.md
 mkdir -p "$W/cards/knowledge/contracts"
 printf '# Когда нужен ISBN?\n\nЧерновик можно сохранить без ISBN. Публикация без него отклоняется.\n' > "$W/cards/knowledge/contracts/publication.md"
@@ -53,9 +53,21 @@ fk material save cards knowledge/contracts/publication.md --metadata-file "$W/co
 
 ## Если поручили изменить реализацию
 
-Прочитайте `flowkit processes cards deliver` в своём workspace. Для всего цикла выберите `implement` с `basis`, `scope` и `authority`. Ведущий сам поручает шаги реальным исполнителям и получает оценку другого исполнителя, прежде чем предъявлять результат человеку. Для примеров входа и результата: `flowkit skill view cards implement contract`, `flowkit skill view cards implement.prepare contract`, `flowkit skill view cards implement.execute contract`, `flowkit skill view cards implement.review contract`. При необходимости точного уточнения есть `implement.discuss`, не поручение на правку кода.
+Скажите, например: «Реализуй сохранение черновика по согласованному контракту. В этот раз без отдельного ревью». Ведущий `implement` проверит основание, границы задания, рабочую копию и полномочия. Если не выбраны модели подагентов, он спросит их вместе с остальными недостающими параметрами **до первого запуска**. Не будет искать проверяющего или ждать его оценки. Когда всё известно, начнёт без повторного подтверждения.
 
-Два флага в `attributes` задания `code-process.slice@0.5.0` отвечают на разные вопросы. Оба обязательны, строки и `null` не подходят. В полном цикле `implement` независимая оценка нужна всегда; строки с `independent_review: false` относятся к самостоятельному срезу.
+### Что задать один раз
+
+В своей копии [implement.md](instance/implement.md) замените исходный текст, например, на такой:
+
+> По умолчанию для подготовки и исполнения — Sol 6.2 medium. Нужен отдельный проверяющий на Sol 6.2 low, если не сказано иначе. Обязательное ограничение: работать только с синтетическими карточками.
+
+`occurrences.implement.instructions` добавляет этот файл только в полную инструкцию ведущего. Проверьте через `flowkit skill instructions cards implement`. В дочернее поручение ведущий передаёт лишь применимые условия. Указание «сегодня исполнение на Sol 6.2 low, без ревью» не меняет подготовку, ограничения или настройки следующей работы. При продолжении учитывается выбор, сохранённый в текущей работе.
+
+Для сохранённого поручения обязательны `basis`, `scope`, `authority`. Для разовых параметров есть необязательный `assignment.inputs.run.data`: [пример с моделями по ролям](contracts/implement.md). В CLI запросите `flowkit skill view cards implement contract`. Для конкретного шага подставьте `implement.prepare`, `implement.execute`, `implement.review` либо `implement.discuss` для уточнения без изменения кода.
+
+### Какие проверки нужны
+
+В `attributes` задания `code-process.slice@0.5.1` два обязательных логических поля. Строки и `null` не подходят. Таблица действует и для всей поставки через `implement`, и для отдельных заданий.
 
 | `independent_review` | `review_required` | Что ещё нужно после самопроверки |
 |---|---|---|

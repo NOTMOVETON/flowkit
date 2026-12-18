@@ -715,3 +715,55 @@ works:
     revision: 3
     action: status
     at: '2026-12-18T17:04:27+00:00'
+  implement-options:
+  - id: implement-options
+    name: implement-options
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Согласовать параметры запуска implement до выдачи поручений
+    current_state: 'Вопрос №6: выбор моделей и отдельного ревью с настройками экземпляра
+      и указаниями конкретного запуска.'
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-18T17:21:43+00:00'
+  - id: implement-options
+    name: implement-options
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Согласовать параметры запуска implement до выдачи поручений
+    current_state: 'Уточнить контракт и проверить три варианта: вопрос, значения экземпляра,
+      разовое изменение.'
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-18T17:21:43+00:00'
+    note: 'Уточнить контракт и проверить три варианта: вопрос, значения экземпляра,
+      разовое изменение.'
+  - id: implement-options
+    name: implement-options
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Согласовать параметры запуска implement до выдачи поручений
+    current_state: 'Уточнить контракт и проверить три варианта: вопрос, значения экземпляра,
+      разовое изменение.'
+    status: done
+    outcome: 'code-process@0.5.1: до старта ведущий собирает недостающие параметры,
+      учитывает настройки экземпляра и разовый выбор ревью. 19 проверок расширений
+      и передачи, проверка иерархии, команды трёх руководств. Три независимые пробы
+      выбора перед запуском: вопрос, значения проекта, разовый отказ. Результат и
+      границы: bac6800d-b627-4136-84bd-35c98fb5a762@9.'
+    revision: 3
+    action: status
+    at: '2026-12-18T17:39:08+00:00'

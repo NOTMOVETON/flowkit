@@ -43,6 +43,7 @@ project = Path(sys.argv[1])
 manifest = project / 'instance.yaml'
 local = yaml.safe_load(Path('../../tests/fixtures/spaces/extensions.yaml').read_text())['rsvp']['development']
 config = yaml.safe_load(manifest.read_text())
+config.setdefault('occurrences', {}).update(local.pop('occurrences'))
 manifest.write_text(yaml.safe_dump({**config, **local}, allow_unicode=True, sort_keys=False))
 entry = project / 'AGENTS.md'
 entry.write_text(entry.read_text().replace('session open cards', 'session open rsvp-dev'))
