@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from .registry import InstanceRecord, PackageRecord, Registry
 
 
-VIEWS = {'header', 'brief', 'full'}
+REQUIRED_SKILL_VIEWS = {'header', 'brief', 'full'}
 _FORMS = {'text', 'file', 'include', 'render', 'assembly'}
 _DYNAMIC = {'instance', 'project', 'connection', 'context', 'resource', 'skill', 'parent', 'space'}
 
@@ -206,11 +206,11 @@ def use_target(value: Data) -> tuple[str | None, str]:
 
 def _views(declarations: _Declarations, resource: Resource, *, required: bool) -> None:
     views = mapping(resource.value, resource.address)
-    keys(views, VIEWS, resource.address)
-    if required and VIEWS - views.keys():
+    if required and REQUIRED_SKILL_VIEWS - views.keys():
         raise FlowError('invalid_declaration', f'Missing skill views in {resource.address}',
-                        address=resource.address, missing=sorted(VIEWS - views.keys()))
+                        address=resource.address, missing=sorted(REQUIRED_SKILL_VIEWS - views.keys()))
     for label in views:
+        name(label, 'view name')
         declarations.assembly(section(resource, (label,)))
 
 
@@ -229,26 +229,31 @@ def _skill(declarations: _Declarations, resource: Resource, known: set[str]) -> 
     for field in ('name', 'description'):
         string(header.get(field), f'{source.address}/frontmatter/{field}')
     _views(declarations, section(resource, ('views',)), required=True)
+    return _validate_uses(declarations, resource, known)
+
+
+def _validate_uses(declarations: _Declarations, resource: Resource, known: set[str]) -> list[str]:
     locals_ = []
-    for alias, item in mapping(skill.get('use', {}), 'use').items():
+    for alias in mapping(mapping(resource.value, resource.address).get('use', {}), 'use'):
         name(alias, 'use alias')
-        use = mapping(item, f'use.{alias}')
-        keys(use, {'target', 'optional', 'views', 'shared', 'required_inputs'}, f'use.{alias}')
+        wrapper = section(resource, ('use', alias))
+        use = mapping(wrapper.value, wrapper.address)
+        keys(use, {'target', 'optional', 'views', 'shared', 'required_inputs'}, wrapper.address)
         if 'required_inputs' in use:
-            unique(use['required_inputs'], f'{resource.address}/use/{alias}/required_inputs')
+            unique(use['required_inputs'], f'{wrapper.address}/required_inputs')
         connection, target = use_target(use.get('target'))
         optional = use.get('optional', False)
         if type(optional) is not bool or optional and connection is None:
             raise FlowError('invalid_declaration', 'use.optional requires a Boolean and a connection target when true',
-                            skill=resource.address, alias=alias)
+                            address=wrapper.address, alias=alias)
         if connection is None:
             if target not in known:
-                raise FlowError('unknown_skill', f'Unknown local use target {target}', skill=resource.address, alias=alias)
+                raise FlowError('unknown_skill', f'Unknown local use target {target}', address=wrapper.address, alias=alias)
             locals_.append(target)
         if 'views' in use:
-            _views(declarations, section(resource, ('use', alias, 'views')), required=False)
+            _views(declarations, section(wrapper, ('views',)), required=False)
         if 'shared' in use:
-            declarations.assembly(section(resource, ('use', alias, 'shared')))
+            declarations.assembly(section(wrapper, ('shared',)))
     return locals_
 
 
@@ -467,6 +472,25 @@ def _resources(declarations: _Declarations, instance: InstanceRecord, owner: Own
                 declarations.schema(value['schema'], owner, f'{label}.schema')
 
 
+def _validate_occurrences(declarations: _Declarations, root: Resource, package: str) -> None:
+    from .occurrence import validate_local_occurrence
+
+    table = section(root, ('occurrences',))
+    process = process_resource(declarations.registry, package)
+    skills = set() if process is None else set(mapping(process.value, process.address).get('skills', {}))
+    for path in mapping(table.value, table.address):
+        declaration = section(table, (path,))
+        options = mapping(declaration.value, declaration.address)
+        keys(options, {'instructions', 'use'}, declaration.address)
+        if not options:
+            raise FlowError('invalid_declaration', 'A local occurrence requires instructions or use',
+                            address=declaration.address)
+        if 'instructions' in options:
+            declarations.assembly(section(declaration, ('instructions',)))
+        _validate_uses(declarations, declaration, skills)
+        validate_local_occurrence(declarations.registry, root.owner.id, path, declaration)
+
+
 def validate_instance(registry: Registry, instance: InstanceRecord) -> None:
     config = instance['config']
     for field in {'process', 'skills', 'use', 'workflows', 'ontology'} & config.keys():
@@ -475,6 +499,8 @@ def validate_instance(registry: Registry, instance: InstanceRecord) -> None:
     declarations = _Declarations(registry, instance['id'])
     root = declarations.resolver.read(declarations.resolver.instance_owner(instance['id']), declarations.snapshot)
     declarations.context(root)
+    if 'occurrences' in config:
+        _validate_occurrences(declarations, root, config['extension'])
     space = mapping(config.get('space', {}), 'space')
     keys(space, {'shared', 'skills', 'native_skills'}, 'space')
     if 'shared' in space:

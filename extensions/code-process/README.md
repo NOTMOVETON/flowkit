@@ -1,10 +1,10 @@
-# Проектная документация и разработка · `code-process@0.4.0`
+# Проектная документация и разработка · `code-process@0.5.0`
 
 Одна практика для двух результатов: понять и описать продукт или поставить проверяемое изменение. Если нужен только справочник, установите тот же пакет и скопируйте [docs-only](docs-only/instance.yaml). Второй процесс или отдельный пакет `project-docs` для этого не нужны.
 
 ## Первый вход
 
-Для нового проекта из корня репозитория FlowKit с CLI 0.5.0:
+Для нового проекта из корня репозитория FlowKit с CLI 0.6.0 и `core@0.3.5`:
 
 ```bash
 W=$(mktemp -d)
@@ -16,7 +16,7 @@ flowkit --workspace "$W" session open cards --context
 flowkit --workspace "$W" skill instructions cards initialize
 ```
 
-Вместо временной папки можно взять подготовленный workspace с `core@0.3.4` и пропустить `init`. Для рабочего проекта выберите свободный ID и укажите его в `instance.yaml` и `AGENTS.md` до регистрации. Не копируйте шаблон поверх существующей базы. [Вход в справочник и подключение к библиотеке](../README.md).
+Вместо временной папки можно взять подготовленный workspace с `core@0.3.5` и пропустить `init`. Для рабочего проекта выберите свободный ID и укажите его в `instance.yaml` и `AGENTS.md` до регистрации. Не копируйте шаблон поверх существующей базы. [Вход в справочник и подключение к библиотеке](../README.md).
 
 В `project.md` укажите назначение, пользователей, границы доступных исходников, проверенные команды и кто принимает решения. Для справочника нескольких продуктов разделите сведения по репозиториям. Эта часть доступна внешним исполнителям: не храните в ней чувствительные данные. Локальные настройки процесса меняются в `instance.yaml`, не в файловом снимке пакета.
 
@@ -31,7 +31,7 @@ flowkit --workspace "$W" skill instructions cards initialize
 | Проверить выбор на случае или распределить ответственность | `discuss.scenarios`, `discuss.architecture` | Наблюдаемый исход или описание взаимодействия |
 | Обновить знания | `document` или `discuss.document` | Понятия, сценарии, архитектура, решения, контракты в `knowledge/` |
 | Расставить приоритеты | `roadmap` | `talk` для вопросов, отдельно `ship` для поставок |
-| Поставить изменение | `prepare` → `execute`, при необходимости `review` | Задание, план, кандидат и оценка в разных каталогах `work/` |
+| Поставить изменение | `implement`; для отдельного поручения — `prepare`, `execute` или `review` | Задание, план, кандидат и оценка в разных каталогах `work/`; требуемая приёмка по точному кандидату |
 
 `docs-only` отключает `deliver`, не заводит `ship` и не предлагает навыки поставки. Это не контроль доступа: прямое чтение определения самого навыка возможно. Перед правкой реализации исполнитель проверяет процесс и отдельное поручение. Уточнение контракта не разрешает реализацию автоматически.
 
@@ -41,7 +41,7 @@ flowkit --workspace "$W" skill instructions cards initialize
 
 ```bash
 fk() { flowkit --workspace "$W" "$@" --session "$SESSION"; }
-fk placement context cards --role contracts --type code-process.contract@0.4.0
+fk placement context cards --role contracts --type code-process.contract@0.5.0
 fk material open cards knowledge/contracts/publication.md
 mkdir -p "$W/cards/knowledge/contracts"
 printf '# Когда нужен ISBN?\n\nЧерновик можно сохранить без ISBN. Публикация без него отклоняется.\n' > "$W/cards/knowledge/contracts/publication.md"
@@ -53,7 +53,9 @@ fk material save cards knowledge/contracts/publication.md --metadata-file "$W/co
 
 ## Если поручили изменить реализацию
 
-При подготовке прочитайте `flowkit processes cards deliver` в своём workspace. Два флага в `attributes` задания `code-process.slice@0.4.0` отвечают на разные вопросы. Оба обязательны, строки и `null` не подходят.
+Прочитайте `flowkit processes cards deliver` в своём workspace. Для всего цикла выберите `implement` с `basis`, `scope` и `authority`. Ведущий сам поручает шаги реальным исполнителям и получает оценку другого исполнителя, прежде чем предъявлять результат человеку. Для примеров входа и результата: `flowkit skill view cards implement contract`, `flowkit skill view cards implement.prepare contract`, `flowkit skill view cards implement.execute contract`, `flowkit skill view cards implement.review contract`. При необходимости точного уточнения есть `implement.discuss`, не поручение на правку кода.
+
+Два флага в `attributes` задания `code-process.slice@0.5.0` отвечают на разные вопросы. Оба обязательны, строки и `null` не подходят. В полном цикле `implement` независимая оценка нужна всегда; строки с `independent_review: false` относятся к самостоятельному срезу.
 
 | `independent_review` | `review_required` | Что ещё нужно после самопроверки |
 |---|---|---|
@@ -64,7 +66,9 @@ fk material save cards knowledge/contracts/publication.md --metadata-file "$W/co
 
 **По умолчанию профиль требует приёмки человеком.** Если владелец проекта разрешает разные условия для разных заданий, в полном экземпляре до регистрации можно установить `settings: {deliver: {review_required: false}}`. Для обязательной независимой оценки зафиксируйте местное правило и выставляйте `independent_review: true`. Конфликт с профилем или поручением требует пересмотра задания, а не ослабления правила. CLI проверяет поля, но не устанавливает полномочия людей и не доказывает независимость проверки.
 
-Для передачи через дерево работ `execute` получает `task`, `plan` и `checkout`, а `review` — ещё `candidate`. Передавайте документы как точные материалы, например `task: {material: {instance: cards, ref: ID@VERSION}}`. Статус работы и пункт дорожной карты независимы. [Формат поручения](../../flowkit/bundled/core-0.3.4/skills/flowkit/references/work.md).
+В `implement.prepare` добавьте `checkout`, в `implement.execute` — также `task` и `plan`, в `implement.review` — ещё `candidate`. Для самостоятельных `execute` и `review` действуют их собственные контракты. Передавайте документы как точные материалы, например `task: {material: {instance: cards, ref: ID@VERSION}}`. Исполнитель получает только своё назначение через `work instructions`; создание работы не запускает агента. После дефекта новая редакция кандидата требует новых применимых проверок и новой обязательной приёмки. Не выдавайте ожидание решения за завершение работы.
+
+За актуальной сводкой обращайтесь к `flowkit work overview cards`; для деталей используйте `work show` или `roadmap show`. Не читайте служебные YAML. Ссылка `work` связывает пункт плана с работой, а изменение статуса работы не требует дублирующей правки самого плана. [Формат поручения](../../flowkit/bundled/core-0.3.5/skills/flowkit/references/work.md).
 
 ## Когда своих данных недостаточно
 

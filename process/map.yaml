@@ -1,11 +1,11 @@
 format_version: 1
-revision: 409
+revision: 420
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
   note:
     id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 14
+    version: 15
     type: code-process.contract@0.1.4
 - path: process/knowledge/concepts/flowkit.md
   role: concepts
@@ -124,13 +124,13 @@ files:
   role: contracts
   note:
     id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
-    version: 8
+    version: 9
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/02-space.md
   role: contracts
   note:
     id: c6b178ca-613f-56fb-b791-8383044462b6
-    version: 7
+    version: 8
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/03-address.md
   role: contracts
@@ -154,7 +154,7 @@ files:
   role: contracts
   note:
     id: 47279e4d-4ecf-52cc-9d92-7f48f5a8c9c0
-    version: 8
+    version: 9
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/07-state-and-workflow.md
   role: contracts
@@ -190,7 +190,7 @@ files:
   role: contracts
   note:
     id: 122d44b8-1c7f-54a8-8a6c-ff323a44e18f
-    version: 13
+    version: 14
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/16-command-api.md
   role: contracts
@@ -328,7 +328,7 @@ files:
   role: packages
   note:
     id: e1ba33b4-432b-597d-be91-a92ee3c0399b
-    version: 8
+    version: 9
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/review.md
   role: packages
@@ -617,7 +617,7 @@ files:
   role: contracts
   note:
     id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-    version: 7
+    version: 8
     type: core.note@0.2.0
 - path: process/knowledge/contracts/technical/20-workspace-compatibility.md
   role: contracts
@@ -635,7 +635,7 @@ files:
   role: contracts
   note:
     id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
-    version: 11
+    version: 12
     type: core.note@0.2.0
 - path: process/knowledge/research/local-upgrades.md
   role: research
@@ -725,7 +725,7 @@ files:
   role: scenarios
   note:
     id: 00641334-6bc4-4799-9e07-07b6e843100a
-    version: 4
+    version: 5
     type: core.note@0.3.0
 - path: process/knowledge/contracts/technical/23-space-profiles.md
   role: contracts
@@ -755,5 +755,5 @@ files:
   role: work-records
   note:
     id: bac6800d-b627-4136-84bd-35c98fb5a762
-    version: 5
+    version: 7
     type: core.note@0.3.0

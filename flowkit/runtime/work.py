@@ -12,7 +12,7 @@ from .errors import FlowError
 from .materials import PublicationRequest, apply_placement, check_refs, prepare_placement
 from .registry import mapping, name
 from .resolver import Resolver, section
-from .roadmaps import prepare_binding, unsatisfied, validate_plan
+from .roadmaps import prepare_binding, unfinished_dependencies, validate_plan
 from .schema import validate, validate_schema
 from .state import compare_revision
 from .yamlio import load
@@ -297,7 +297,7 @@ def _linked_plan(snapshot, target, doc, before, subject):
         item = items.get(item_id)
         if not item or (item.get('work'), item.get('process')) != (subject['id'], subject['process']):
             raise FlowError('roadmap_binding', f'Roadmap item {item_id} belongs to another work', item=item_id)
-        if blocked := unsatisfied(items, item):
+        if blocked := unfinished_dependencies(snapshot, target, items, item):
             raise FlowError('plan_item_blocked', f'Roadmap item {item_id} has unfinished dependencies', depends_on=blocked)
     return plan_doc, plan_id, plan, item_id
 

@@ -5,7 +5,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from .contracts import Data, Occurrence, Owner, Resource, Scope
-from .definitions import VIEWS, process_resource, use_target
+from .definitions import process_resource, use_target
 from .errors import FlowError
 from .registry import Registry, mapping, name
 from .resolver import Resolver, section
@@ -26,7 +26,8 @@ def select_definition(registry: Registry, package: str, definition: str,
     head = parent
     while head is not None:
         if head.instance == instance and head.definition.address == resource.address:
-            raise FlowError('occurrence_cycle', f'Skill use cycle at {path}', occurrence=path, skill=definition)
+            raise FlowError('occurrence_cycle', f'Skill use cycle at {path}', occurrence=path, skill=definition,
+                            chain=(path or definition).split('.'))
         head = head.parent
     return Occurrence(path or definition, instance, resource, parent, bindings, wrapper)
 
@@ -69,8 +70,12 @@ def select_occurrence(project: str, path: str, snapshot: Snapshot) -> Occurrence
     snapshot.touch(project)
     snapshot.remember_config(project, ('extension',))
     occurrence = _root(snapshot.registry, project, root)
-    if occurrence.instance != project:
+    if '::' in root:
         snapshot.remember_config(occurrence.instance, ('space', 'skills', root.split('::')[1]))
+    elif 'occurrences' in snapshot.registry.instance(project)['config']:
+        resolver = Resolver(snapshot.registry)
+        table = resolver.read(resolver.instance_owner(project), snapshot, ('occurrences',))
+        occurrence = replace(occurrence, occurrences=table)
     snapshot.remember_definition(occurrence.definition)
     for alias in children:
         previous = occurrence
@@ -104,53 +109,118 @@ def restore_occurrence(snapshot: Snapshot, selection: dict, owner: str) -> Occur
     return occurrence
 
 
-def child_occurrence(registry: Registry, parent: Occurrence, alias: str) -> Occurrence:
-    declaration = parent.definition
-    uses = mapping(mapping(declaration.value, declaration.address).get('use', {}), 'use')
+def _uses(resource: Resource) -> dict[str, Data]:
+    return mapping(mapping(resource.value, resource.address).get('use', {}), 'use')
+
+
+def _local_declaration(occurrence: Occurrence) -> Resource | None:
+    table = occurrence.occurrences
+    if table is not None and occurrence.path in mapping(table.value, table.address):
+        return section(table, (occurrence.path,))
+    return None
+
+
+def local_instructions(occurrence: Occurrence) -> Resource | None:
+    declaration = _local_declaration(occurrence)
+    if declaration is not None and 'instructions' in mapping(declaration.value, declaration.address):
+        return section(declaration, ('instructions',))
+    return None
+
+
+def _child_wrappers(parent: Occurrence) -> dict[str, Resource]:
+    wrappers = {alias: section(parent.definition, ('use', alias)) for alias in _uses(parent.definition)}
+    local = _local_declaration(parent)
+    if local is not None:
+        wrappers.update((alias, section(local, ('use', alias))) for alias in _uses(local))
+    return wrappers
+
+
+def _select_child(registry: Registry, parent: Occurrence, alias: str, wrapper: Resource,
+                  *, hide_unbound: bool = False) -> Occurrence | None:
     path = f'{parent.path}.{alias}'
-    if alias not in uses:
-        raise FlowError('unknown_skill_occurrence', f'Unknown use path {path}', occurrence=path, alias=alias)
-    wrapper = section(declaration, ('use', alias))
     use = mapping(wrapper.value, wrapper.address)
     connection, target = use_target(use.get('target'))
-    instance = parent.instance
-    declaring_package = declaration.owner.id
-    package = declaring_package
+    owner = wrapper.owner.id if wrapper.owner.kind == 'instance' else parent.instance
+    instance = owner
+    package = parent.definition.owner.id
     bindings = list(parent.bindings)
     if connection is not None:
         if instance is None:
             raise FlowError('missing_scope', f'{path} requires a selected instance for {connection}',
                             occurrence=path, alias=connection)
-        for owner, link, instance in registry.connection_hops(instance, connection):
-            bindings.append({'kind': 'connection', 'owner': owner, 'alias': link, 'target': instance})
+        try:
+            for source, link, instance in registry.connection_hops(instance, connection):
+                bindings.append({'kind': 'connection', 'owner': source, 'alias': link, 'target': instance})
+        except FlowError as exc:
+            if (hide_unbound and use.get('optional') is True and exc.code == 'connection_unbound'
+                    and exc.details.get('owner') == owner and exc.details.get('alias') == connection.partition('>')[0]):
+                return None
+            raise
         package = registry.instance(instance)['config']['extension']
-    bindings.append({'kind': 'use', 'owner': parent.instance, 'alias': alias, 'declaration': wrapper.address,
+    bindings.append({'kind': 'use', 'owner': owner, 'alias': alias, 'declaration': wrapper.address,
                      'target_owner': instance, 'target_package': package, 'target_definition': target})
-    return select_definition(registry, package, target, instance, path=path, parent=parent,
-                             bindings=tuple(bindings), wrapper=wrapper)
+    occurrence = select_definition(registry, package, target, instance, path=path, parent=parent,
+                                   bindings=tuple(bindings), wrapper=wrapper)
+    if wrapper.owner.kind == 'package' and connection is None:
+        occurrence = replace(occurrence, occurrences=parent.occurrences)
+    return occurrence
+
+
+def child_occurrence(registry: Registry, parent: Occurrence, alias: str) -> Occurrence:
+    wrapper = _child_wrappers(parent).get(alias)
+    if wrapper is None:
+        path = f'{parent.path}.{alias}'
+        raise FlowError('unknown_skill_occurrence', f'Unknown use path {path}', occurrence=path, alias=alias)
+    occurrence = _select_child(registry, parent, alias, wrapper)
+    assert occurrence is not None
+    return occurrence
 
 
 def children(registry: Registry, occurrence: Occurrence) -> list[Occurrence]:
     result = []
-    uses = mapping(mapping(occurrence.definition.value, occurrence.definition.address).get('use', {}), 'use')
-    for alias, item in uses.items():
-        try:
-            result.append(child_occurrence(registry, occurrence, alias))
-        except FlowError as exc:
-            connection, _ = use_target(item['target'])
-            if not (exc.code == 'connection_unbound' and item.get('optional') is True and connection
-                    and exc.details.get('owner') == occurrence.instance
-                    and exc.details.get('alias') == connection.partition('>')[0]):
-                raise
+    for alias, wrapper in _child_wrappers(occurrence).items():
+        child = _select_child(registry, occurrence, alias, wrapper, hide_unbound=True)
+        if child is not None:
+            result.append(child)
     return result
 
 
+def validate_local_occurrence(registry: Registry, instance: str, path: str, declaration: Resource) -> None:
+    root, *segments = (name(part, 'local occurrence segment') for part in path.split('.'))
+    package = registry.instance(instance)['config']['extension']
+    parent = select_definition(registry, package, root, instance)
+    for alias in segments:
+        use = _uses(parent.definition).get(alias)
+        if use is None or use_target(mapping(use, alias).get('target'))[0] is not None:
+            raise FlowError('invalid_occurrence', f'{path} must follow package-local uses', occurrence=path, alias=alias)
+        parent = child_occurrence(registry, parent, alias)
+    packaged = _uses(parent.definition)
+    for alias in _uses(declaration):
+        if alias in packaged:
+            raise FlowError('invalid_occurrence', f'Local use {alias} collides with a package use at {path}',
+                            occurrence=path, alias=alias)
+        child = _select_child(registry, parent, alias, section(declaration, ('use', alias)), hide_unbound=True)
+        if child is None:
+            continue
+        # Package-local edges are acyclic on their own, but the new edge can
+        # lead back to a definition on this occurrence's ancestor chain.
+        pending, seen = [child], set()
+        while pending:
+            current = pending.pop()
+            if current.definition.address in seen:
+                continue
+            seen.add(current.definition.address)
+            for key, use in _uses(current.definition).items():
+                if use_target(use['target'])[0] is None:
+                    pending.append(child_occurrence(registry, current, key))
+
+
 def effective_view(occurrence: Occurrence, view: str) -> Resource:
-    if view not in VIEWS:
-        raise FlowError('unknown_view', f'Unknown skill view {view}', view=view)
     wrapper = occurrence.wrapper
     if wrapper is not None and view in mapping(wrapper.value, wrapper.address).get('views', {}):
         return section(wrapper, ('views', view))
+    if view not in mapping(occurrence.definition.value, occurrence.definition.address).get('views', {}):
+        raise FlowError('unknown_view', f'Unknown skill view {view}', view=view, occurrence=occurrence.path)
     return section(occurrence.definition, ('views', view))
 
 

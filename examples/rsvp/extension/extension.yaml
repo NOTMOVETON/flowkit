@@ -1,0 +1,12 @@
+id: rsvp
+version: '0.1.0'
+dependencies: [core@0.3.5]
+process: process.yaml
+application_files: [app/read.py]
+context:
+  views:
+    entry:
+      description: Короткий вход в приложение для чтения книг.
+      text: >-
+        Открывайте только выбранную читателем локальную книгу.
+        Правила чтения: `flowkit skill instructions reading read-book`.

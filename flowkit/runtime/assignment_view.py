@@ -45,7 +45,9 @@ def render_assignment(snapshot, target, details, inputs, scope, delivered_base):
     work = details.work
     path = snapshot.resources(target)['works/tree']['path']
     resource = resolver.read(resolver.instance_owner(target, path), snapshot)
-    revision = section(resource, ('works', work['id'], str(work['revision'] - 1)))
+    revision = section(resource, ('works', work['id']))
+    if resource.value['format'] == 1:
+        revision = section(revision, (str(work['revision'] - 1),))
     assignment = section(revision, ('assignment',))
     occurrence = details.occurrence
     source = skill_source(occurrence, scope, snapshot)

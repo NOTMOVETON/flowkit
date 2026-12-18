@@ -1,0 +1,7 @@
+skills:
+  read-book:
+    source: skills/read-book/SKILL.md
+    views:
+      header: {text: 'read-book — показать слова выбранной книги.'}
+      brief: {text: 'Вход — локальный текст UTF-8 и, при продолжении, номер первого слова.'}
+      full: {file: 'skill:/source#/body'}

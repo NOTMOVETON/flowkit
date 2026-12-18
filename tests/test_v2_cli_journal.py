@@ -210,6 +210,16 @@ def test_report_preserves_tree_order_exact_sources_and_parse_rejection(workspace
     assert str(project / 'guide.md') in report
     assert 'wrong-option' in report and 'invalid_arguments' in report
     assert 'diagnostic.report' not in report
+    short = tmp_path / 'summary.md'
+    counts = success(call(location, 'diagnostic', 'report', main, '--summary', '--output', str(short)))
+    assert (counts['sessions'], counts['calls']) == (4, 7)
+    summary = short.read_text()
+    from flowkit import __version__
+    assert f'FlowKit {__version__}' in summary and 'invalid_arguments' in summary
+    assert summary.count('`session.open`') == 4 and '`skill.instructions`' in summary
+    for secret in (main, child, other, grandchild, str(location), 'example', 'record', '--wrong-option',
+                   'Keep this exact body', 'guide.md', 'Live instruction', '/task', opening._call_id):
+        assert secret not in summary
     links = re.findall(r'\]\((/[^\n]*?/snapshots/[0-9a-f]{64})\)', report)
     assert links
     assert {Path(unquote(path)).read_bytes() for path in links} >= {source, b'  Live instruction with exact CRLF.\r\n'}

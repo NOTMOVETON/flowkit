@@ -73,13 +73,13 @@ def ref(note):
 @pytest.mark.parametrize('name', ['library', 'lab', 'cards', 'manual'])
 def test_package_is_independent_and_has_executable_views(fk, tmp_path, name):
     package = CASE['projects'][name]['package']
-    assert fk('install', PACKAGES / package)['id'] == f'{package}@0.4.0'
+    assert fk('install', PACKAGES / package)['id'] == f'{package}@0.5.0'
     manifest = project(fk, tmp_path, name)
     entry = fk('session', 'open', name, '--context')['text']
     for process in CASE['projects'][name]['processes']:
         assert f'processes {name} {process}' in entry
     for skill in CASE['packages'][package]:
-        if name == 'manual' and skill in {'prepare', 'execute', 'review'}:
+        if name == 'manual' and skill in {'implement', 'prepare', 'execute', 'review'}:
             assert f'`{skill}`' not in entry and f'skill instructions manual {skill}' not in entry
             continue
         assert skill in entry
@@ -103,7 +103,7 @@ def test_package_is_independent_and_has_executable_views(fk, tmp_path, name):
         fk('processes', name, 'deliver', error='unknown_process')
         assert 'ship' not in manifest['resources']['roadmaps'] and 'tasks' not in manifest['resources']['roles']
         assert 'Граница поставки' not in entry
-        fk('placement', 'context', name, '--role', 'tasks', '--type', 'code-process.slice@0.4.0',
+        fk('placement', 'context', name, '--role', 'tasks', '--type', 'code-process.slice@0.5.0',
            error='unknown_role')
 
 

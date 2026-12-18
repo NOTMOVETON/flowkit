@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from . import native_skills, work
-from .contracts import Owner
+from .contracts import Owner, Scope
 from .database import digest, encoded
 from .errors import FlowError
 from .materials import _validate_header, material_map
@@ -261,10 +261,39 @@ def _migration_preserves_work(before, after, owner, doc, work_id):
     return legacy['digest'] == digest(before.read(owner, doc.path)) and legacy['value'] == doc.value
 
 
+def _check_assignments(before, after, owner, blockers):
+    """An open assignment must still name the same work and selected skill after upgrade."""
+    from . import work_assignment, work_tree
+    from .assignment_view import render_assignment
+
+    if not work_tree.enabled(before, owner):
+        return
+    _, original = work_tree._stored(before, owner)
+    active = [node for node in original.current.values()
+              if 'assignment' in node and node['status'] in {'open', 'in_progress'}]
+    if not active:
+        return
+    proposed = work_tree._stored(after, owner)[1].current if work_tree.enabled(after, owner) else {}
+    for node in active:
+        identifier = node['id']
+        try:
+            if proposed.get(identifier, {}).get('assignment') != node['assignment']:
+                raise FlowError('work_binding_changed', 'Open assignment changes or disappears')
+            details = work_assignment.restore(after, owner, node)
+            # Even a stable route can lose a dynamic include or an exact input.
+            inputs = work_assignment.assignment_inputs(after, details.assignment)
+            render_assignment(after, owner, details, inputs, Scope(project=owner, instance=owner), ())
+        except FlowError as exc:
+            blockers.append(_blocker(owner, exc, work=identifier, status=node['status'],
+                                     command=f'flowkit work show {owner} {identifier}'))
+
+
 def _check_work(before, after, owners, affected, blockers):
     for owner in owners:
         try:
             before.registry.instance(owner)
+            if owner in affected:
+                _check_assignments(before, after, owner, blockers)
             documents = list(work._works(before, owner))
         except FlowError as exc:
             if owner in affected:

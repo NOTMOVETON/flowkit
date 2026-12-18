@@ -329,6 +329,39 @@ def _call_details(call: dict, evidence: Evidence, numbers: dict[str, str]) -> li
     return [*parts, '</details>']
 
 
+def summary(database, session_id: str) -> tuple[str, dict]:
+    """Export only CLI-controlled fields. Never render or redact a full report."""
+    from flowkit import __version__
+    from .operations import BY_NAME
+
+    sessions, calls = journal.history(database, session_id)
+    nodes = _nodes(sessions, calls)
+    numbers = _call_numbers(sessions[0], nodes)
+    sessions_by_id = {entry.id: index for index, entry in enumerate(sessions, 1)}
+    lines = [f'# FlowKit {__version__} · сводка диагностики', '',
+             '| Сессия | Вызов | Операция | Итог | Код |', '|---|---|---|---|---|']
+    for kind, call, _, closing in _walk(sessions[0], nodes):
+        if closing or kind != 'call':
+            continue
+        operation = call['prepared']['operation']
+        if operation not in BY_NAME:
+            operation = 'unknown'
+        error = (call['envelope'] or {}).get('error') or (call['event'] or {}).get('error') or {}
+        code = error.get('code', '')
+        if not re.fullmatch(r'[a-z][a-z0-9_]{0,80}', code):
+            code = '—'
+        if call['exit_code'] is None:
+            status = 'committed' if call['event'] is not None else 'prepared'
+        elif call['projection'] == 'pending':
+            status = 'publication_pending'
+        elif (call['delivery'] or {}).get('status') == 'write_error':
+            status = 'write_error'
+        else:
+            status = 'error' if call['exit_code'] else 'ok'
+        lines.append(f"| {sessions_by_id[call['session']]} | {numbers[call['id']]} | `{operation}` | {status} | {code} |")
+    return '\n'.join(lines) + '\n', {'sessions': len(sessions), 'calls': len(calls)}
+
+
 def render(database, session_id: str) -> tuple[str, dict]:
     """The caller holds a history-only transaction with recovery disabled."""
     sessions, calls = journal.history(database, session_id)

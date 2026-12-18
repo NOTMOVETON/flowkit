@@ -63,6 +63,8 @@ class Occurrence:
     parent: Occurrence | None = None
     bindings: tuple[dict[str, Data], ...] = ()
     wrapper: Resource | None = None
+    # The registered table is carried only while following package-local paths from the project root.
+    occurrences: Resource | None = None
 
     def selection(self, project: str) -> dict[str, Data]:
         definition = self.path.rsplit('.', 1)[-1].split('::')[-1]

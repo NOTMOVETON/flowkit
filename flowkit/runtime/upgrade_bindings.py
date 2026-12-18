@@ -37,6 +37,16 @@ def _data_fields(value, path):
 def _fields(config):
     for view, node in config.get('context', {}).get('views', {}).items():
         yield from _address_fields(node, ('context', 'views', view))
+    for occurrence, patch in config.get('occurrences', {}).items():
+        root = ('occurrences', occurrence)
+        if 'instructions' in patch:
+            yield from _address_fields(patch['instructions'], (*root, 'instructions'))
+        for alias, wrapper in patch.get('use', {}).items():
+            child = (*root, 'use', alias)
+            if 'shared' in wrapper:
+                yield from _address_fields(wrapper['shared'], (*child, 'shared'))
+            for view, node in wrapper.get('views', {}).items():
+                yield from _address_fields(node, (*child, 'views', view))
     for group in ('states', 'state_types', 'roadmaps'):
         for resource, declaration in config.get('resources', {}).get(group, {}).items():
             if 'schema' in declaration:

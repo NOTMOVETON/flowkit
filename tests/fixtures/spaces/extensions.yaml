@@ -50,6 +50,7 @@ rsvp:
             views:
               brief: {text: 'Передайте гипотезу, границы, текст, исходное состояние и проверяемый исход. Нужны измерения, не вывод о читателях.'}
   library: {id: reading, extension: rsvp@0.1.0}
+  application_files: [app/read.py]
   absent: [discuss.prototype, architecture.prototype, discuss.scenarios.prototype, implement.discuss.architecture.prototype]
   work:
     active: {id: pause, title: Позиция паузы, current_state: 'Уточнить единицу позиции.'}

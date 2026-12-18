@@ -98,6 +98,22 @@ def _walk_error(error: OSError) -> None:
     raise error
 
 
+def _application_files(manifest: dict) -> set[str]:
+    paths = manifest.get('application_files', [])
+    if not isinstance(paths, list):
+        raise FlowError('invalid_declaration', 'application_files must be a list of app/ paths')
+    result = set()
+    for value in paths:
+        path = local_path(value)
+        if (len(path.parts) < 2 or path.parts[0] != 'app' or path.as_posix() != value
+                or set(path.parts) & _EXCLUDED):
+            raise FlowError('invalid_path', f'Expected a canonical file path in app/: {value}', path=value)
+        if value in result:
+            raise FlowError('invalid_declaration', f'Duplicate application file: {value}', path=value)
+        result.add(value)
+    return result
+
+
 def capture_package(directory: str | Path) -> dict[str, bytes]:
     try:
         root = Path(directory).resolve(strict=True)
@@ -117,6 +133,12 @@ def capture_package(directory: str | Path) -> dict[str, bytes]:
                 relative = path.relative_to(root).as_posix()
                 raw = read_file(root, relative)
                 utf8(raw, str(path))
+                captured[relative] = raw
+        if 'extension.yaml' in captured:
+            manifest = mapping(load(captured['extension.yaml'], source=str(root / 'extension.yaml')), 'extension.yaml')
+            for relative in sorted(_application_files(manifest) - captured.keys()):
+                raw = read_file(root, relative)
+                utf8(raw, relative)
                 captured[relative] = raw
         return captured
     except OSError as exc:
@@ -204,16 +226,19 @@ class Registry:
     def install(self, directory: str | Path, *, files: dict[str, bytes] | None = None) -> PackageRecord:
         root = Path(directory).resolve()
         files = capture_package(root) if files is None else files
-        for path, raw in files.items():
-            parsed_path = local_path(path)
-            if (parsed_path.as_posix() != path or parsed_path.suffix not in _SUFFIXES
-                    or set(parsed_path.parts) & _EXCLUDED or not isinstance(raw, bytes)):
-                raise FlowError('invalid_path', f'Invalid captured package file: {path}', path=path)
-            utf8(raw, path)
         raw = files.get('extension.yaml')
-        if raw is None:
+        if not isinstance(raw, bytes):
             raise FlowError('invalid_declaration', 'Package must declare extension.yaml')
         manifest = mapping(load(raw, source=str(root / 'extension.yaml')), 'extension.yaml')
+        application = _application_files(manifest)
+        if missing := sorted(application - files.keys()):
+            raise FlowError('source_unavailable', f'Missing application file: {missing[0]}', path=missing[0])
+        for path, data in files.items():
+            parsed_path = local_path(path)
+            if (parsed_path.as_posix() != path or (parsed_path.suffix not in _SUFFIXES and path not in application)
+                    or set(parsed_path.parts) & _EXCLUDED or not isinstance(data, bytes)):
+                raise FlowError('invalid_path', f'Invalid captured package file: {path}', path=path)
+            utf8(data, path)
         identifier = name(manifest.get('id'), 'package ID')
         version = manifest.get('version')
         if not isinstance(version, str) or not VERSION.fullmatch(version):

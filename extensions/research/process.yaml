@@ -11,6 +11,7 @@ skills:
           и destination (ID экземпляра, путь и точный тип отчёта).
           Верните ответ, ограничения и точные ссылки на отчёт и наблюдения;
           если проверка или сохранение заблокированы, назовите препятствие.
+      contract: {file: skills/investigate/contract.md}
       full: {include: '#/shared/full'}
     use:
       inspect-source: {target: inspect-source}
@@ -39,6 +40,7 @@ skills:
           снимок данных (snapshot) и критерий (criterion). При неполных или несовместимых условиях
           не начинайте опыт. Верните фактические ответы и способ повторения
           либо укажите, почему опыт не состоялся.
+      contract: {file: skills/prototype/contract.md}
       full: {include: '#/shared/full'}
   synthesize:
     source: skills/synthesize/SKILL.md
@@ -55,16 +57,21 @@ shared:
   header:
     render:
       data: {skills: '$skill.metadata'}
-      template: 'pkg:core@0.3.4/templates/skill-catalog.md'
+      template: 'pkg:core@0.3.5/templates/skill-catalog.md'
   full:
     assembly: [base, task]
     base:
-      assembly: [baseline, method]
+      assembly: [tool, baseline, method]
+      tool: {include: 'pkg:core@0.3.5/extension.yaml#/context/views/entry/tool'}
       baseline: {include: 'context:project/baseline'}
       method: {include: 'extension.yaml#/context/views/limits'}
     task:
-      assembly: [header, brief, evidence, body]
+      assembly: [header, brief, children, evidence, body]
       header: {include: 'skill:/header'}
       brief: {include: 'skill:/brief'}
+      children:
+        render:
+          data: {skills: '$skill.children'}
+          template: 'pkg:core@0.3.5/templates/skill-children.md'
       evidence: {include: 'extension.yaml#/context/views/evidence'}
       body: {file: 'skill:/source#/body'}

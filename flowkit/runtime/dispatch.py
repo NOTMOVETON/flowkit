@@ -152,9 +152,13 @@ def _instructions(command: Command, args: dict) -> Output:
         fragments = [{'values': children, 'sources': sources}] if sources else []
         return Output({'instance': instance, 'skill': args['skill'], 'children': children},
                       fragments=fragments)
-    mode = 'full' if mode == 'instructions' else mode
-    return Output.rendered(skill_view(occurrence, mode, scope, snapshot, pointer=args.get('pointer', '')),
-                           instance=instance, skill=args['skill'], view=mode)
+    if mode == 'view':
+        mode = args['view']
+    elif mode == 'instructions':
+        mode = 'full'
+    rendered = skill_view(occurrence, mode, scope, snapshot, pointer=args.get('pointer', ''),
+                          named=name == 'skill.view')
+    return Output.rendered(rendered, instance=instance, skill=args['skill'], view=mode)
 
 
 def _work(command: Command, args: dict) -> Output:
@@ -175,7 +179,7 @@ def _work(command: Command, args: dict) -> Output:
             return _tree_work(command, args)
         value, additional = work.saved_work_details(snapshot, **args)
         return Output(value, _work_markdown(command.request, value, additional))
-    if name in _WORK_STATUS or name in {'work.update', 'work.history', 'work.migrate'}:
+    if name in _WORK_STATUS or name in {'work.update', 'work.overview', 'work.history', 'work.migrate'}:
         return _tree_work(command, args)
     if name == 'work.instructions':
         return _work_instructions(command, args)
@@ -226,12 +230,14 @@ def _work_instructions(command: Command, args: dict) -> Output:
 
 _WORK_STATUS = {
     'work.start': 'in_progress',
+    'work.defer': 'deferred',
     'work.close': 'done',
     'work.cancel': 'cancelled',
     'close': 'done',
     'cancel': 'cancelled',
 }
-_PROJECT_WORK = {'work.create', 'work.list', 'work.show', 'work.update', 'work.history', 'work.migrate', *_WORK_STATUS}
+_PROJECT_WORK = {'work.create', 'work.list', 'work.show', 'work.update', 'work.overview',
+                 'work.history', 'work.migrate', *_WORK_STATUS}
 
 
 def _resolve_work_project(request: Request, registry: Registry, active: Session | None) -> None:
@@ -267,6 +273,9 @@ def _tree_work(command: Command, args: dict) -> Output:
 
     snapshot = command.snapshot
     name = command.request.operation.name
+    if name == 'work.overview':
+        value = work_tree.overview(snapshot, **args)
+        return Output(value, work_tree.markdown_overview(value))
     if name == 'work.history':
         value = work_tree.work_history(snapshot, **args)
         return Output(value, _tree_history_markdown(value))
@@ -974,7 +983,8 @@ def dispatch(request: Request, database: Database) -> ExecutionResult:
             output = Path(request.arguments['output'])
             with database.transaction(write=False, recover=False):
                 report.check_output(database, output)
-                document, counts = report.render(database, request.arguments['session'])
+                render = report.summary if request.arguments.get('summary') else report.render
+                document, counts = render(database, request.arguments['session'])
             report.write(output, document)
             return response(request, CallEvent(result={'path': str(output), **counts}))
         except (OSError, FlowError, sqlite3.Error) as exc:

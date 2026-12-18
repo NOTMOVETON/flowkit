@@ -8,7 +8,7 @@ from .errors import FlowError
 from .materials import check_refs, parse_ref
 from .registry import mapping, name
 from .state import compare_revision, positive_revision
-from .work_tree import stored_work
+from .work_tree import stored_work, stored_works
 
 
 _PROTECTED = ('work', 'process', 'status', 'result', 'refs')
@@ -123,8 +123,23 @@ def _get(snapshot, instance, plan):
     return doc
 
 
-def _record(instance, doc, item=None):
-    value = doc.value
+def _live_items(items, works):
+    result = {}
+    for id, item in items.items():
+        work = works.get(item.get('work'))
+        if work is not None and 'legacy' not in work:
+            status = work['status']
+            item = {**item, 'status': 'active' if status in ('open', 'in_progress') else status}
+        result[id] = item
+    return result
+
+
+def unfinished_dependencies(snapshot, instance, items, item):
+    return unsatisfied(_live_items(items, stored_works(snapshot, instance)), item)
+
+
+def _record(instance, doc, item=None, *, items=None):
+    value = doc.value if items is None else {**doc.value, 'items': items}
     result = {'instance': instance, 'plan': doc.id, 'path': doc.path, 'revision': value['revision'],
               'order': order_of(value)}
     if item is None:
@@ -134,14 +149,18 @@ def _record(instance, doc, item=None):
     return result
 
 
+def _plans(snapshot, instance):
+    for resource in snapshot.resources(instance):
+        if resource.startswith('roadmaps/'):
+            yield _get(snapshot, instance, resource.split('/', 1)[1])
+
+
 def list_plans(snapshot, instance):
     plans = []
-    for resource in snapshot.resources(instance):
-        if not resource.startswith('roadmaps/'):
-            continue
-        plan = resource.split('/', 1)[1]
-        doc = _get(snapshot, instance, plan)
-        items = doc.value['items'].values()
+    works = stored_works(snapshot, instance)
+    for doc in _plans(snapshot, instance):
+        plan = doc.id
+        items = _live_items(doc.value['items'], works).values()
         plans.append({'id': plan, 'path': doc.path, 'revision': doc.value['revision'],
                       'items': len(items), 'active': sum(item.get('status') == 'active' for item in items),
                       'done': sum(item.get('status') == 'done' for item in items),
@@ -150,15 +169,25 @@ def list_plans(snapshot, instance):
 
 
 def get_plan(snapshot, instance, plan, item=None):
-    result = _record(instance, _get(snapshot, instance, plan), item)
+    doc = _get(snapshot, instance, plan)
+    items = _live_items(doc.value['items'], stored_works(snapshot, instance))
+    result = _record(instance, doc, item, items=items)
     result['next_action'] = f'flowkit roadmap next {instance} {plan}'
     return result
 
 
 def next_item(snapshot, instance, plan):
     doc = _get(snapshot, instance, plan)
-    value = doc.value
-    items = value['items']
+    items = _live_items(doc.value['items'], stored_works(snapshot, instance))
+    result = _next_item(instance, plan, doc.value, items)
+    if (id := result['item']) is not None:
+        item = items[id]
+        result.update(value=deepcopy(item), depends_on=list(item.get('depends_on', [])),
+                      next_action=f'flowkit roadmap show {instance} {plan} --item {id}')
+    return result
+
+
+def _next_item(instance, plan, value, items):
     current = value.get('current')
     terminal = current is not None and items[current].get('kind') == 'terminal'
     cursor = value.get('next')
@@ -179,9 +208,26 @@ def next_item(snapshot, instance, plan):
         if blocked:
             result['blocked'].append({'id': id, 'depends_on': blocked})
         elif result['item'] is None:
-            result.update({'item': id, 'value': deepcopy(item), 'depends_on': list(item.get('depends_on', [])),
-                           'next_action': f'flowkit roadmap show {instance} {plan} --item {id}'})
+            result['item'] = id
     return result
+
+
+def overview_plans(snapshot, instance, works):
+    plans = []
+    for doc in _plans(snapshot, instance):
+        value = doc.value
+        items = _live_items(value['items'], works)
+        rows = []
+        for id in order_of(value):
+            item = items[id]
+            status = item.get('status', 'planned')
+            if status not in ('done', 'cancelled'):
+                rows.append({'id': id, 'status': status, **{
+                    key: deepcopy(item[key]) for key in ('title', 'work', 'depends_on') if key in item
+                }})
+        plans.append({'id': doc.id, 'revision': value['revision'],
+                      'next': _next_item(instance, doc.id, value, items)['item'], 'items': rows})
+    return plans
 
 
 def _editable(snapshot, instance, plan, revision):
@@ -202,7 +248,14 @@ def _protect(snapshot, instance, previous, replacement, item_id):
         return
     if (stored := stored_work(snapshot, instance, previous['work'])) is not None:
         legacy = stored.get('legacy')
-        if legacy is None or f"states/{legacy['state']}" not in snapshot.resources(instance):
+        if legacy is None:
+            if (stored['status'] in ('open', 'in_progress') and replacement is not None
+                    and replacement.get('work') == previous['work']
+                    and any(previous.get(k) != replacement.get(k) for k in ('status', 'result', 'refs'))):
+                raise FlowError('managed_plan_item', f'Use the linked work to change item {item_id}',
+                                item=item_id, work=previous['work'])
+            return
+        if f"states/{legacy['state']}" not in snapshot.resources(instance):
             return
     if replacement is None or any(previous.get(k) != replacement.get(k) for k in _PROTECTED):
         raise FlowError('managed_plan_item', f'Use the linked work to change item {item_id}',
@@ -278,7 +331,7 @@ def prepare_binding(snapshot, instance, plan, item_id, expected_revision, workfl
         raise FlowError('plan_item_unavailable', f'Roadmap item is not open: {item_id}', item=item_id)
     if item.get('process') not in (None, workflow):
         raise FlowError('roadmap_binding', f'Roadmap item {item_id} requires workflow {item["process"]}', item=item_id)
-    if blocked := unsatisfied(updated['items'], item):
+    if blocked := unfinished_dependencies(snapshot, instance, updated['items'], item):
         raise FlowError('plan_item_blocked', f'Roadmap item {item_id} has unfinished dependencies', depends_on=blocked)
     updated['revision'] += 1
     item.update({'work': work_id, 'process': workflow, 'status': 'active'})

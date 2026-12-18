@@ -5,6 +5,7 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: Из цели, существующих правил и реальных путей соберите точку входа, границы полномочий и способы проверки. Не придумывайте недостающие данные.
+      contract: {file: contracts/initialize.md}
       full: {include: '#/shared/full'}
   discuss:
     source: skills/discuss/SKILL.md
@@ -12,6 +13,7 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: Сопоставьте вопрос с надёжными основаниями. Верните различие, рекомендацию и один решающий вопрос либо уже принятое решение с областью действия.
+      contract: {file: contracts/discuss.md}
       full: {include: '#/shared/full'}
     use:
       scenarios: {target: scenarios}
@@ -27,12 +29,17 @@ skills:
             contract:
               text: Передайте вопрос, границы, источники, критерий и место публикации. Получите вывод, предел применимости и точные редакции свидетельств и отчёта.
             boundaries: {include: 'context:project/research-handoff'}
+          contract:
+            assembly: [example, boundaries]
+            example: {file: contracts/investigate.md}
+            boundaries: {include: 'context:project/research-handoff'}
   scenarios:
     source: skills/scenarios/SKILL.md
     views:
       header: {include: '#/shared/header'}
       brief:
         text: Для заданного участника, цели и ограничения покажите наблюдаемый исход, значимый отказ и условие продолжения. Отделяйте пример от фактического прогона.
+      contract: {file: contracts/scenarios.md}
       full: {include: '#/shared/writing'}
   architecture:
     source: skills/architecture/SKILL.md
@@ -40,6 +47,7 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: От сценария и ограничений перейдите к границам компонентов, владельцам данных, передачам между ними и проверяемым обещаниям. Различайте проект и действующую систему.
+      contract: {file: contracts/architecture.md}
       full: {include: '#/shared/writing'}
   document:
     source: skills/document/SKILL.md
@@ -47,6 +55,7 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: По принятому решению или проверенному факту выберите владельца текста и связанные материалы. Верните согласованные редакции и предел проверки либо требуемое решение.
+      contract: {file: contracts/document.md}
       full: {include: '#/shared/writing'}
   roadmap:
     source: skills/roadmap/SKILL.md
@@ -54,13 +63,46 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: Уточните цель и существующий план. Предложите порядок проверяемых результатов с зависимостями и внесите только разрешённые изменения.
+      contract: {file: contracts/roadmap.md}
       full: {include: '#/shared/full'}
+  implement:
+    source: skills/implement/SKILL.md
+    required_inputs: [basis, scope, authority]
+    views:
+      header: {include: '#/shared/header'}
+      brief:
+        text: >-
+          Передайте точное согласованное основание (basis), результат и исключения (scope),
+          разрешённые действия и участников (authority). Координатор сам организует подготовку,
+          исполнение, независимую проверку и требуемую приёмку либо называет препятствие.
+      contract: {file: contracts/implement.md}
+      full: {include: '#/shared/delivery'}
+    use:
+      discuss:
+        target: discuss
+        required_inputs: [basis, scope, authority]
+        views:
+          brief:
+            text: Из basis, scope и authority возьмите одно открытое уточнение. Верните согласованное решение с точным основанием либо вопрос для владельца; не запускайте поставку.
+          contract: {file: contracts/implement-discuss.md}
+      prepare:
+        target: prepare
+        required_inputs: [basis, scope, authority, checkout]
+      execute:
+        target: execute
+        required_inputs: [basis, scope, authority, task, plan, checkout]
+      review:
+        target: review
+        required_inputs: [basis, scope, authority, task, plan, checkout, candidate]
   prepare:
     source: skills/prepare/SKILL.md
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: Зафиксируйте согласованный результат, исходную редакцию, критерии, полномочия и проверки. Верните отдельные точные ссылки на задание и план.
+        text: >-
+          Зафиксируйте согласованный результат, исходную редакцию, критерии, полномочия и проверки.
+          В implement.prepare передайте basis, scope, authority и checkout. Верните отдельные точные ссылки на задание и план.
+      contract: {file: contracts/prepare.md}
       full: {include: '#/shared/delivery'}
   execute:
     source: skills/execute/SKILL.md
@@ -68,7 +110,10 @@ skills:
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: По точным редакциям задания и плана в указанной рабочей копии подготовьте кандидата. Для каждого критерия предъявите проверку, наблюдение и ограничения.
+        text: >-
+          По точным task и plan в checkout подготовьте кандидата. В implement.execute также передайте
+          basis, scope и authority. Для каждого критерия предъявите проверку, наблюдение и ограничения.
+      contract: {file: contracts/execute.md}
       full: {include: '#/shared/delivery'}
   review:
     source: skills/review/SKILL.md
@@ -76,21 +121,28 @@ skills:
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: Независимо проверьте конкретную редакцию кандидата по заданию и плану в воспроизводимой среде. Верните оценку, нарушения и границы проверки, не приёмку за человека.
+        text: >-
+          Проверьте точный candidate по task и plan в воспроизводимой среде checkout. В implement.review также
+          передайте basis, scope и authority. Верните оценку, нарушения и границы проверки, не приёмку за человека.
+      contract: {file: contracts/review.md}
       full: {include: '#/shared/delivery'}
 shared:
   header:
     render:
       data: {skills: '$skill.metadata'}
-      template: 'pkg:core@0.3.4/templates/skill-catalog.md'
+      template: 'pkg:core@0.3.5/templates/skill-catalog.md'
   base:
     assembly: [project, behavior]
     project: {include: 'context:project/baseline'}
     behavior: {file: instructions/behavior.md}
   task:
-    assembly: [header, brief, body]
+    assembly: [header, brief, children, body]
     header: {include: 'skill:/header'}
     brief: {include: 'skill:/brief'}
+    children:
+      render:
+        data: {skills: '$skill.children'}
+        template: 'pkg:core@0.3.5/templates/skill-children.md'
     body: {file: 'skill:/source#/body'}
   full:
     assembly: [base, task]

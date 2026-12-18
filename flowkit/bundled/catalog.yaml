@@ -1,5 +1,5 @@
 # Поддерживаемые точные релизы, включённые в wheel и исходный дистрибутив.
-default: core@0.3.4  # Рекомендуемый core для новых workspace.
+default: core@0.3.5  # Рекомендуемый core для новых workspace.
 packages:  # Связывает точный ключ с каталогом манифеста внутри bundled.
   core@0.2.0: core  # Сохраняет неизменяемые исходники предыдущего точного релиза.
   core@0.2.1: core-0.2.1  # Указывает релиз с руководством по обновлению.
@@ -8,3 +8,4 @@ packages:  # Связывает точный ключ с каталогом ма
   core@0.3.2: core-0.3.2  # Руководство по выдаче сохранённого назначения.
   core@0.3.3: core-0.3.3  # Optional exact-edition human acceptance.
   core@0.3.4: core-0.3.4  # Short entry, process choice and indexed Markdown.
+  core@0.3.5: core-0.3.5  # Local skill composition, resumable work and coordinated handoffs.

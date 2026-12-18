@@ -74,6 +74,50 @@ def test_installed_bytes_stay_available_and_dependency_closure_is_exact(tmp_path
     assert undeclared.value.code == 'undeclared_dependency'
 
 
+@pytest.mark.parametrize('paths', ['app/a.py', [False], ['src/a.py'], ['app/../a.py'], ['app//a.py'],
+                                   ['app/.git/a.py'], ['app/a.py', 'app/a.py']])
+def test_application_paths_are_unique_canonical_and_confined(tmp_path, local_registry, paths):
+    root = tmp_path / 'reader'
+    package(root, 'reader@1.0.0', application_files=paths)
+    with pytest.raises(FlowError) as err:
+        install(local_registry, root)
+    assert err.value.code in {'invalid_path', 'invalid_declaration'}
+
+
+def test_application_sources_are_declarative_and_checked_even_for_captured_install(tmp_path, local_registry):
+    root = tmp_path / 'reader'
+    package(root, 'reader@1.0.0', application_files=['app/a.py'])
+    source = b'raise AssertionError("must not execute")\r\n'
+    for data, code in [(None, 'source_unavailable'), (b'\xff', 'invalid_utf8')]:
+        if data is not None:
+            write(root, 'app/a.py', data)
+        with pytest.raises(FlowError) as err:
+            install(local_registry, root)
+        assert err.value.code == code
+    path = root / 'app/a.py'
+    path.unlink()
+    path.symlink_to(root / 'extension.yaml')
+    with pytest.raises(FlowError) as err:
+        install(local_registry, root)
+    assert err.value.code == 'invalid_path'
+    path.unlink()
+    path.write_bytes(source)
+    write(root, 'app/extra.py', b'\xff')
+    key = install(local_registry, root)['id']
+    files = local_registry.files(key)
+    assert files == {'extension.yaml': (root / 'extension.yaml').read_bytes(), 'app/a.py': source}
+    for invalid, code in [({'extension.yaml': files['extension.yaml']}, 'source_unavailable'),
+                          ({**files, 'app/extra.py': source}, 'invalid_path')]:
+        with pytest.raises(FlowError) as err:
+            local_registry.install(root, files=invalid)
+        assert err.value.code == code
+    path.write_bytes(b'changed')
+    with pytest.raises(FlowError) as err:
+        install(local_registry, root)
+    assert err.value.code == 'immutable_package_conflict'
+    assert local_registry.package_file(key, 'app/a.py') == source
+
+
 def test_registered_origin_digest_preserves_binding_and_checks_ancestry(tmp_path, local_registry):
     r = local_registry
     root = tmp_path / 'package'

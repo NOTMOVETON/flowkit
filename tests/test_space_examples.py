@@ -10,7 +10,7 @@ from flowkit.runtime.cli import execute
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GUIDE = ROOT / 'flowkit/bundled/core-0.3.4/skills/create-extension/references/minimal-package.md'
+GUIDE = ROOT / 'flowkit/bundled/core-0.3.5/skills/create-extension/references/minimal-package.md'
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def fk(tmp_path):
         assert not call.exit_code, (call.stdout, call.stderr)
         return call.stdout if text else call.envelope['result']
 
-    assert run('init', tmp_path)['core'] == 'core@0.3.4'
+    assert run('init', tmp_path)['core'] == 'core@0.3.5'
     return run
 
 

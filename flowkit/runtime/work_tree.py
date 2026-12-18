@@ -187,6 +187,31 @@ def _legacy_entries(snapshot, target, tree):
     return imported
 
 
+def _revision_record(value, identifier, number=None, *, compact=False):
+    item = mapping(value, 'work revision')
+    revision = positive_revision(item.get('revision'))
+    if (item.get('id') != identifier or number is not None and revision != number
+            or not isinstance(item.get('status'), str) or item['status'] not in _STATUS_LABEL
+            or not isinstance(item.get('action'), str) or not _FIELDS <= item.keys()
+            or 'parent' not in item or 'outcome' not in item):
+        raise FlowError('invalid_work_tree', f'Invalid work revision for {identifier}', work=identifier)
+    if 'deferred' in item and (type(item['deferred']) is not bool
+                               or item['deferred'] and item['status'] != 'in_progress'):
+        raise FlowError('invalid_work_tree', f'Invalid deferred flag for {identifier}', work=identifier)
+    if compact:
+        previous = item.get('previous')
+        valid_digest = (isinstance(previous, str) and len(previous) == 64
+                        and all(char in '0123456789abcdef' for char in previous))
+        if (revision == 1 and previous is not None) or (revision > 1 and not valid_digest):
+            raise FlowError('invalid_work_tree', f'Invalid previous revision digest for {identifier}',
+                            work=identifier, revision=revision)
+    if 'legacy' in item:
+        old = mapping(item['legacy'], 'legacy work provenance')
+        if not {'id', 'state', 'path', 'digest', 'value'} <= old.keys():
+            raise FlowError('invalid_work_tree', f'Incomplete legacy provenance for {identifier}', work=identifier)
+    return item
+
+
 class _Tree:
     def __init__(self, value):
         self.current = {}
@@ -194,26 +219,20 @@ class _Tree:
         self.paths = {}
         self.own_paths = {}
         value = mapping(value, 'work tree')
-        if value.keys() != {'format', 'works'} or type(value['format']) is not int or value['format'] != 1:
-            raise FlowError('invalid_work_tree', 'Expected work tree format 1')
+        if value.keys() != {'format', 'works'} or type(value['format']) is not int or value['format'] not in (1, 2):
+            raise FlowError('invalid_work_tree', 'Expected work tree format 1 or 2')
+        self.format = value['format']
         self.works = mapping(value['works'], 'work records')
-        for identifier, revisions in self.works.items():
+        for identifier, records in self.works.items():
             name(identifier, 'work ID')
-            if not isinstance(revisions, list) or not revisions:
+            if self.format == 2:
+                self.current[identifier] = _revision_record(records, identifier, compact=True)
+                continue
+            if not isinstance(records, list) or not records:
                 raise FlowError('invalid_work_tree', 'Expected a nonempty work revision list', work=identifier)
-            for number, item in enumerate(revisions, 1):
-                item = mapping(item, 'work revision')
-                if (item.get('id') != identifier or positive_revision(item.get('revision')) != number
-                        or not isinstance(item.get('status'), str) or item['status'] not in _STATUS_LABEL
-                        or not isinstance(item.get('action'), str) or not _FIELDS <= item.keys()
-                        or 'parent' not in item or 'outcome' not in item):
-                    raise FlowError('invalid_work_tree', f'Invalid work revision for {identifier}', work=identifier)
-                if 'legacy' in item:
-                    old = mapping(item['legacy'], 'legacy work provenance')
-                    if not {'id', 'state', 'path', 'digest', 'value'} <= old.keys():
-                        raise FlowError('invalid_work_tree', f'Incomplete legacy provenance for {identifier}',
-                                        work=identifier)
-            self.current[identifier] = revisions[-1]
+            for number, item in enumerate(records, 1):
+                _revision_record(item, identifier, number)
+            self.current[identifier] = records[-1]
         for identifier, node in self.current.items():
             parent = node['parent']
             if parent is not None and (not isinstance(parent, str) or parent not in self.current):
@@ -243,7 +262,7 @@ class _Tree:
         self._register_path(identifier, node)
         self.children[node['parent']].append(identifier)
         self.current[identifier] = node
-        self.works[identifier] = [node]
+        self.works[identifier] = node if self.format == 2 else [node]
 
     def resolve(self, reference):
         if not isinstance(reference, str) or not reference:
@@ -256,7 +275,8 @@ class _Tree:
     def record(self, identifier, *, include_children=True):
         record = self.current[identifier]
         result = {key: deepcopy(value) for key, value in record.items() if key not in {'action', 'note', 'at'}} | {
-            'path': self.own_paths[identifier], 'status_label': _STATUS_LABEL[record['status']],
+            'path': self.own_paths[identifier],
+            'status_label': 'Отложено' if record.get('deferred') else _STATUS_LABEL[record['status']],
         }
         if include_children:
             result['children'] = [self.record(child) for child in self.children[identifier]]
@@ -266,17 +286,40 @@ class _Tree:
         identifier = node['id']
         updated = {key: value for key, value in node.items() if key != 'note'}
         updated.update(changes, revision=node['revision'] + 1, action=action, at=_time())
+        if not updated.get('deferred'):
+            updated.pop('deferred', None)
         self.current[identifier] = updated
-        self.works[identifier].append(updated)
+        if self.format == 1:
+            self.works[identifier].append(updated)
+            return None
+        previous = dump(node).encode('utf-8')
+        updated['previous'] = digest(previous)
+        self.works[identifier] = updated
+        return previous
 
-    def save(self, snapshot, target, path, *, omit=()):
-        works = {identifier: revisions for identifier, revisions in self.works.items() if identifier not in omit}
-        snapshot.save_bytes(target, path, dump({'format': 1, 'works': works}).encode('utf-8'))
+    def save(self, snapshot, target, path, *, omit=(), previous=None):
+        omitted = set(omit)
+        works = {identifier: records for identifier, records in self.works.items() if identifier not in omitted}
+        snapshot.save_bytes(target, path, dump({'format': self.format, 'works': works}).encode('utf-8'))
+        if previous is not None:
+            snapshot.registry.store.snapshot(previous)
+
+    def history(self, store, identifier):
+        if self.format == 1:
+            return deepcopy(self.works[identifier])
+        item = self.current[identifier]
+        revisions = [item]
+        for number in range(item['revision'] - 1, 0, -1):
+            previous = item['previous']
+            item = _revision_record(load(store.captured(previous), source=f'snapshot:{previous}'),
+                                    identifier, number, compact=True)
+            revisions.append(item)
+        return deepcopy(list(reversed(revisions)))
 
 
 def _read(snapshot, target):
     path, tree = _stored(snapshot, target)
-    imported = _legacy_entries(snapshot, target, tree)
+    imported = _legacy_entries(snapshot, target, tree) if tree.format == 1 else []
     return path, tree, imported
 
 
@@ -320,7 +363,7 @@ def create_work(snapshot, target, *, input, parent=None, work_id=None, check_sco
             raise FlowError('work_closed', f'Parent work is closed: {parent_id}', work=parent_id)
     tree.add({'id': identifier, 'name': local, 'parent': parent_id, **fields,
               'status': 'open', 'outcome': None, 'revision': 1, 'action': 'create', 'at': _time()})
-    tree.save(snapshot, target, path, omit=set(imported))
+    tree.save(snapshot, target, path, omit=imported)
     return _show(target, tree, identifier)
 
 
@@ -354,7 +397,7 @@ def list_works(snapshot, target, *, include_closed=False):
 def work_history(snapshot, target, work):
     _, tree, _ = _read(snapshot, target)
     identifier = tree.resolve(work)['id']
-    return {'instance': target, 'work': identifier, 'revisions': deepcopy(tree.works[identifier])}
+    return {'instance': target, 'work': identifier, 'revisions': tree.history(snapshot.registry.store, identifier)}
 
 
 def _at_revision(tree, work, revision):
@@ -369,8 +412,8 @@ def update_work(snapshot, target, work, *, revision, input, check_scope=None):
     _require_import(target, node['id'], imported)
     if not (changes := _fields(snapshot, target, input, check_scope=check_scope)):
         raise FlowError('invalid_work', 'Supply at least one work field to update', work=node['id'])
-    tree.replace(node, 'update', changes)
-    tree.save(snapshot, target, path, omit=set(imported))
+    previous = tree.replace(node, 'update', changes)
+    tree.save(snapshot, target, path, omit=imported, previous=previous)
     return _show(target, tree, node['id'])
 
 
@@ -381,8 +424,12 @@ def change_work_status(snapshot, target, work, *, revision, status, outcome=None
     _require_import(target, identifier, imported)
     if node['status'] not in _ACTIVE:
         raise FlowError('work_closed', f'Work is closed: {identifier}', work=identifier)
-    if not isinstance(status, str) or status not in _STATUS_LABEL or status == node['status']:
+    deferring = status == 'deferred' and node['status'] == 'in_progress' and not node.get('deferred')
+    resuming = status == 'in_progress' and node.get('deferred')
+    if not (deferring or resuming or isinstance(status, str) and status in _STATUS_LABEL and status != node['status']):
         raise FlowError('invalid_work_status', f'Invalid status change for {identifier}: {status}', work=identifier)
+    if deferring:
+        status = node['status']
     if status not in _ACTIVE:
         active = [child for child in tree.children[identifier] if tree.current[child]['status'] in _ACTIVE]
         if active:
@@ -391,24 +438,29 @@ def change_work_status(snapshot, target, work, *, revision, status, outcome=None
         outcome = _terminal_outcome(snapshot, outcome)
     elif outcome is not None:
         raise FlowError('invalid_work', 'Outcome is recorded when closing or cancelling work', work=identifier)
-    changes = {'status': status, 'outcome': outcome}
-    if note is not None:
+    changes = {'status': status, 'outcome': outcome, 'deferred': deferring}
+    if note is not None or deferring:
         changes['note'] = _text(note, 'note', multiline=True)
         if status in _ACTIVE:
             changes['current_state'] = ' '.join(changes['note'].splitlines())
-    tree.replace(node, 'status', changes)
-    tree.save(snapshot, target, path, omit=set(imported))
+    previous = tree.replace(node, 'status', changes)
+    tree.save(snapshot, target, path, omit=imported, previous=previous)
     return _show(target, tree, identifier)
 
 
 def migrate_works(snapshot, target):
-    path, tree, imported = _read(snapshot, target)
+    path, tree = _stored(snapshot, target)
+    imported = _legacy_entries(snapshot, target, tree)
     if imported:
         at = _time()
         for identifier in imported:
             tree.current[identifier]['at'] = at
         tree.save(snapshot, target, path)
     return {**_list(target, tree, True), 'imported': imported}
+
+
+def stored_works(snapshot, target):
+    return _stored(snapshot, target)[1].current if enabled(snapshot, target) else {}
 
 
 def stored_work(snapshot, target, identifier, *, allow_path=False):
@@ -455,6 +507,48 @@ def markdown_tree(works):
     return '\n'.join(lines)
 
 
+def _overview(snapshot, target, works):
+    from .roadmaps import overview_plans
+
+    result = {'instance': target, 'current': [], 'open': [], 'deferred': [],
+              'plans': overview_plans(snapshot, target, works)}
+    for node in works.values():
+        if node['status'] in _ACTIVE:
+            bucket = 'deferred' if node.get('deferred') else 'current' if node['status'] == 'in_progress' else 'open'
+            result[bucket].append({key: node[key] for key in ('id', 'title', 'revision', 'current_state', 'parent')})
+    return result
+
+
+def overview(snapshot, target):
+    works = _read(snapshot, target)[1].current if enabled(snapshot, target) else {}
+    return _overview(snapshot, target, works)
+
+
+def markdown_overview(value):
+    sections = ['## Работы']
+    for bucket, title in (('current', 'В работе'), ('open', 'Открытые'), ('deferred', 'Отложенные')):
+        if value[bucket]:
+            lines = [f'### {title}', '']
+            for work in value[bucket]:
+                parent = f" · родитель `{work['parent']}`" if work['parent'] is not None else ''
+                lines.append(f"- `{work['id']}` · **{work['title']}** · ревизия {work['revision']}{parent}"
+                             f" — {work['current_state']}")
+            sections.append('\n'.join(lines))
+    if len(sections) == 1:
+        sections.append('Открытых работ нет.')
+    if value['plans']:
+        lines = ['### Планы', '']
+        for plan in value['plans']:
+            next_item = f"`{plan['next']}`" if plan['next'] is not None else 'нет'
+            lines.append(f"- `{plan['id']}` · ревизия {plan['revision']} · следующий: {next_item}")
+            for item in plan['items']:
+                title = f" · {item['title']}" if 'title' in item else ''
+                work = f" · работа `{item['work']}`" if item.get('work') else ''
+                lines.append(f"  - `{item['id']}`{title} · {item['status']}{work}")
+        sections.append('\n'.join(lines))
+    return '\n\n'.join(sections)
+
+
 def context_fragment(snapshot, target, scope):
     if not enabled(snapshot, target):
         return None
@@ -462,8 +556,12 @@ def context_fragment(snapshot, target, scope):
     from .contracts import Owner
 
     path, tree, _ = _read(snapshot, target)
-    works = _list(target, tree, False)['works']
-    fragment = {'text': '## Работы\n\n' + (markdown_tree(works) or 'Открытых работ нет.'), 'works': works}
+    if tree.format == 2:
+        value = _overview(snapshot, target, tree.current)
+        fragment = {'text': markdown_overview(value), 'overview': value}
+    else:
+        works = _list(target, tree, False)['works']
+        fragment = {'text': '## Работы\n\n' + (markdown_tree(works) or 'Открытых работ нет.'), 'works': works}
     if snapshot.read_optional(target, path) is not None:
         resource = Resolver(snapshot.registry).read(Owner('instance', target, path), snapshot)
         if scope.session is not None:

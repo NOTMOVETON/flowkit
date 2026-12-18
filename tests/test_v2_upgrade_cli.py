@@ -36,7 +36,9 @@ def releases(tmp_path_factory):
         })
         write_yaml(package / 'process.yaml', {
             'workflows': {'record': 'workflow.yaml'},
-            'skills': {'record': {'source': 'Record.md', 'views': {
+            'skills': {'verify': {'source': 'Verify.md', 'views': {
+                'header': {'text': 'Verify'}, 'brief': {'text': 'Verify answer.'}, 'full': {'file': 'Guide.md'},
+            }}, 'record': {'source': 'Record.md', 'views': {
                 'header': {'file': 'skill:/source#/frontmatter/name'},
                 'brief': {'text': 'Record an answer to the assigned question.'},
                 'full': {'file': 'skill:/source#/body'},
@@ -53,6 +55,7 @@ def releases(tmp_path_factory):
             },
         })
         (package / 'Guide.md').write_text(f'{label} version entry\n', encoding='utf-8')
+        (package / 'Verify.md').write_text('---\nname: verify\ndescription: Check answer.\n---\n\nCheck.', encoding='utf-8')
         (package / 'Record.md').write_text(
             f'---\nname: record\ndescription: Record a reply in the {label} process.\n---\n\n'
             f'{label} version work instructions\n', encoding='utf-8',
@@ -63,7 +66,7 @@ def releases(tmp_path_factory):
 def create_workspace(base, releases):
     base.mkdir()
     checkout = Checkout(base)
-    assert checkout.cli('init', base)['core'] == 'core@0.3.4'
+    assert checkout.cli('init', base)['core'] == 'core@0.3.5'
     for folder in releases:
         checkout.cli('install', folder)
     return checkout
@@ -228,6 +231,54 @@ def test_changed_candidate_or_native_file_rejects_the_whole_selection(projects):
     assert not inverse['applicable'] and any(item.get('work') == 'question-1' for item in inverse['blockers'])
     apply_plan(checkout, inverse, rollback, error='upgrade_blocked')
     assert project_files(checkout) == after
+
+
+def test_scoped_bindings_upgrade_without_reassigning_open_work(tmp_path, releases):
+    fk = create_workspace(tmp_path / 'workspace', releases)
+    files = {'file': f'pkg:{OLD}/Guide.md'}
+    project = register(fk, 'source', own_native=False, resources={'work_tree': 'work/tree.yaml'},
+                       occurrences={'record': {'instructions': files, 'use': {'check': {
+                           'target': 'verify', 'shared': dict(files), 'views': {'contract': dict(files)},
+                       }}}})
+    task = tmp_path / 'input.yaml'
+    write_yaml(task, {'title': 'Evaluate the old version', 'current_state': 'Assigned', 'assignment': {
+        'skill': 'record.check', 'inputs': {}, 'result': 'Verdict', 'return': 'Tell owner',
+    }})
+    fk.cli('work', 'create', 'source', '--id', 'test', '--input-file', task)
+    options = plan_options('source')
+    preview = fk.cli('upgrade', 'preview', *options)
+    assert not preview['applicable']
+    assert any(b.get('work') == 'test' and b['code'] == 'selection_changed' for b in preview['blockers'])
+    fk.cli('work', 'cancel', 'source', 'test', '--note', 'Superseded')
+    ready = fk.cli('upgrade', 'preview', *options)
+    assert ready['applicable'], ready['blockers']
+    apply_plan(fk, ready, options)
+    assert (project / 'instance.yaml').read_text().count(f'pkg:{NEW}/Guide.md') == 3
+    assert 'new version entry' in fk.cli('skill', 'view', 'source', 'record.check', 'contract')['text']
+
+
+def test_upgrade_previews_the_handoff_even_when_the_selected_role_is_unchanged(tmp_path, releases):
+    fk = create_workspace(tmp_path / 'workspace', releases)
+    register(fk, 'lab', own_native=False)
+    project = register(fk, 'source', own_native=False, resources={'work_tree': 'work/tree.yaml'},
+                       connections={'external': 'lab'}, context={'views': {'handoff': {'text': 'In isolation'}}},
+                       occurrences={'record': {'use': {'verify': {
+                           'target': 'connection:external/verify', 'shared': {'include': 'context:project/handoff'},
+                       }}}})
+    task = tmp_path / 'assignment.yaml'
+    write_yaml(task, {'title': 'Evaluate', 'current_state': 'Assigned', 'assignment': {
+        'skill': 'record.verify', 'inputs': {}, 'result': 'Verdict', 'return': 'Tell owner',
+    }})
+    fk.cli('work', 'create', 'source', '--id', 'test', '--input-file', task)
+    assert 'In isolation' in fk.cli('work', 'instructions', 'source', 'test')['text']
+    assert fk.cli('upgrade', 'preview', *plan_options('source'))['applicable']
+    manifest = yaml.safe_load((project / 'instance.yaml').read_bytes())
+    del manifest['context']
+    candidate = tmp_path / 'broken.yaml'
+    write_yaml(candidate, {**manifest, 'extension': NEW})
+    plan = fk.cli('upgrade', 'preview', *plan_options('source', candidate=('source', candidate)))
+    assert not plan['applicable']
+    assert any(b.get('work') == 'test' and 'handoff' in str(b) for b in plan['blockers'])
 
 
 def test_nonterminal_work_blocks_only_when_its_effective_instructions_change(projects):

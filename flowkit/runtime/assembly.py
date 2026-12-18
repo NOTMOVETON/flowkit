@@ -10,8 +10,8 @@ from .contracts import Data, Occurrence, Owner, Rendered, Resource, Scope
 from .definitions import process_resource, shape
 from .errors import FlowError
 from .occurrence import (
-    at_owner, children, effective_view, required_input_sources, select_definition, select_occurrence as select_occurrence,
-    skill_source,
+    at_owner, children, effective_view, local_instructions, required_input_sources, select_definition,
+    select_occurrence as select_occurrence, skill_source,
 )
 from .paths import utf8
 from .registry import mapping, name
@@ -95,6 +95,9 @@ class _Assembly:
 
     def expand(self, resource: Resource, scope: Scope, parts: tuple[str, ...] = (),
                ancestry: tuple[Resource, ...] = ()) -> list[dict[str, Data]]:
+        if (resource.owner.kind == 'instance' and resource.address.partition('#')[2].startswith('/occurrences/')
+                and resource.owner == self.resolver.instance_owner(resource.owner.id)):
+            scope = replace(scope, instance=resource.owner.id)
         occurrence = None if scope.occurrence is None else (scope.occurrence.path, scope.occurrence.definition.address)
         key = (resource.address, scope.project, scope.instance, occurrence)
         if key in self.active:
@@ -127,10 +130,14 @@ class _Assembly:
                                     address=resource.address, pointer=selector(parts))
                 return self._space(scope, trail)
             target = self.resolver.resolve(address, resource.owner, scope, self.snapshot)
-            if address.startswith('parent:') and scope.occurrence is not None:
-                parent = scope.occurrence.parent
-                if parent is not None:
+            occurrence = scope.occurrence
+            if occurrence is not None:
+                if address.startswith('parent:') and occurrence.parent is not None:
+                    parent = occurrence.parent
                     scope = replace(scope, occurrence=parent, instance=parent.instance)
+                elif (address.startswith('skill:') and occurrence.wrapper is not None
+                      and occurrence.wrapper.owner.kind == 'instance'):
+                    scope = replace(scope, instance=occurrence.instance)
             if 'select' in node:
                 occurrence = at_owner(self.registry, target.owner, node['select']['skill'], scope)
                 scope = replace(scope, occurrence=occurrence, instance=occurrence.instance)
@@ -462,21 +469,24 @@ def session_view(project: str, scope: Scope, snapshot: Snapshot, *, context: boo
             destination.append(fragment)
         fragments[core_end:core_end] = core_context
     if occurrence is not None:
-        selected = engine.expand(effective_view(occurrence, 'full'),
-                                 replace(scope, occurrence=occurrence, instance=occurrence.instance))
+        selected_scope = replace(scope, occurrence=occurrence, instance=occurrence.instance)
+        selected = engine.expand(effective_view(occurrence, 'full'), selected_scope)
         fragments.extend(fragment for fragment in selected if not shared or _fragment_identity(fragment) not in shared)
+        if instructions := local_instructions(occurrence):
+            fragments.extend(engine.expand(instructions, selected_scope))
     return join_fragments(fragments)
 
 
 def skill_view(occurrence: Occurrence, view: str, scope: Scope, snapshot: Snapshot,
-               *, pointer: str = '') -> Rendered:
+               *, pointer: str = '', named: bool = False) -> Rendered:
     scope = replace(scope, occurrence=occurrence, instance=occurrence.instance)
     engine = _Assembly(snapshot)
     parts = parse_pointer(pointer, uri=False)
-    if view in {'brief', 'describe'}:
-        if view == 'describe' and parts:
+    describe = view == 'describe' and not named
+    if view == 'brief' or describe:
+        if describe and parts:
             raise FlowError('invalid_pointer', 'A partial pointer requires a single skill view', pointer=pointer)
-        fragments = engine.expand(effective_view(occurrence, 'header'), scope) if view == 'describe' else []
+        fragments = engine.expand(effective_view(occurrence, 'header'), scope) if describe else []
         fragments.extend(engine.expand(effective_view(occurrence, 'brief'), scope, parts=parts))
         if not parts and (sources := required_input_sources(occurrence)):
             keys = dict.fromkeys(key for source in sources for key in source.value)
@@ -487,15 +497,17 @@ def skill_view(occurrence: Occurrence, view: str, scope: Scope, snapshot: Snapsh
     inherited = _shared_uses(occurrence) if view == 'full' and not parts else []
     engine.capture_render_scope = bool(inherited)
     selected = engine.expand(effective_view(occurrence, view), scope, parts=parts)
-    if not inherited:
-        return join_fragments(selected)
-    ancestors = {id(fragment) for fragment in engine.ancestor_fragments}
-    baseline = engine.resolver.context(scope.project, 'baseline', snapshot) if scope.project is not None else None
-    base_end = max((index for index, fragment in enumerate(selected, 1)
-                    if id(fragment) in ancestors or _skill_base_fragment(fragment, baseline)), default=0)
-    fragments = selected[:base_end]
-    shared = _append_shared_uses(fragments, inherited, scope, engine)
-    fragments.extend(fragment for fragment in selected[base_end:] if _fragment_identity(fragment) not in shared)
+    fragments = selected
+    if inherited:
+        ancestors = {id(fragment) for fragment in engine.ancestor_fragments}
+        baseline = engine.resolver.context(scope.project, 'baseline', snapshot) if scope.project is not None else None
+        base_end = max((index for index, fragment in enumerate(selected, 1)
+                        if id(fragment) in ancestors or _skill_base_fragment(fragment, baseline)), default=0)
+        fragments = selected[:base_end]
+        shared = _append_shared_uses(fragments, inherited, scope, engine)
+        fragments.extend(fragment for fragment in selected[base_end:] if _fragment_identity(fragment) not in shared)
+    if view == 'full' and not parts and (instructions := local_instructions(occurrence)):
+        fragments.extend(engine.expand(instructions, scope))
     return join_fragments(fragments)
 
 
