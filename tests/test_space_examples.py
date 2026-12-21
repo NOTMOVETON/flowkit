@@ -2,6 +2,8 @@
 from pathlib import Path
 import re
 import shutil
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -101,3 +103,38 @@ def test_development_discussion_updates_only_the_agreed_materials(fk, tmp_path):
     assert fk('material', 'impact', 'cards', rule, *session)['incoming'][0]['target']['version'] == 3
     for path in ('manual/docs/save-draft.md', 'manual/map.yaml', 'cards/work/tree.yaml'):
         assert (tmp_path / path).read_bytes() == (demo / path).read_bytes()
+
+
+def test_reading_app_is_independent_of_development(fk, tmp_path):
+    example = ROOT / 'examples/rsvp'
+    reading = yaml.safe_load((example / 'reading/instance.yaml').read_text())
+    name = reading['id']
+    folder = tmp_path / name
+    shutil.copytree(example / name, folder)
+    package = tmp_path / 'reader-source'
+    shutil.copytree(example / 'extension', package)
+    assert fk('install', package)['id'] == reading['extension']
+    relative, = yaml.safe_load((package / 'extension.yaml').read_text())['application_files']
+    source = (package / relative).read_bytes()
+    (package / relative).write_bytes(b'raise RuntimeError("unapproved change")')
+    fk('install', package, error='immutable_package_conflict')
+    rendered = fk('instructions', f"pkg:{reading['extension']}", relative)['text']
+    assert rendered.encode() == source
+    script = tmp_path / 'read.py'
+    script.write_bytes(source)
+    assert fk('register', folder)['id'] == name
+    assert not fk('processes', name)['processes']
+    opened = fk('session', 'open', name, '--context')
+    assert 'Open only the local book the reader selected.' in opened['text']
+    assert 'read-book' in opened['text']
+    assert 'Delivery boundary' not in opened['text']
+    fk('skill', 'instructions', name, 'discuss', error='unknown_skill')
+    rule = fk('skill', 'instructions', name, 'read-book', '--session', opened['session'])['text']
+    assert 'The first word is at index 0' in rule
+
+    book = folder / 'sample.txt'
+    original = book.read_bytes()
+    run = subprocess.run([sys.executable, str(script), str(book), '--start', '2', '--delay', '0'],
+                         check=True, capture_output=True, encoding='utf-8')
+    assert run.stdout.splitlines() == ['рекой.', 'Лодка', 'ждёт.']
+    assert book.read_bytes() == original

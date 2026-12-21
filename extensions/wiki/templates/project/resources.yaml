@@ -1,8 +1,0 @@
-resources:
-  material_map: map.yaml
-  work_tree: work/tree.yaml
-  roles:
-    notes:
-      directory: notes
-      types:
-        core.note@0.3.9: {template: templates/note.md}

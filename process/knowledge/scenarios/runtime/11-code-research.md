@@ -1,6 +1,6 @@
 ---
 id: 4f84a82a-629d-455e-b171-f7a758578864
-version: 5
+version: 6
 type: core.note@0.2.0
 relations:
 - relation: core.part_of@0.2.0
@@ -119,7 +119,7 @@ flowkit graph my-project "$REPORT@1" --direction outgoing --session "$S"
 
 Итог `json-inquiry · reported · revision 4`. Кодовый проект прочитал `2832276b-ad27-4b87-9b58-b23cb87df3ff@1`. Граф вернул точную связь отчёта `my-project` с наблюдением `research-library`, обе редакции `@1`. Прогон записан в сессии `7959c270114b41e5bde7222ed54d941a`. Ссылка пригодна как точное основание дальнейшего обсуждения. Архитектурное предложение `json-validation` в этом прогоне осталось `proposed`. [Вариант с общей wiki и тремя проектами](05-wiki-projects.md).
 
-[Конфигурация исследовательской библиотеки](../../../../../flowkit-wiki/instances/research-library/instance.yaml) · [Современный пример подключения](../../../../examples/architecture/README.md).
+[Конфигурация исследовательской библиотеки](../../../../../flowkit-wiki/instances/research-library/instance.yaml) · [Современный пример подключения](https://github.com/NOTMOVETON/flowkit/blob/d3edb03/examples/architecture/README.md).
 
 ## Как воспроизвести прогон
 

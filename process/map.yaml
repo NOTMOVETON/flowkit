@@ -1,5 +1,5 @@
 format_version: 1
-revision: 504
+revision: 524
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -262,7 +262,7 @@ files:
   role: research
   note:
     id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 5
+    version: 7
     type: core.note@0.1.5
 - path: process/knowledge/research/provenance.md
   role: research
@@ -292,7 +292,7 @@ files:
   role: packages
   note:
     id: b594c9fd-02ac-577d-beae-1cd938a066a2
-    version: 10
+    version: 11
     type: core.note@0.1.5
 - path: process/knowledge/packages/core/index.md
   role: packages
@@ -316,19 +316,19 @@ files:
   role: packages
   note:
     id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
-    version: 11
+    version: 12
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/discussion.md
   role: packages
   note:
     id: b7db4074-d081-5a8a-9b60-77585f006ed3
-    version: 10
+    version: 11
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/delivery.md
   role: packages
   note:
     id: e1ba33b4-432b-597d-be91-a92ee3c0399b
-    version: 13
+    version: 14
     type: core.note@0.1.5
 - path: process/knowledge/packages/code-process/review.md
   role: packages
@@ -400,43 +400,43 @@ files:
   role: packages
   note:
     id: 7855e75b-f3a7-53b2-ab8b-4755c593a182
-    version: 10
+    version: 11
     type: core.note@0.1.5
 - path: process/knowledge/packages/wiki/index.md
   role: packages
   note:
     id: f69db3c7-8d9a-5c35-8ce4-5bcbe628a4ca
-    version: 10
+    version: 11
     type: core.note@0.1.5
 - path: process/knowledge/packages/wiki/inheritance.md
   role: packages
   note:
     id: 1f44b14f-5130-5cb9-bd7c-612d852ae0f4
-    version: 10
+    version: 11
     type: core.note@0.1.5
 - path: process/knowledge/packages/wiki/registration.md
   role: packages
   note:
     id: 1eae3af9-f1a9-5378-bc12-58cdb6ff7ed9
-    version: 10
+    version: 11
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/index.md
   role: packages
   note:
     id: df5aac3b-7180-5ebf-a7f0-d77abe8419f6
-    version: 9
+    version: 10
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/handoff.md
   role: packages
   note:
     id: 7664841d-dac7-525b-b5e7-a3dbfe4911c5
-    version: 9
+    version: 10
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/evidence.md
   role: packages
   note:
     id: 5f23e758-df51-5f3a-9133-98eaeb754aec
-    version: 9
+    version: 10
     type: core.note@0.1.5
 - path: process/knowledge/packages/core/context.md
   role: packages
@@ -454,13 +454,13 @@ files:
   role: packages
   note:
     id: 00dc38e3-d47a-5c98-855c-8813448cdaf6
-    version: 10
+    version: 11
     type: core.note@0.1.5
 - path: process/knowledge/packages/research/materials.md
   role: packages
   note:
     id: 8535b0cf-096b-5e11-aa87-2fd4b7c502f1
-    version: 8
+    version: 9
     type: core.note@0.1.5
 - path: process/knowledge/scenarios/runtime/index.md
   role: scenarios
@@ -665,13 +665,13 @@ files:
   role: scenarios
   note:
     id: 42a21940-adb8-492b-910a-cec113725c72
-    version: 5
+    version: 6
     type: core.note@0.2.0
 - path: process/knowledge/scenarios/runtime/11-code-research.md
   role: scenarios
   note:
     id: 4f84a82a-629d-455e-b171-f7a758578864
-    version: 5
+    version: 6
     type: core.note@0.2.0
 - path: process/knowledge/scenarios/runtime/12-agent-delegation.md
   role: scenarios
@@ -725,13 +725,13 @@ files:
   role: scenarios
   note:
     id: 00641334-6bc4-4799-9e07-07b6e843100a
-    version: 10
+    version: 11
     type: core.note@0.3.0
 - path: process/knowledge/contracts/technical/23-space-profiles.md
   role: contracts
   note:
     id: 76280d06-13d3-4829-bd20-d5b438aa1a50
-    version: 8
+    version: 9
     type: core.note@0.3.0
 - path: process/knowledge/contracts/technical/24-material-navigation.md
   role: contracts
@@ -755,5 +755,5 @@ files:
   role: work-records
   note:
     id: bac6800d-b627-4136-84bd-35c98fb5a762
-    version: 14
+    version: 15
     type: core.note@0.3.0

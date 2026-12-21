@@ -908,3 +908,51 @@ works:
     revision: 3
     action: status
     at: '2026-12-21T10:35:56+00:00'
+  separate-releases:
+  - id: separate-releases
+    name: separate-releases
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Separate CLI, core and code-process sources
+    current_state: Keep core here and move the development package back to its own
+      checkout.
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-21T10:45:07+00:00'
+  - id: separate-releases
+    name: separate-releases
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Separate CLI, core and code-process sources
+    current_state: Keep core here and move the development package back to its own
+      checkout.
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-21T10:45:18+00:00'
+  - id: separate-releases
+    name: separate-releases
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Separate CLI, core and code-process sources
+    current_state: Keep core here and move the development package back to its own
+      checkout.
+    status: done
+    outcome: Standalone code-process in ../flowkit-code, commit 766c9fd. Core stays
+      here. Removed wiki and research from the distribution. No CLI reinstall, migration
+      or test run.
+    revision: 3
+    action: status
+    at: '2026-12-21T10:55:57+00:00'

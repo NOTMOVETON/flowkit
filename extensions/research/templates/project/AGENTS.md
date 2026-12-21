@@ -1,6 +1,0 @@
-# Working in the laboratory
-
-- To work directly in the laboratory after registration, run `flowkit --workspace WORKSPACE session open {{project}} --context`, supplying your workspace path. For a saved assignment, open a child session in the requesting project with `flowkit session open PROJECT --parent PARENT_SESSION`, then run `flowkit work instructions PROJECT WORK --session KEY` with the new key. A laboratory session does not itself grant access back to the requesting project.
-- Before checking, determine which outcome would change the answer. If the coordinator asks about the application but the investigator has only a snapshot and a model, agree on a narrower question first. Do not present a model result as an application result. Do not proceed to delivering code.
-- Record individual pieces of evidence in `observations/` and the conclusion in `reports/` if the assignment permits this laboratory and these paths. Use plain Markdown. Run `material open` before editing and `material save` with metadata afterward. Check work and material status through FlowKit, not through the work tree, map, or archive.
-- When returning the result, state the outcome against the criterion, the limits of the conclusion, and the exact versions of the saved materials. If the agreed destination is unavailable, explain why rather than choosing a different one yourself.

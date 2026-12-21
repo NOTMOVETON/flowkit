@@ -1,6 +1,6 @@
 ---
 id: 1f44b14f-5130-5cb9-bd7c-612d852ae0f4
-version: 10
+version: 11
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
@@ -17,7 +17,7 @@ relations:
 
 # Какие инструкции и общие навыки видит агент из листа wiki?
 
-В [шаблоне 0.7.0](../../../../extensions/wiki/README.md) в `rules/shared.md` записывают правила для всей ветви, в `rules/local.md` — только для этого экземпляра. Потомки могут выбрать `library::curate` или `library::create-instance`. Имя перед `::` — владелец навыка. При поиске `--wiki` включает и соседние ветви той же вики, но их инструкции не добавляются к правилам текущего проекта.
+В [шаблоне 0.7.0](https://github.com/NOTMOVETON/flowkit/blob/d3edb03/extensions/wiki/README.md) в `rules/shared.md` записывают правила для всей ветви, в `rules/local.md` — только для этого экземпляра. Потомки могут выбрать `library::curate` или `library::create-instance`. Имя перед `::` — владелец навыка. При поиске `--wiki` включает и соседние ветви той же вики, но их инструкции не добавляются к правилам текущего проекта.
 
 ## Прежняя проектная модель
 

@@ -1,7 +1,0 @@
-# Research laboratory
-
-Choose `investigate` when a decision depends on a fact that still needs to be established by reading a source or running an experiment. Start with `flowkit work overview INSTANCE`: use `work show` for the selected work item and `work instructions` for a saved assignment. Load the full procedure only for the skill you choose.
-
-The coordinator identifies the decision the answer will inform, sets the criterion, and agrees on the scope. The investigator chooses the shortest authorized way to check. For example, if two versions of a manual describe search differently, first establish which one applies to the version in question. An experiment on an arbitrary model will not settle a disagreement about application behavior. If an exact version already answers the question, use it instead of creating a new assignment.
-
-In a project created from the `laboratory` template, the `observations` role stores individual pieces of evidence in `observations/`, and the `reports` role stores answers with exact references to that evidence in `reports/`. For example, record two conflicting versions as two observations, then discuss how each applies to the criterion in one report. Before writing, check the role, exact type, and template with `flowkit placement context INSTANCE --role ROLE --type TYPE`. FlowKit maintains the map; do not edit it by hand. In a connected investigation, the assignment determines the publication destination, not the requesting project's directory or the laboratory's usual path.

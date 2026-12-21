@@ -1,6 +1,6 @@
 ---
 id: 76280d06-13d3-4829-bd20-d5b438aa1a50
-version: 8
+version: 9
 type: core.note@0.3.0
 relations:
 - relation: core.part_of@0.3.0
@@ -25,7 +25,7 @@ relations:
 
 ## Контрольная конфигурация расширений
 
-[Матрица установок](../../../../tests/fixtures/spaces/extensions.yaml) задаёт шаблоны, связи, профили, типовые метаданные и обязательные входы. `wiki` не объявляет процессов, `research` объявляет `investigate`, `code-process` — `discuss` и `deliver`. В `cards` и `manual` один шаблон `development`: обе методики доступны независимо от порядка поручений. Выбор работы не изменяет `settings`. Для кода `review_required` и `independent_review` на задании — два разных [условия завершения](../../packages/code-process/review.md). Для `code-process.contract@0.7.0` требуется `attributes.level`: `semantic` или `technical`. Все стартовые карты — [формата 2](25-file-edit.md). Установка другого пакета не нужна для локального применения каждого из трёх.
+[Матрица установок](https://github.com/NOTMOVETON/flowkit/blob/d3edb03/tests/fixtures/spaces/extensions.yaml) задаёт шаблоны, связи, профили, типовые метаданные и обязательные входы. `wiki` не объявляет процессов, `research` объявляет `investigate`, `code-process` — `discuss` и `deliver`. В `cards` и `manual` один шаблон `development`: обе методики доступны независимо от порядка поручений. Выбор работы не изменяет `settings`. Для кода `review_required` и `independent_review` на задании — два разных [условия завершения](../../packages/code-process/review.md). Для `code-process.contract@0.7.0` требуется `attributes.level`: `semantic` или `technical`. Все стартовые карты — [формата 2](25-file-edit.md). Установка другого пакета не нужна для локального применения каждого из трёх.
 
 ## Формат профиля
 

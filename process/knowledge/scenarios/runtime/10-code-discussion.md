@@ -1,6 +1,6 @@
 ---
 id: 42a21940-adb8-492b-910a-cec113725c72
-version: 5
+version: 6
 type: core.note@0.2.0
 relations:
 - relation: core.part_of@0.2.0
@@ -97,7 +97,7 @@ flowkit work show my-project json-validation --session "$S"
 
 В фактическом ответе `json-validation · proposed · discussion · revision 4`. `work show` содержит предложение, `result: null` и переходы `revisit → exploring`, `decide → decided`. Автор получил наблюдаемое поведение и предложение общей проверки после разбора JSON. Его решение остаётся условием закрытия обсуждения. Ключ прогона `958f4737ebd54f019a3d7fbc608266ba`. [Продолжение с исследованием в том же проекте](11-code-research.md).
 
-Текущая версия: [создание проекта](../../../../extensions/code-process/README.md) · [навык discuss](../../../../extensions/code-process/skills/discuss/SKILL.md).
+До выделения самостоятельного репозитория: [создание проекта](https://github.com/NOTMOVETON/flowkit/blob/d3edb03/extensions/code-process/README.md) · [навык discuss](https://github.com/NOTMOVETON/flowkit/blob/d3edb03/extensions/code-process/skills/discuss/SKILL.md).
 
 ## Как воспроизвести прогон
 

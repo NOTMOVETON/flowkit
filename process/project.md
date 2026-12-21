@@ -1,6 +1,6 @@
 # Develop FlowKit
 
-`flowkit-dev` is rooted at the FlowKit checkout. It owns the CLI, runtime, bundled core and extensions. The single source for the code extension is `extensions/code-process/`. Do not maintain a sibling copy. Write package instructions, manifests, examples and templates in English. Use the user's language for conversation and the agreed project language for published materials.
+`flowkit-dev` is rooted at the FlowKit checkout. It owns the CLI, runtime and bundled core. Maintain core releases here. The only source for the code extension is the separate repository `../flowkit-code/extension/`. Do not vendor it here. Do not reinstall the CLI for package edits. Write package instructions, manifests, examples and templates in English. Use the user's language for conversation and the agreed project language for published materials.
 
 The CLI starts in `flowkit/cli.py`. See `flowkit/runtime/cli.py` and `dispatch.py` for public operations, `assembly.py` for context delivery and `state.py`, `work.py`, `roadmaps.py` and `materials.py` for persistence. `flowkit/bundled/catalog.yaml` lists immutable releases and the recommended core. The registered manifest, not the latest source tree, determines a project's versions. Static inputs live in `tests/fixtures/`. Distinguish the [product model](knowledge/concepts/flowkit.md) from [delivery status](work/proposals/spaces/status.md).
 

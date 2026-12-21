@@ -1,6 +1,6 @@
 # Restore flowkit-dev from Git
 
-The [registered manifest](../../instance.yaml) pins code-process@0.3.4 and core@0.3.2. Current development lives in [extensions/code-process](../../extensions/code-process/README.md). Do not use current source to recreate historical versions. Set `CODE_HISTORY` to an extracted backup of the retired Git repository containing the commits below, or use the exact installed snapshots from a workspace backup. The backup is only needed to restore historical dependencies, not to create a new project.
+The [registered manifest](../../instance.yaml) pins code-process@0.3.4 and core@0.3.2. Current package development lives in `../flowkit-code/extension/`. Do not use current source to recreate historical versions. Set `CODE_HISTORY` to the separate `../flowkit-code` Git checkout containing the commits below, or use the exact installed snapshots from a workspace backup. Only recovery needs these historical dependencies.
 
 From a fresh checkout:
 

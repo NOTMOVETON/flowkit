@@ -7,10 +7,17 @@ For example, `rsvp-dev` uses the development extension to build a reading applic
 ## Start here
 
 - Understand [spaces](process/knowledge/concepts/flowkit.md), [knowledge scope](process/knowledge/concepts/knowledge-scope.md) and [process selection](process/knowledge/concepts/process-choice.md).
-- [Choose an extension](extensions/README.md). The only source for `code-process` is [extensions/code-process](extensions/code-process/README.md) in this repository. Use one project for both documentation and code, in either order. [Wiki](extensions/wiki/README.md) and [research](extensions/research/README.md) are independent packages.
-- For a new project, use `flowkit project templates code-process@0.7.3` after installation. Instructions and templates are in English. Ask once which language to use for replies and new materials and pass it to `project create` with `--language`. Do not assume that adjacent projects use the same language.
-- Follow [an architect with a local research connection](examples/architecture/README.md), [an application and its development project](examples/rsvp/README.md) or [a documentation correction](examples/development/README.md). Learn [when to build a new extension](process/knowledge/packages/core/choose-extension.md).
+- Build a reusable package with the [core authoring guide](flowkit/bundled/core-0.3.9/skills/create-extension/SKILL.md) and its [minimal example](flowkit/bundled/core-0.3.9/skills/create-extension/references/minimal-package.md).
+- [Read a book with RSVP](examples/rsvp/README.md) or [resolve a documentation conflict](examples/development/README.md). These examples do not require external repositories.
+- To work on code and documentation in one project, use the separate `flowkit-code` repository. Install `../flowkit-code/extension` from the FlowKit checkout. Pass the exact key from the receipt to `flowkit project templates`. Ask for the output language once and pass it to `project create` with `--language`.
 - See how [discuss](process/knowledge/packages/code-process/discussion.md) helps resolve ambiguity and [implement](process/knowledge/packages/code-process/delivery.md) coordinates workers. Choose models and independent review per project or per run. [Track multiple tasks and defer one](process/knowledge/contracts/technical/12-work-lifecycle.md).
+
+## Release boundaries
+
+- **CLI:** this repository owns the runtime and supported formats. Reinstall only when you want a new CLI build.
+- **Core:** maintain the versioned source under `flowkit/bundled/` here. The [catalog](flowkit/bundled/catalog.yaml) chooses what ships with a CLI build. To add a compatible core to an existing workspace, install its exact package directory and any missing dependencies in order. For example: `flowkit --workspace "$WORKSPACE" install ./flowkit/bundled/core-0.3.9`. This does not switch existing instances.
+- **Code process:** `../flowkit-code/extension/` is the sole source. Its repository owns versions, tests and usage instructions. Do not copy the package into FlowKit or reinstall the CLI for an extension update.
+- **Instances:** update explicit selections separately. Wiki and research are not distributed here. The runtime still supports external connections and shared knowledge scopes.
 
 ## Install
 
