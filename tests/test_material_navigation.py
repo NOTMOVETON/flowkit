@@ -29,7 +29,7 @@ def cards_workspace(tmp_path):
         return response.stdout if format == 'markdown' else envelope['result']
 
     core = run('init', tmp_path)['core']
-    assert core == 'core@0.3.5'
+    assert core == 'core@0.3.6'
     spaces = fixture['spaces']
     wiki = tmp_path / 'wiki-extension'
     wiki.mkdir()

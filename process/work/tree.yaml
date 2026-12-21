@@ -800,3 +800,20 @@ works:
     at: '2026-12-21T07:41:30+00:00'
     note: Уточнить договор и сценарии; проверить установку, отдельные роли и локальные
       дополнения.
+  - id: project-templates
+    name: project-templates
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Отделить шаблоны расширения от проекта и его подключений
+    current_state: Уточнить договор и сценарии; проверить установку, отдельные роли
+      и локальные дополнения.
+    status: done
+    outcome: 'CLI 0.7.0: проекты из шаблонов без готового состояния и чужих подключений.
+      Один development для кода и документации. 245 тестов, 7 руководств, wheel и
+      sdist проверены.'
+    revision: 3
+    action: status
+    at: '2026-12-21T08:36:43+00:00'

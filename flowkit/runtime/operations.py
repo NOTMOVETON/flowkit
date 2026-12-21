@@ -200,6 +200,15 @@ OPERATIONS = tuple([
                option('--bundled', 'Exact package key from the bundled catalog')], 'Package ID, authoring path and installed snapshot path',
               'immutable_package_conflict unknown_package unknown_bundled_package invalid_yaml',
               'install ./packages/example', write=True, constraints=('Use a package directory or --bundled, exclusively.',)),
+    operation('project templates', 'project.templates', 'List project templates and file guidance',
+              [positional('package', 'Exact installed package key')], 'Templates, destinations and descriptions',
+              'invalid_package_id unknown_package', 'project templates code-process@0.6.0'),
+    operation('project create', 'project.create', 'Create project files without registration or replacement',
+              [positional('package', 'Exact installed package key'), positional('template', 'Project template'),
+               positional('project_id', 'New project ID'), positional('path', 'Project directory')],
+              'Package, template, project ID, root, created files and registration status',
+              'invalid_package_id unknown_package unknown_template invalid_name invalid_path instance_conflict '
+              'resource_overlap source_changed', 'project create code-process@0.6.0 development atlas ./atlas', write=True),
     operation('register', 'instance.register', 'Register an instance from its manifest or directory',
               [positional('path', 'Instance directory or instance.yaml'),
                option('--expected-config', 'Expected prior registered config SHA-256')],
@@ -657,7 +666,9 @@ def normalize(request: Request) -> None:
         if not arguments['package'].startswith('pkg:') or '@' not in arguments['package']:
             raise FlowError('invalid_arguments', 'Choose a package with pkg:ID@VERSION')
         arguments['package'] = arguments['package'].removeprefix('pkg:')
-    if name in {'workspace.init', 'extension.install', 'instance.register'} and 'path' in arguments:
+    if name == 'project.create' and (not arguments['path'] or '..' in Path(arguments['path']).parts):
+        raise FlowError('invalid_path', 'Give a project directory without parent traversal', path=arguments['path'])
+    if name in {'workspace.init', 'extension.install', 'instance.register', 'project.create'} and 'path' in arguments:
         arguments['path'] = os.path.abspath(request.cwd / arguments['path'])
     if name == 'instance.register':
         path = Path(arguments['path'])

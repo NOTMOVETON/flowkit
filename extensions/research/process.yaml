@@ -57,12 +57,12 @@ shared:
   header:
     render:
       data: {skills: '$skill.metadata'}
-      template: 'pkg:core@0.3.5/templates/skill-catalog.md'
+      template: 'pkg:core@0.3.6/templates/skill-catalog.md'
   full:
     assembly: [base, task]
     base:
       assembly: [tool, baseline, method]
-      tool: {include: 'pkg:core@0.3.5/extension.yaml#/context/views/entry/tool'}
+      tool: {include: 'pkg:core@0.3.6/extension.yaml#/context/views/entry/tool'}
       baseline: {include: 'context:project/baseline'}
       method: {include: 'extension.yaml#/context/views/limits'}
     task:
@@ -72,6 +72,6 @@ shared:
       children:
         render:
           data: {skills: '$skill.children'}
-          template: 'pkg:core@0.3.5/templates/skill-children.md'
+          template: 'pkg:core@0.3.6/templates/skill-children.md'
       evidence: {include: 'extension.yaml#/context/views/evidence'}
       body: {file: 'skill:/source#/body'}

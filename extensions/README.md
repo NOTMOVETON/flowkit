@@ -1,54 +1,32 @@
-# Готовые расширения для FlowKit 0.6.0
+# Как начать проект · FlowKit 0.7.0
 
-Один пакет можно поставить без двух других. Для всех нужен `core@0.3.5` с его зависимостями — их устанавливает `init` из FlowKit 0.6.0. В отличие от [учебного примера](../examples/development/README.md), здесь есть самостоятельные практики и пустые рабочие пространства, без истории и демонстрационных данных.
+Установите нужный пакет из исходного дерева или архива исходников. Все три независимы и опираются на `core@0.3.6`, который устанавливает `init`. В пакете находятся инструкции и описанные шаблоны, а не рабочие каталоги проектов.
 
-| Где предстоит работать | Что установить | Что скопировать |
+| Пакет | Шаблон | Для чего |
 |---|---|---|
-| Проектирование и разработка продукта | [code-process](code-process/README.md) | `code-process/instance` → `cards` |
-| Проектная документация одного или нескольких продуктов без разработки | тот же `code-process` | `code-process/docs-only` → `manual` |
-| Общая библиотека и правила для её ветвей | [wiki](wiki/README.md) | `wiki/instance` → `library` |
-| Самостоятельная проверка источников и эксперименты по поручению | [research](research/README.md) | `research/instance` → `lab` |
+| [code-process@0.6.0](code-process/README.md) | `development` | Начать с кода или документации, возвращаться к любой задаче |
+| [wiki@0.6.0](wiki/README.md) | `space` | Объединить знания ветви вики |
+| [research@0.6.0](research/README.md) | `laboratory` | Проверять источники и гипотезы |
 
-## Установить одно расширение
+## Один проект, разные поручения
 
-Команды ниже выполняются в Bash из корня репозитория FlowKit. Проверьте `flowkit --version`. Если в `PATH` осталась прежняя версия, укажите путь к CLI 0.6.0 в `FLOWKIT`, например `export FLOWKIT="$PWD/.venv/bin/flowkit"` для подготовленного окружения разработки. `install` принимает каталог пакета с `extension.yaml`, а `register` — отдельную рабочую копию с `instance.yaml`.
+Bash из корня репозитория, временный workspace:
 
 ```bash
 W=$(mktemp -d)
-fk() { "${FLOWKIT:-flowkit}" --workspace "$W" "$@"; }
-"${FLOWKIT:-flowkit}" init "$W"
+fk() { flowkit --workspace "$W" "$@"; }
+flowkit init "$W"
 fk install extensions/code-process
-cp -R extensions/code-process/docs-only "$W/manual"
-fk register "$W/manual"
-fk session open manual --context
+fk project templates code-process@0.6.0
+fk project create code-process@0.6.0 development atlas "$W/atlas"
+fk register "$W/atlas"
+fk session open atlas --context
+fk skill brief atlas document
+fk skill brief atlas implement
 ```
 
-Спросите агента: «Где мы определяем, нужна ли ссылка на книгу для сохранения карточки?» В новом справочнике ещё нет ответа. Агент должен проверить источники, назвать пробел и предложить различить черновик и публикацию, а не утверждать непроверенное или начинать реализацию. Для рабочего проекта до регистрации задайте свободный `id`, обновите одноимённую команду в `AGENTS.md` и внесите факты в `project.md`. Для следующих вызовов в сессии добавляйте `--session КЛЮЧ` из её ответа.
+`project templates` показывает назначение и заполнение файлов. `project create` подставляет ID, создаёт декларацию, авторские файлы и пустые карту, дерево работ и планы. До регистрации реального проекта уточните его границы в `project.md` и настройки в `implement.md`. Занятые файлы не заменяются. Регистрация делается один раз, не при смене поручения.
 
-## Связать три пространства
+«Опиши поведение карточки» не разрешает менять код. «Исправь проверку ISBN» не требует до этого составить справочник. Позже можно вернуться к справочнику. Чтобы поручить отдельный шаг только архитектору, см. [связь с лабораторией](../examples/architecture/README.md) и [RSVP](../examples/rsvp/README.md).
 
-Продолжите в той же оболочке. Подготовим новый `cards` внутри библиотеки и поручим вопросы лаборатории **вне** вики. Уже зарегистрированный `manual` остаётся независимым.
-
-```bash
-fk install extensions/wiki
-fk install extensions/research
-cp -R extensions/wiki/instance "$W/library"
-cp -R extensions/research/instance "$W/lab"
-cp -R extensions/code-process/instance "$W/cards"
-printf '\nparent: library\nconnections: {research: lab}\n' >> "$W/cards/instance.yaml"
-fk register "$W/library"
-fk register "$W/lab"
-fk register "$W/cards"
-fk session open cards --context
-fk skill brief cards library::curate
-fk skill brief cards discuss.investigate
-fk material find cards ISBN --wiki
-```
-
-`library::curate` доступен по родительской цепочке. `discuss.investigate` появился благодаря подключению. Общий поиск работает только по `library` и `cards`; пока заметок нет, результат пуст. Чтобы увидеть разницу, заведите в библиотеке заметку с ISBN и сравните поиск из `cards` с ключом `--wiki` и без него. Общий поиск не даёт разрешения изменять соседа.
-
-Для локальной настройки **только архитектора** возьмите другой пример: [RSVP](../examples/rsvp/README.md). Там нет связи `research` для всего обсуждения. Архитектор может прочитать контракт прототипирования и отказаться от лишнего эксперимента. Для проверки всей цепочки на [контрольных входах](../tests/fixtures/spaces/extensions.yaml) запустите `uv run --offline --locked python -m pytest -q tests/test_extensions.py tests/test_coordinators.py`. Там добавлена промежуточная ветвь `books`, реальные заметки, поручение дочерней сессии и возврат отчёта. Это проверка контрактов и выдачи CLI; агент выполняет задания в своей среде.
-
-## Что не меняется при установке
-
-Пакеты `code-process@0.5.1`, `wiki@0.5.0` и `research@0.5.0` ставятся явно из исходного дерева или распакованного архива исходников. Они не входят в автоматическую установку core. Шаблоны рассчитаны на новые проекты с картой формата 2. Не копируйте их поверх существующих `map.yaml`, `work/tree.yaml` или правил проекта. Установка не обновляет действующие экземпляры, не переводит заметки между типами и не объединяет графы старых проектов. Для прежних данных оставьте их точные зависимости и порядок публикации. [Обновление и откат](../process/knowledge/contracts/technical/19-workspace-upgrade.md).
+Установка пакета не переключает действующие экземпляры, не переводит заметки между типами и не объединяет графы. Для существующих проектов используйте [предпросмотр обновления](../process/knowledge/contracts/technical/19-workspace-upgrade.md), не `project create`.

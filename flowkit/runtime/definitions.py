@@ -339,6 +339,9 @@ def _ontology(declarations: _Declarations, resource: Resource, provider: str) ->
 
 
 def validate_package(registry: Registry, package: PackageRecord) -> list[tuple[str, str, str]]:
+    from .project_templates import validate_templates
+
+    validate_templates(registry, package)
     declarations = _Declarations(registry)
     key, manifest = package['id'], package['manifest']
     effective_processes(manifest, {})

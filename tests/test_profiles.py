@@ -43,6 +43,7 @@ def test_effective_processes_cards_and_manual_remain_independent(cards):
     }
     assert effective_processes(manifest, cards['spaces']['manual']) == {
         'discuss': cards['spaces']['manual']['settings']['discuss']['replace'],
+        'deliver': development['deliver'],
     }
     assert effective_processes(manifest, cards['spaces']['payroll']) == development
     assert effective_processes({'processes': cards['processes']['books']}, cards['spaces']['books']) == {}

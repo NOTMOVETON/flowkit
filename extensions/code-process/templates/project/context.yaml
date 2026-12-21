@@ -1,0 +1,6 @@
+occurrences:
+  implement:
+    instructions: {file: 'instance:/implement.md'}
+native_skills:
+  entries:
+    flowkit: {package: core@0.3.6, skill: flowkit}

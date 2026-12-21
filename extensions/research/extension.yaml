@@ -1,8 +1,19 @@
 id: research
-version: '0.5.0'
-dependencies: [core@0.3.5]
+version: '0.6.0'
+dependencies: [core@0.3.6]
 process: process.yaml
 ontology: ontology/definitions.yaml
+project_templates:
+  laboratory:
+    description: Лаборатория для самостоятельных и подключённых исследований с отдельным хранением наблюдений и отчётов.
+    config: [templates/project/resources.yaml]
+    files:
+      AGENTS.md:
+        source: templates/project/AGENTS.md
+        description: Вход агента в лабораторию и порядок чтения внешнего поручения. ID для местного входа подставляется при создании; укажите свой workspace.
+      method.md:
+        source: templates/project/method.md
+        description: Обязательные пределы местных и подключённых исследований. До подключения уточните разрешённые данные, среду, ограничения ветви и порядок согласования исключений.
 processes:
   investigate:
     when: Для ответа на конкретный вопрос нужно проверить источник или провести ограниченный опыт.
@@ -31,13 +42,13 @@ context:
       description: Исследовательские навыки без их полных инструкций.
       render:
         data: {skills: '$process.skills'}
-        template: 'pkg:core@0.3.5/templates/skill-catalog.md'
+        template: 'pkg:core@0.3.6/templates/skill-catalog.md'
     evidence:
       description: Правила проверки, синтеза и публикации свидетельств.
       file: instructions/evidence.md
     ontology:
       description: Правила материалов, наблюдений и отчётов.
       assembly: [core, observation, report]
-      core: {include: 'pkg:core@0.3.5/extension.yaml#/context/views/ontology'}
-      observation: {include: 'ontology/definitions.yaml#/types/research.observation@0.5.0/instructions'}
-      report: {include: 'ontology/definitions.yaml#/types/research.report@0.5.0/instructions'}
+      core: {include: 'pkg:core@0.3.6/extension.yaml#/context/views/ontology'}
+      observation: {include: 'ontology/definitions.yaml#/types/research.observation@0.6.0/instructions'}
+      report: {include: 'ontology/definitions.yaml#/types/research.report@0.6.0/instructions'}

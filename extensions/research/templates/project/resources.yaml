@@ -1,0 +1,14 @@
+resources:
+  work_tree: work/tree.yaml
+  material_map: map.yaml
+  roles:
+    observations:
+      directory: observations
+      types:
+        research.observation@0.6.0:
+          template: 'pkg:research@0.6.0/templates/observation.md'
+    reports:
+      directory: reports
+      types:
+        research.report@0.6.0:
+          template: 'pkg:research@0.6.0/templates/report.md'

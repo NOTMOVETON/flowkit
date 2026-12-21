@@ -1,9 +1,23 @@
 id: code-process
-version: 0.5.1
+version: '0.6.0'
 description: Обсуждение, документация и поставка продукта по отдельным поручениям.
-dependencies: [core@0.3.5]
+dependencies: [core@0.3.6]
 process: process.yaml
 ontology: ontology/definitions.yaml
+project_templates:
+  development:
+    description: Документация и разработка продукта по независимым поручениям в одном проекте.
+    config: [templates/project/resources.yaml, templates/project/context.yaml]
+    files:
+      AGENTS.md:
+        source: templates/project/AGENTS.md
+        description: Вход агента. После регистрации проверьте команду открытия и добавьте применимые местные правила.
+      project.md:
+        source: templates/project/project.md
+        description: Общие границы разработки. Запишите подтверждённые цели, источники, команды и полномочия; неизвестное отметьте явно.
+      implement.md:
+        source: templates/project/implement.md
+        description: Указания ведущему поставки. Если согласованы постоянные настройки, запишите модели по ролям, правила ревью и обязательные ограничения.
 processes:
   discuss:
     when: Нужно понять поведение, устранить противоречие или изменить документацию.
@@ -13,7 +27,7 @@ processes:
     stop: Не превращайте предложение в правило, а решение о документации — в поручение на код.
   deliver:
     when: Есть отдельное поручение изменить реализацию с проверяемым результатом.
-    input: Согласованные критерии, границы доступа, точные основания и условия приёмки.
+    input: Точное согласованное основание для этого изменения, проверяемые критерии, границы доступа и условия приёмки.
     method: Ведущий implement уточняет модели и необходимость отдельной проверки до запуска исполнителей. Он организует подготовку, исполнение, выбранные проверки и требуемую приёмку. Для отдельного шага используйте его собственный навык.
     result: Конкретная редакция кандидата, свидетельства по критериям и требуемые решения.
     stop: При дефекте вернитесь к исполнению, при изменении критерия — к подготовке. Закрывайте работу только по результатам всех требуемых проверок и решений о точной редакции.
@@ -38,17 +52,14 @@ context:
       inherited:
         render:
           data: {skills: '$space.skills'}
-          template: 'pkg:core@0.3.5/templates/skill-catalog.md'
+          template: 'pkg:core@0.3.6/templates/skill-catalog.md'
     catalog:
       description: Навыки разработки и команды получения методик.
       render:
         data: {skills: '$process.skills'}
-        template: 'pkg:core@0.3.5/templates/skill-catalog.md'
+        template: 'pkg:core@0.3.6/templates/skill-catalog.md'
     ontology:
       description: Как выбрать заметку и сохранить её вместе со связями.
       assembly: [writing, editing]
       writing: {file: instructions/writing.md}
-      editing: {file: 'pkg:core@0.3.5/skills/flowkit/references/materials.md'}
-    research-handoff:
-      description: Условия заказчика для исследователя и его помощников.
-      file: 'project:/research.md'
+      editing: {file: 'pkg:core@0.3.6/skills/flowkit/references/materials.md'}

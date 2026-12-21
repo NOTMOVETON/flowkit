@@ -1,7 +1,6 @@
 id: manual
 extension: development@0.1.0
 settings:
-  deliver: {enabled: false}
   discuss:
     replace:
       when: Требуется уточнение руководства.

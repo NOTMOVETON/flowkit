@@ -19,20 +19,6 @@ skills:
       scenarios: {target: scenarios}
       architecture: {target: architecture}
       document: {target: document}
-      investigate:
-        target: connection:research/investigate
-        optional: true
-        shared: {include: 'context:project/research-handoff'}
-        views:
-          brief:
-            assembly: [contract, boundaries]
-            contract:
-              text: Передайте вопрос, границы, источники, критерий и место публикации. Получите вывод, предел применимости и точные редакции свидетельств и отчёта.
-            boundaries: {include: 'context:project/research-handoff'}
-          contract:
-            assembly: [example, boundaries]
-            example: {file: contracts/investigate.md}
-            boundaries: {include: 'context:project/research-handoff'}
   scenarios:
     source: skills/scenarios/SKILL.md
     views:
@@ -131,7 +117,7 @@ shared:
   header:
     render:
       data: {skills: '$skill.metadata'}
-      template: 'pkg:core@0.3.5/templates/skill-catalog.md'
+      template: 'pkg:core@0.3.6/templates/skill-catalog.md'
   base:
     assembly: [project, behavior]
     project: {include: 'context:project/baseline'}
@@ -143,7 +129,7 @@ shared:
     children:
       render:
         data: {skills: '$skill.children'}
-        template: 'pkg:core@0.3.5/templates/skill-children.md'
+        template: 'pkg:core@0.3.6/templates/skill-children.md'
     body: {file: 'skill:/source#/body'}
   full:
     assembly: [base, task]

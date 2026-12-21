@@ -1,0 +1,27 @@
+skills:
+  flowkit:
+    source: skills/flowkit/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief: {text: 'Identify the project and the authorized outcome. Return the result, evidence and next decision if needed.'}
+      full:
+        assembly: [body]
+        body: {file: 'skill:/source#/body'}
+  create-extension:
+    source: skills/create-extension/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief: {text: 'Choose the smallest reusable change for the requested outcome. Return a verified entry, example and refusal.'}
+      full:
+        assembly: [base, task]
+        base: {include: 'extension.yaml#/context/views/entry/tool'}
+        task:
+          assembly: [header, brief, body]
+          header: {include: 'skill:/header'}
+          brief: {include: 'skill:/brief'}
+          body: {file: 'skill:/source#/body'}
+shared:
+  header:
+    render:
+      data: {skills: '$skill.metadata'}
+      template: templates/skill-catalog.md

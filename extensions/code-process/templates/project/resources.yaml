@@ -1,0 +1,43 @@
+resources:
+  material_map: map.yaml
+  work_tree: work/tree.yaml
+  roadmaps:
+    talk: {path: plans/talk.yaml}
+    ship: {path: plans/ship.yaml}
+  roles:
+    concepts:
+      directory: knowledge/concepts
+      types:
+        code-process.concept@0.6.0: {template: 'pkg:code-process@0.6.0/templates/concept.md'}
+    scenarios:
+      directory: knowledge/scenarios
+      types:
+        code-process.scenario@0.6.0: {template: 'pkg:code-process@0.6.0/templates/scenario.md'}
+    contracts:
+      directory: knowledge/contracts
+      types:
+        code-process.contract@0.6.0: {template: 'pkg:code-process@0.6.0/templates/contract.md'}
+    architecture:
+      directory: knowledge/architecture
+      types:
+        code-process.architecture@0.6.0: {template: 'pkg:code-process@0.6.0/templates/architecture.md'}
+    decisions:
+      directory: knowledge/decisions
+      types:
+        code-process.decision@0.6.0: {template: 'pkg:code-process@0.6.0/templates/decision.md'}
+    tasks:
+      directory: work/tasks
+      types:
+        code-process.slice@0.6.0: {template: 'pkg:code-process@0.6.0/templates/slice.md'}
+    plans:
+      directory: work/plans
+      types:
+        code-process.plan@0.6.0: {template: 'pkg:code-process@0.6.0/templates/plan.md'}
+    candidates:
+      directory: work/candidates
+      types:
+        code-process.candidate@0.6.0: {template: 'pkg:code-process@0.6.0/templates/candidate.md'}
+    assessments:
+      directory: work/assessments
+      types:
+        code-process.assessment@0.6.0: {template: 'pkg:code-process@0.6.0/templates/assessment.md'}

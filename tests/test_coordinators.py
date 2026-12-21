@@ -8,19 +8,15 @@ import sys
 import pytest
 import yaml
 
-from test_extensions import CASE, PACKAGES, fk, project, ref, save, write
+from test_extensions import (
+    CASE, PACKAGES, create_project, exact_package, fk, install, project, ref, register_project, save, write,
+)
 
 
 RSVP = CASE['rsvp']
 EXAMPLE = PACKAGES.parent / 'examples/rsvp'
 ARCHITECT = 'discuss.architecture'
 PROTOTYPE = f'{ARCHITECT}.prototype'
-
-
-def install(fk, name):
-    package = f"{name}@{CASE['versions'][name]}"
-    assert fk('install', PACKAGES / name)['id'] == package
-    return package
 
 
 def children(fk, project_id, path):
@@ -47,17 +43,16 @@ def assignment(fk, tmp_path, project_id, session, path, title, inputs, result, r
 def rsvp_dev(fk, tmp_path):
     install(fk, 'research')
     project(fk, tmp_path, 'lab')
-    assert install(fk, 'code-process') == RSVP['development']['extension']
-    project(fk, tmp_path, 'cards')  # Same package, without the occurrence settings.
+    package = install(fk, 'code-process')
+    project(fk, tmp_path, 'cards')  # Same template, without the occurrence settings.
     development = RSVP['development']
+    assert package == development['extension']
     name = development['id']
     folder = tmp_path / name
-    shutil.copytree(PACKAGES / 'code-process/instance', folder)
-    manifest_file = folder / 'instance.yaml'
-    manifest = yaml.safe_load(manifest_file.read_text(encoding='utf-8'))
-    occurrences = {**manifest['occurrences'], **development['occurrences']}
-    write(manifest_file, {**manifest, **development, 'occurrences': occurrences})
-    assert fk('register', folder)['id'] == name
+    rule = CASE['projects']['cards']
+    manifest = create_project(fk, folder, package, rule['template'])
+    local = {key: development[key] for key in ('connections', 'occurrences')}
+    register_project(fk, folder, manifest, rule['processes'], local=local)
     return name
 
 
@@ -132,7 +127,7 @@ def test_rsvp_architecture_occurrence_has_its_own_children_and_views(fk, rsvp_de
 
     routes = children(fk, name, 'discuss')
     assert ARCHITECT in routes and 'discuss.prototype' not in routes
-    assert 'discuss.investigate' not in routes  # experiments is not the package's optional research alias.
+    assert 'discuss.investigate' not in routes
     assert children(fk, name, ARCHITECT)[-1:] == [PROTOTYPE]
     assert PROTOTYPE not in children(fk, 'cards', ARCHITECT)
     for absent in RSVP['absent']:
@@ -155,7 +150,8 @@ def test_rsvp_architecture_occurrence_has_its_own_children_and_views(fk, rsvp_de
     for field in CASE['research']['steps']['prototype']:
         assert f'`{field}`' in brief
     contract = fk('skill', 'view', name, PROTOTYPE, 'contract')['text']
-    assert contract.strip() and caller_brief not in contract
+    assert contract.strip() and contract == fk('skill', 'view', 'lab', 'prototype', 'contract')['text']
+    assert caller_brief not in contract
     assert limits not in contract and example not in contract
     standalone = fk('skill', 'instructions', 'lab', 'prototype')['text']
     assert use['shared']['text'] not in standalone and caller_brief not in standalone
@@ -193,7 +189,7 @@ def test_rsvp_prototype_assignment_keeps_project_and_laboratory_context_separate
     instructions = fk('work', 'instructions', name, work['id'], '--session', worker)
     selection = instructions['selection']
     assert (selection['project'], selection['owner'], selection['occurrence'], selection['package']) == (
-        name, 'lab', PROTOTYPE, f"research@{CASE['versions']['research']}")
+        name, 'lab', PROTOTYPE, exact_package('research'))
     text = instructions['text']
     assert project_rule in opened['text'] or project_rule in text
     assert text.count(lab_rule) == text.count(shared) == 1
@@ -223,7 +219,7 @@ def test_implement_assignment_requires_role_inputs_and_can_be_read_again(fk, tmp
     if path == 'implement':
         assert set(children(fk, 'cards', path)) == set(spec['expected']) - {path}
         project(fk, tmp_path, 'manual')
-        fk('processes', 'manual', 'deliver', error='unknown_process')
+        assert set(children(fk, 'manual', path)) == set(spec['expected']) - {path}
 
     parent = fk('session', 'open', 'cards')['session']
     basis = 'Черновик можно сохранить без ISBN, но публикация отклоняется.'
@@ -289,6 +285,7 @@ def test_implement_launch_inputs_are_local_to_the_coordinator_and_assignment(fk,
     full = fk('skill', 'instructions', 'cards', 'implement', *coordinator_key)['text']
     handoff = fk('work', 'instructions', 'cards', work['id'], *coordinator_key)['text']
     assert full.count(defaults.strip()) == handoff.count(defaults.strip()) == 1
+    assert defaults.strip() not in fk('skill', 'instructions', 'manual', 'implement')['text']
     run_heading = '### run\n\n```yaml\n'
     _, heading, body = handoff.partition(run_heading)
     assert heading

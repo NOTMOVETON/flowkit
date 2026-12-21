@@ -10,7 +10,7 @@ from flowkit.runtime.cli import execute
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GUIDE = ROOT / 'flowkit/bundled/core-0.3.5/skills/create-extension/references/minimal-package.md'
+GUIDE = ROOT / 'flowkit/bundled/core-0.3.6/skills/create-extension/references/minimal-package.md'
 
 
 @pytest.fixture
@@ -24,23 +24,30 @@ def fk(tmp_path):
         assert not call.exit_code, (call.stdout, call.stderr)
         return call.stdout if text else call.envelope['result']
 
-    assert run('init', tmp_path)['core'] == 'core@0.3.5'
+    assert run('init', tmp_path)['core'] == 'core@0.3.6'
     return run
 
 
 def test_reading_extension_from_bundled_walkthrough(fk, tmp_path):
     example = GUIDE.read_text(encoding='utf-8')
     package, options = example.split('## Optional:')
-    for path, body in re.findall(r'^`([\w./-]+)`\n\n```\w+\n(.*?)```', package, re.M | re.S):
+    for path, _, body in re.findall(r"^cat > (reading-notes/\S+) <<'(\w+)'\n(.*?)^\2$", package, re.M | re.S):
         dest = tmp_path / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(body, encoding='utf-8')
     assert fk('install', tmp_path / 'reading-notes')['id'] == 'reading-notes@1.0.0'
     briefs = []
-    configs = {}
     for name, rule in [('print', 'printed page number'), ('ebook', 'chapter and section title')]:
         project = f'reading-{name}'
-        configs[name] = fk('register', tmp_path / name)['config_digest']
+        template = 'reading-with-notes' if name == 'print' else 'reading'
+        root = tmp_path / name
+        fk('project', 'create', 'reading-notes@1.0.0', template, project, root)
+        assert (root / 'map.yaml').exists() == (name == 'print')
+        assert project in (root / 'locator.md').read_text()
+        (root / 'locator.md').write_text(f'Cite the {rule}.\n', encoding='utf-8')
+        with (root / 'instance.yaml').open('a', encoding='utf-8') as config:
+            config.write(yaml.safe_dump({'settings': {'check-excerpt': {'input': rule}}}))
+        fk('register', root)
         entry = fk('context', project, text=True)
         assert f'processes {project} check-excerpt' in entry
         assert rule in fk('processes', project, 'check-excerpt')['description']['input']
@@ -51,17 +58,12 @@ def test_reading_extension_from_bundled_walkthrough(fk, tmp_path):
         assert rule in instructions and 'name it and stop' in instructions
         assert ('Cite the printed page' in instructions) == (name == 'print')
     assert briefs[0] == briefs[1]
-    resources, index = re.findall(r'```yaml\n(.*?)```', options, re.S)
     project = tmp_path / 'print'
-    with (project / 'instance.yaml').open('a', encoding='utf-8') as config:
-        config.write(resources)
-    (project / 'map.yaml').write_text(index, encoding='utf-8')
-    fk('register', project, '--expected-config', configs['print'])
     session = fk('session', 'open', 'reading-print')['session']
     path = 'notes/east-gate.md'
     fk('material', 'open', 'reading-print', path, '--session', session)
     (project / 'notes').mkdir()
-    (project / path).write_text(options.split("<<'EOF'\n")[1].split('EOF\n')[0], encoding='utf-8')
+    (project / path).write_text(options.split("<<'MARKDOWN'\n")[1].split('MARKDOWN\n')[0], encoding='utf-8')
     saved = fk('material', 'save', 'reading-print', path, '--session', session)
     assert (saved['version'], saved['map_revision']) == (1, 2)
 
@@ -74,8 +76,8 @@ def test_development_discussion_updates_only_the_agreed_materials(fk, tmp_path):
         fk('register', tmp_path / project)
         fk('material', 'restore', project, '--archive', demo / 'seed', '--map-revision', revision)
     manual = fk('session', 'open', 'manual', '--context', text=True)
-    assert 'processes manual discuss' in manual and 'processes manual deliver' not in manual
-    fk('processes', 'manual', 'deliver', error='unknown_process')
+    assert 'processes manual discuss' in manual and 'processes manual deliver' in manual
+    assert 'deliver-slice' in fk('processes', 'manual', 'deliver')['description']['method']
     assert fk('processes', 'cards', 'deliver')['description']['review_required'] is True
     opened = fk('session', 'open', 'cards', '--context')
     session = ('--session', opened['session'])

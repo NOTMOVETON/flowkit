@@ -4,7 +4,7 @@
 
 ## Прочитать текст
 
-В Bash из `examples/rsvp/` с FlowKit 0.6.0 и Python 3:
+В Bash из `examples/rsvp/` с FlowKit 0.7.0 и Python 3:
 
 ```bash
 demo="$(mktemp -d)"
@@ -33,8 +33,8 @@ python3 extension/app/read.py "$demo/reading/sample.txt" --start 2 --delay 0
 ```bash
 fk install ../../extensions/research
 fk install ../../extensions/code-process
-cp -R ../../extensions/research/instance "$demo/lab"
-cp -R ../../extensions/code-process/instance "$demo/rsvp-dev"
+fk project create research@0.6.0 laboratory lab "$demo/lab"
+fk project create code-process@0.6.0 development rsvp-dev "$demo/rsvp-dev"
 cp -R extension "$demo/rsvp-dev/extension"
 python3 - "$demo/rsvp-dev" <<'PY'
 from pathlib import Path
@@ -45,8 +45,6 @@ local = yaml.safe_load(Path('../../tests/fixtures/spaces/extensions.yaml').read_
 config = yaml.safe_load(manifest.read_text())
 config.setdefault('occurrences', {}).update(local.pop('occurrences'))
 manifest.write_text(yaml.safe_dump({**config, **local}, allow_unicode=True, sort_keys=False))
-entry = project / 'AGENTS.md'
-entry.write_text(entry.read_text().replace('session open cards', 'session open rsvp-dev'))
 (project / 'project.md').write_text('Разрабатываем расширение RSVP в extension/. Используем только синтетический текст. Данные читателей недоступны.\n')
 PY
 fk register "$demo/lab"

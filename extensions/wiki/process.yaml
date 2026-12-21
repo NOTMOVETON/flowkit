@@ -18,7 +18,7 @@ skills:
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: Вход — самостоятельное назначение, родитель (или корень), свободный ID, точный пакет и разрешённый каталог. Результат — проверенная регистрация с командой входа либо конкретное препятствие. Не перезаписывать занятый каталог.
+        text: Вход — самостоятельное назначение, родитель (или корень), свободный ID, точный пакет, вариант шаблона и разрешённый каталог. Результат — проверенная регистрация с командой входа либо конкретное препятствие. Не перезаписывать занятый каталог.
       full: {include: '#/shared/full'}
   review-space:
     source: skills/review-space/SKILL.md
@@ -38,12 +38,12 @@ shared:
   header:
     render:
       data: {skills: '$skill.metadata'}
-      template: 'pkg:core@0.3.5/templates/skill-catalog.md'
+      template: 'pkg:core@0.3.6/templates/skill-catalog.md'
   full:
     assembly: [base, task]
     base:
       assembly: [tool, ancestors, authority]
-      tool: {include: 'pkg:core@0.3.5/extension.yaml#/context/views/entry/tool'}
+      tool: {include: 'pkg:core@0.3.6/extension.yaml#/context/views/entry/tool'}
       ancestors: {include: 'space:/ancestors'}
       authority: {file: instructions/authority.md}
     task:

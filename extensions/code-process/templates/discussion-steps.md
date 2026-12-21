@@ -1,3 +1,3 @@
 За актуальной сводкой работ и планов: `flowkit work overview {{project}}`. Для выданного назначения откройте `flowkit work instructions {{project}} ID_РАБОТЫ` в своей сессии.
 
-Для выбора шага обсуждения и проверки, подключён ли исследователь: `flowkit skill children {{project}} discuss`. Перед передачей прочитайте `flowkit skill view {{project}} ПУТЬ contract` или `flowkit skill brief {{project}} ПУТЬ`.
+Для списка доступных шагов обсуждения: `flowkit skill children {{project}} discuss`. Для другого вхождения подставьте его полный путь вместо `discuss`. Перед передачей прочитайте `flowkit skill view {{project}} ПУТЬ contract` или, если у шага нет отдельного контракта, `flowkit skill brief {{project}} ПУТЬ`.

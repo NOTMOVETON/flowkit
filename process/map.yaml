@@ -1,5 +1,5 @@
 format_version: 1
-revision: 469
+revision: 470
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -755,5 +755,5 @@ files:
   role: work-records
   note:
     id: bac6800d-b627-4136-84bd-35c98fb5a762
-    version: 10
+    version: 11
     type: core.note@0.3.0
