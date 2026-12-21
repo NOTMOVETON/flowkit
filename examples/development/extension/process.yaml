@@ -24,7 +24,7 @@ shared:
   header:
     render:
       data: {skills: '$skill.metadata'}
-      template: 'pkg:core@0.3.4/templates/skill-catalog.md'
+      template: 'pkg:core@0.3.8/templates/skill-catalog.md'
   full:
     assembly: [header, brief, body]
     header: {include: 'skill:/header'}

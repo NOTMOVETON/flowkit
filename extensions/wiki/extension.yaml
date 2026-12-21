@@ -1,6 +1,6 @@
 id: wiki
-version: '0.7.0'
-dependencies: [core@0.3.7]
+version: '0.7.1'
+dependencies: [core@0.3.8]
 knowledge: descendants
 process: process.yaml
 project_templates:
@@ -31,8 +31,8 @@ context:
       local:
         render:
           data: {skills: '$process.skills'}
-          template: 'pkg:core@0.3.7/templates/skill-catalog.md'
+          template: 'pkg:core@0.3.8/templates/skill-catalog.md'
       exports:
         render:
           data: {skills: '$space.skills'}
-          template: 'pkg:core@0.3.7/templates/skill-catalog.md'
+          template: 'pkg:core@0.3.8/templates/skill-catalog.md'

@@ -1,6 +1,6 @@
 id: research
-version: '0.7.0'
-dependencies: [core@0.3.7]
+version: '0.7.1'
+dependencies: [core@0.3.8]
 process: process.yaml
 ontology: ontology/definitions.yaml
 project_templates:
@@ -43,13 +43,13 @@ context:
       description: Исследовательские навыки без их полных инструкций.
       render:
         data: {skills: '$process.skills'}
-        template: 'pkg:core@0.3.7/templates/skill-catalog.md'
+        template: 'pkg:core@0.3.8/templates/skill-catalog.md'
     evidence:
       description: Правила проверки, синтеза и публикации свидетельств.
       file: instructions/evidence.md
     ontology:
       description: Правила материалов, наблюдений и отчётов.
       assembly: [core, observation, report]
-      core: {include: 'pkg:core@0.3.7/extension.yaml#/context/views/ontology'}
-      observation: {include: 'ontology/definitions.yaml#/types/research.observation@0.7.0/instructions'}
-      report: {include: 'ontology/definitions.yaml#/types/research.report@0.7.0/instructions'}
+      core: {include: 'pkg:core@0.3.8/extension.yaml#/context/views/ontology'}
+      observation: {include: 'ontology/definitions.yaml#/types/research.observation@0.7.1/instructions'}
+      report: {include: 'ontology/definitions.yaml#/types/research.report@0.7.1/instructions'}

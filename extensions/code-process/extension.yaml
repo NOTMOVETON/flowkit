@@ -1,7 +1,7 @@
 id: code-process
-version: '0.7.0'
+version: '0.7.1'
 description: Обсуждение, документация и поставка продукта по отдельным поручениям.
-dependencies: [core@0.3.7]
+dependencies: [core@0.3.8]
 process: process.yaml
 ontology: ontology/definitions.yaml
 project_templates:
@@ -53,14 +53,14 @@ context:
       inherited:
         render:
           data: {skills: '$space.skills'}
-          template: 'pkg:core@0.3.7/templates/skill-catalog.md'
+          template: 'pkg:core@0.3.8/templates/skill-catalog.md'
     catalog:
       description: Навыки разработки и команды получения методик.
       render:
         data: {skills: '$process.skills'}
-        template: 'pkg:core@0.3.7/templates/skill-catalog.md'
+        template: 'pkg:core@0.3.8/templates/skill-catalog.md'
     ontology:
       description: Как выбрать заметку и сохранить её вместе со связями.
       assembly: [writing, editing]
       writing: {file: instructions/writing.md}
-      editing: {file: 'pkg:core@0.3.7/skills/flowkit/references/materials.md'}
+      editing: {file: 'pkg:core@0.3.8/skills/flowkit/references/materials.md'}

@@ -1,0 +1,27 @@
+skills:
+  flowkit:
+    source: skills/flowkit/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief: {text: 'Уточните проект и границы поручения. Назовите результат, основание и, если нужно, следующий вопрос.'}
+      full:
+        assembly: [body]
+        body: {file: 'skill:/source#/body'}
+  create-extension:
+    source: skills/create-extension/SKILL.md
+    views:
+      header: {include: '#/shared/header'}
+      brief: {text: 'Выберите простейший способ повторно использовать решение. Покажите вход, рабочий пример и случай, в котором действие недопустимо.'}
+      full:
+        assembly: [base, task]
+        base: {include: 'extension.yaml#/context/views/entry/tool'}
+        task:
+          assembly: [header, brief, body]
+          header: {include: 'skill:/header'}
+          brief: {include: 'skill:/brief'}
+          body: {file: 'skill:/source#/body'}
+shared:
+  header:
+    render:
+      data: {skills: '$skill.metadata'}
+      template: templates/skill-catalog.md

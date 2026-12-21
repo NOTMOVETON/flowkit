@@ -1,10 +1,10 @@
 # RSVP: одно приложение, два экземпляра
 
-В `rsvp-dev` разрабатывают расширение RSVP. В `reading` с его помощью читают. Пакет `rsvp@0.1.0` содержит [небольшое приложение](extension/app/read.py), правила и навык `read-book`. Разработчикам нужен `code-process`, а читателю — нет. Ни материалы, ни разрешения одного проекта не переносятся в другой.
+В `rsvp-dev` разрабатывают расширение RSVP. В `reading` с его помощью читают. Пакет `rsvp@0.1.1` содержит [небольшое приложение](extension/app/read.py), правила и навык `read-book`. Разработчикам нужен `code-process`, а читателю — нет. Ни материалы, ни разрешения одного проекта не переносятся в другой.
 
 ## Прочитать текст
 
-В Bash из `examples/rsvp/` с FlowKit 0.8.0 и Python 3:
+В Bash из `examples/rsvp/` с FlowKit 0.8.1 и Python 3:
 
 ```bash
 demo="$(mktemp -d)"
@@ -15,7 +15,7 @@ fk install "$PWD/extension"
 fk register "$demo/reading"
 fk session open reading --context
 fk skill instructions reading read-book
-fk instructions pkg:rsvp@0.1.0 app/read.py
+fk instructions pkg:rsvp@0.1.1 app/read.py
 ```
 
 Установка фиксирует текст `app/read.py` в снимке пакета, но не запускает его и не ставит зависимости. Последняя команда показывает установленный исходник. Проверьте код перед запуском. Для этой демонстрации используйте неизменённый исходник из поставки:
@@ -33,8 +33,8 @@ python3 extension/app/read.py "$demo/reading/sample.txt" --start 2 --delay 0
 ```bash
 fk install ../../extensions/research
 fk install ../../extensions/code-process
-fk project create research@0.7.0 laboratory lab "$demo/lab" --language русский
-fk project create code-process@0.7.0 development rsvp-dev "$demo/rsvp-dev" --language русский
+fk project create research@0.7.1 laboratory lab "$demo/lab" --language русский
+fk project create code-process@0.7.1 development rsvp-dev "$demo/rsvp-dev" --language русский
 cp -R extension "$demo/rsvp-dev/extension"
 python3 - "$demo/rsvp-dev" <<'PY'
 from pathlib import Path

@@ -8,36 +8,36 @@ resources:
     concepts:
       directory: knowledge/concepts
       types:
-        code-process.concept@0.7.0: {template: 'pkg:code-process@0.7.0/templates/knowledge/concept.md'}
+        code-process.concept@0.7.1: {template: 'pkg:code-process@0.7.1/templates/knowledge/concept.md'}
     scenarios:
       directory: knowledge/scenarios
       types:
-        code-process.scenario@0.7.0: {template: 'pkg:code-process@0.7.0/templates/knowledge/scenario.md'}
+        code-process.scenario@0.7.1: {template: 'pkg:code-process@0.7.1/templates/knowledge/scenario.md'}
     contracts:
       directory: knowledge/contracts
       types:
-        code-process.contract@0.7.0: {template: 'pkg:code-process@0.7.0/templates/knowledge/contract.md'}
+        code-process.contract@0.7.1: {template: 'pkg:code-process@0.7.1/templates/knowledge/contract.md'}
     architecture:
       directory: knowledge/architecture
       types:
-        code-process.architecture@0.7.0: {template: 'pkg:code-process@0.7.0/templates/knowledge/architecture.md'}
+        code-process.architecture@0.7.1: {template: 'pkg:code-process@0.7.1/templates/knowledge/architecture.md'}
     decisions:
       directory: knowledge/decisions
       types:
-        code-process.decision@0.7.0: {template: 'pkg:code-process@0.7.0/templates/knowledge/decision.md'}
+        code-process.decision@0.7.1: {template: 'pkg:code-process@0.7.1/templates/knowledge/decision.md'}
     tasks:
       directory: work/tasks
       types:
-        code-process.slice@0.7.0: {template: 'pkg:code-process@0.7.0/templates/work/slice.md'}
+        code-process.slice@0.7.1: {template: 'pkg:code-process@0.7.1/templates/work/slice.md'}
     plans:
       directory: work/plans
       types:
-        code-process.plan@0.7.0: {template: 'pkg:code-process@0.7.0/templates/work/plan.md'}
+        code-process.plan@0.7.1: {template: 'pkg:code-process@0.7.1/templates/work/plan.md'}
     implementation-results:
       directory: work/implementation-results
       types:
-        code-process.implementation-result@0.7.0: {template: 'pkg:code-process@0.7.0/templates/work/implementation-result.md'}
+        code-process.implementation-result@0.7.1: {template: 'pkg:code-process@0.7.1/templates/work/implementation-result.md'}
     review-results:
       directory: work/review-results
       types:
-        code-process.review-result@0.7.0: {template: 'pkg:code-process@0.7.0/templates/work/review-result.md'}
+        code-process.review-result@0.7.1: {template: 'pkg:code-process@0.7.1/templates/work/review-result.md'}

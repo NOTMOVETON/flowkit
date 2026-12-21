@@ -1,6 +1,6 @@
 # Wiki для FlowKit
 
-`wiki@0.7.0` для FlowKit `0.8.0`: общее знание зарегистрированного поддерева, обязательные правила и навыки библиотекаря. Пакет требует `core@0.3.7` (FlowKit 0.8.0 устанавливает его при `init`) и использует `core.note@0.3.7`. Пакет не объявляет процессов.
+`wiki@0.7.1` для FlowKit `0.8.1`: общее знание зарегистрированного поддерева, обязательные правила и навыки библиотекаря. Пакет требует `core@0.3.8` (FlowKit 0.8.1 устанавливает его при `init`) и использует `core.note@0.3.7`. Пакет не объявляет процессов.
 
 ## Установка
 
@@ -11,8 +11,8 @@ demo=$(mktemp -d)
 W="$demo/workspace"
 flowkit init "$W"
 flowkit --workspace "$W" install .
-flowkit --workspace "$W" project templates wiki@0.7.0
-flowkit --workspace "$W" project create wiki@0.7.0 space library "$demo/library" --language русский
+flowkit --workspace "$W" project templates wiki@0.7.1
+flowkit --workspace "$W" project create wiki@0.7.1 space library "$demo/library" --language русский
 flowkit --workspace "$W" register "$demo/library"
 flowkit --workspace "$W" session open library --context
 ```
@@ -26,7 +26,7 @@ flowkit --workspace "$W" session open library --context
 Шаблон `space` задаёт обязательный `baseline`, собственный `shared` для потомков и экспортирует `curate` и `create-instance`. Поместите `books` под `library` и откройте полный вызов `library::curate` из `books`. Для проверки границы языка у этого потомка выбран другой язык:
 
 ```sh
-flowkit --workspace "$W" project create wiki@0.7.0 space books "$demo/books" --language португальский
+flowkit --workspace "$W" project create wiki@0.7.1 space books "$demo/books" --language португальский
 printf '\nparent: library\n' >> "$demo/books/instance.yaml"
 flowkit --workspace "$W" register "$demo/books"
 flowkit --workspace "$W" session open books --context --skill library::curate

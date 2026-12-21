@@ -2,16 +2,16 @@
 
 В этом примере владелец `cards` подключает `lab` к конкретному шагу, не меняя ни один пакет. `library` объединяет знания своих потомков, но не лаборатории. Сама связь `research` не добавляет навык. Место применения задаёт `occurrences`, местные ограничения исполнителя и его помощников — `shared`. Контракт предоставляет лаборатория.
 
-Запустите из корня репозитория в Bash с FlowKit 0.8.0 и PyYAML. Для краткости возьмём объявление из [проверочного набора](../../tests/fixtures/spaces/extensions.yaml).
+Запустите из корня репозитория в Bash с FlowKit 0.8.1 и PyYAML. Для краткости возьмём объявление из [проверочного набора](../../tests/fixtures/spaces/extensions.yaml).
 
 ```bash
 W=$(mktemp -d)
 fk() { flowkit --workspace "$W" "$@"; }
 flowkit init "$W"
 for package in wiki research code-process; do fk install "extensions/$package"; done
-fk project create wiki@0.7.0 space library "$W/library" --language русский
-fk project create research@0.7.0 laboratory lab "$W/lab" --language русский
-fk project create code-process@0.7.0 development cards "$W/cards" --language русский
+fk project create wiki@0.7.1 space library "$W/library" --language русский
+fk project create research@0.7.1 laboratory lab "$W/lab" --language русский
+fk project create code-process@0.7.1 development cards "$W/cards" --language русский
 fk register "$W/library"
 fk register "$W/lab"
 python3 - "$W/cards" <<'PY'

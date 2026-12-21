@@ -1,5 +1,5 @@
 types:
-  research.observation@0.7.0:
+  research.observation@0.7.1:
     description: Один проверяемый факт с указанным происхождением.
     format: markdown-frontmatter
     instructions:
@@ -13,14 +13,14 @@ types:
         - {$ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'}
         - required: [attributes]
           properties:
-            type: {const: research.observation@0.7.0}
+            type: {const: research.observation@0.7.1}
             attributes:
               type: object
               additionalProperties: false
               required: [origin]
               properties:
                 origin: {enum: [document, observed, model]}
-  research.report@0.7.0:
+  research.report@0.7.1:
     description: Ответ на ограниченный вопрос с точными редакциями свидетельств.
     format: markdown-frontmatter
     instructions:
@@ -34,7 +34,7 @@ types:
         - {$ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'}
         - required: [attributes]
           properties:
-            type: {const: research.report@0.7.0}
+            type: {const: research.report@0.7.1}
             attributes:
               type: object
               additionalProperties: false

@@ -1,6 +1,6 @@
-# Установка каждого пакета начинается с чистого workspace FlowKit 0.8.0.
-core: core@0.3.7
-versions: {wiki: 0.7.0, research: 0.7.0, code-process: 0.7.0}
+# Установка каждого пакета начинается с чистого workspace FlowKit 0.8.1.
+core: core@0.3.8
+versions: {wiki: 0.7.1, research: 0.7.1, code-process: 0.7.1}
 packages:
   wiki: [orient, curate, create-instance, review-space, edit-guidance]
   research: [investigate, inspect-source, prototype, synthesize]
@@ -46,7 +46,7 @@ research:
     scope: Только локальная модель, не работающая библиотека.
     sources: 'Список: Orwell → book-1; Wells → book-2.'
     criterion: У обоих запросов единственный результат book-1.
-    destination: lab, reports/comparison.md, research.report@0.7.0
+    destination: lab, reports/comparison.md, research.report@0.7.1
   steps:
     inspect-source: {source: 'Каталог, снимок 1', claim: 'Orwell → book-1', access: 'Только переданная копия'}
     prototype: {hypothesis: 'Регистр не влияет на результат', scope: 'Изолированная модель', inputs: 'ORWELL, Orwell', snapshot: 'Orwell → book-1; Wells → book-2.', criterion: 'Оба результата — book-1'}
@@ -57,7 +57,7 @@ research:
 rsvp:
   development:
     id: rsvp-dev
-    extension: code-process@0.7.0
+    extension: code-process@0.7.1
     connections: {experiments: lab}
     occurrences:
       discuss.architecture:
@@ -71,7 +71,7 @@ rsvp:
             shared: {text: 'Изолированная проба на синтетическом тексте. Книги читателя не открывать.'}
             views:
               brief: {text: 'Передайте гипотезу, границы, текст, исходное состояние и проверяемый исход. Нужны измерения, не вывод о читателях.'}
-  library: {id: reading, extension: rsvp@0.1.0}
+  library: {id: reading, extension: rsvp@0.1.1}
   application_files: [app/read.py]
   absent: [discuss.prototype, architecture.prototype, discuss.scenarios.prototype, implement.discuss.architecture.prototype]
   work:

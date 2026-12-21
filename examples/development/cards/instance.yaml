@@ -1,5 +1,5 @@
 id: cards
-extension: development@0.1.0
+extension: development@0.1.1
 settings:
   deliver: {review_required: true}
 resources:

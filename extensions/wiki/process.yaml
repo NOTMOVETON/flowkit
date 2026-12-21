@@ -38,12 +38,12 @@ shared:
   header:
     render:
       data: {skills: '$skill.metadata'}
-      template: 'pkg:core@0.3.7/templates/skill-catalog.md'
+      template: 'pkg:core@0.3.8/templates/skill-catalog.md'
   full:
     assembly: [base, task]
     base:
       assembly: [tool, ancestors, authority]
-      tool: {include: 'pkg:core@0.3.7/extension.yaml#/context/views/entry/tool'}
+      tool: {include: 'pkg:core@0.3.8/extension.yaml#/context/views/entry/tool'}
       ancestors: {include: 'space:/ancestors'}
       authority: {file: instructions/authority.md}
     task:

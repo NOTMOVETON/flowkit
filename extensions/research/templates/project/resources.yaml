@@ -5,10 +5,10 @@ resources:
     observations:
       directory: observations
       types:
-        research.observation@0.7.0:
-          template: 'pkg:research@0.7.0/templates/observation.md'
+        research.observation@0.7.1:
+          template: 'pkg:research@0.7.1/templates/observation.md'
     reports:
       directory: reports
       types:
-        research.report@0.7.0:
-          template: 'pkg:research@0.7.0/templates/report.md'
+        research.report@0.7.1:
+          template: 'pkg:research@0.7.1/templates/report.md'

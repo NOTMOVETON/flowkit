@@ -66,7 +66,7 @@ def releases(tmp_path_factory):
 def create_workspace(base, releases):
     base.mkdir()
     checkout = Checkout(base)
-    assert checkout.cli('init', base)['core'] == 'core@0.3.7'
+    assert checkout.cli('init', base)['core'] == 'core@0.3.8'
     for folder in releases:
         checkout.cli('install', folder)
     return checkout
