@@ -1,17 +1,13 @@
-# Устройство `flowkit-dev`
+# How flowkit-dev is organized
 
-[README](../README.md) ведёт к опубликованным концепциям, контрактам и архитектуре. [Карта экземпляра](map.yaml) перечисляет пути проекта и связывает опубликованные материалы с ролями и точными редакциями. Для обычных файлов достаточно пути. Историческая копия каждой сохранённой редакции находится в `archive/ID/vN/` в корне workspace.
+The [README](../README.md) links to the product concepts, contracts and architecture. FlowKit manages the material map, work tree, roadmaps and archived revisions. Use public commands, not the underlying files. For ordinary source files use the path; for a published revision use its exact reference.
 
-Дерево работ с ревизиями и результатами хранится в [work/tree.yaml](work/tree.yaml). Прежние слоты в `process/work/states/` сохраняют исходные данные для исторической сверки. Списки тем `talk` и этапов реализации `ship` находятся в `process/roadmaps/`. Задания, планы, кандидаты и оценки размещаются под `process/work/`. [Манифест экземпляра](../instance.yaml) задаёт каталоги ролей, разрешённые версии типов и шаблоны публикации.
+The [instance manifest](../instance.yaml) defines roles, placement directories, allowed type versions and templates. The talk roadmap tracks discussion and ship tracks delivery. Work materials include tasks, plans, implementation results and reviews. Earlier releases use the names candidate and assessment. Historical records remain available for comparison.
 
-Список `types` у роли действует и при первой публикации, и при выпуске редакции. Редакция с `id` и `based_on` сохраняет точную версию типа. Восстановление сверяет тип каждой текущей редакции с её ролью, поэтому списки включают версии, которые уже используются в карте.
-
-Для новой заметки роль `concepts` допускает общий `core.note@0.3.0` и предметный `code-process.concept@0.3.0`. Роли сохраняют ранее разрешённые типы. Их точные схемы доступны через зависимости экземпляра.
+Role constraints apply to both new notes and revisions. Keep the original type version when revising a material with `id` and `based_on`. Restore requires every current revision to remain eligible for its role. For example, concepts in this project accept `core.note@0.3.0` and `code-process.concept@0.3.0` as well as earlier types supplied by the declared dependencies.
 
 ```bash
-flowkit work list flowkit-dev
+flowkit work overview flowkit-dev
 flowkit roadmap next flowkit-dev talk
 flowkit roadmap next flowkit-dev ship
 ```
-
-[Восстановление экземпляра из Git](history/README.md) описывает установку пакетов и сохранённого индекса.

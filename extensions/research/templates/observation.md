@@ -1,15 +1,15 @@
-# Наблюдаемый факт
+# Observed fact
 
-Один проверенный тезис или один наблюдаемый исход.
+One checked claim or one observable outcome.
 
-## Источник или среда
+## Source or environment
 
-Адрес и редакция источника (или время чтения); для опыта — среда, версия и снимок данных.
+The source address and version (or time of reading); for an experiment, the environment, version, and data snapshot.
 
-## Действие и свидетельство
+## Action and evidence
 
-Для чтения — локатор и точная выдержка с оговоркой. Для опыта — буквальные входы, действие для повторения и фактический выход по каждому входу. Если свидетельство не получено, укажите, на каком шаге и почему.
+For source review, give the location and an exact excerpt that includes any qualification. For an experiment, give the literal inputs, the steps to reproduce it, and the actual output for each input. If you did not obtain evidence, say where you stopped and why.
 
-## Ограничение
+## Limit
 
-Какой вывод из этого основания не следует и какое условие нельзя перенести на другие случаи.
+State what this evidence does not establish and which conditions prevent you from applying it to other cases.

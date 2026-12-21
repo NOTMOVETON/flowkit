@@ -1,6 +1,6 @@
 ---
 id: 42a21940-adb8-492b-910a-cec113725c72
-version: 4
+version: 5
 type: core.note@0.2.0
 relations:
 - relation: core.part_of@0.2.0
@@ -14,14 +14,14 @@ relations:
 
 **Запрос.** «В CLI, которая читает `command` из JSON, готовится второй способ подачи данных. Разбери, где должна находиться проверка обязательного поля. Покажи поведение текущей реализации, сохрани предложение и оставь решение мне».
 
-Прогон выполнен одним агентом в свежем временном workspace с CLI `0.2.1` и пакетом `code-process@0.2.0`. Пакет находится в отдельном локальном репозитории `flowkit-code`. Для повторения нужен checkout этого пакета рядом с FlowKit либо его точная поставка по другому пути. Из каталога `my-project` используйте `flowkit --workspace .. …`; команды в этой заметке выполняются из `$W`. Workspace начинается с единственного экземпляра `my-project` и свободного слота `discussion` на ревизии 1. В прогоне подключён только кодовый пакет со встроенным core.
+Прогон выполнен одним агентом в свежем временном workspace с CLI `0.2.1` и пакетом `code-process@0.2.0`. Это исторический прогон. Для повторения укажите путь к архивной поставке `code-process@0.2.0` в `CODE`. Современный пакет использует другой способ создания проекта. Из каталога `my-project` используйте `flowkit --workspace .. …`; команды в этой заметке выполняются из `$W`. Workspace начинается с единственного экземпляра `my-project` и свободного слота `discussion` на ревизии 1. В прогоне подключён только кодовый пакет со встроенным core.
 
 ## Вход из пустого workspace
 
 Из корня репозитория FlowKit получите абсолютный путь до смены каталога. Шаблон `extension/instance` уже содержит манифест, `AGENTS.md`, карту, планы, состояния и локальные файлы контекста.
 
 ```bash
-CODE=$(realpath ../flowkit-code/extension)
+: "${CODE:?Set CODE to the archived package directory}"
 W=$(mktemp -d)
 cp -R "$CODE/instance" "$W/my-project"
 cd "$W"
@@ -97,7 +97,7 @@ flowkit work show my-project json-validation --session "$S"
 
 В фактическом ответе `json-validation · proposed · discussion · revision 4`. `work show` содержит предложение, `result: null` и переходы `revisit → exploring`, `decide → decided`. Автор получил наблюдаемое поведение и предложение общей проверки после разбора JSON. Его решение остаётся условием закрытия обсуждения. Ключ прогона `958f4737ebd54f019a3d7fbc608266ba`. [Продолжение с исследованием в том же проекте](11-code-research.md).
 
-[Шаблон экземпляра](../../../../../flowkit-code/extension/instance/instance.yaml) · [Навык discuss](../../../../../flowkit-code/extension/skills/discuss/SKILL.md).
+Текущая версия: [создание проекта](../../../../extensions/code-process/README.md) · [навык discuss](../../../../extensions/code-process/skills/discuss/SKILL.md).
 
 ## Как воспроизвести прогон
 

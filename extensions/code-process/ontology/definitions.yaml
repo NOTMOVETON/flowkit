@@ -1,36 +1,36 @@
 types:
-  code-process.concept@0.7.2:
-    description: Понятие и граница его применения
+  code-process.concept@0.7.3:
+    description: A concept and the limits of its application
     format: markdown-frontmatter
     instructions:
-      text: Объясните различие через пример, соседний случай и следствие для читателя.
+      text: Explain the distinction with an example, a closely related case, and what it means for the reader.
     schema:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.concept@0.7.2}
+            type: {const: code-process.concept@0.7.3}
             attributes: false
-  code-process.scenario@0.7.2:
-    description: Наблюдаемое поведение для участника
+  code-process.scenario@0.7.3:
+    description: Behavior a participant can observe
     format: markdown-frontmatter
     instructions:
-      text: Покажите один путь, значимое отклонение и условие продолжения. Не называйте иллюстрацию проверкой.
+      text: Show one path, a meaningful deviation from it, and the condition for continuing. Do not call an illustration a verification check.
     schema:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.scenario@0.7.2}
+            type: {const: code-process.scenario@0.7.3}
             attributes: false
-  code-process.contract@0.7.2:
-    description: Проверяемое обещание или интерфейс
+  code-process.contract@0.7.3:
+    description: A verifiable promise or interface
     format: markdown-frontmatter
     instructions:
-      text: Укажите attributes.level — semantic или technical. Назовите ответственную сторону, предусловие, наблюдаемый эффект и отказ.
+      text: Set attributes.level to semantic or technical. Identify the responsible party, the precondition, the observable effect, and what happens on failure.
     schema:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.contract@0.7.2}
+            type: {const: code-process.contract@0.7.3}
             attributes:
               type: object
               additionalProperties: false
@@ -38,38 +38,38 @@ types:
               properties:
                 level: {enum: [semantic, technical]}
           required: [attributes]
-  code-process.architecture@0.7.2:
-    description: Границы ответственности и взаимодействия
+  code-process.architecture@0.7.3:
+    description: Boundaries of responsibility and interaction
     format: markdown-frontmatter
     instructions:
-      text: Покажите один уровень системы, владельца каждого состояния и существенную границу отказа.
+      text: Show one level of the system, who owns each piece of state, and a significant failure boundary.
     schema:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.architecture@0.7.2}
+            type: {const: code-process.architecture@0.7.3}
             attributes: false
-  code-process.decision@0.7.2:
-    description: Выбор, основание и область полномочий
+  code-process.decision@0.7.3:
+    description: A choice, its rationale, and the scope of authority
     format: markdown-frontmatter
     instructions:
-      text: Различайте предложенное и принятое. Укажите кем, на каком основании и для какой области сделан выбор.
+      text: Distinguish proposals from adopted decisions. Say who made the choice, on what grounds, and where it applies.
     schema:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.decision@0.7.2}
+            type: {const: code-process.decision@0.7.3}
             attributes: false
-  code-process.slice@0.7.2:
-    description: Проверяемый результат одного поручения
+  code-process.slice@0.7.3:
+    description: A verifiable outcome for a single assignment
     format: markdown-frontmatter
     instructions:
-      text: В attributes задайте два логических поля — review_required для человека, independent_review для независимой проверки. Сверьте с профилем и полномочиями.
+      text: Set two boolean fields in attributes — review_required for human review and independent_review for independent review. Check them against the profile and the applicable authority.
     schema:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.slice@0.7.2}
+            type: {const: code-process.slice@0.7.3}
             attributes:
               type: object
               additionalProperties: false
@@ -78,37 +78,37 @@ types:
                 review_required: {type: boolean}
                 independent_review: {type: boolean}
           required: [attributes]
-  code-process.plan@0.7.2:
-    description: Порядок исполнения отдельного задания
+  code-process.plan@0.7.3:
+    description: The steps for carrying out a specific task
     format: markdown-frontmatter
     instructions:
-      text: Привяжите план к точной редакции задания. При изменении критерия вернитесь к заданию, а не исправляйте его в плане.
+      text: Tie the plan to the exact task revision. If a criterion changes, return to the task rather than changing the criterion in the plan.
     schema:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.plan@0.7.2}
+            type: {const: code-process.plan@0.7.3}
             attributes: false
-  code-process.implementation-result@0.7.2:
-    description: Предъявляемая редакция результата
+  code-process.implementation-result@0.7.3:
+    description: The revision of an implementation result submitted for acceptance
     format: markdown-frontmatter
     instructions:
-      text: Сверьте с точными заданием и планом. Укажите фактические команды и наблюдения, а не намерения.
+      text: Check against the exact task and plan revisions. Report the commands you actually ran and what you observed, not what you intended to do.
     schema:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.implementation-result@0.7.2}
+            type: {const: code-process.implementation-result@0.7.3}
             attributes: false
-  code-process.review-result@0.7.2:
-    description: Результат независимого ревью реализации
+  code-process.review-result@0.7.3:
+    description: The outcome of an independent implementation review
     format: markdown-frontmatter
     instructions:
-      text: Назовите проверенную редакцию, отделите самостоятельные наблюдения от предоставленных. Не присваивайте принятие человеку.
+      text: Identify the revision reviewed and distinguish your own observations from the evidence you were given. Do not accept the result on the human's behalf.
     schema:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.review-result@0.7.2}
+            type: {const: code-process.review-result@0.7.3}
             attributes: false
 relations: {}

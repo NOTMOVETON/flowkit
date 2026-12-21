@@ -60,14 +60,14 @@ def render_assignment(snapshot, target, details, inputs, scope, delivered_base):
     if description := work['description']:
         fragments.append({'text': description, 'source': section(revision, ('description',)).source()})
     if question := work['main_question']:
-        fragments.append({'text': f'## Основной вопрос\n\n{question}',
+        fragments.append({'text': f'## Main question\n\n{question}',
                           'source': section(revision, ('main_question',)).source()})
     if questions := work['questions']:
         ordered = '\n'.join(f'{index}. {question}' for index, question in enumerate(questions, 1))
-        fragments.append({'text': f'## Вопросы\n\n{ordered}', 'source': section(revision, ('questions',)).source()})
+        fragments.append({'text': f'## Questions\n\n{ordered}', 'source': section(revision, ('questions',)).source()})
 
     fragments.append({
-        'text': f'## Инструкция навыка\n\n{header.value} · `{occurrence.path}`',
+        'text': f'## Skill instructions\n\n{header.value} · `{occurrence.path}`',
         'source': header.source(),
         'dependencies': [section(assignment, ('selection', 'occurrence')).source()],
     })
@@ -79,9 +79,9 @@ def render_assignment(snapshot, target, details, inputs, scope, delivered_base):
 
     if inputs:
         source = section(assignment, ('inputs',))
-        fragments.append({'text': '## Входные данные', 'source': source.source()})
+        fragments.append({'text': '## Inputs', 'source': source.source()})
         fragments.extend(_input_fragment(name, entry, section(source, (name,))) for name, entry in inputs.items())
-    for key, title in (('result', 'Ожидаемый результат'), ('return', 'Условия возврата')):
+    for key, title in (('result', 'Expected result'), ('return', 'Return conditions')):
         fragments.append({'text': f'## {title}\n\n{details.assignment[key]}',
                           'source': section(assignment, (key,)).source()})
     return join_fragments(fragments)

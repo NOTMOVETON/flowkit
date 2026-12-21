@@ -1,8 +1,8 @@
-# Как восстановить экземпляр `flowkit-dev` из Git?
+# Restore flowkit-dev from Git
 
-Нужен установленный FlowKit 0.4.0 и соседний локальный репозиторий `../flowkit-code` с точными коммитами выпусков. Текущий [манифест экземпляра](../../instance.yaml) выбирает `code-process@0.3.4`, а локальный навык поставляет `core@0.3.2`. Предыдущие выпуски кода сохраняют точные типы материалов, исторические инструкции и сведения о старом workflow.
+The [registered manifest](../../instance.yaml) pins code-process@0.3.4 and core@0.3.2. Current development lives in [extensions/code-process](../../extensions/code-process/README.md). Do not use current source to recreate historical versions. Set `CODE_HISTORY` to an extracted backup of the retired Git repository containing the commits below, or use the exact installed snapshots from a workspace backup. The backup is only needed to restore historical dependencies, not to create a new project.
 
-Из корня свежей рабочей копии установите пакеты и зарегистрируйте проект.
+From a fresh checkout:
 
 ```bash
 code_releases=$(mktemp -d)
@@ -16,7 +16,7 @@ for release in \
   9d8d9dabfc5ef0236a5abdc64dda762ef43e5feb
 do
   mkdir "$code_releases/$release"
-  git -C ../flowkit-code archive "$release" extension |
+  git -C "${CODE_HISTORY:?Set CODE_HISTORY to the historical archive checkout}" archive "$release" extension |
     tar -xf - -C "$code_releases/$release"
   flowkit install "$code_releases/$release/extension"
 done
@@ -25,7 +25,7 @@ flowkit install process/history/code-process-0.1.4
 flowkit register instance.yaml
 ```
 
-Восстановите точные редакции, включённые в Git, и их текущие размещения из карты. Цели исходящих связей добавляются к восстановлению автоматически. Для редакции вне текущего размещения чистая копия показывает имя файла архивного снимка. Первоначальные пути таких редакций и журнал вызовов хранит резервная копия исходного SQLite.
+Restore the exact revisions tracked in Git. Link targets are included automatically. The original SQLite backup retains the original locations of historical revisions and the call journal.
 
 ```bash
 map_revision=$(flowkit --format yaml placement context flowkit-dev --role concepts --type core.note@0.2.0 |
@@ -41,8 +41,6 @@ flowkit session open flowkit-dev --context
 flowkit work history flowkit-dev instruction-model-runtime
 ```
 
-[Дерево работ](../work/tree.yaml) входит в Git и хранит ревизии работы, точные материалы и данные переноса. Срез `instruction-model-runtime` остаётся в работе. Исходная стадия `awaiting_human`, предъявленный кандидат, оценка и полученные замечания сохранены. Файлы старых слотов в `process/work/states/` доступны для исторической сверки. Команда `flowkit read flowkit-dev ID@VERSION` читает любую восстановленную редакцию.
+The tracked work tree preserves revisions, materials and migration data. Use `flowkit read flowkit-dev ID@VERSION` for restored content. Back up the database, manifest, map, state, plans and archive before changing an existing workspace. Inspect the workspace and registration digest before migration. For pre-tree projects, register the old configuration with `resources.work_tree: process/work/tree.yaml`, run `flowkit work migrate flowkit-dev`, then preview and apply the 0.2.0 to 0.3.3 upgrade with the exact manifest and plan digest. Install core@0.3.2 and code-process@0.3.4 before separately upgrading from 0.3.3 to 0.3.4.
 
-При обновлении действующего workspace сохраните резервную копию SQLite, манифеста, карты, состояний, планов и архива. Проверьте `workspace inspect` и текущий digest регистрации из `flowkit instances`. Сначала зарегистрируйте старый манифест с добавленным `resources.work_tree: process/work/tree.yaml` и выполните `flowkit work migrate flowkit-dev`. Затем используйте `upgrade preview` и `upgrade apply` с переходом `code-process@0.2.0` → `code-process@0.3.3`, точным кандидатом манифеста и возвращённым `plan_digest`. После установки `core@0.3.2` и `code-process@0.3.4` примените отдельный план перехода `0.3.3` → `0.3.4` с текущим манифестом и его подтверждённым digest.
-
-[Устройство экземпляра](../layout.md) · [Контракт восстановления](../knowledge/contracts/technical/18-material-restore.md)
+[Project layout](../layout.md) · [Restore contract](../knowledge/contracts/technical/18-material-restore.md)

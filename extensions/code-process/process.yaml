@@ -4,7 +4,7 @@ skills:
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: Из цели, существующих правил и реальных путей соберите точку входа, границы полномочий и способы проверки. Не придумывайте недостающие данные.
+        text: Use the goal, existing rules, and actual paths to define an entry point, limits of authority, and ways to verify the work. Do not invent missing information.
       contract: {file: contracts/initialize.md}
       full: {include: '#/shared/full'}
   discuss:
@@ -12,7 +12,7 @@ skills:
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: Сопоставьте вопрос с надёжными основаниями. Верните различие, рекомендацию и один решающий вопрос либо уже принятое решение с областью действия.
+        text: Check the question against reliable sources. Explain the distinction, recommend a course of action, and raise one decisive question, or give the decision already made and say where it applies.
       contract: {file: contracts/discuss.md}
       full: {include: '#/shared/full'}
     use:
@@ -24,7 +24,7 @@ skills:
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: Для заданного участника, цели и ограничения покажите наблюдаемый исход, значимый отказ и условие продолжения. Отделяйте пример от фактического прогона.
+        text: For a given participant, goal, and constraint, show an observable outcome, a significant failure, and the condition for continuing. Distinguish an example from an actual run.
       contract: {file: contracts/scenarios.md}
       full: {include: '#/shared/writing'}
   architecture:
@@ -32,7 +32,7 @@ skills:
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: От сценария и ограничений перейдите к границам компонентов, владельцам данных, передачам между ними и проверяемым обещаниям. Различайте проект и действующую систему.
+        text: Use the scenario and constraints to identify component boundaries, data owners, handoffs, and verifiable promises. Distinguish the proposed design from the system in use.
       contract: {file: contracts/architecture.md}
       full: {include: '#/shared/writing'}
   document:
@@ -40,7 +40,7 @@ skills:
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: По принятому решению или проверенному факту выберите владельца текста и связанные материалы. Верните согласованные редакции и предел проверки либо требуемое решение.
+        text: Use an agreed decision or verified fact to identify where the text belongs and which other materials are related. Return the agreed revisions and the limits of verification, or identify the decision still needed.
       contract: {file: contracts/document.md}
       full: {include: '#/shared/writing'}
   roadmap:
@@ -48,7 +48,7 @@ skills:
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: Уточните цель и существующий план. Предложите порядок проверяемых результатов с зависимостями и внесите только разрешённые изменения.
+        text: Clarify the goal and the existing plan. Propose a sequence of verifiable outcomes, show their dependencies, and make only authorized changes.
       contract: {file: contracts/roadmap.md}
       full: {include: '#/shared/full'}
   implement:
@@ -58,10 +58,10 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: >-
-          Передайте точное согласованное основание (basis), результат и исключения (scope),
-          разрешённые действия и участников (authority). Модели и выбор отдельного ревью можно указать
-          для этого запуска (run). До выдачи поручений ведущий учтёт настройки проекта и одним
-          сообщением уточнит недостающее. Затем сам организует поставку и требуемую приёмку.
+          Provide the exact agreed basis (basis), the outcome and exclusions (scope),
+          and the permitted actions and participants (authority). For this run, you can also specify which models to use
+          and whether to request an independent review (run). Before assigning work, the lead will apply the project settings and ask for any missing details
+          in a single message. The lead will then organize delivery and any required acceptance.
       contract: {file: contracts/implement.md}
       full: {include: '#/shared/delivery'}
     use:
@@ -70,7 +70,7 @@ skills:
         required_inputs: [basis, scope, authority]
         views:
           brief:
-            text: Из basis, scope и authority возьмите одно открытое уточнение. Верните согласованное решение с точным основанием либо вопрос для владельца; не запускайте поставку.
+            text: Use basis, scope, and authority to identify one open point to resolve. Return an agreed decision with its exact basis or a question for the owner; do not start delivery.
           contract: {file: contracts/implement-discuss.md}
       prepare:
         target: prepare
@@ -87,8 +87,8 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: >-
-          Зафиксируйте согласованный результат, исходную редакцию, критерии, полномочия и проверки.
-          В implement.prepare передайте basis, scope, authority и checkout. Верните отдельные точные ссылки на задание и план.
+          Record the agreed outcome, starting revision, criteria, authority, and checks.
+          Pass basis, scope, authority, and checkout to implement.prepare. Return separate references to the exact task and plan revisions.
       contract: {file: contracts/prepare.md}
       full: {include: '#/shared/delivery'}
   execute:
@@ -98,8 +98,8 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: >-
-          По точным task и plan в checkout подготовьте результат реализации. В implement.execute также передайте
-          basis, scope и authority. Для каждого критерия предъявите проверку, наблюдение и ограничения.
+          Use the exact task and plan in checkout to produce the implementation result. For implement.execute, also provide
+          basis, scope, and authority. For each criterion, report the check, what you observed, and any limitations.
       contract: {file: contracts/execute.md}
       full: {include: '#/shared/delivery'}
   review:
@@ -109,15 +109,15 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: >-
-          Проверьте точный implementation-result по task и plan в воспроизводимой среде checkout. В implement.review также
-          передайте basis, scope и authority. Верните review-result, нарушения и границы проверки, не приёмку за человека.
+          Check the exact implementation-result against task and plan in a reproducible checkout. For implement.review, also
+          provide basis, scope, and authority. Return the review-result, any violations, and the limits of the review; do not accept the result on the human's behalf.
       contract: {file: contracts/review.md}
       full: {include: '#/shared/delivery'}
 shared:
   header:
     render:
       data: {skills: '$skill.metadata'}
-      template: 'pkg:core@0.3.8/templates/skill-catalog.md'
+      template: 'pkg:core@0.3.9/templates/skill-catalog.md'
   base:
     assembly: [project, behavior]
     project: {include: 'context:project/baseline'}
@@ -129,7 +129,7 @@ shared:
     children:
       render:
         data: {skills: '$skill.children'}
-        template: 'pkg:core@0.3.8/templates/skill-children.md'
+        template: 'pkg:core@0.3.9/templates/skill-children.md'
     body: {file: 'skill:/source#/body'}
   full:
     assembly: [base, task]

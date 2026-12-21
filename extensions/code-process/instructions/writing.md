@@ -1,29 +1,29 @@
-# Как вести проектную документацию
+# How to maintain project documentation
 
-Пиши для следующего человека или агента, которому нужно принять конкретное решение. Заголовок должен позволить выбрать заметку, первый абзац — получить ответ, пример — узнать границу применимости. Удали подсказки шаблона, пустые разделы и служебные комментарии. Не вставляй в документ историю обсуждения.
+Write for the next person or agent who needs to make a specific decision. The title should help them choose the right note, the first paragraph should give them the answer, and the example should show where the rule stops applying. Remove template prompts, empty sections, and internal comments. Do not put the discussion history in the document.
 
-## Найди владельца утверждения
+## Find where the claim belongs
 
-Сначала найди существующий ответ по вопросу и его синонимам. Если меняется смысл уже описанного правила, уточни этот материал. Отдельная заметка нужна для самостоятельного вопроса, к которому можно перейти из места применения. Не пиши одно и то же определение в каждом документе.
+First look for an existing answer using the question and its synonyms. If the meaning of an existing rule is changing, revise the material that defines it. Create a separate note for a standalone question that readers can reach from where it comes up. Do not repeat the same definition in every document.
 
-| Вопрос читателя | Где находится ответ |
+| Reader's question | Where to find the answer |
 |---|---|
-| Чем черновик отличается от опубликованной карточки? | Понятие: определяющее различие и близкий контрпример. |
-| Что увидит автор, если попробует опубликовать черновик? | Сценарий: исходное состояние, действие, результат, продолжение после отказа. |
-| Что обязана гарантировать публикация? | Контракт: условие, обязательство и наблюдаемый признак нарушения. |
-| Кто отвечает за проверку и хранит состояние? | Архитектура: граница ответственности и передача данных. |
-| Почему проверяем при публикации, а не при вводе? | Решение: альтернативы, основание выбора и его цена. |
+| How does a draft differ from a published card? | Concept: the defining distinction and a close counterexample. |
+| What will the author see if they try to publish a draft? | Scenario: initial state, action, result, and what happens after a rejection. |
+| What must publication guarantee? | Contract: the condition, the obligation, and an observable sign of a violation. |
+| Who is responsible for validation and keeps the state? | Architecture: the responsibility boundary and how data is passed across it. |
+| Why validate at publication rather than at data entry? | Decision: the alternatives, the basis for the choice, and its cost. |
 
-Не создавай все пять материалов автоматически. Если изменилось только сообщение об ошибке, найди места, которые обещают точный текст. Если изменилось условие отказа, проследи гарантию, сценарий, пример и зависимые решения. Вне поручения укажи затронутую область, но не меняй её самовольно.
+Do not create all five kinds of material by default. If only an error message changed, find the places that promise its exact wording. If the rejection condition changed, trace the guarantee, the scenario, the example, and the dependent decisions. If an affected area is outside the assignment, point it out, but do not change it without authorization.
 
-## Сделай правило однозначным
+## Make the rule unambiguous
 
-Плохо: «Редактор корректно обрабатывает неполные данные». Лучше: «Автор может сохранить черновик без ISBN. При попытке публикации без ISBN редактор показывает недостающее поле; карточка остаётся черновиком». Теперь понятно, что разрешено, где проходит граница и какое состояние нельзя потерять.
+Poor: “The editor handles incomplete data correctly.” Better: “The author can save a draft without an ISBN. If they try to publish without an ISBN, the editor shows which field is missing; the card remains a draft.” This makes clear what is allowed, where the boundary lies, and what state must not be lost.
 
-Не смешивай обещание, наблюдение и гипотезу. Если приложение сегодня теряет черновик, опиши расхождение в работе или результате проверки. Не меняй договор, чтобы он совпал с дефектом. Если два действующих требования несовместимы, вынеси на решение один различающий пример.
+Do not mix up a promise, an observation, and a hypothesis. If the application currently loses the draft, describe the discrepancy in the work item or the verification result. Do not change the contract to match the defect. If two requirements that both apply are incompatible, bring one example that distinguishes them to the decision-maker.
 
-## Свяжи материалы без дублирования
+## Link materials without duplicating them
 
-Ставь понятную ссылку рядом с утверждением. Для новой заметки выбери роль и точный тип через `placement context PROJECT --role ROLE --type TYPE`. Для контракта укажи `attributes.level`: `semantic` для обещания участнику, `technical` для интерфейса. Свяжи пример с точной гарантией через `core.illustrates@0.3.0`. Используй `core.based_on@0.3.0` только для фактического основания, а не вместо любой ссылки. При передаче `relations` сохрани нужные прежние связи: список заменяется целиком.
+Put a clear link next to the claim. For a new note, choose the role and exact type using `placement context PROJECT --role ROLE --type TYPE`. For a contract, set `attributes.level`: `semantic` for a promise to a participant, `technical` for an interface. Link the example to the exact guarantee using `core.illustrates@0.3.0`. Use `core.based_on@0.3.0` only for an actual basis, not as a substitute for any link. When supplying `relations`, retain the existing relations that are still needed: the entire list is replaced.
 
-Сохраняй обычный Markdown на языке проекта. Не переводи технические ключи, цитаты или команды для видимости единообразия. Не добавляй шапку в файл с отдельным индексом. Не меняй точные исторические ссылки только из-за появления новой редакции. После сохранения используй полученную квитанцию. В ответе объясни изменение смысла, а не устройство хранилища.
+Use plain Markdown in the project language. Do not translate technical keys, quotations, or commands just to make them look consistent. Do not add a header to a file with a separate index. Do not change exact historical references merely because there is a new version. After saving, use the receipt you received. In your response, explain what changed in meaning, not how the storage works.

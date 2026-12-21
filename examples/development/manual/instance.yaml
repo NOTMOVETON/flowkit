@@ -1,13 +1,13 @@
 id: manual
-extension: development@0.1.1
+extension: development@0.1.2
 settings:
   discuss:
     replace:
-      when: Требуется уточнение руководства.
-      input: Вопрос читателя и раздел.
-      method: Воспроизвести шаги читателя и исправить руководство.
-      result: Проверенный пример и готовый раздел.
-      stop: Не подтверждено поведение приложения.
+      when: The guide needs clarification.
+      input: The reader's question and the relevant section.
+      method: Reproduce the reader's steps and correct the guide.
+      result: A verified example and a completed section.
+      stop: The application's behavior has not been verified.
 resources:
   work_tree: work/tree.yaml
   material_map: map.yaml

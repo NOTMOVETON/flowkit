@@ -1,10 +1,10 @@
-# Правило и пример расходятся. Нужно ли менять код?
+# The rule and the example disagree. Should you change the code?
 
-`development@0.1.1` ведёт документацию и код в одном проекте, но разделяет обсуждение и поставку. В `cards` поставка требует ревью. В `manual` работу начали с руководства: обсуждение заменено местной процедурой. Поставка остаётся доступна по отдельному поручению. Сравните два `instance.yaml` с [общими правилами](extension/extension.yaml).
+`development@0.1.2` keeps documentation and code in one project but separates discussion from delivery. In `cards`, delivery requires review. In `manual`, work started with the guide, and a local procedure replaces discussion. Delivery remains available through a separate assignment. Compare the two `instance.yaml` files with the [shared rules](extension/extension.yaml).
 
-## Запуск в отдельной копии
+## Run in a separate copy
 
-Нужен FlowKit 0.5.0 с `core@0.3.8`. Из каталога этого README скопируйте две рабочие папки. `seed` — готовые архивные редакции для восстановления демонстрационной истории. В рабочем Markdown нет системной шапки. Пример не меняет действующие проекты.
+You need FlowKit 0.5.0 with `core@0.3.9`. From the directory containing this README, copy the two working directories. `seed` contains archived revisions for restoring the demo history. The working Markdown has no system front matter. The example does not change any active projects.
 
 ```bash
 demo="$(mktemp -d)"
@@ -21,31 +21,31 @@ fk processes cards discuss
 fk processes manual
 ```
 
-Сохраните ключ открытой сессии в переменной `SESSION`. В обоих проектах можно начать с документации или с кода без смены настроек. Для передачи шага другому исполнителю достаточно `fk skill brief cards clarify-rule`. Исполнитель читает `fk skill instructions cards clarify-rule`. Вход не загружает все процедуры.
+Save the open session's key in the `SESSION` variable. In either project, you can start with documentation or code without changing settings. To hand a step to another agent, use `fk skill brief cards clarify-rule`. The agent reads `fk skill instructions cards clarify-rule`. Opening the session does not load every procedure.
 
-## Сначала найти расхождение
+## Find the discrepancy first
 
-Запрос: «Уточни, можно ли сохранять черновик карточки без ссылки на книгу. После решения обнови только контракт и пример. Код не трогай».
+Request: “Clarify whether a draft card can be saved without a link to a book. After a decision, update only the contract and the example. Do not change the code.”
 
 ```bash
 fk material find cards 'ссылк' --session "$SESSION"
 fk material impact cards docs/card.md --session "$SESSION"
 ```
 
-В `docs/card.md` контракт `@2` требует ссылку при любом сохранении. В `examples/draft.md` сценарий `@1` показывает успешное сохранение без ссылки и опирается на контракт `@1`. Проблема в разных правилах для одного случая, а не в возрасте ссылки. Предложите владельцу решение: «Разрешить сохранить черновик без ссылки, но требовать её при публикации?» До решения не правьте файлы.
+The search uses a Russian word stem because the demo materials are in Russian. In `docs/card.md`, contract `@2` requires a link every time a card is saved. In `examples/draft.md`, scenario `@1` shows a successful save without a link and relies on contract `@1`. The problem is that the rules for the same case disagree, not that the reference is old. Ask the owner: “Should we allow saving a draft without a link but require one to publish it?” Do not edit the files until there is a decision.
 
-## После подтверждения изменить две заметки
+## Update two notes after confirmation
 
 ```bash
 fk material open cards docs/card.md --session "$SESSION"
-# Если нет внешних правок, отредактируйте $demo/cards/docs/card.md.
+# If there are no external edits, edit $demo/cards/docs/card.md.
 fk material save cards docs/card.md --session "$SESSION"
 fk material open cards examples/draft.md --session "$SESSION"
-# Обновите $demo/cards/examples/draft.md и подготовьте связи примера.
+# Update $demo/cards/examples/draft.md and prepare the example's relations.
 fk material save cards examples/draft.md --metadata-file "$demo/links.yaml" --session "$SESSION"
 ```
 
-В контракте зафиксируйте оба условия. В примере покажите успешное сохранение черновика и отказ при попытке его опубликовать. В `links.yaml` передайте список связей примера с точной целью из первого `save`. Для неизменённого исходного набора после правки контракта он выглядит так:
+Record both conditions in the contract. In the example, show that saving the draft succeeds and trying to publish it fails. In `links.yaml`, pass the example's list of relations with the exact target from the first `save`. With the original demo data unchanged before editing the contract, it looks like this:
 
 ```yaml
 relations:
@@ -53,4 +53,4 @@ relations:
     target: {kind: note, id: 39bfb34d-07b6-4b79-a128-49fa2aacd1de, version: 3}
 ```
 
-Если `open` показывает чужую правку, остановитесь, покажите разницу и уточните, что с ней делать. В обычном случае `save` сам ведёт версию и карту. `material impact` помогает проверить новую цель связи. В работе `talk` сохраните точные ссылки и проверенные случаи. Это проверка документов, а не приложения. Для изменения кода потребуется отдельное поручение по `deliver`.
+If `open` shows someone else's edit, stop, show the diff, and ask how to handle it. Normally, `save` manages the version and map. Use `material impact` to verify the relation's new target. In the `talk` work record, record the exact references and the cases you checked. This verifies the documents, not the application. Changing the code requires a separate `deliver` assignment.

@@ -1,27 +1,27 @@
 ---
 name: initialize
-description: Настрой и проверь вход в новый или существующий проект
+description: Set up and verify the entry point for a new or existing project
 ---
 
-# Настрой рабочий вход в проект
+# Set up a working entry point for the project
 
-Сверь цель проекта с доступными источниками, действующими инструкциями и регистрацией (`flowkit instances`). Если в границах поручения есть checkout, проверь его корень, исходную ревизию, незаписанные изменения и обычную точку входа; выполни только разрешённую безопасную проверку. В `project.md` отличай проверенные команды от предложений. Для нескольких репозиториев укажи границы и сведения по каждому отдельно; выясни, кто отвечает за код и кто публикует знания.
+Check the project goal against the available sources, current instructions, and registration (`flowkit instances`). If a checkout is within the assignment's scope, check its root, base revision, uncommitted changes, and normal entry point; perform only an authorized, safe check. In `project.md`, distinguish verified commands from suggestions. For multiple repositories, record the boundaries and details for each separately. Find out who owns the code and who publishes the project knowledge.
 
-Сначала различи три ситуации: проекта ещё нет, файлы уже созданы, но регистрации нет, либо проект уже зарегистрирован. Сопоставь ID с путём, а не только с именем каталога. Если подходящий ID указывает на другой каталог или у целевого каталога уже есть собственная конфигурация, предъяви владельцу обе привязки и выясни, какую сохранять. Выбор новой привязки — не способ исправить опечатку без согласования.
+First distinguish three situations: the project does not exist yet, its files exist but it is not registered, or it is already registered. Match the ID to the path, not just to the directory name. If the proposed ID points to a different directory or the target directory already has its own configuration, show the owner both associations and ask which to keep. Do not select a new association just to fix a typo without approval.
 
-## До регистрации
+## Before registration
 
-Для нового проекта используй `code-process@0.7.2` на `core@0.3.8` с FlowKit 0.8.1. Справка доступна до регистрации: `flowkit operations 'project create'` и `flowkit operations register`. Из другой папки указывай `--workspace WORKSPACE` перед командой.
+For a new project, use `code-process@0.7.3` on `core@0.3.9` with FlowKit 0.8.2. Help is available before registration: `flowkit operations 'project create'` and `flowkit operations register`. From a different directory, put `--workspace WORKSPACE` before the command.
 
-1. Открой описание варианта `development` через `flowkit project templates code-process@0.7.2`. Если язык ответов и новых материалов ещё не согласован, до создания один раз задай пользователю вопрос из поля `language_question` и дождись ответа. Не угадывай язык по языку инструкции или первой реплики и не спрашивай повторно, если выбор уже известен.
-2. После согласования свободного `ID`, пути и языка передай выбранное название или код в `--language`, например `flowkit project create code-process@0.7.2 development ID PATH --language русский`. Команда создаёт авторские файлы, `instance.yaml` и начальные служебные ресурсы, но не регистрирует проект. Не копируй конфигурацию вручную и не обходи конфликт путей перезаписью.
-3. Сверь `AGENTS.md` и `project.md` с действующими правилами и проверь, что в `project.md` подставлен согласованный язык. В `implement.md` сохраняй только согласованные постоянные параметры: модели по ролям, обычное требование к отдельному ревью и обязательные ограничения. Разовые параметры не превращай в настройки проекта. Не требуй заранее заполнять роли материалами.
-4. Зарегистрируй проект через `flowkit register PATH`. Для уже зарегистрированного проекта не вызывай `project create` повторно: сохраняй ID, историю работ и настройки вне поручения. Согласованное изменение манифеста регистрируй с `--expected-config DIGEST` текущей регистрации.
+1. Open the description of the `development` variant with `flowkit project templates code-process@0.7.3`. If the language for responses and new project materials has not been agreed, ask the user the question from `language_question` once before creating the project and wait for an answer. Do not infer the language from these instructions or the user's first message, and do not ask again if the choice is already known.
+2. Once an available `ID`, the path, and the language are agreed, pass the chosen language name or code to `--language`, for example `flowkit project create code-process@0.7.3 development ID PATH --language English`. The command creates author-maintained files, `instance.yaml`, and initial support resources, but does not register the project. Do not copy the configuration by hand or overwrite files to get around a path conflict.
+3. Check `AGENTS.md` and `project.md` against the current rules and verify that `project.md` contains the agreed language. Keep only agreed, persistent settings in `implement.md`: models by role, the default requirement for independent review, and mandatory constraints. Do not turn one-off run parameters into project settings. Do not require roles to be populated with materials in advance.
+4. Register the project with `flowkit register PATH`. For an already registered project, do not run `project create` again. Preserve its ID, work history, and settings outside the assignment. Register an agreed manifest change with `--expected-config DIGEST`, using the digest of the current registration.
 
-## После регистрации
+## After registration
 
-Открой `flowkit session open ID --context` и используй `--session` с ключом из ответа. Проверь команду из `AGENTS.md`, раздел «Границы разработки», правило о языке, доступные процессы и планы. Не запрашивай повторно сведения, которые уже получены при открытии; за недостающей полной методикой обращайся к `flowkit skill instructions ID initialize`.
+Open `flowkit session open ID --context` and use `--session` with the key from the response. Check the command in `AGENTS.md`, the “Development Boundaries” section, the language rule, and the available processes and plans. Do not ask again for information already obtained when opening the session. For any missing full procedure, consult `flowkit skill instructions ID initialize`.
 
-Проведи один маршрут нового участника от рабочего каталога до контекста проекта. Открытая сессия ещё не означает, что понятен вход в разработку: из контекста должно быть видно, где действуют правила, какой checkout относится к поручению и как получить следующие указания. Если регистрация удалась, но нет разрешённой проверки репозитория, отдельно назови рабочий вход в проект и непроверенный вход в код; не выдавай один за другой.
+Follow one route a new participant would take from the working directory to the project context. An open session does not mean the path into development is clear: the context should show where the rules apply, which checkout belongs to the assignment, and how to get the next instructions. If registration succeeded but there is no authorized repository check, report the working project entry point and the unverified code entry point separately; do not present one as proof of the other.
 
-Сообщи пользователю команду входа, выбранный язык, что удалось проверить и какой ближайший шаг доступен. При конфликте инструкций или неясном разрешении не заменяй конфигурацию: верни проверенную часть и конкретный вопрос владельцу.
+Tell the user the entry command, the chosen language, what you were able to verify, and the next available step. If instructions conflict or authorization is unclear, do not replace the configuration. Return what you verified and take the specific question to the owner.

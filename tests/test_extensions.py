@@ -59,7 +59,7 @@ def create_project(fk, folder, package, template):
     assert description['language_question']
     created = fk('project', 'create', package, template, name, folder, '--language', language)
     assert created['language'] == language
-    assert f'Язык ответов и новых материалов: {language}.' in (folder / CASE['creation']['language_files'][template]).read_text()
+    assert f'Language for replies and new materials: {language}.' in (folder / CASE['creation']['language_files'][template]).read_text()
     assert (created['package'], created['template'], created['id']) == (package, template, name)
     assert Path(created['path']) == folder
     assert created['registered'] is False
@@ -153,7 +153,7 @@ def test_package_is_independent_and_has_executable_views(fk, tmp_path, name):
     for plan in manifest['resources'].get('roadmaps', {}):
         assert not fk('roadmap', 'next', name, plan)['item']
     if package == 'research':
-        assert entry.count('Пределы работы лаборатории') == 1
+        assert entry.count('Laboratory limits') == 1
     if package == 'code-process':
         assert f'skill children {name} discuss' in entry
         assert {item['path'] for item in fk('skill', 'children', name, 'discuss')['children']} == {
@@ -183,7 +183,7 @@ def test_document_and_implement_are_independent_requests_in_one_project(fk, tmp_
             assert (result['instance'], result['skill']) == (name, skill)
             text = result['text']
             assert text.strip()
-            assert ('Граница поставки' in text) == (skill == 'implement')
+            assert ('Delivery boundary' in text) == (skill == 'implement')
             assert text == instructions.setdefault(skill, text)
             assert fk('processes', name)['processes'] == processes
             assert project_files() == before
@@ -261,7 +261,7 @@ def test_research_handoff_and_return_to_the_product(family, tmp_path):
     assert {item['path'] for item in children} == {route + '.' + child for child in CASE['packages']['research'][1:]}
     for child in children:
         text = fk('skill', 'instructions', 'cards', child['path'])['text']
-        assert text.count(marker) == 1 and 'Граница поставки' not in text
+        assert text.count(marker) == 1 and 'Delivery boundary' not in text
         assert text.count(lab_rule) == 1
     parent = fk('session', 'open', 'cards')['session']
     request = tmp_path / 'request.yaml'
@@ -345,7 +345,7 @@ def test_two_checks_and_exact_delivery_inputs(fk, tmp_path, independent_review):
     worker = fk('session', 'open', 'cards', '--parent', session)['session']
     handoff = fk('work', 'instructions', 'cards', job_id, '--session', worker)['text']
     assert 'Проверка повторного ввода' in handoff and 'Другая задача' not in handoff
-    assert 'Выполни ровно согласованный срез' in handoff and 'Оцени конкретную редакцию' not in handoff
+    assert 'Carry out exactly the agreed slice' in handoff and 'Assess a specific revision' not in handoff
     assert f'independent_review: {str(independent_review).lower()}' in handoff and 'review_required: false' in handoff
     job['assignment']['skill'] = 'review'
     write(tmp_path / 'job.yaml', job)

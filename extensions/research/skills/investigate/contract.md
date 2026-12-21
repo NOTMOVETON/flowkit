@@ -1,33 +1,33 @@
-# Контракт `investigate` для координатора
+# `investigate` contract for coordinators
 
-Поручайте исследование, если решение зависит от факта, который можно установить по точному источнику или ограниченным опытом. Сформулируйте, что будете решать при каждом исходе, и отсеките проверки, не влияющие на это решение. Если доступная редакция уже устанавливает нужный факт, откройте её вместо нового задания. Связь с лабораторией даёт маршрут к методу, а не разрешение на новые источники, запуск в продукте или изменение продукта.
+Assign an investigation when a decision depends on a fact that can be established from a precise source or a bounded experiment. State what decision you would make for each outcome and rule out checks that would not affect it. If an accessible version already establishes the necessary fact, open it instead of creating a new assignment. A connection to the laboratory gives you a route to its method, not permission to use new sources, run checks in the product, or change the product.
 
-## Что сохранить в поручении
+## What to save in the assignment
 
-Храните работу в проекте вызова. Перед сохранением прочитайте `flowkit skill view PROJECT PATH contract` и `flowkit skill brief PROJECT PATH` по фактическому пути применения: при местном запуске это `investigate`, при подключении — полный путь с объявленным псевдонимом. Укажите его в `assignment.skill`, пять `inputs`, ожидаемый `result` и адресата в `return`. Пример местного назначения:
+Keep the work in the requesting project. Before saving, read `flowkit skill view PROJECT PATH contract` and `flowkit skill brief PROJECT PATH` at the actual skill path: `investigate` when invoked locally, or the full path with the declared alias when invoked through a connection. Specify that path in `assignment.skill`, supply all five `inputs`, describe the expected `result`, and name the recipient in `return`. Example of a local assignment:
 
 ```yaml
 assignment:
   skill: investigate
   inputs:
-    question: {text: 'Совпадают ли результаты для ORWELL и Orwell?'}
-    scope: {text: 'Только локальная модель, не работающая библиотека.'}
-    sources: {text: 'Список: Orwell → book-1; Wells → book-2.'}
-    criterion: {text: 'У обоих запросов единственный результат book-1.'}
+    question: {text: 'Do ORWELL and Orwell return the same results?'}
+    scope: {text: 'Local model only, not the live library application.'}
+    sources: {text: 'List: Orwell → book-1; Wells → book-2.'}
+    criterion: {text: 'Each query returns book-1 as its only result.'}
     destination:
-      data: {instance: lab, path: reports/comparison.md, type: 'research.report@0.7.1'}
-  result: Ответ по критерию, предел применимости и точные редакции оснований и отчёта.
-  return: Вернуть координатору краткий итог и адреса материалов в lab.
+      data: {instance: lab, path: reports/comparison.md, type: 'research.report@0.7.3'}
+  result: The answer against the criterion, its limits, and exact versions of the evidence and report.
+  return: Return a brief summary and the material addresses in lab to the coordinator.
 ```
 
-В `question` задайте один вопрос, меняющий решение. В `scope` определите, где и чем можно проверять. В `sources` передайте данные или точные доступные редакции; если источники расходятся, укажите, в чём именно, не назначая заранее победителя. В `criterion` задайте наблюдаемый исход: в примере проверяют ID, а не только число совпадений. В `destination` укажите экземпляр, путь и точный тип отчёта; согласуйте допустимую роль и места сохранения наблюдений. Ограничения проекта вызова, подключения и `method.md` лаборатории действуют вместе. Проект вызова не становится получателем материалов по умолчанию. Отдельный исполнитель открывает дочернюю сессию в проекте вызова и читает назначение через `work instructions PROJECT WORK --session KEY`.
+In `question`, ask one question whose answer would affect the decision. In `scope`, define where and how the check may be done. In `sources`, provide the data or exact accessible versions. If sources disagree, explain how without choosing a winner in advance. In `criterion`, specify an observable outcome: the example checks the ID, not just the number of matches. In `destination`, give the instance, path, and exact report type. Agree on a permitted role and where to save observations. The requesting project's rules, the connection's rules, and the laboratory's `method.md` all apply. The requesting project is not the default destination for materials. A separate investigator opens a child session in the requesting project and reads the assignment with `work instructions PROJECT WORK --session KEY`.
 
-## Что передать исполнителю отдельного шага
+## What to give the investigator for an individual step
 
-Выберите путь ребёнка через `flowkit skill children PROJECT PATH`, а не по имени определения. Оформите дочернюю работу в том же проекте вызова с `--parent WORK`. Укажите собственные входы: `source`, `claim`, `access` для `inspect-source`; `hypothesis`, `scope`, `inputs`, `snapshot`, `criterion` для `prototype`; `question`, `criterion`, `observations` для `synthesize`. Например, исполнителю чтения поручите проверить исключение в названной редакции, а исполнителю синтеза передайте точные редакции обеих выдержек и объясните, какой исход нужен для ответа. Правила лаборатории обязательны на всех шагах; входы родителя не заменяют входы ребёнка. В `result` запросите свидетельство или синтез, в `return` укажите непосредственного координатора. Поручение на запись передавайте явно, с согласованным местом; иначе запросите данные без публикации.
+Find the child skill path with `flowkit skill children PROJECT PATH`, rather than using the definition name. Create the child work item in the same requesting project with `--parent WORK`. Provide inputs specific to that step: `source`, `claim`, and `access` for `inspect-source`; `hypothesis`, `scope`, `inputs`, `snapshot`, and `criterion` for `prototype`; `question`, `criterion`, and `observations` for `synthesize`. For example, ask the source reviewer to check an exception in a named version, and give the investigator doing synthesis the exact versions of both excerpts and explain what outcome would answer the question. Laboratory rules apply at every step. Parent inputs do not replace child inputs. In `result`, ask for evidence or synthesis; in `return`, identify the immediate coordinator. Assign writing explicitly and give the agreed destination. Otherwise, request the findings without publication.
 
-## Что принять в ответ
+## What to accept in the response
 
-Принимайте отрицательный исход, если критерий проверен; отсутствие опыта или обязательного источника принимайте как неопределённость, а не как опровержение. Пример результата: «В модели ORWELL и Orwell вернули по списку `[book-1]`; критерий выполнен для этого снимка, приложение не проверено. Отчёт — `lab`, `reports/comparison.md`; основание — `lab`, `observations/casefold.md`». К каждому адресу исполнитель добавляет фактический `ID@VERSION`; отчёт ссылается на использованные, а не на последние редакции. Черновик без подтверждения сохранения не считается доставкой.
+Accept a negative result if the criterion was checked. Treat an experiment that did not take place or a missing required source as uncertainty, not disproof. Example result: “In the model, ORWELL and Orwell each returned `[book-1]`. The criterion was met for this snapshot; the application was not checked. Report: `lab`, `reports/comparison.md`. Evidence: `lab`, `observations/casefold.md`.” The investigator adds the actual `ID@VERSION` to each address. The report references the versions actually used, not the latest ones. A draft without confirmation of saving does not count as delivery.
 
-**Пример отказа:** «Проверка возможна на модели, но `lab` не принимает `research.report@0.7.1` по `reports/comparison.md`. Результат не опубликован. Подтвердите роль или согласуйте новое назначение». Не перенаправляйте результат в проект вызова или по другому адресу без согласования. Если недоступен обязательный источник, запросите его адрес, недостающий факт и условие продолжения, а не предполагаемый исход.
+**Example blocker:** “The model check is possible, but `lab` does not accept `research.report@0.7.3` at `reports/comparison.md`. The result was not published. Confirm the role or agree on a new destination.” Do not redirect the result to the requesting project or another address without agreement. If a required source is unavailable, ask for its address and specify the missing fact and what would allow work to continue. Do not guess the outcome.

@@ -1,16 +1,16 @@
 ---
 name: document
-description: Обнови проектные знания по принятому решению или проверенному факту
+description: Update project knowledge based on an agreed decision or a verified fact
 ---
 
-# Исправь знание там, где его ищут
+# Correct the knowledge where readers look for it
 
-Сверь текущую редакцию текста с точным основанием. Если поручение дано по наблюдению, укажи, в какой версии и при каких условиях оно сделано: факт о текущей версии ещё не обещание для будущих. Если основание — частичное согласие, правь только согласованную часть. Не подгоняй действующий договор под код и не расширяй правку ради оформления соседних материалов.
+Check the current revision of the text against the exact basis for the change. If the assignment rests on an observation, state the version and conditions under which it was made: a fact about the current version is not a promise about future ones. If the basis is partial agreement, edit only what was agreed. Do not rewrite the current contract to fit the code or widen the edit to tidy up related materials.
 
-Начни с места, откуда читатель берёт правило. Сопоставь в нём старое и новое условие: кто действует, в какой момент, что обещано. Исправь каноническую формулировку, затем пройди по ссылкам, по которым читатель дойдёт до примера или самостоятельного описания. Обновляй только места, где вывод после правки иначе останется неверным: если соседний материал лишь ссылается на точную действующую редакцию, не пересказывай в нём правило; если он закреплён на прежней редакции и используется как действующее руководство, проверь, входит ли его переход на новую в поручение.
+Start where the reader gets the rule. Compare the old and new conditions there: who acts, when, and what is promised. Correct the canonical wording, then follow the links that take a reader to an example or a standalone description. Update only places where the reader would otherwise still draw the wrong conclusion. If a related material merely links to the exact current revision, do not restate the rule there. If it is pinned to an earlier revision and used as current guidance, check whether moving it to the new revision is part of the assignment.
 
-Например, если согласовано, что ISBN обязателен при публикации, но не при сохранении черновика, уточни условие в контракте. Связанный пример меняй, только если он смешивает эти действия или ведёт к неверному выводу. Проверь обе формулировки и переход от примера к точной редакции правила. Если про черновик ещё не договорились, не выводи ни запрет, ни разрешение из правила публикации.
+For example, if the agreement is that an ISBN is required to publish but not to save a draft, clarify that condition in the contract. Change a linked example only if it conflates those actions or leads to the wrong conclusion. Check both formulations and verify that the example leads to the exact revision of the rule. If saving drafts is still undecided, do not infer either a prohibition or permission from the publication rule.
 
-Перечитай текст как человек, который не знает хода обсуждения. Он должен отличить условие от результата и понять, где найти запись решения. Формулировка «мы теперь проверяем ISBN» не годится: она не различает сохранение и публикацию и не говорит, что происходит при отказе. Если уместна только запись наблюдения, подпиши её как наблюдение, не помещай её в нормативную формулировку.
+Reread the text as someone who did not follow the discussion. They should be able to distinguish the condition from the outcome and find the decision record. “We now check ISBNs” is not enough: it does not distinguish saving from publishing or say what happens when the check fails. If only an observation is warranted, label it as such rather than including it in the normative wording.
 
-Верни изменённые редакции, основание и предел проверки. Если проверка выявила новое противоречие, покажи, какой вывод получает читатель из каждого источника, и верни неразрешённую часть в обсуждение или владельцу материала. Не меняй код по поручению на документацию.
+Return the changed revisions, the basis for the change, and the limits of verification. If verification uncovers a new contradiction, show what conclusion the reader draws from each source and take the unresolved part back to discussion or to the material's owner. Do not change code under a documentation assignment.

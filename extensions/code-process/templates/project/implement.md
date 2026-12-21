@@ -1,13 +1,13 @@
-## Параметры поставки в этом проекте
+## Delivery settings for this project
 
-Модели подагентов и отдельное ревью заранее не выбраны. Сначала учти обязательные ограничения проекта и текущее поручение. Если существенные условия уже известны, начинай без повторного подтверждения. Если нет — собери недостающее в один вопрос до запуска исполнителей.
+Subagent models and a separate review are not selected in advance. Start with the project's mandatory constraints and the current assignment. If the conditions that matter are already known, proceed without asking for confirmation again. Otherwise, gather the missing information into one question before starting the workers.
 
-Например: «Для подготовки и реализации предлагаю использовать одну модель с разными уровнями рассуждения. Нужен ли отдельный проверяющий? Если да, какую модель ему назначить?» Вместо общего вопроса предложи доступные в текущей среде варианты. Если проверяющий не нужен, не спрашивай о его модели.
+For example: “I suggest using the same model for preparation and implementation, with different reasoning levels. Do we need a separate reviewer? If so, which model should the reviewer use?” Offer options available in the current environment instead of asking a general question. If a reviewer is not needed, do not ask about a reviewer model.
 
-### Что закрепить после решения владельца
+### What to record once the owner has decided
 
-- Какие модели и уровни рассуждения назначать для подготовки, исполнения и, если нужно, независимого ревью.
-- Когда ревью обязательно, когда это только предпочтение и кто принимает результат реализации при обязательной человеческой приёмке.
-- Какие рабочие копии и среды разрешены, что нельзя менять и какие действия требуют отдельного согласия.
+- Which models and reasoning levels to assign to preparation, implementation, and independent review, if needed.
+- When review is mandatory, when it is only a preference, and who accepts the implementation when human acceptance is required.
+- Which working copies and environments are allowed, what must not change, and which actions require separate approval.
 
-Замени подсказки только подтверждёнными постоянными правилами. Не сохраняй здесь ответы, данные для одного запуска. «В этот раз без ревью» отменяет предпочтение на один запуск, но не обязательное ограничение проекта и не решение человека. При продолжении используй уже согласованные параметры поручения и точную редакцию результата, а не последние настройки по умолчанию.
+Replace these prompts only with confirmed standing rules. Do not save answers that apply to a single run here. “No review this time” overrides a preference for one run, but does not override a mandatory project constraint or a human decision. When resuming, use the agreed settings for the assignment and the exact revision of the result, not the latest defaults.

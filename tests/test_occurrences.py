@@ -133,7 +133,7 @@ def test_local_wrapper_owns_its_views_and_shared_but_keeps_effective_target(occu
     assert contract.text == 'architecture\n\nPROJECT POLICY\n\nBODY prototype'
     assert [fragment['source']['id'] for fragment in contract.fragments] == ['code@1.0.0', 'rsvp-dev', 'research@1.0.0']
     assert skill_view(chosen, 'contract', scope, snapshot, pointer='/policy').text == 'PROJECT POLICY'
-    assert skill_view(chosen, 'brief', scope, snapshot).text == 'PROJECT POLICY\n\nОбязательные входы — `hypothesis`'
+    assert skill_view(chosen, 'brief', scope, snapshot).text == 'PROJECT POLICY\n\nRequired inputs — `hypothesis`'
     assert skill_view(chosen, 'describe', scope, snapshot).text.startswith('prototype\n\nPROJECT POLICY')
     assert skill_view(chosen, 'describe', scope, snapshot, named=True).text == 'NAMED DESCRIBE'
     assert skill_view(chosen, 'full', scope, snapshot).text == 'EXPERIMENT HANDOFF\n\nBODY prototype\n\nLAB POLICY'

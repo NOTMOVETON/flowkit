@@ -1,13 +1,13 @@
-# Как участник достигает цели?
+# How does the participant achieve their goal?
 
-Назови участника, его цель, исходные данные и существенные ограничения. Не начинай с перечня кнопок или команд: сначала объясни, какой результат человеку нужен.
+Identify the participant, their goal, the starting data, and the constraints that matter. Do not start with a list of buttons or commands: first explain what outcome the person needs.
 
-## Обычный ход
+## Usual sequence
 
-Опиши действия по порядку. После каждого важного действия покажи, что увидит участник и почему сможет сделать следующий шаг. Заверши наблюдаемым признаком достижения цели.
+Describe the actions in order. After each significant action, show what the participant sees and why they can take the next step. End with an observable sign that they reached the goal.
 
-## Если условие изменилось
+## If a condition changes
 
-Измени одно условие при том же исходном состоянии. Где поведение разойдётся? Что сохранится, что не произойдёт, как исправить причину и продолжить? Например, после отказа публикации автор исправляет поле в том же черновике, не набирая текст заново.
+Change one condition while keeping the same starting state. Where does the behavior diverge? What is preserved, what does not happen, and how can the participant fix the problem and continue? For example, after a publication attempt is rejected, the author corrects a field in the same draft without retyping the text.
 
-Дай ссылку на определяющее правило. Пометь пример как ожидаемое поведение, если фактического наблюдения не было.
+Link to the rule that determines the outcome. Label the example as expected behavior if it has not been observed.

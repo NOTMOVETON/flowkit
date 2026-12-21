@@ -1,13 +1,13 @@
-# Какой результат поручен?
+# What outcome is the assignment meant to deliver?
 
-Опиши проблему глазами получателя и наблюдаемое изменение, после которого задача решена. Укажи точную редакцию основания, разрешённую рабочую копию, исходную ревизию и область правки. Что должно остаться прежним?
+Describe the problem from the recipient's perspective and the observable change that would resolve it. Identify the exact revision of the source material, the authorized working copy, the starting revision, and the scope of the change. What must stay the same?
 
-## Критерии готовности
+## Completion criteria
 
-Для каждого существенного случая назови исходные условия, действие, ожидаемый исход и достаточное свидетельство. Не подменяй результат списком файлов или указанием «все тесты зелёные».
+For each significant case, state the starting conditions, the action, the expected outcome, and what evidence is sufficient. Do not substitute a list of files or “all tests pass” for the outcome.
 
-Например: автор сохраняет черновик без ISBN и открывает его снова; попытка публикации без ISBN отклоняется без потери черновика. Поведение импорта не меняется.
+For example: the author saves a draft without an ISBN and opens it again; an attempt to publish without an ISBN is rejected without losing the draft. Import behavior does not change.
 
-## Полномочия и приёмка
+## Authorization and acceptance
 
-Кто разрешил изменение? Какие ограничения обязательны? Кто может принять результат и что ему нужно предъявить? В метаданных задания отдельно укажи `independent_review` и `review_required` логическими значениями. Если выбор не определён, не подставляй `false` ради сохранения.
+Who authorized the change? Which constraints are mandatory? Who can accept the result, and what evidence do they need to see? In the assignment metadata, specify `independent_review` and `review_required` separately as Boolean values. If a value has not been decided, do not enter `false` just to save the assignment.

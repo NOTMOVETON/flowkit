@@ -1,15 +1,15 @@
-# Как получить и проверить результат?
+# How will we deliver and verify the result?
 
-Сошлись на точной редакции задания. Назови исходное состояние, необходимый доступ и самое рискованное допущение. Не пересказывай требования.
+Link to the exact revision of the assignment. Identify the starting state, the access needed, and the riskiest assumption. Do not restate the requirements.
 
-## Порядок действий
+## Order of work
 
-Разбей работу по промежуточным результатам. Для каждого шага укажи, что должно быть готово до начала, что получится после него и как следующий участник это использует. Поставь раннее выяснение дорогой неопределённости перед зависящими от неё правками.
+Break the work into intermediate outcomes. For each step, state what must be ready beforehand, what it will produce, and how the next participant will use it. Resolve costly uncertainties early, before making changes that depend on them.
 
-## Зависимости и границы
+## Dependencies and boundaries
 
-Какие части независимы? Какие файлы или данные нельзя изменять одновременно? Назови владельца каждой общей границы и порядок объединения. Если шаг один, не придумывай параллельную работу.
+Which parts are independent? Which files or data must not be changed concurrently? Name who owns each shared boundary and specify the order in which changes should be integrated. If there is only one step, do not invent parallel work.
 
-## Как закончить или остановиться
+## How to finish or stop
 
-Сопоставь критериям задания способы наблюдения результата. Укажи, что можно безопасно повторить после сбоя, как сохранить чужие изменения и при каком расхождении нужно вернуться к владельцу решения.
+For each assignment criterion, explain how to observe the result. State what can safely be retried after a failure, how to preserve other people's changes, and what discrepancy requires going back to the decision owner.

@@ -1,11 +1,11 @@
-# Как устроено … и кто за что отвечает?
+# How does … work, and who is responsible for what?
 
-Начни с границы системы и задачи, которую решает такое разделение. Назови вход, наблюдаемый выход и внешних участников. Не перечисляй модули, которые не влияют на ответ.
+Start with the system boundary and the problem this division of responsibilities solves. Identify the input, the observable output, and the external participants. Leave out modules that do not affect the answer.
 
-## Как проходит одно действие
+## How a single action flows through the system
 
-Проследи один запрос от инициатора до результата. Для каждой существенной передачи укажи, какие данные передаются, кто их проверяет и у кого остаётся окончательное состояние. Отдельно назови источник истины и производные представления.
+Trace one request from the initiator to the result. For each significant handoff, say what data is passed, who validates it, and who holds the final state. Identify the source of truth separately from any derived views.
 
-## Где возможна частичная ошибка
+## Where partial failure can occur
 
-Что произойдёт, если следующий шаг не выполнится после успешной записи? Кто заметит расхождение, что можно повторить и как избежать двойного эффекта? Сошлись на контракте этой границы. Не выдавай предложенное устройство за реализованное.
+What happens if the next step fails after a successful write? Who notices the discrepancy, what can be retried, and how can duplicate effects be avoided? Link to the contract that governs this boundary. Do not present a proposed design as already implemented.

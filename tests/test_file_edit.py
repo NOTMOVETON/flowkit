@@ -72,7 +72,7 @@ class Workspace:
 @pytest.fixture
 def workspace(tmp_path):
     ws = Workspace(tmp_path)
-    assert ws.cli('init', ws.root)['core'] == 'core@0.3.8'
+    assert ws.cli('init', ws.root)['core'] == 'core@0.3.9'
     (ws.project / 'notes').mkdir(parents=True)
     write_yaml(ws.project / 'instance.yaml', {
         'id': INSTANCE,

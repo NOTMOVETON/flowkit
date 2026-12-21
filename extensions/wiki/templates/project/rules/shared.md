@@ -1,3 +1,3 @@
-### Публикация в библиотеке
+### Publishing in the library
 
-Давайте заметке заголовок, по которому читатель найдёт ответ, и сообщайте сам ответ в начале. Различайте, что сказано в источнике, какой вывод вы из этого сделали и что остаётся открытым. Ссылайтесь на использованную редакцию основания, а не просто на самую новую. Если основание изменилось, сначала решите, меняется ли вывод: не переназначайте ссылку только из-за номера версии.
+Give each note a title that helps readers find the answer, and put the answer first. Distinguish what the source says, what you conclude from it, and what remains open. Cite the revision you used, not simply the latest one. If the source changes, first decide whether the conclusion changes. Do not update the reference just because the version number changed.

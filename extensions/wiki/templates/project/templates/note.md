@@ -1,11 +1,11 @@
-# Заголовок, по которому ищут ответ
+# A title readers can search for
 
-Дайте короткий ответ на вопрос заметки. Если вывод зависит от условия, назовите его рядом с ответом.
+Give a short answer to the note's question. If the answer depends on a condition, state it alongside the answer.
 
-## Основания
+## Sources
 
-Приведите источники, от которых зависит вывод. Для материала вики укажите точную редакцию и поясните, что она подтверждает.
+Cite the sources the conclusion depends on. For wiki materials, give the exact revision and explain what it supports.
 
-## Границы
+## Limits
 
-Назовите близкий случай, к которому ответ нельзя переносить без дополнительного основания. Например, требование ISBN при публикации ничего не говорит о черновиках.
+Name a related case where the answer does not apply without further evidence. For example, an ISBN requirement for publication tells you nothing about drafts.

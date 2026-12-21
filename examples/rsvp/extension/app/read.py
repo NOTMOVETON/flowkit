@@ -24,7 +24,7 @@ def main():
             position += 1
             time.sleep(args.delay)
     except KeyboardInterrupt:
-        parser.exit(130, f'\nПродолжить: --start {position}\n')
+        parser.exit(130, f'\nResume: --start {position}\n')
 
 
 if __name__ == '__main__':

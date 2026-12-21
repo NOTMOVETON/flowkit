@@ -1,17 +1,17 @@
-# Поручение на подготовку
+# Assignment for preparation
 
-Передайте точную редакцию достаточного согласованного основания, результат и исключения, полномочия и конкретную рабочую копию. Не требуйте полного набора проектных заметок. В `authority` укажите оба согласованных флага, даже если их значения — `false`. Ниже пример с ревью и приёмкой. Для самостоятельного шага выберите `prepare` и явно задайте условия проверки и приёмки. ID, путь и ревизия условные.
+Provide the exact version of an agreed basis sufficient for the task, the result and exclusions, the authorization, and the specific checkout. Do not require a complete set of project notes. In `authority`, specify both agreed flags even if their values are `false`. The example below includes review and acceptance. For a standalone step, choose `prepare` and explicitly specify the verification and acceptance conditions. The IDs, path, and revision are placeholders.
 
 ```yaml
 assignment:
   skill: implement.prepare
   inputs:
     basis: {material: {instance: cards, ref: 'CONTRACT_ID@2'}}
-    scope: {text: 'Разрешить сохранение черновика без ISBN, запретить публикацию без ISBN. Импорт вне среза.'}
-    authority: {text: 'Осмотреть тестовую копию и опубликовать задание и план; код не менять. independent_review: true, review_required: true; принимает владелец.'}
-    checkout: {text: '/test/cards, BASE_COMMIT; только эта копия.'}
-  result: 'Две точные ссылки: задание с условиями приёмки и отдельный план с проверками обоих исходов.'
-  return: 'Сохранить точные редакции в своей работе и сообщить координатору; при конфликте назвать недостающее решение.'
+    scope: {text: 'Allow saving drafts without an ISBN and prevent publication without an ISBN. Imports are outside this slice.'}
+    authority: {text: 'Inspect the test checkout and publish the task and plan; do not change code. independent_review: true, review_required: true; the owner handles acceptance.'}
+    checkout: {text: '/test/cards, BASE_COMMIT; this checkout only.'}
+  result: 'Two exact references: the task with acceptance conditions and a separate plan with checks for both outcomes.'
+  return: 'Save the exact versions in your work item and notify the coordinator; if there is a conflict, identify the missing decision.'
 ```
 
-Пример результата: «Задание `TASK_ID@1`, план `PLAN_ID@1`, исходная ревизия `BASE_COMMIT`. Проверки по критериям: сохранить карточку без ISBN и увидеть статус черновика; попытаться опубликовать её и увидеть отказ без смены статуса. Импорт вне среза. Оба флага проверки и приёмки — `true`». Если правила расходятся, например не согласовано, что считается черновиком, верните вопрос координатору до передачи в исполнение.
+Example result: “Task `TASK_ID@1`, plan `PLAN_ID@1`, starting revision `BASE_COMMIT`. Checks for the criteria: save a card without an ISBN and observe draft status; try to publish it and observe rejection with no change of status. Imports are outside this slice. Both the review and acceptance flags are `true`.” If the rules conflict, for example if there is no agreement on what counts as a draft, send the question back to the coordinator before handing off to execution.

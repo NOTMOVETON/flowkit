@@ -1,38 +1,38 @@
-# Как начать проект · FlowKit 0.8.1
+# Getting started with a project · FlowKit 0.8.2
 
-Установите нужный пакет из исходного дерева или архива исходников. Все три независимы и опираются на `core@0.3.8`, который устанавливает `init`. В пакете находятся инструкции и описанные шаблоны, а не рабочие каталоги проектов.
+Install the package you need from the source tree or a source archive. All three are independent and rely on `core@0.3.9`, which `init` installs. Each package contains instructions and documented templates, not project working directories.
 
-| Пакет | Шаблон | Для чего |
+| Package | Template | Purpose |
 |---|---|---|
-| [code-process@0.7.2](code-process/README.md) | `development` | Начать с кода или документации, возвращаться к любой задаче |
-| [wiki@0.7.1](wiki/README.md) | `space` | Объединить знания ветви вики |
-| [research@0.7.1](research/README.md) | `laboratory` | Проверять источники и гипотезы |
+| [code-process@0.7.3](code-process/README.md) | `development` | Start with code or documentation and return to either task later |
+| [wiki@0.7.3](wiki/README.md) | `space` | Bring together the knowledge in a wiki branch |
+| [research@0.7.3](research/README.md) | `laboratory` | Check sources and hypotheses |
 
-## Как выбрать язык
+## Choosing a language
 
-Сами инструкции и шаблоны написаны на русском. При создании проекта агент спрашивает: «На каком языке отвечать и писать новые материалы?» Ответ передаётся один раз через `--language`. Если выбор уже прозвучал в поручении, агент не переспрашивает. Без ответа команда показывает вопрос и не создаёт файлы.
+The instructions and templates themselves are written in English. When creating a project, the agent asks, “Which language should I use for replies and new materials?” Pass the answer once with `--language`. If the assignment already specifies a language, the agent does not ask again. Without an answer, the command shows the question and creates no files.
 
-Для разработки выбор хранится в `project.md`, для вики — в `rules/local.md`, для исследований — в `method.md`. Разовая просьба о другом языке не меняет правила проекта. Передавая задачу внешнему исполнителю, разделяйте язык ответа заказчику и язык материала, который останется у владельца.
+For development, the choice is stored in `project.md`; for wikis, in `rules/local.md`; and for research, in `method.md`. A one-off request for a different language does not change the project rules. When handing a task to an external agent, distinguish the language of the reply to the requester from the language of the material that stays with the owner.
 
-## Один проект, разные поручения
+## One project, different assignments
 
-Bash из корня репозитория, временный workspace:
+Run this Bash example from the repository root with a temporary workspace:
 
 ```bash
 W=$(mktemp -d)
 fk() { flowkit --workspace "$W" "$@"; }
 flowkit init "$W"
 fk install extensions/code-process
-fk project templates code-process@0.7.2
-fk project create code-process@0.7.2 development atlas "$W/atlas" --language русский
+fk project templates code-process@0.7.3
+fk project create code-process@0.7.3 development atlas "$W/atlas" --language English
 fk register "$W/atlas"
 fk session open atlas --context
 fk skill brief atlas document
 fk skill brief atlas implement
 ```
 
-`project templates` показывает назначение и заполнение файлов. `project create` подставляет ID, создаёт декларацию, авторские файлы и пустые карту, дерево работ и планы. До регистрации реального проекта уточните его границы в `project.md` и настройки в `implement.md`. Занятые файлы не заменяются. Регистрация делается один раз, не при смене поручения.
+`project templates` shows what each file is for and what goes into it. `project create` fills in the ID, creates the declaration and author-editable files, and creates an empty map, work tree, and plans. Before registering a real project, clarify its scope in `project.md` and its settings in `implement.md`. Existing files are not overwritten. Register the project once, not every time the assignment changes.
 
-«Опиши поведение карточки» не разрешает менять код. «Исправь проверку ISBN» не требует до этого составить справочник. Позже можно вернуться к справочнику. Чтобы поручить отдельный шаг только архитектору, см. [связь с лабораторией](../examples/architecture/README.md) и [RSVP](../examples/rsvp/README.md).
+“Describe how the card behaves” does not authorize code changes. “Fix ISBN validation” does not require writing a reference guide first. You can return to the guide later. To assign a single step to the architect alone, see [connecting to the laboratory](../examples/architecture/README.md) and [RSVP](../examples/rsvp/README.md).
 
-Установка пакета не переключает действующие экземпляры, не переводит заметки между типами и не объединяет графы. Для существующих проектов используйте [предпросмотр обновления](../process/knowledge/contracts/technical/19-workspace-upgrade.md), не `project create`.
+Installing a package does not switch existing instances, change note types, or merge graphs. For existing projects, use the [upgrade preview](../process/knowledge/contracts/technical/19-workspace-upgrade.md), not `project create`.

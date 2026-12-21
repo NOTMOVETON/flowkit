@@ -1,5 +1,5 @@
-# Поручение на проверку входа
+# Assignment for setup and entry verification
 
-**Вход.** «Настрой `manual` как справочник карточек; рабочая папка и доступные правила указаны. Код продукта не трогай. Не заменяй текущие инструкции без сверки».
+**Input.** “Set up `manual` as a reference for cards; the working directory and available rules have been specified. Do not touch the product code. Do not replace the current instructions without checking them first.”
 
-**Результат.** «До создания согласовали русский язык ответов и новых материалов. `manual` создан по шаблону `development` и зарегистрирован. Проверен вход `flowkit session open manual --context`; доступны планы `talk` и `ship`. В `project.md` записаны проверенные источники и выбранный язык. Код не меняли. Чтобы продолжить обсуждение правила публикации, нужно уточнить, кто вправе принять его изменение».
+**Result.** “Before creating the project, we agreed to use Russian for responses and new materials. `manual` was created from the `development` template and registered. Entry was verified using `flowkit session open manual --context`; the `talk` and `ship` plans are available. The verified sources and chosen language are recorded in `project.md`. No code was changed. To continue discussing the publication rule, we need to clarify who has authority to approve a change to it.”

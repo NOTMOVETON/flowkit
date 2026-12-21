@@ -1,5 +1,5 @@
-# Поручение на правку знаний
+# Assignment for updating knowledge materials
 
-**Вход.** «По принятому решению `DECISION_ID@1` исправь контракт ISBN и связанный пример в `cards`. Остальные материалы и код не меняй».
+**Input.** “Based on the accepted decision `DECISION_ID@1`, fix the ISBN contract and the related example in `cards`. Do not change any other materials or the code.”
 
-**Результат.** «По `DECISION_ID@1` обновлены `CONTRACT_ID@2` и `SCENARIO_ID@2`: черновик без ISBN сохраняется, а публикация отклоняется. Пример ведёт к новой редакции правила; проверены оба исхода в тексте. Приложение не запускали, других материалов и кода не меняли».
+**Result.** “Updated `CONTRACT_ID@2` and `SCENARIO_ID@2` based on `DECISION_ID@1`: a draft without an ISBN can be saved, but publication is rejected. The example links to the new version of the rule; both outcomes were checked in the text. The application was not run, and no other materials or code were changed.”

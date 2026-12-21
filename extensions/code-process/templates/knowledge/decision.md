@@ -1,11 +1,11 @@
-# Почему выбрали … вместо …?
+# Why did we choose … over …?
 
-Скажи, что именно выбрано, для какой области и кем подтверждено. Если выбор ещё обсуждается, обозначь его как предложение. Отсутствие возражений не считается решением.
+State exactly what was chosen, where the decision applies, and who confirmed it. If the choice is still under discussion, label it a proposal. A lack of objections does not count as a decision.
 
-## Что определило выбор
+## What drove the choice
 
-Сравни выбранный вариант и ближайшую разумную альтернативу на одном случае. Какое ограничение сделало разницу существенной? Сошлись на фактах и точных основаниях. Если вывод держится на предположении, назови его отдельно.
+Compare the chosen option and the closest reasonable alternative using the same case. What constraint made the difference matter? Cite the facts and the specific evidence. If the conclusion depends on an assumption, state it separately.
 
-## Последствия
+## Consequences
 
-Какое поведение теперь должно измениться, а какое сохраниться? Какую цену или ограничение приняли? Дай ссылки на затронутые правила и назови конкретное условие, при котором решение стоит пересмотреть. Не воспроизводи ход разговора.
+What behavior must change, and what must stay the same? What cost or limitation was accepted? Link to the affected rules and name a specific condition that would warrant revisiting the decision. Do not recount the discussion.

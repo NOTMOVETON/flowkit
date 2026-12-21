@@ -145,7 +145,7 @@ def test_request_replay_uses_file_bytes_and_records_new_delivery(workspace, tmp_
     assert cli.main(['--workspace', str(location), *common, '--input-file', str(alternate),
                      '--session', worker, '--parent-call', original._call_id]) == 0
     delivered = capsys.readouterr()
-    assert delivered.out.startswith('Повтор запроса. Возвращён результат исходного вызова.\n')
+    assert delivered.out.startswith('Request replayed. The original call result was returned.\n')
     assert 'State `checkpoint`' in delivered.out
     assert not delivered.err
     alternate.write_bytes(b'cursor: recorded\r\n# Different source bytes.\r\n')
@@ -198,15 +198,15 @@ def test_report_preserves_tree_order_exact_sources_and_parse_rejection(workspace
     report = destination.read_text()
     outline = report.split('```text\n', 1)[1].split('\n```', 1)[0]
     assert '├── 1  flowkit session open example --context' in outline
-    assert f'Сессия {child}' in outline
-    assert f'Сессия {grandchild}' in outline
-    assert f'Сессия {other}' in outline
+    assert f'Session {child}' in outline
+    assert f'Session {grandchild}' in outline
+    assert f'Session {other}' in outline
     assert all(result._call_id not in outline for result in (opening, one, two, deep, selected, after))
-    sought = ['<summary>1 · flowkit', f'<summary>Сессия {child}', f'<summary>Сессия {grandchild}',
-              'skill instructions example record --pointer /task</summary>', f'<summary>Сессия {other}',
+    sought = ['<summary>1 · flowkit', f'<summary>Session {child}', f'<summary>Session {grandchild}',
+              'skill instructions example record --pointer /task</summary>', f'<summary>Session {other}',
               'state example</summary>']
     assert [report.index(term) for term in sought] == sorted(report.index(term) for term in sought)
-    assert 'Исходный путь · ' + str(package / 'Record.md') in report
+    assert 'Original path · ' + str(package / 'Record.md') in report
     assert str(project / 'guide.md') in report
     assert 'wrong-option' in report and 'invalid_arguments' in report
     assert 'diagnostic.report' not in report
@@ -269,11 +269,11 @@ def test_rollback_captures_persisted_state_and_reports_pending_projection(worksp
     retried = call(location, *arguments, '--request-id', 'recoverable', response_format='markdown')
     error(retried, 'publication_pending')
     assert 'State `checkpoint`' in retried.stdout
-    assert 'Изменения сохранены' not in retried.stdout and 'Повтор запроса' not in retried.stdout
+    assert 'Changes saved' not in retried.stdout and 'Request replayed' not in retried.stdout
     saved_report = tmp_path / 'archive report.md'
     success(call(location, 'diagnostic', 'report', session, '--output', str(saved_report)))
     report = saved_report.read_text()
-    assert 'Запись файлов · pending' in report
+    assert 'File writes · pending' in report
     assert 'cursor: review' in report
     assert state_path.read_bytes().endswith(b'external edit\n')
     for protected in (state_path, project / 'map.yaml', project / 'instance.yaml', location / '.flowkit/v2/workspace.sqlite3'):

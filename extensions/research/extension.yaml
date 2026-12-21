@@ -1,55 +1,55 @@
 id: research
-version: '0.7.1'
-dependencies: [core@0.3.8]
+version: '0.7.3'
+dependencies: [core@0.3.9]
 process: process.yaml
 ontology: ontology/definitions.yaml
 project_templates:
   laboratory:
-    description: Лаборатория для самостоятельных и подключённых исследований с отдельным хранением наблюдений и отчётов.
-    language_question: На каком языке отвечать и писать новые материалы?
+    description: A laboratory for local and connected investigations, with separate storage for observations and reports.
+    language_question: 'Which language should I use for replies and new materials?'
     config: [templates/project/resources.yaml]
     files:
       AGENTS.md:
         source: templates/project/AGENTS.md
-        description: Вход агента в лабораторию и порядок чтения внешнего поручения. ID для местного входа подставляется при создании; укажите свой workspace.
+        description: How to enter the laboratory and read an assignment from another project. The local project ID is filled in at creation time; supply your workspace path.
       method.md:
         source: templates/project/method.md
-        description: Язык лаборатории и обязательные пределы местных и подключённых исследований. До подключения уточните разрешённые данные, среду, ограничения ветви и порядок согласования исключений.
+        description: The laboratory language and mandatory limits for local and connected investigations. Before connecting, clarify which data and environments are permitted, which branch restrictions apply, and how to get exceptions approved.
 processes:
   investigate:
-    when: Для ответа на конкретный вопрос нужно проверить источник или провести ограниченный опыт.
-    input: Вопрос, границы проверки, доступные разрешённые источники, критерий и место публикации.
-    method: Прочитайте исследовательское назначение, соберите отдельные наблюдения и сопоставьте их с критерием навыком investigate.
-    result: 'Ответ или обоснованная неопределённость, предел применимости и точные редакции сохранённых наблюдений и отчёта.'
-    stop: Не расширяйте область проверки и не меняйте назначение результата без согласования. Если продолжать нельзя, назовите конкретное препятствие.
+    when: Answering a specific question requires checking a source or running a bounded experiment.
+    input: A question, scope, available and authorized sources, a criterion, and a publication destination.
+    method: Read the research assignment, collect individual observations, and use the investigate skill to compare them with the criterion.
+    result: 'An answer or an explanation of what remains uncertain, the limits of the conclusion, and the exact versions of the saved observations and report.'
+    stop: Do not expand the scope or change the destination without agreement. If you cannot continue, identify the specific blocker.
 context:
   views:
     baseline:
-      description: Общие правила проекта, в том числе для заданий вне лаборатории.
+      description: General project rules, including those for assignments outside the laboratory.
       assembly: [ancestors, scope]
       ancestors: {include: 'space:/ancestors'}
-      scope: {text: 'Проверяйте только согласованный вопрос. В лаборатории действуют ограничения из method.md.'}
+      scope: {text: 'Investigate only the agreed question. The laboratory follows the limits in method.md.'}
     limits:
-      description: Обязательные условия владельца лаборатории для местных и внешних исследований.
+      description: The laboratory owner’s mandatory conditions for local investigations and assignments from other projects.
       file: 'instance:/method.md'
     entry:
-      description: Короткий вход в лабораторию.
+      description: A brief introduction to the laboratory.
       assembly: [baseline, limits, layout, catalog]
       baseline: {include: 'context:project/baseline'}
       limits: {include: '#/context/views/limits'}
       layout: {file: layout.md}
       catalog: {include: '#/context/views/catalog'}
     catalog:
-      description: Исследовательские навыки без их полных инструкций.
+      description: Research skills without their full instructions.
       render:
         data: {skills: '$process.skills'}
-        template: 'pkg:core@0.3.8/templates/skill-catalog.md'
+        template: 'pkg:core@0.3.9/templates/skill-catalog.md'
     evidence:
-      description: Правила проверки, синтеза и публикации свидетельств.
+      description: Rules for checking, synthesizing, and publishing evidence.
       file: instructions/evidence.md
     ontology:
-      description: Правила материалов, наблюдений и отчётов.
+      description: Rules for materials, observations, and reports.
       assembly: [core, observation, report]
-      core: {include: 'pkg:core@0.3.8/extension.yaml#/context/views/ontology'}
-      observation: {include: 'ontology/definitions.yaml#/types/research.observation@0.7.1/instructions'}
-      report: {include: 'ontology/definitions.yaml#/types/research.report@0.7.1/instructions'}
+      core: {include: 'pkg:core@0.3.9/extension.yaml#/context/views/ontology'}
+      observation: {include: 'ontology/definitions.yaml#/types/research.observation@0.7.3/instructions'}
+      report: {include: 'ontology/definitions.yaml#/types/research.report@0.7.3/instructions'}

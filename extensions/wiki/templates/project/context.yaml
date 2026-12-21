@@ -6,11 +6,11 @@ space:
 context:
   views:
     baseline:
-      description: Обязательные правила предков и этой библиотеки.
+      description: Mandatory rules from the ancestors and this library.
       assembly: [ancestors, shared, local]
       ancestors: {include: 'space:/ancestors'}
       shared: {include: '#/context/views/shared'}
       local: {file: rules/local.md}
     shared:
-      description: Собственные правила библиотеки для её потомков.
+      description: This library's own rules for its descendants.
       file: rules/shared.md

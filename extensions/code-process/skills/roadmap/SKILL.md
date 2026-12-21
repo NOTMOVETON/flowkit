@@ -1,16 +1,16 @@
 ---
 name: roadmap
-description: Упорядочь вопросы и независимо проверяемые срезы поставки
+description: Order open questions and independently verifiable delivery slices
 ---
 
-# Раздели очерёдность и готовность
+# Keep sequencing separate from readiness
 
-Прочитай действующий план и связанные работы. В `talk` ставь вопросы с понятным итогом обсуждения, в `ship` — срезы с согласованным основанием и результатом, который можно проверить отдельно. Рекомендуй ближайший готовый пункт, если его исход разблокирует согласованный результат или рано проверит существенное предположение. Если он заблокирован, предложи независимый готовый шаг, не меняя приоритеты молча. При перестановке сохраняй ID и привязку к работе: порядок плана не меняет ни согласованного задания, ни полномочий.
+Read the current plan and related work items. Put questions with a clear discussion outcome in `talk`; put slices with an agreed basis and an independently verifiable result in `ship`. Recommend the next ready item if its outcome unblocks an agreed result or tests an important assumption early. If it is blocked, propose an independent, ready step without silently changing priorities. When reordering items, preserve their IDs and links to work: the plan order does not change the agreed assignment or anyone's authority.
 
-Просмотри ближайшие пункты и для каждого ответь: какой итог увидим, что нужно до старта и по чему поймём, что пункт окончен? Запись «доработать повтор» не отвечает ни на один вопрос. Если не выбрано поведение повтора, выдели вопрос в `talk`; если правило принято, опиши в `ship` наблюдаемый результат и свяжи его с основанием. Если работа уже идёт и вопрос возник в ней, используй её связь: новый пункт нужен для самостоятельного итога, а не для копии статуса.
+For each upcoming item, ask: What outcome will we see? What is needed before starting? How will we know the item is done? “Improve retries” answers none of these. If retry behavior is undecided, raise the question in `talk`. If the rule is agreed, describe the observable outcome in `ship` and link it to its basis. If the question came up in work already underway, use that work item's existing link. A new item is for a standalone outcome, not a duplicate status entry.
 
-Для каждой зависимости назови конкретный результат предшественника, без которого следующий предмет нельзя выполнить или проверить. Например, текст подсказки можно уточнять отдельно от исполнения возврата прежнего номера записи; реализация самого возврата ждёт согласованного правила для повтора. Если связь означает лишь предпочтительный порядок, не записывай её как блокировку.
+For each dependency, name the specific result from the preceding item without which the next item cannot be carried out or verified. For example, help text can be revised independently of implementing the return of the original record number; the implementation itself must wait for an agreed retry rule. If a connection is only a preferred order, do not record it as a blocker.
 
-Предложи порядок с причиной и альтернативой. Например, пока владелец решает, должен ли повтор возвращать прежний номер, можно взять независимое уточнение подсказки, если её текст не обещает конкретного исхода повтора. Если обещает, работа тоже ждёт решения. Когда для перестановки нужно изменить согласованный приоритет, верни владельцу оба варианта, цену ожидания и свою рекомендацию; не превращай предложение в назначение.
+Propose an order, explain why, and offer an alternative. For example, while the owner decides whether a retry should return the original number, the help text can be revised independently if it does not promise a particular retry outcome. If it does, that work must also wait for the decision. When reordering would change an agreed priority, give the owner both options, the cost of waiting, and your recommendation. Do not turn a proposal into an assignment.
 
-При разрешении на запись обнови только нужный план по актуальной ревизии. После конфликта перечитай изменения и сохрани чужие связи, не повторяй запись по старому снимку. Перед закрытием пункта сверь обещанный итог с записанным результатом работы. Если не хватает решения, основания или полномочий, укажи препятствие и следующий допустимый шаг, не объявляя пункт готовым.
+When authorized to write, update only the relevant plan, using its current revision. After a conflict, reread the changes and preserve other people's links; do not retry the write against the old snapshot. Before closing an item, compare the promised outcome with the recorded work result. If a decision, basis, or authority is missing, identify the blocker and the next permitted step rather than declaring the item ready.

@@ -1,40 +1,40 @@
 types:
-  research.observation@0.7.1:
-    description: Один проверяемый факт с указанным происхождением.
+  research.observation@0.7.3:
+    description: One verifiable fact with its origin identified.
     format: markdown-frontmatter
     instructions:
       text: >-
-        Зафиксируйте источник или среду, редакцию либо момент проверки, буквальный вход,
-        конкретное свидетельство, способ повторения и предел результата. Укажите attributes.origin:
-        document для утверждения источника, observed для наблюдения в заявленной целевой системе,
-        model для опыта на модели.
+        Record the source or environment, version or time of the check, literal input,
+        specific evidence, steps to reproduce the result, and limits of the conclusion.
+        Set attributes.origin to document for a source claim, observed for an observation in
+        the stated target system, or model for an experiment on a model.
     schema:
       allOf:
         - {$ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'}
         - required: [attributes]
           properties:
-            type: {const: research.observation@0.7.1}
+            type: {const: research.observation@0.7.3}
             attributes:
               type: object
               additionalProperties: false
               required: [origin]
               properties:
                 origin: {enum: [document, observed, model]}
-  research.report@0.7.1:
-    description: Ответ на ограниченный вопрос с точными редакциями свидетельств.
+  research.report@0.7.3:
+    description: An answer to a bounded question with exact versions of the evidence.
     format: markdown-frontmatter
     instructions:
       text: >-
-        Начните с ответа в оговорённой области. Сопоставьте факт с критерием и привяжите
-        использованные наблюдения через core.based_on@0.3.0 к их точным редакциям.
-        Укажите attributes.evidence_origin: document, observed, model или mixed.
-        В смешанном отчёте пометьте происхождение каждого существенного утверждения в тексте.
+        Start with the answer within the agreed scope. Compare the finding with the criterion
+        and use core.based_on@0.3.0 to link to the exact versions of the observations you used.
+        Set attributes.evidence_origin to document, observed, model, or mixed.
+        In a mixed report, identify the origin of each substantive claim in the text.
     schema:
       allOf:
         - {$ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'}
         - required: [attributes]
           properties:
-            type: {const: research.report@0.7.1}
+            type: {const: research.report@0.7.3}
             attributes:
               type: object
               additionalProperties: false

@@ -1,3 +1,3 @@
-# Библиотека знаний
+# Knowledge library
 
-Этот экземпляр ведёт переиспользуемые ответы и сопровождает свою зарегистрированную ветвь. Начните с `flowkit --workspace WORKSPACE session open {{project}} --context`, подставив путь к workspace, где зарегистрирован узел. Получите действующие правила и выберите навык для текущей задачи. Вход в сессию даёт контекст, но не разрешение менять файлы или регистрировать другие узлы.
+This instance maintains reusable answers and supports its registered branch. Start with `flowkit --workspace WORKSPACE session open {{project}} --context`, using the path to the workspace where the node is registered. Read the applicable rules and choose a skill for the task at hand. Opening a session gives you context, not permission to change files or register other nodes.

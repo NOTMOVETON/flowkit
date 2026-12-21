@@ -1,7 +1,7 @@
-# Вход в проект
+# Getting started with the project
 
-Из корня рабочего пространства выполните `flowkit session open {{project}} --context`. Из другой папки укажите `--workspace ПУТЬ` перед `session`. Передавайте полученный ключ через `--session` в следующих вызовах. Не ищите правила, планы и задания перебором служебных файлов.
+From the workspace root, run `flowkit session open {{project}} --context`. From another directory, put `--workspace PATH` before `session`. Pass the returned key with `--session` on subsequent calls. Do not look for rules, plans, or assignments by scanning internal files.
 
-Начните с текущего запроса. Для выданного поручения получите `flowkit work instructions {{project}} ID_РАБОТЫ`. Если пользователь возвращается к теме, найдите незавершённый результат. Не начинайте другую открытую задачу только потому, что она появилась во входной сводке.
+Start with the current request. For an assigned work item, run `flowkit work instructions {{project}} WORK_ID`. If the user returns to a topic, find the unfinished result. Do not start another open task just because it appeared in the initial summary.
 
-При первом входе используйте уже полученные границы проекта. Если неясно, где находятся исходники или кто вправе принять решение, обратитесь к `flowkit skill instructions {{project}} initialize`. Уточняйте только то, без чего нельзя выполнить текущее поручение. Сохраняйте имеющиеся местные правила при дополнении этого файла.
+When first opening the project, use the project boundaries you have already been given. If you are unsure where the source code lives or who can make a decision, consult `flowkit skill instructions {{project}} initialize`. Ask only for information you need to complete the current assignment. Preserve existing local rules when adding to this file.

@@ -797,7 +797,7 @@ def _markdown(request: Request, result: Data, text: str | None, *, publication_p
         from .navigation import markdown
         return markdown(result)
     if name == 'project.templates':
-        lines = [f"## Шаблоны проектов · `{result['package']}`"]
+        lines = [f"## Project templates · `{result['package']}`"]
         for key, spec in result['templates'].items():
             lines.append(f"\n**`{key}`** — {spec['description']}")
             lines.extend(f"- `{path}` ← `{item['source']}` — {item['description']}"
@@ -805,17 +805,17 @@ def _markdown(request: Request, result: Data, text: str | None, *, publication_p
             language = ()
             if question := spec.get('language_question'):
                 lines.append(question)
-                language = ('--language', 'ЯЗЫК')
+                language = ('--language', 'LANGUAGE')
             lines.append(_next_command(request, 'project', 'create', result['package'], key, 'ID', 'PATH', *language))
         if not result['templates']:
-            lines.append('В пакете нет шаблонов проектов.')
+            lines.append('The package has no project templates.')
         return '\n'.join(lines) + '\n'
     if name == 'project.create':
         lines = [f"`{result['id']}` · `{result['package']}` · `{result['template']}` · `{result['path']}`"]
         if language := result.get('language'):
-            lines.append(f'Язык проекта: {language}.')
+            lines.append(f'Project language: {language}.')
         lines.extend(f'- `{path}`' for path in result['files'])
-        lines.append('Проект ещё не зарегистрирован.')
+        lines.append('The project is not yet registered.')
         if not publication_pending:
             lines.append(_next_command(replace(request, session=None), 'register', result['path']))
         return '\n'.join(lines) + '\n'
@@ -935,12 +935,12 @@ def _mutation_receipt(request: Request, event: CallEvent) -> dict[str, Data] | N
 
 def _mutation_markdown(request: Request, receipt: dict[str, Data]) -> str:
     if receipt['status'] == 'replayed':
-        return 'Повтор запроса. Возвращён результат исходного вызова.'
+        return 'Request replayed. The original call result was returned.'
     if receipt['status'] == 'unchanged':
-        return 'Уже в требуемом состоянии.'
+        return 'Already in the requested state.'
     project = request.arguments.get('target') or request.arguments.get('instance')
-    location = f' в `{project}`' if project else ''
-    return f'Изменения сохранены{location}.'
+    location = f' in `{project}`' if project else ''
+    return f'Changes saved{location}.'
 
 
 def response(request: Request, event: CallEvent, *, call_id: str | None = None,

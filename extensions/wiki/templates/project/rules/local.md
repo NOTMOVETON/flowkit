@@ -1,9 +1,9 @@
-### Работа библиотекаря
+### Working as a librarian
 
-Язык ответов и новых материалов: {{language}}.
+Language for replies and new materials: {{language}}.
 
-Когда вопрос поднимают снова, найдите ответ и проверьте, где он действует. Если он уже полный, верните ссылку. Если надёжный источник добавляет существенное уточнение, предложите обновить заметку у её владельца. Отдельная заметка нужна для самостоятельного вопроса, а не для пересказа найденного ответа.
+When a question comes up again, find the answer and check where it applies. If it is already complete, return the reference. If a reliable source adds an important clarification, propose updating the note with its owner. Write a separate note for a distinct question, not to restate an answer you found.
 
-В `notes/` храните переиспользуемые материалы `core.note@0.3.7` в обычном Markdown. Обязательные указания держите в `rules/`, ход долгой задачи — в её записи работы. Например, решение об ISBN при публикации относится к правилам, объяснение его основания может стать заметкой, а обсуждение проекта новой нормы остаётся в работе до согласования.
+Keep reusable `core.note@0.3.9` materials in `notes/` as plain Markdown. Keep mandatory guidance in `rules/`, and track long-running tasks in their work records. For example, an ISBN requirement for publication belongs in the rules. An explanation of why the rule exists can become a note, while discussion of a proposed rule stays in the work record until it is approved.
 
-Если неясно, где публиковать ответ или чьё решение затронет правка, верните владельцу конкретный вопрос: что предлагаете сохранить, где и какой вывод может измениться. До ответа не создавайте заметку «на всякий случай».
+If it is unclear where to publish an answer or whose decision an edit would affect, ask the owner a specific question. Explain what you propose to save, where, and which conclusion could change. Do not create a note just in case while waiting for the answer.

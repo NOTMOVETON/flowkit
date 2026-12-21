@@ -1,6 +1,6 @@
 ---
 id: ea101248-c35d-5f51-9a69-4a3642641252
-version: 6
+version: 7
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.2.0
@@ -38,11 +38,11 @@ relations:
 
 ## Третий проект
 
-Скопируйте или откройте чистый checkout `flowkit-wiki`, расположенный рядом с `flowkit-code`. Выполните из корня копии. Копии существующих нативных проекций `.agents/skills/flowkit` могут содержать путь исходного workspace. В чистом Git checkout эти управляемые файлы создаются заново при регистрации.
+Скопируйте или откройте чистый checkout `flowkit-wiki`, и укажите в `CODE` путь к архивной поставке кодового пакета для этого прогона. Выполните из корня копии. Копии существующих нативных проекций `.agents/skills/flowkit` могут содержать путь исходного workspace. В чистом Git checkout эти управляемые файлы создаются заново при регистрации.
 
 ```bash
 flowkit init .
-flowkit install ../flowkit-code/extension
+flowkit install "${CODE:?Set CODE to the archived package directory}"
 flowkit install extensions/wiki
 flowkit install extensions/research
 flowkit register instances/wiki-root

@@ -1,0 +1,18 @@
+types:
+  core.note@0.3.9:
+    description: A note with exact links and optional human acceptance.
+    format: markdown-frontmatter
+    instructions:
+      text: >-
+        Answer one question. If a nearby note answers the same question, update it instead.
+        State your evidence and the limits of the conclusion. Cite the revisions you actually used.
+        Set human_accepted: true only after a person explicitly accepts this exact revision.
+        Never carry acceptance over from an earlier revision. A missing or false value does not establish acceptance.
+        Neither saving the note nor an agent's opinion replaces that decision. The CLI checks the field type, not the person's identity.
+    schema:
+      allOf:
+        - {$ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'}
+        - properties:
+            type: {const: core.note@0.3.9}
+            attributes: false
+relations: {}

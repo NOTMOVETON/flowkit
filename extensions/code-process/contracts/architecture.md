@@ -1,5 +1,5 @@
-# Поручение на архитектурный разбор
+# Assignment for architecture analysis
 
-**Вход.** «По сценарию сохранения и публикации определи, кто отвечает за проверку ISBN. Дай предложение, не меняй код. Сопоставь маршрут кнопки с прямым вызовом публикации».
+**Input.** “Use the save-and-publish scenario to determine who should be responsible for ISBN validation. Make a recommendation; do not change code. Compare the button path with a direct call to publish.”
 
-**Результат.** «Предлагаю проверять ISBN на границе публикации: одна проверка охватывает кнопку и прямой вызов, а общее сохранение остаётся доступным для черновика. Для проверки сохранить карточку без ISBN, попытаться опубликовать её каждым маршрутом и в обоих случаях убедиться, что есть отказ, а карточка осталась черновиком. Это предложение; владельца действующей проверки не установили».
+**Result.** “I recommend validating the ISBN at the publication boundary: one check covers the button and the direct call, while the general save operation remains available for drafts. To verify this, save a card without an ISBN, try to publish it through each path, and confirm in both cases that publication is rejected and the card remains a draft. This is a proposal; responsibility for the current check has not been established.”

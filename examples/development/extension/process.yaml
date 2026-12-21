@@ -4,27 +4,27 @@ skills:
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: Вход — вопрос и наблюдаемый случай. Выход — сопоставленные основания, рекомендация и вопрос владельцу решения. Записи и изменения кода не входят.
+        text: The input is a question and an observed case. The output is a comparison of the source materials, a recommendation, and a question for the decision owner. Writing changes and modifying code are out of scope.
       full: {include: '#/shared/full'}
   update-docs:
     source: skills/update-docs/SKILL.md
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: Вход — разрешение, согласованное правило или подтверждённое поведение и точные исходные редакции. Выход — сверенные документы и новые точные ссылки.
+        text: The inputs are authorization, an agreed rule or verified behavior, and the exact source revisions. The outputs are consistent documents and new exact references.
       full: {include: '#/shared/full'}
   deliver-slice:
     source: skills/deliver-slice/SKILL.md
     views:
       header: {include: '#/shared/header'}
       brief:
-        text: Вход — отдельное поручение на код, точные основания и условия приёмки. Выход — ограниченное изменение, сверенные документы и наблюдаемые результаты проверок.
+        text: The inputs are a separate coding assignment, exact source references, and acceptance conditions. The outputs are a scoped change, consistent documents, and observed check results.
       full: {include: '#/shared/full'}
 shared:
   header:
     render:
       data: {skills: '$skill.metadata'}
-      template: 'pkg:core@0.3.8/templates/skill-catalog.md'
+      template: 'pkg:core@0.3.9/templates/skill-catalog.md'
   full:
     assembly: [header, brief, body]
     header: {include: 'skill:/header'}

@@ -1,15 +1,12 @@
 ---
 name: read-book
-description: Показывает по одному слову из выбранной читателем локальной книги
+description: Shows one word at a time from the local book selected by the reader
 ---
 
-Сначала выясните, хочет ли читатель открыть книгу с начала или продолжить. Если текст и место уже указаны, не спрашивайте повторно. При нескольких изданиях уточните нужный файл: одинаковое название не гарантирует совпадения позиций.
+First find out whether the reader wants to start the book from the beginning or resume. If they have already given the file and position, do not ask again. If there are multiple editions, confirm which file to use: matching titles do not guarantee matching word positions.
 
-Получите текст `flowkit instructions pkg:rsvp@0.1.1 app/read.py`. Установка пакета не запускает код. Используйте проверенную копию из среды читателя: `python3 ПУТЬ_К_READ.PY BOOK`. Открывайте только
-указанный читателем файл UTF-8. Утилита выводит слова по очереди и не меняет книгу.
+Retrieve the source with `flowkit instructions pkg:rsvp@0.1.2 app/read.py`. Installing the package does not run the code. Use a verified copy from the reader's environment: `python3 PATH_TO_READ.PY BOOK`. Open only the UTF-8 file the reader specified. The utility prints words one at a time and does not change the book.
 
-Прервать чтение можно через Ctrl+C. Для продолжения передайте выведенный номер
-в `--start`. Первое слово имеет номер 0; пробелы и переходы на другую строку
-только разделяют слова и не занимают позиции. Позиция относится к тому же тексту.
+Press Ctrl+C to stop reading. To resume, pass the displayed index to `--start`. The first word is at index 0. Spaces and line breaks separate words and do not occupy positions. The index applies to the same text.
 
-Например, в строке «Сад за рекой» позиция 2 указывает на «рекой». Если после редактирования место больше не совпадает, помогите найти знакомый фрагмент. Не обнуляйте позицию молча и не публикуйте содержимое книги ради диагностики.
+For example, in “Across the river”, index 2 points to “river”. If an edit has shifted the position, help the reader find a familiar passage. Do not silently reset the position to zero or publish the book's contents for troubleshooting.

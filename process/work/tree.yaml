@@ -864,3 +864,47 @@ works:
     revision: 3
     action: status
     at: '2026-12-21T09:14:40+00:00'
+  english-instructions:
+  - id: english-instructions
+    name: english-instructions
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Use one source and English instructions across packages
+    current_state: Publish English guides and keep the project output language independent.
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-21T10:25:40+00:00'
+  - id: english-instructions
+    name: english-instructions
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Use one source and English instructions across packages
+    current_state: Publish English guides and keep the project output language independent.
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-21T10:25:51+00:00'
+  - id: english-instructions
+    name: english-instructions
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Use one source and English instructions across packages
+    current_state: Publish English guides and keep the project output language independent.
+    status: done
+    outcome: 'English package instructions, templates, examples and CLI text. Development
+      source: extensions/code-process. No test run requested.'
+    revision: 3
+    action: status
+    at: '2026-12-21T10:35:56+00:00'

@@ -110,7 +110,7 @@ def _tree(root, nodes, numbers) -> str:
     while pending:
         kind, value, prefix, branch, continuation = pending.pop()
         if kind == 'session':
-            label = f'Сессия {value.id} ({value.project})'
+            label = f'Session {value.id} ({value.project})'
             border = '━' * (len(label) + 2)
             lines.extend((prefix + branch + '┏' + border + '┓',
                           prefix + continuation + f'┃ {label} ┃',
@@ -134,7 +134,7 @@ def _index(sessions, calls, numbers) -> list[str]:
     for call in calls:
         number = numbers[call['id']]
         grouped[call['session']].append(f'[{number}](#call-{number})')
-    return ['## Указатель ответов', *(
+    return ['## Response index', *(
         f"- {value.project} · " + ' → '.join(grouped[value.id])
         for value in sessions if grouped[value.id]
     )]
@@ -164,17 +164,17 @@ class Evidence:
 
     def file(self, location: str, digest: str, language: str = '') -> list[str]:
         return [
-            f'Исходный путь · {location} · {_link(location, "Открыть исходник")}',
-            f'Историческая копия · {_link(self.export(digest), digest)}',
+            f'Original path · {location} · {_link(location, "Open source file")}',
+            f'Historical copy · {_link(self.export(digest), digest)}',
             _bytes(self.database.captured(digest), language),
         ]
 
     def source(self, items: list[dict]) -> list[str]:
         first = items[0]
-        parts = [f"Исходный путь · {first['origin']} · {_link(first['origin'], 'Открыть исходник')}"]
+        parts = [f"Original path · {first['origin']} · {_link(first['origin'], 'Open source file')}"]
         if first.get('snapshot_path'):
-            parts.append(f"Путь установленной копии на момент вызова · {first['snapshot_path']}")
-        parts.append(f"Историческая копия · {_link(self.export(first['digest']), first['digest'])}")
+            parts.append(f"Installed copy path at the time of the call · {first['snapshot_path']}")
+        parts.append(f"Historical copy · {_link(self.export(first['digest']), first['digest'])}")
         selectors = []
         for item in items:
             address = item['address']
@@ -217,38 +217,38 @@ def _annotated_instruction(event: dict) -> list[str]:
         addresses.extend(item['address'] for item in _unique_sources(fragment.get('dependencies', [])))
         parts.append(text[offset:start])
         if addresses:
-            label = 'Шаблон и данные' if 'template_text' in fragment else 'Источник'
+            label = 'Template and data' if 'template_text' in fragment else 'Source'
             parts.append('<!-- ' + label + ' · ' + ' · '.join(dict.fromkeys(addresses)) + ' -->\n')
         parts.append(body)
         offset = end
     if not parts:
         return []
     parts.append(text[offset:])
-    return ['<details>\n<summary>Полная инструкция с комментариями об источниках</summary>',
+    return ['<details>\n<summary>Full instructions with source annotations</summary>',
             fenced(''.join(parts), 'markdown'), '</details>']
 
 
 def _fragments(values: list[dict], evidence: Evidence) -> list[str]:
-    parts = ['### Порядок сборки', 'Фрагменты приведены в порядке выдачи. Источники указаны рядом с каждым фрагментом.']
+    parts = ['### Assembly order', 'Fragments are listed in delivery order. Sources are shown alongside each fragment.']
     for index, value in enumerate(values, 1):
-        parts.append(f'<details>\n<summary>Фрагмент {index}</summary>')
+        parts.append(f'<details>\n<summary>Fragment {index}</summary>')
         if value.get('text') is not None:
             parts.append(fenced(value['text'], 'markdown'))
         elif 'value' in value or 'values' in value:
             parts.append(fenced(dump(value.get('value', value.get('values'))), 'yaml'))
         source = value.get('source') or value.get('origin')
         if isinstance(source, dict):
-            parts.append('**Шаблон**' if 'template_text' in value else '**Источник фрагмента**')
+            parts.append('**Template**' if 'template_text' in value else '**Fragment source**')
             parts.extend(evidence.source([source]))
-        for title, field in [('**Объявления сборки**', 'chain'),
-                             ('**Выбранные поля источников**', 'dependencies'),
-                             ('**Зафиксированные источники**', 'sources')]:
+        for title, field in [('**Assembly declarations**', 'chain'),
+                             ('**Selected source fields**', 'dependencies'),
+                             ('**Captured sources**', 'sources')]:
             sources = list(_unique_sources(value.get(field, [])))
             if sources:
                 parts.append(title)
                 parts.extend(_source_files(sources, evidence))
         if 'data' in value:
-            parts.extend(('<details>\n<summary>Значения шаблона</summary>', fenced(dump(value['data']), 'yaml'),
+            parts.extend(('<details>\n<summary>Template values</summary>', fenced(dump(value['data']), 'yaml'),
                           '</details>'))
         parts.append('</details>')
     return parts
@@ -260,26 +260,26 @@ def _definitions(event: dict, evidence: Evidence) -> list[str]:
                    if source['address'] not in delivered]
     if not definitions:
         return []
-    parts = ['<details>\n<summary>Объявления проекта, маршрут и прочитанные ресурсы</summary>']
+    parts = ['<details>\n<summary>Project declarations, route, and resources read</summary>']
     parts.extend(_source_files(definitions, evidence))
     return [*parts, '</details>']
 
 
 def _post_state(resources: dict, evidence: Evidence) -> list[str]:
-    parts = ['<details>\n<summary>Состояние после команды</summary>']
+    parts = ['<details>\n<summary>State after the command</summary>']
     if not resources:
-        return [*parts, 'В записанной области нет ресурсов состояния или дорожной карты.', '</details>']
+        return [*parts, 'There are no state or roadmap resources in the recorded scope.', '</details>']
     for instance, documents in resources.items():
-        parts.append(f'#### Экземпляр `{instance}`')
+        parts.append(f'#### Instance `{instance}`')
         if not documents:
-            parts.append('Ресурсы состояния или дорожной карты не объявлены.')
+            parts.append('No state or roadmap resources are declared.')
         for name, item in documents.items():
             parts.append(f'**{name}** · `{item.get("id", name)}` · {item.get("type", "resource")}')
             if item.get('digest'):
                 parts.extend(evidence.file(item['path'], item['digest'], 'yaml'))
             else:
                 if item.get('path'):
-                    parts.append(f"Исходный путь · {item['path']}")
+                    parts.append(f"Original path · {item['path']}")
                 parts.append(fenced(dump(item.get('error', item)), 'yaml'))
     return [*parts, '</details>']
 
@@ -287,44 +287,44 @@ def _post_state(resources: dict, evidence: Evidence) -> list[str]:
 def _call_details(call: dict, evidence: Evidence, numbers: dict[str, str]) -> list[str]:
     prepared = call['prepared']
     event = call['event']
-    parts = [f"Рабочий каталог · `{prepared['cwd']}`", f"Формат ответа · {prepared['format']}"]
+    parts = [f"Working directory · `{prepared['cwd']}`", f"Response format · {prepared['format']}"]
     if call['parent_call'] in numbers:
         number = numbers[call['parent_call']]
-        parts.append(f'[Родительская команда {number}](#call-{number})')
+        parts.append(f'[Parent command {number}](#call-{number})')
     if event and event['replay_of'] in numbers:
         number = numbers[event['replay_of']]
-        parts.append(f'[Повтор команды {number}](#call-{number})')
+        parts.append(f'[Replay of command {number}](#call-{number})')
     for source in prepared['input_files']:
-        parts.append(f"<details>\n<summary>Входной файл · {escape(source['role'])}</summary>")
+        parts.append(f"<details>\n<summary>Input file · {escape(source['role'])}</summary>")
         parts.extend(evidence.file(source['path'], source['digest']))
         parts.append('</details>')
     if event is None:
-        parts.append('Команда подготовлена. Итог и состояние после команды ещё не зафиксированы.')
+        parts.append('The command was prepared. Its result and the state after the command have not yet been recorded.')
     else:
         parts.extend(_definitions(event, evidence))
         if event['fragments']:
             parts.extend(_annotated_instruction(event))
             parts.extend(_fragments(event['fragments'], evidence))
-    parts.append('### Ответ и доставка')
+    parts.append('### Response and delivery')
     if call['exit_code'] is None:
-        parts.append('Итоговый ответ не записан.')
+        parts.append('The final response was not recorded.')
     else:
         language = 'yaml' if prepared['format'] == 'yaml' else 'markdown'
-        parts.extend((f"Код завершения · {call['exit_code']}", f"Запись файлов · {call['projection']}",
-                      '<details>\n<summary>Дословный stdout</summary>', _bytes(call['stdout'], language), '</details>',
-                      '<details>\n<summary>Дословный stderr</summary>', _bytes(call['stderr']), '</details>'))
+        parts.extend((f"Exit code · {call['exit_code']}", f"File writes · {call['projection']}",
+                      '<details>\n<summary>Verbatim stdout</summary>', _bytes(call['stdout'], language), '</details>',
+                      '<details>\n<summary>Verbatim stderr</summary>', _bytes(call['stderr']), '</details>'))
     if call['delivery'] is not None:
         parts.append(fenced(dump(call['delivery']), 'yaml'))
     elif call['exit_code'] is not None:
-        parts.append('Результат записи в поток CLI не зафиксирован.')
+        parts.append('The result of writing to the CLI stream was not recorded.')
     if event is not None:
         parts.extend(_post_state(event['post_state'], evidence))
-    parts.extend(('<details>\n<summary>Полная команда и нормализованный вход</summary>',
+    parts.extend(('<details>\n<summary>Full command and normalized input</summary>',
                   fenced(shlex.join(prepared['argv']), 'sh'), fenced(dump(prepared['arguments']), 'yaml')))
     if prepared['request_id']:
-        parts.append(f"ID запроса · {prepared['request_id']}")
+        parts.append(f"Request ID · {prepared['request_id']}")
     if event is not None:
-        parts.extend(('Зафиксированная ошибка' if event['error'] else 'Зафиксированный результат',
+        parts.extend(('Recorded error' if event['error'] else 'Recorded result',
                       fenced(dump(event['error'] or event['result']), 'yaml')))
     return [*parts, '</details>']
 
@@ -338,8 +338,8 @@ def summary(database, session_id: str) -> tuple[str, dict]:
     nodes = _nodes(sessions, calls)
     numbers = _call_numbers(sessions[0], nodes)
     sessions_by_id = {entry.id: index for index, entry in enumerate(sessions, 1)}
-    lines = [f'# FlowKit {__version__} · сводка диагностики', '',
-             '| Сессия | Вызов | Операция | Итог | Код |', '|---|---|---|---|---|']
+    lines = [f'# FlowKit {__version__} · diagnostic summary', '',
+             '| Session | Call | Operation | Outcome | Code |', '|---|---|---|---|---|']
     for kind, call, _, closing in _walk(sessions[0], nodes):
         if closing or kind != 'call':
             continue
@@ -369,16 +369,16 @@ def render(database, session_id: str) -> tuple[str, dict]:
     nodes = _nodes(sessions, calls)
     root = sessions[0]
     numbers = _call_numbers(root, nodes)
-    parts = ['# Отчёт о сессии FlowKit', _tree(root, nodes, numbers), *_index(sessions, calls, numbers)]
+    parts = ['# FlowKit session report', _tree(root, nodes, numbers), *_index(sessions, calls, numbers)]
     for kind, entry, _, closing in _walk(root, nodes):
         if closing:
             parts.append('</details>')
         elif kind == 'session':
-            parts.append(f'<details open>\n<summary>Сессия {entry.id} ({escape(entry.project)})</summary>')
-            parts.append('Исходный маршрут · ' + ' → '.join(entry.route))
+            parts.append(f'<details open>\n<summary>Session {entry.id} ({escape(entry.project)})</summary>')
+            parts.append('Original route · ' + ' → '.join(entry.route))
             if entry.parent_call in numbers:
                 number = numbers[entry.parent_call]
-                parts.append(f'[Инициирующая команда {number}](#call-{number})')
+                parts.append(f'[Initiating command {number}](#call-{number})')
         else:
             key = entry['id']
             number = numbers[key]

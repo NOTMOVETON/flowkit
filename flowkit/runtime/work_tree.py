@@ -17,10 +17,10 @@ from .yamlio import dump, load
 
 _ACTIVE = {'open', 'in_progress'}
 _STATUS_LABEL = {
-    'open': 'Открыто',
-    'in_progress': 'В работе',
-    'done': 'Выполнено',
-    'cancelled': 'Отменено',
+    'open': 'Open',
+    'in_progress': 'In progress',
+    'done': 'Completed',
+    'cancelled': 'Cancelled',
 }
 _FIELDS = {'title', 'description', 'main_question', 'questions', 'current_state', 'materials'}
 _LEGACY_OPEN = {'open', 'ready', 'planned', 'new', 'queued', 'pending'}
@@ -152,7 +152,7 @@ def _legacy_node(snapshot, target, doc, subject, identifier):
     question = _legacy_field(subject, assignment, 'main_question', 'question')
     situation = _legacy_field(subject, assignment, 'current_state', 'situation')
     if not situation:
-        situation = f'Исходное состояние — {doc.id}, статус — {original_status or "не указан"}.'
+        situation = f'Original state — {doc.id}, status — {original_status or "unspecified"}.'
     questions = assignment.get('questions')
     if not isinstance(questions, list) or not all(isinstance(item, str) for item in questions):
         questions = []
@@ -276,7 +276,7 @@ class _Tree:
         record = self.current[identifier]
         result = {key: deepcopy(value) for key, value in record.items() if key not in {'action', 'note', 'at'}} | {
             'path': self.own_paths[identifier],
-            'status_label': 'Отложено' if record.get('deferred') else _STATUS_LABEL[record['status']],
+            'status_label': 'Deferred' if record.get('deferred') else _STATUS_LABEL[record['status']],
         }
         if include_children:
             result['children'] = [self.record(child) for child in self.children[identifier]]
@@ -500,9 +500,9 @@ def markdown_tree(works):
         if isinstance(outcome, dict) and isinstance(outcome.get('text'), str):
             outcome = outcome['text']
         if isinstance(outcome, str):
-            lines.append(f"{indent}  Итог — {' '.join(outcome.splitlines())}")
+            lines.append(f"{indent}  Outcome — {' '.join(outcome.splitlines())}")
         elif outcome is not None:
-            lines.append(f'{indent}  Итог сохранён в исходной записи.')
+            lines.append(f'{indent}  The outcome is stored in the original record.')
         pending.extend((child, level + 1) for child in reversed(work['children']))
     return '\n'.join(lines)
 
@@ -525,25 +525,25 @@ def overview(snapshot, target):
 
 
 def markdown_overview(value):
-    sections = ['## Работы']
-    for bucket, title in (('current', 'В работе'), ('open', 'Открытые'), ('deferred', 'Отложенные')):
+    sections = ['## Work']
+    for bucket, title in (('current', 'In progress'), ('open', 'Open'), ('deferred', 'Deferred')):
         if value[bucket]:
             lines = [f'### {title}', '']
             for work in value[bucket]:
-                parent = f" · родитель `{work['parent']}`" if work['parent'] is not None else ''
-                lines.append(f"- `{work['id']}` · **{work['title']}** · ревизия {work['revision']}{parent}"
+                parent = f" · parent `{work['parent']}`" if work['parent'] is not None else ''
+                lines.append(f"- `{work['id']}` · **{work['title']}** · revision {work['revision']}{parent}"
                              f" — {work['current_state']}")
             sections.append('\n'.join(lines))
     if len(sections) == 1:
-        sections.append('Открытых работ нет.')
+        sections.append('No open work.')
     if value['plans']:
-        lines = ['### Планы', '']
+        lines = ['### Plans', '']
         for plan in value['plans']:
-            next_item = f"`{plan['next']}`" if plan['next'] is not None else 'нет'
-            lines.append(f"- `{plan['id']}` · ревизия {plan['revision']} · следующий: {next_item}")
+            next_item = f"`{plan['next']}`" if plan['next'] is not None else 'none'
+            lines.append(f"- `{plan['id']}` · revision {plan['revision']} · next: {next_item}")
             for item in plan['items']:
                 title = f" · {item['title']}" if 'title' in item else ''
-                work = f" · работа `{item['work']}`" if item.get('work') else ''
+                work = f" · work `{item['work']}`" if item.get('work') else ''
                 lines.append(f"  - `{item['id']}`{title} · {item['status']}{work}")
         sections.append('\n'.join(lines))
     return '\n\n'.join(sections)
@@ -561,7 +561,7 @@ def context_fragment(snapshot, target, scope):
         fragment = {'text': markdown_overview(value), 'overview': value}
     else:
         works = _list(target, tree, False)['works']
-        fragment = {'text': '## Работы\n\n' + (markdown_tree(works) or 'Открытых работ нет.'), 'works': works}
+        fragment = {'text': '## Work\n\n' + (markdown_tree(works) or 'No open work.'), 'works': works}
     if snapshot.read_optional(target, path) is not None:
         resource = Resolver(snapshot.registry).read(Owner('instance', target, path), snapshot)
         if scope.session is not None:

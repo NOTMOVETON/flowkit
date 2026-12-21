@@ -1,5 +1,5 @@
-# Поручение на разбор сценария
+# Assignment for scenario analysis
 
-**Вход.** «Для автора новой карточки проверь границу сохранения и публикации по `CONTRACT_ID@2`. Карточка заполнена кроме ISBN. Нужны пример и значимый отказ, без прогона продукта».
+**Input.** “For the author of a new card, check the boundary between saving and publishing against `CONTRACT_ID@2`. The card is complete except for the ISBN. Provide an example and a meaningful rejection case without running the product.”
 
-**Результат.** «По `CONTRACT_ID@2` автор сохраняет карточку и видит её в черновиках. Он отправляет ту же карточку на публикацию и получает отказ из-за отсутствия ISBN. В опубликованных её нет, черновик доступен. После добавления ISBN автор может повторить попытку. Это иллюстрация по контракту, продукт не запускали».
+**Result.** “Under `CONTRACT_ID@2`, the author saves the card and sees it in drafts. They submit the same card for publication, and the request is rejected because the ISBN is missing. The card does not appear among published cards, and the draft is still available. After adding an ISBN, the author can try again. This illustrates the contract; the product was not run.”

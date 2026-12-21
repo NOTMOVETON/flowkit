@@ -66,7 +66,7 @@ def releases(tmp_path_factory):
 def create_workspace(base, releases):
     base.mkdir()
     checkout = Checkout(base)
-    assert checkout.cli('init', base)['core'] == 'core@0.3.8'
+    assert checkout.cli('init', base)['core'] == 'core@0.3.9'
     for folder in releases:
         checkout.cli('install', folder)
     return checkout
@@ -473,9 +473,9 @@ def test_default_markdown_uses_runnable_commands_for_native_update_and_rollback(
 
     preview = run(*command)
     assert 'Preview package update' in preview and f'update `one` · `{WRAPPER}`' in preview
-    assert 'Изменения сохранены' not in preview
+    assert 'Changes saved' not in preview
     applied = follow(preview, 'apply')
-    assert applied.startswith('Изменения сохранены.\n')
+    assert applied.startswith('Changes saved.\n')
     assert 'Applied package update' in applied and 'Receipt `' in applied and WRAPPER in applied
     assert NEW.encode() in native.read_bytes()
 

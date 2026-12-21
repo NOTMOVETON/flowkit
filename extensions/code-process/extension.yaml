@@ -1,94 +1,94 @@
 id: code-process
-version: '0.7.2'
-description: Помогает разобраться в поведении продукта, записать принятые решения и довести порученное изменение до приёмки. Начать можно с вопроса, документации или конкретного дефекта.
-dependencies: [core@0.3.8]
+version: '0.7.3'
+description: Helps you understand how a product behaves, record decisions, and take an assigned change through acceptance. You can start with a question, documentation, or a specific defect.
+dependencies: [core@0.3.9]
 process: process.yaml
 ontology: ontology/definitions.yaml
 project_templates:
   development:
-    language_question: На каком языке отвечать и писать новые материалы?
+    language_question: Which language should I use for replies and new materials?
     description: >-
-      Один проект для обсуждения, документации и разработки. Выбери его и для справочника без исходников,
-      и для продукта с несколькими репозиториями. Перед созданием уточни язык, если пользователь ещё его
-      не назвал. Не требуй сразу определить все процессы и роли. Если позже понадобится реализация,
-      продолжи в этом же проекте по отдельному поручению.
+      One project for discussion, documentation, and development. Choose it for a reference guide with no source code or
+      for a product with several repositories. Before creating the project, ask which language to use if the user has not
+      already specified one. Do not require every process and role to be defined up front. If implementation is needed later,
+      continue in the same project under a separate assignment.
     config: [templates/project/resources.yaml, templates/project/context.yaml]
     files:
       AGENTS.md:
         source: templates/project/AGENTS.md
         description: >-
-          Точка входа для агента. Укажи, откуда открывать проект и как получить назначение.
-          Сохрани действующие местные ограничения. Не копируй сюда методики навыков, списки задач
-          и историю работы. Если файл уже существует, не заменяй его без решения владельца.
+          Entry point for the agent. Say where to open the project from and how to get an assignment.
+          Keep existing local restrictions. Do not copy skill procedures, task lists,
+          or work history here. If the file already exists, do not replace it without the owner's approval.
       project.md:
         source: templates/project/project.md
         description: >-
-          Общие правила для ведущего и исполнителей. Сохрани выбранный язык. Объясни, кто пользуется
-          продуктом, где искать согласованные требования и где наблюдать фактическое поведение.
-          Для каждого репозитория укажи его назначение и границы доступа. Не придумывай пути, команды
-          и полномочия. Уточняй пробелы, когда от них зависит ближайшее действие.
+          Shared rules for the lead and contributors. Keep the chosen language. Explain who uses the product,
+          where to find agreed requirements, and where to observe actual behavior.
+          For each repository, state its purpose and access boundaries. Do not invent paths, commands,
+          or permissions. Clarify missing information when it affects the next action.
       implement.md:
         source: templates/project/implement.md
         description: >-
-          Постоянные указания для implement. Раздели обязательные ограничения и предпочтения владельца:
-          модели и уровни рассуждения по ролям, условия независимого ревью, ответственный за приёмку.
-          Не требуй этих решений при создании справочника. Разовое «сегодня без ревью» не записывай
-          как правило следующих запусков.
+          Standing instructions for implement. Separate mandatory constraints from the owner's preferences
+          on models and reasoning levels by role, when independent review is needed, and who is responsible for acceptance.
+          Do not require these decisions when creating a reference guide. Do not turn a one-off request to skip review
+          into a rule for future runs.
 processes:
   discuss:
     when: >-
-      Пользователь изучает проблему, сравнивает варианты, указывает на противоречие или просит
-      оформить решение. Если правило уже согласовано и нужна только правка текста, переходи к document.
+      The user is exploring a problem, comparing options, pointing out a contradiction, or asking to record
+      a decision. If the rule is already agreed and only the wording needs to change, go to document.
     input: >-
-      Начни с вопроса пользователя и одного случая, где ответ влияет на поведение продукта.
-      Сам найди действующее правило, связанный пример и незавершённую работу. Установи, нужен ли
-      ответ, решение или изменение документов. Не проси пользователя заранее составить спецификацию.
+      Start with the user's question and one case where the answer affects product behavior.
+      Find the current rule, a related example, and any unfinished work yourself. Determine whether the user needs
+      an answer, a decision, or a documentation change. Do not ask the user to prepare a specification up front.
     method: |-
-      1. Если тем несколько, выбери вопрос, от которого зависят остальные. Сохрани независимые вопросы для продолжения, не превращая разговор в анкету.
-      2. Сравни ожидаемое и наблюдаемое на одном входе. Например, если договор запрещает сохранить карточку без ISBN, а сценарий разрешает черновик, выясни, различаются ли сохранение и публикация.
-      3. Покажи последствие каждого варианта и рекомендуй один с объяснением. Спроси только о выборе, который нельзя вывести из действующих решений.
-      4. Подключай нужный шаг: scenarios для действий пользователя, architecture для ответственности частей, document для разрешённой записи. Учитывай возможности именно выбранного пути. Не проходи все шаги по очереди ради порядка.
-      5. При правке обнови место, где правило определено, и непосредственно зависимые примеры. Не копируй решение во все связанные заметки.
+      1. If there are several topics, start with the question the others depend on. Set unrelated questions aside for later instead of turning the conversation into a questionnaire.
+      2. Compare expected and observed behavior using the same input. For example, if the contract forbids saving a record without an ISBN but the scenario allows a draft, find out whether saving and publishing are distinct.
+      3. Show the consequence of each option and explain which one you recommend. Ask only about a choice that cannot be inferred from existing decisions.
+      4. Use the step that fits — scenarios for user actions, architecture for component responsibilities, and document for authorized documentation changes. Check what the chosen path actually supports. Do not run every step just because it comes next.
+      5. When making an edit, update the source of the rule and any examples that depend on it directly. Do not duplicate the decision across every related note.
     result: >-
-      Человек понимает ответ, его основание и границу применимости. Если нужен выбор, покажи
-      конкретную развилку и рекомендацию. Если правка поручена, назови изменившееся правило
-      и дай ссылки на затронутые материалы. Для продолжения оставь ближайший нерешённый вопрос.
+      The reader understands the answer, why it holds, and where it applies. If a choice is needed, show
+      the specific options and recommend one. If an edit was assigned, identify the rule that changed
+      and link to the affected materials. If work will continue, leave the next unresolved question clear.
     stop: >-
-      Если вопрос решён, закончи без обязательного следующего этапа. Если не хватает решения владельца,
-      приостанови только зависимую часть. Не публикуй гипотезу как правило и не начинай реализацию
-      на основании согласия с идеей или правкой документации.
+      If the question is resolved, stop without requiring another stage. If a decision from the owner is missing,
+      pause only the part that depends on it. Do not publish a hypothesis as a rule or start implementation
+      merely because someone agreed with an idea or a documentation edit.
   deliver:
     when: >-
-      Пользователь поручил изменить продукт или продолжить начатую реализацию. Для полной передачи
-      работы выбери implement. Если поручена только подготовка, правка или ревью, выполни именно её.
+      The user has assigned a product change or asked to continue an implementation already underway. For an end-to-end
+      handoff, choose implement. If the assignment covers only preparation, an edit, or review, do only that.
     input: >-
-      Установи ожидаемый результат, что должно остаться прежним, разрешённую рабочую копию,
-      критерии и условия приёмки. Используй уже принятые решения и результаты. Для локального
-      дефекта достаточно однозначного требования и воспроизводимого случая, а не всего набора документов.
+      Determine the expected outcome, what must stay unchanged, the authorized working copy,
+      and the criteria and conditions for acceptance. Use existing decisions and results. For a local
+      defect, an unambiguous requirement and a reproducible case are enough; a full set of documents is not needed.
     method: |-
-      1. Ведущий implement определяет, что уже готово. Учитывает постоянные указания проекта и разовый выбор пользователя. До запуска исполнителей одним сообщением уточняет только недостающие параметры, включая модели и необходимость независимого ревью.
-      2. Если неясен ожидаемый исход, верни конкретный случай в обсуждение. Если исход определён, через prepare зафиксируй задание и план либо используй уже согласованные редакции.
-      3. Передай execute точные основания, рабочую копию и границы изменений. Разделяй независимые результаты, но не поручай одновременную запись в одни файлы. Учитывай ограничения пользователя на проверки.
-      4. Получи implementation-result. Если выбран независимый разбор, передай проверенную редакцию другому исполнителю через review и получи review-result. Если не выбран, не создавай работу для проверяющего.
-      5. При дефекте верни пример исполнителю, при ошибке критерия — на подготовку. Если изменилось само требование, согласуй его с владельцем. Продолжай с места расхождения, не повторяй весь процесс.
+      1. The implement lead determines what is already complete and takes into account standing project instructions and the user's choices for this run. Before assigning work, ask in one message for only the missing details, including which models to use and whether independent review is needed.
+      2. If the expected outcome is unclear, take a specific case back to discussion. If it is clear, use prepare to record the task and plan, or use the revisions that are already agreed.
+      3. Give execute the exact basis, working copy, and boundaries of the change. Split independent deliverables, but do not assign simultaneous edits to the same files. Respect the user's limits on checks.
+      4. Obtain the implementation-result. If independent review was selected, send the revision being reviewed to another contributor through review and obtain a review-result. Otherwise, do not create a review assignment.
+      5. If you find a defect, send the example back to the implementer. If a criterion is wrong, return it to preparation. If the requirement itself changed, agree on the change with the owner. Resume where the discrepancy arose rather than restarting the whole process.
     result: >-
-      Назови фактическое изменение, точную редакцию результата реализации, что подтверждено и что
-      осталось неизвестным. Отдельно укажи результат ревью, если оно проводилось, и решение человека,
-      если оно требуется. Не смешивай готовность изменения с разрешением на выпуск.
+      State what actually changed, the exact revision of the implementation result, what was confirmed, and what
+      remains unknown. Report any review outcome separately from the human decision, if one is required.
+      Do not confuse readiness with permission to release.
     stop: >-
-      Если препятствие нельзя снять в пределах полномочий, укажи, что уже сделано и чего не хватает.
-      При обязательной приёмке предъяви точную редакцию человеку и дождись решения. Отказ от независимого
-      ревью не отменяет приёмку. Не переноси согласие с прежней редакции на изменённый результат.
+      If you cannot remove a blocker within your authority, say what has been done and what is missing.
+      If human acceptance is required, submit the exact revision and wait for a decision. Skipping independent
+      review does not remove the need for acceptance. Do not carry approval of an earlier revision over to a changed result.
     review_required: true
 context:
   views:
     baseline:
-      description: Язык и границы проекта, действующие правила предков и полномочия, которые должен знать в том числе внешний исполнитель.
+      description: The project's language and boundaries, current rules inherited from ancestor spaces, and permissions everyone needs to know, including external contributors.
       assembly: [ancestors, project]
       ancestors: {include: 'space:/ancestors'}
       project: {file: 'project:/project.md'}
     entry:
-      description: С чего начать или продолжить работу, как выбрать ближайший шаг и какие возможности доступны именно в этом проекте.
+      description: Where to start or resume, how to choose the next step, and what this particular project supports.
       assembly: [baseline, behavior, catalog, steps, inherited]
       baseline: {include: 'context:project/baseline'}
       behavior: {file: instructions/behavior.md}
@@ -100,14 +100,14 @@ context:
       inherited:
         render:
           data: {skills: '$space.skills'}
-          template: 'pkg:core@0.3.8/templates/skill-catalog.md'
+          template: 'pkg:core@0.3.9/templates/skill-catalog.md'
     catalog:
-      description: Выбор навыка по цели поручения. До передачи задачи открой условия выбранной роли, для исполнения — её полную методику.
+      description: How to choose a skill based on the goal of the assignment. Before handing over work, read the selected role's requirements. Before carrying it out, read the full procedure.
       render:
         data: {skills: '$process.skills'}
-        template: 'pkg:core@0.3.8/templates/skill-catalog.md'
+        template: 'pkg:core@0.3.9/templates/skill-catalog.md'
     ontology:
-      description: Как найти владельца утверждения, выбрать тип материала, связать его с точным основанием и сохранить без потери чужих правок.
+      description: How to find where a claim is defined, choose a material type, link it to its exact basis, and save it without overwriting someone else's edits.
       assembly: [writing, editing]
       writing: {file: instructions/writing.md}
-      editing: {file: 'pkg:core@0.3.8/skills/flowkit/references/materials.md'}
+      editing: {file: 'pkg:core@0.3.9/skills/flowkit/references/materials.md'}

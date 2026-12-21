@@ -6,11 +6,11 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: >-
-          Передайте question (что выяснить), scope (где и что разрешено проверять),
-          sources (доступные материалы или данные), criterion (как определить исход)
-          и destination (ID экземпляра, путь и точный тип отчёта).
-          Верните ответ, ограничения и точные ссылки на отчёт и наблюдения;
-          если проверка или сохранение заблокированы, назовите препятствие.
+          Provide the question (question), what and where you may check (scope),
+          available materials or data (sources), how to judge the outcome (criterion),
+          and the instance ID, path, and exact report type (destination).
+          Return the answer, its limits, and exact references to the report and observations.
+          If you cannot complete the check or save the materials, identify the blocker.
       contract: {file: skills/investigate/contract.md}
       full: {include: '#/shared/full'}
     use:
@@ -24,10 +24,10 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: >-
-          Передайте источник с редакцией (source), утверждение (claim) и разрешённые способы чтения (access).
-          Не читайте источник, если условия доступа неясны или противоречат поручению.
-          Верните наблюдение с точным местом, свидетельством и пределом интерпретации
-          либо укажите недостающий источник.
+          Provide the source and its version (source), the claim (claim), and the permitted ways to read it (access).
+          Do not read the source if the access conditions are unclear or conflict with the assignment.
+          Return an observation with the exact location, evidence, and limits of interpretation,
+          or identify the missing source.
       full: {include: '#/shared/full'}
   prototype:
     source: skills/prototype/SKILL.md
@@ -36,10 +36,10 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: >-
-          Передайте гипотезу (hypothesis), разрешённую область (scope), буквальные входы (inputs),
-          снимок данных (snapshot) и критерий (criterion). При неполных или несовместимых условиях
-          не начинайте опыт. Верните фактические ответы и способ повторения
-          либо укажите, почему опыт не состоялся.
+          Provide the hypothesis (hypothesis), authorized scope (scope), literal inputs (inputs),
+          data snapshot (snapshot), and criterion (criterion). Do not start the experiment if the
+          conditions are incomplete or incompatible. Return the actual outputs and steps to reproduce
+          them, or explain why the experiment did not take place.
       contract: {file: skills/prototype/contract.md}
       full: {include: '#/shared/full'}
   synthesize:
@@ -49,20 +49,21 @@ skills:
       header: {include: '#/shared/header'}
       brief:
         text: >-
-          Передайте вопрос (question), критерий (criterion) и точные редакции наблюдений (observations),
-          включая противоречащие. Если основания недоступны, назовите пробел, не подменяйте редакции.
-          Верните подготовленный отчёт с ответом, силой свидетельств и открытыми вопросами.
+          Provide the question (question), criterion (criterion), and exact versions of the observations
+          (observations), including conflicting ones. If any evidence is unavailable, name the gap instead
+          of substituting another version. Return a report with the answer, the strength of the evidence,
+          and any open questions.
       full: {include: '#/shared/full'}
 shared:
   header:
     render:
       data: {skills: '$skill.metadata'}
-      template: 'pkg:core@0.3.8/templates/skill-catalog.md'
+      template: 'pkg:core@0.3.9/templates/skill-catalog.md'
   full:
     assembly: [base, task]
     base:
       assembly: [tool, baseline, method]
-      tool: {include: 'pkg:core@0.3.8/extension.yaml#/context/views/entry/tool'}
+      tool: {include: 'pkg:core@0.3.9/extension.yaml#/context/views/entry/tool'}
       baseline: {include: 'context:project/baseline'}
       method: {include: 'extension.yaml#/context/views/limits'}
     task:
@@ -72,6 +73,6 @@ shared:
       children:
         render:
           data: {skills: '$skill.children'}
-          template: 'pkg:core@0.3.8/templates/skill-children.md'
+          template: 'pkg:core@0.3.9/templates/skill-children.md'
       evidence: {include: 'extension.yaml#/context/views/evidence'}
       body: {file: 'skill:/source#/body'}

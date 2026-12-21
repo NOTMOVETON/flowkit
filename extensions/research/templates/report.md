@@ -1,15 +1,15 @@
-# Ответ на исследовательский вопрос
+# Answer to the research question
 
-Ответ по критерию в одном абзаце. Если он не определён, назовите решающий недостающий факт.
+Answer in one paragraph against the criterion. If the answer is uncertain, identify the missing fact that would settle it.
 
-## Вопрос и критерий
+## Question and criterion
 
-Что нужно различить для решения и какой наблюдаемый исход отвечает на вопрос.
+What outcomes matter to the decision, and what observable result would answer the question?
 
-## Основания
+## Evidence
 
-Для каждого существенного тезиса — свидетельство и точная редакция наблюдения; при смешанном основании — происхождение рядом с тезисом. При расхождении поставьте свидетельства рядом и укажите, сравнимы ли их условия.
+For each substantive claim, give the evidence and the exact version of the observation. If the report uses mixed evidence, identify its origin next to each claim. If the evidence conflicts, present both sides and say whether their conditions are comparable.
 
-## Повторение и границы
+## Reproduction and limits
 
-Дайте ссылки на записанные шаги повторения, не переписывая их. Назовите предел переноса результата и, если нужен более широкий вывод, проверку, которая позволит его сделать.
+Link to the recorded steps for reproducing the result rather than copying them. Explain how far the result applies and, if a broader conclusion is needed, what check would support it.

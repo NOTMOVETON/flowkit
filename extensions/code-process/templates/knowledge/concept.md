@@ -1,11 +1,11 @@
-# Что такое … и зачем это различать?
+# What is …, and why does the distinction matter?
 
-Назови понятие словами читателя. Дай короткое определение через свойство, от которого зависит решение, а не через название класса, команды или таблицы.
+Name the concept in terms the reader uses. Define it briefly by the property that determines the decision, rather than by the name of a class, command, or table.
 
-## Где проходит граница
+## Where to draw the line
 
-Сравни два похожих случая. Измени только существенное условие и объясни, почему второй случай уже не подходит. Например, карточка в обоих случаях сохранена, но до публикации доступна только автору. Сохранение не означает публикацию.
+Compare two similar cases. Change only the condition that matters and explain why the second case no longer fits. For example, a card is saved in both cases, but before publication only its author can access it. Saving is not the same as publishing.
 
-## Что следует из определения
+## What follows from the definition
 
-Какое действие теперь можно выбрать однозначно? Дай ссылку на сценарий применения и на правило, которое уточняет ограничения. Если термин употребляется иначе в соседнем проекте, явно назови область действия определения.
+What action can you now choose unambiguously? Link to a scenario where the concept applies and to the rule that spells out the constraints. If a related project uses the term differently, state explicitly where this definition applies.

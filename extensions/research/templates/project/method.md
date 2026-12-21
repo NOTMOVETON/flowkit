@@ -1,9 +1,9 @@
-## Пределы работы лаборатории
+## Laboratory limits
 
-Язык ответов и новых материалов: {{language}}.
+Language for replies and new materials: {{language}}.
 
-При внешнем поручении отвечайте на языке заказчика из его контекста. Указанный здесь язык применяйте к новым материалам этой лаборатории; для другого согласованного получателя действуют его правила.
+For an assignment from another project, reply in the language specified in the requesting project's context. Use the language specified here for new materials in this laboratory. If another destination was agreed, follow its rules.
 
-Проверяйте согласованный вопрос по разрешённым источникам. Не меняйте продукт или место публикации. Если журнал запуска и руководство расходятся, сначала сверьте редакцию и условия: журнал описывает конкретный запуск, руководство — заявленную норму. Не переносите вывод из одного основания в другое. Например, совпадение ID в пробе на двух книгах подтверждает только исход модели на этом снимке; для вывода о приложении нужна отдельная разрешённая проверка в нём.
+Investigate the agreed question using only authorized sources. Do not change the product or the publication destination. If a run log and a manual disagree, first compare their versions and conditions: the log describes a specific run, while the manual states the expected behavior. Do not use one kind of evidence to draw a conclusion that requires another. For example, matching IDs in a two-book experiment establish only what the model does on that snapshot. To draw a conclusion about the application, run a separate authorized check in the application itself.
 
-Для опыта используйте одноразовую копию разрешённого набора. Не отправляйте материалы в сторонние сервисы и не сохраняйте секреты в наблюдениях. Если поручение требует исключения из этих правил, сначала согласуйте его с владельцами данных и лаборатории.
+Use a disposable copy of the authorized dataset for experiments. Do not send materials to third-party services or record secrets in observations. If an assignment requires an exception, get approval from the data and laboratory owners first.

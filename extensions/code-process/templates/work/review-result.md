@@ -1,13 +1,13 @@
-# Соответствует ли реализация заданию?
+# Does the implementation meet the assignment?
 
-Сформулируй вывод о конкретной редакции `implementation-result`. Укажи использованные задание, план и снимок исходников. Если полученный снимок отличается от заявленного, обозначь это до выводов о соответствии.
+Give a conclusion about a specific revision of the `implementation-result`. Identify the assignment, plan, and source snapshot used. If the snapshot you received differs from the one reported, say so before drawing conclusions about compliance.
 
-## На чём основан вывод
+## Evidence for the conclusion
 
-Для существенных критериев опиши условия, действия и наблюдаемые исходы. Раздели собственные наблюдения, сведения исполнителя и выводы, для которых данных не хватает. Не заявляй о работе приложения на основании одного чтения кода.
+For the criteria that matter, describe the conditions, actions, and observable outcomes. Distinguish your own observations from the implementer's report and from conclusions that lack sufficient evidence. Do not claim that the application works based solely on reading the code.
 
-## Что требует действия
+## What needs action
 
-Для каждого дефекта укажи место, способ воспроизведения, нарушенное правило и последствие для пользователя. Если правило допускает разные трактовки, приведи различающий пример и вопрос владельцу вместо требования исправить код.
+For each defect, give its location, how to reproduce it, the rule it violates, and the impact on the user. If the rule allows multiple interpretations, give an example that distinguishes them and pose a question to the owner rather than demanding a code change.
 
-Если нарушений не найдено, назови границы сделанного вывода. Объясни, что нужно повторить при изменении результата. Не подменяй независимым ревью решение о человеческой приёмке.
+If you found no violations, state the limits of that conclusion. Explain what must be repeated if the result changes. Do not substitute independent review for a human acceptance decision.

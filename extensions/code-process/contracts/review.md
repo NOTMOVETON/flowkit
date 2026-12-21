@@ -1,20 +1,20 @@
-# Поручение на ревью
+# Assignment for review
 
-Передайте конкретный снимок; не просите проверить «последнюю версию». Для `review` и `implement.review` обязательны `task`, `plan`, `checkout`, `implementation-result`. Ниже передача отдельному проверяющему (ID, путь и ревизия условные).
+Provide a specific snapshot; do not ask for a review of the “latest version.” `task`, `plan`, `checkout`, and `implementation-result` are required for both `review` and `implement.review`. The example below shows a handoff to a separate reviewer (the IDs, path, and revision are placeholders).
 
 ```yaml
 assignment:
   skill: implement.review
   inputs:
     basis: {material: {instance: cards, ref: 'CONTRACT_ID@2'}}
-    scope: {text: 'Проверить сохранение черновика и отказ публикации без ISBN; не менять импорт.'}
-    authority: {text: 'Разрешено воспроизвести проверки в тестовой копии. Правка снимка и развёртывание запрещены.'}
+    scope: {text: 'Verify that a draft can be saved and publication is rejected without an ISBN; do not change imports.'}
+    authority: {text: 'You may reproduce the checks in the test checkout. Editing the snapshot and deploying are prohibited.'}
     task: {material: {instance: cards, ref: 'TASK_ID@1'}}
     plan: {material: {instance: cards, ref: 'PLAN_ID@1'}}
-    checkout: {text: '/test/cards-review, воспроизвести DEFECT_COMMIT из результата реализации.'}
+    checkout: {text: '/test/cards-review, reproduce DEFECT_COMMIT from the implementation result.'}
     implementation-result: {material: {instance: cards, ref: 'IMPLEMENTATION_RESULT_ID@1'}}
-  result: 'Результат ревью этого снимка: собственные наблюдения, воспроизводимые отклонения и ограничения по критериям.'
-  return: 'Вернуть точную редакцию результата ревью координатору; не принимать результат за владельца.'
+  result: 'Review result for this snapshot: your own observations, reproducible deviations, and limitations against the criteria.'
+  return: 'Return the exact version of the review result to the coordinator; do not accept the implementation result on behalf of the owner.'
 ```
 
-Сохраните `code-process.review-result@0.7.2` в роли `review-results` (`work/review-results`). Пример результата: «`REVIEW_RESULT_ID@1` для `IMPLEMENTATION_RESULT_ID@1`: на `DEFECT_COMMIT` карточка без ISBN сохранилась черновиком, но нажатие кнопки публикации изменило её статус на опубликованный. Критерий публикации нарушен. Вернуть в исполнение, затем проверить исправленную редакцию». Если снимок не удалось воспроизвести, назовите конкретное препятствие координатору; не утверждайте, что критерии соблюдены.
+Save `code-process.review-result@0.7.3` in the `review-results` role (`work/review-results`). Example result: “`REVIEW_RESULT_ID@1` for `IMPLEMENTATION_RESULT_ID@1`: at `DEFECT_COMMIT`, the card without an ISBN was saved as a draft, but clicking the publish button changed its status to published. The publication criterion was not met. Return it to execution, then check the corrected version.” If you could not reproduce the snapshot, tell the coordinator what specifically prevented it; do not claim that the criteria were met.

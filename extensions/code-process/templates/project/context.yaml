@@ -3,4 +3,4 @@ occurrences:
     instructions: {file: 'instance:/implement.md'}
 native_skills:
   entries:
-    flowkit: {package: core@0.3.8, skill: flowkit}
+    flowkit: {package: core@0.3.9, skill: flowkit}

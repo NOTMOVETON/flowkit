@@ -1,0 +1,42 @@
+id: core
+version: 0.3.9
+dependencies: [core@0.3.8]
+process: process.yaml
+ontology: ontology/definitions.yaml
+context:
+  views:
+    entry:
+      description: Choose the next action without loading every method.
+      assembly: [tool, ancestors, catalog]
+      tool:
+        include: 'process.yaml#/skills/flowkit/views/full'
+        select: {skill: flowkit}
+      ancestors: {include: 'space:/ancestors'}
+      catalog: {include: 'extension.yaml#/context/views/catalog'}
+    catalog:
+      description: Use FlowKit or build an extension.
+      render:
+        data: {skills: '$process.skills'}
+        template: templates/skill-catalog.md
+    ontology:
+      description: Edit notes, record acceptance and link exact revisions.
+      assembly: [materials, note, based_on, part_of, requires, refines, illustrates, about]
+      materials: {file: skills/flowkit/references/materials.md}
+      note: {include: 'ontology/definitions.yaml#/types/core.note@0.3.9/instructions'}
+      based_on: {text: '`core.based_on@0.3.0` — Cite the source that informed your conclusion and explain what you used.'}
+      part_of: {text: '`core.part_of@0.3.0` — Link a part to its whole. Nearby files are not necessarily related.'}
+      requires: {text: '`core.requires@0.3.0` — Name the prerequisite and explain what cannot be understood or done without it.'}
+      refines: {text: '`core.refines@0.3.0` — Link a clarification to the rule it refines. Resolve conflicting meanings first.'}
+      illustrates: {text: '`core.illustrates@0.3.0` — Link the example to the claim it illustrates. Examples do not prove compliance.'}
+      about: {text: '`core.about@0.3.0` — Identify the main subject of a note, not every passing mention.'}
+    navigation:
+      description: Inspect context and choose a skill.
+      assembly: [views, skills]
+      views:
+        render:
+          data: {items: '$context.views'}
+          template: templates/context-navigation.md
+      skills:
+        render:
+          data: {items: '$process.skills'}
+          template: templates/context-navigation.md

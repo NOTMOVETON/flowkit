@@ -1,56 +1,56 @@
-# Wiki для FlowKit
+# Wiki for FlowKit
 
-`wiki@0.7.1` для FlowKit `0.8.1`: общее знание зарегистрированного поддерева, обязательные правила и навыки библиотекаря. Пакет требует `core@0.3.8` (FlowKit 0.8.1 устанавливает его при `init`) и использует `core.note@0.3.7`. Пакет не объявляет процессов.
+`wiki@0.7.3` for FlowKit `0.8.2` provides shared knowledge for a registered subtree, mandatory rules, and librarian skills. The package requires `core@0.3.9` (which FlowKit 0.8.2 installs during `init`) and uses `core.note@0.3.9`. It does not declare any processes.
 
-## Установка
+## Installation
 
-Из корня пакета, для нового workspace и нового каталога данных (укажите свои пути вне каталога пакета):
+From the package root, create a new workspace and a new data directory. Use paths outside the package directory:
 
 ```sh
 demo=$(mktemp -d)
 W="$demo/workspace"
 flowkit init "$W"
 flowkit --workspace "$W" install .
-flowkit --workspace "$W" project templates wiki@0.7.1
-flowkit --workspace "$W" project create wiki@0.7.1 space library "$demo/library" --language русский
+flowkit --workspace "$W" project templates wiki@0.7.3
+flowkit --workspace "$W" project create wiki@0.7.3 space library "$demo/library" --language English
 flowkit --workspace "$W" register "$demo/library"
 flowkit --workspace "$W" session open library --context
 ```
 
-В существующем workspace пропустите `init` и укажите его путь. Если язык ещё не известен, один раз спросите «На каком языке отвечать и писать новые материалы?» до создания. `project create` читает установленный шаблон `space`, подставляет выбранный ID в `AGENTS.md`, язык в `rules/local.md` и создаёт `instance.yaml`, `map.yaml` и `work/tree.yaml`; действующие проекты он не обновляет. До `register` уточните `rules/local.md` для библиотеки и `rules/shared.md` для всей ветви. Проект без `parent` становится корнем; для потомка впишите `parent: ID` в созданный `instance.yaml` перед первой регистрацией. Для другого узла выберите свободный ID и новый путь.
+For an existing workspace, skip `init` and use the path to that workspace. If the language is not yet known, ask “Which language should I use for replies and new materials?” once before creating the project. `project create` reads the installed `space` template, fills in the chosen ID in `AGENTS.md` and the language in `rules/local.md`, and creates `instance.yaml`, `map.yaml`, and `work/tree.yaml`. It does not update existing projects. Before running `register`, tailor `rules/local.md` to the library and `rules/shared.md` to the entire branch. A project without `parent` becomes a root. For a descendant, add `parent: ID` to the generated `instance.yaml` before registering it for the first time. Choose an unused ID and a new path for each additional node.
 
-## Работа в дереве
+## Working in the tree
 
-Для обычного вопроса начните с `orient`. `curate` находит существующий ответ, определяет владельца и работает только с согласованным материалом; `create-instance` подключает самостоятельную практику; `edit-guidance` изменяет правило в согласованной области; `review-space` проверяет устройство по отдельному запросу.
+For an ordinary question, start with `orient`. Use `curate` to look for an existing answer, identify the owner, and work only on agreed materials. Use `create-instance` to set up an independent area of work, `edit-guidance` to change a rule within an agreed scope, and `review-space` to review the setup when specifically asked.
 
-Шаблон `space` задаёт обязательный `baseline`, собственный `shared` для потомков и экспортирует `curate` и `create-instance`. Поместите `books` под `library` и откройте полный вызов `library::curate` из `books`. Для проверки границы языка у этого потомка выбран другой язык:
+The `space` template defines a required `baseline`, provides its own `shared` view for descendants, and exports `curate` and `create-instance`. Put `books` under `library` and open a session in `books` with the full `library::curate` skill. Give the descendant a different language to check which language applies where:
 
 ```sh
-flowkit --workspace "$W" project create wiki@0.7.1 space books "$demo/books" --language португальский
+flowkit --workspace "$W" project create wiki@0.7.3 space books "$demo/books" --language Portuguese
 printf '\nparent: library\n' >> "$demo/books/instance.yaml"
 flowkit --workspace "$W" register "$demo/books"
 flowkit --workspace "$W" session open books --context --skill library::curate
 flowkit --workspace "$W" session open library --context
-flowkit --workspace "$W" placement context library --role notes --type core.note@0.3.7
+flowkit --workspace "$W" placement context library --role notes --type core.note@0.3.9
 ```
 
-Во входе `books` проверьте общие правила `library` и локальный португальский; локальный русский `library` доступен в отдельной сессии владельца. Если `books` заказал заметку в `library`, ответ ему дайте на португальском, а заметку запишите на русском. Из ответа последнего `session open` возьмите ключ `library` в `SESSION`. У `space` роль `notes` разрешает тип `core.note@0.3.7` в `notes/`; `templates/note.md` задаёт тело заметки, а не создаёт её.
+In the `books` session, check that the shared rules from `library` appear and that the local language is Portuguese. The library's local English rule is available in its own session. If `books` requests a note in `library`, reply to `books` in Portuguese and write the note in English. Set `SESSION` to the session key for `library` from the last `session open` response. In `space`, the `notes` role allows `core.note@0.3.9` in `notes/`. The `templates/note.md` file provides the body template; it does not create a note.
 
 ```sh
 flowkit --workspace "$W" material open library notes/isbn.md --session "$SESSION"
 mkdir -p "$demo/library/notes"
 cat > "$demo/library/notes/isbn.md" <<'MD'
-# ISBN при публикации карточки
+# ISBN requirements for published records
 
-У опубликованной карточки обязателен ISBN.
-Основание: правило публикации в учебном примере.
-Из этого правила не следует, что ISBN обязателен для черновика.
+A published record must have an ISBN.
+Source: the publishing rule in this example.
+This rule does not establish whether an ISBN is required for a draft.
 MD
 flowkit --workspace "$W" material save library notes/isbn.md --session "$SESSION"
 flowkit --workspace "$W" material find books ISBN
 flowkit --workspace "$W" material find books ISBN --wiki
 ```
 
-Локальный поиск в `books` не должен найти эту заметку, а поиск с `--wiki` должен назвать владельца `library`. `--wiki` ищет в зарегистрированном дереве общей вики, но не по `connections`. Подставьте точную ссылку из результата вместо `ID@VERSION` в `flowkit --workspace "$W" read books ID@VERSION --wiki`. Если вопрос только о публикации, верните этот ответ со ссылкой, не создавая дубль; если вопрос о черновике, назовите пробел, а не расширяйте правило.
+Local search in `books` should not find this note. A search with `--wiki` should identify `library` as its owner. `--wiki` searches the registered shared wiki tree, not projects reachable only through `connections`. Replace `ID@VERSION` in `flowkit --workspace "$W" read books ID@VERSION --wiki` with the exact reference from the result. If the question is only about publication, return the answer with its reference rather than creating a duplicate. If it is about drafts, point out what the rule does not cover instead of extending it.
 
-Карта материалов и дерево работ используют формат 2. Для зарегистрированных сведений используйте `instances`, `context`, `work overview` и `work show`; не читайте карту, дерево или архив напрямую и не правьте карту вручную.
+The material map and work tree use format 2. To check registered information, use `instances`, `context`, `work overview`, and `work show`. Do not read the map, work tree, or archive directly, or edit the map by hand.

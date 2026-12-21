@@ -1,15 +1,15 @@
-# Что изменилось для получателя?
+# What changed for the recipient?
 
-Начни с фактического результата и пределов изменения. Дай точные ссылки на задание и план. Укажи исходную ревизию и проверенный снимок либо воспроизводимую разницу, если изменения ещё не зафиксированы в репозитории.
+Start with the actual outcome and the scope of the change. Link to the exact versions of the assignment and plan. Identify the starting revision and the snapshot you verified, or provide a reproducible diff if the changes have not yet been committed to the repository.
 
-## Как воспроизвести результат
+## How to reproduce the result
 
-Назови нужную рабочую копию, необходимые данные и минимальную последовательность действий. Не передавай секреты. Объясни, что должно быть видно после выполнения и как отличить новую версию от исходной.
+Identify the working copy, the required data, and the minimum sequence of actions. Do not share secrets. Explain what should be visible afterward and how to tell the new version from the original.
 
-## Что установил исполнитель
+## What the implementer verified
 
-Для каждого критерия сопоставь ожидаемый исход с тем, что удалось наблюдать. Приведи команду или способ наблюдения. Отдели выполненное от предполагаемого, а пропущенную проверку — от неудачной. Укажи ограничения, влияющие на вывод.
+For each criterion, compare the expected outcome with what you observed. Include the command or method used to observe it. Distinguish what was done from what was assumed, and skipped checks from failed checks. State any limitations that affect the conclusion.
 
-## Что осталось решить
+## What remains to be decided
 
-Если нужно ревью или решение владельца, назови точный результат, который предъявляешь. Не выдавай готовность к проверке за приёмку или выпуск. Если работа остановилась, укажи один ближайший шаг и его условие.
+If review or an owner's decision is needed, identify exactly what result you are submitting. Do not equate readiness for review with acceptance or release. If work has stopped, name the immediate next step and what needs to happen before it can proceed.

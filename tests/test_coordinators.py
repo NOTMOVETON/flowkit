@@ -75,12 +75,12 @@ def test_reading_app_is_independent_of_development(fk, tmp_path):
     assert fk('register', folder)['id'] == name
     assert not fk('processes', name)['processes']
     opened = fk('session', 'open', name, '--context')
-    assert 'Открывайте только выбранную читателем локальную книгу.' in opened['text']
+    assert 'Open only the local book the reader selected.' in opened['text']
     assert 'read-book' in opened['text']
-    assert 'Граница поставки' not in opened['text']
+    assert 'Delivery boundary' not in opened['text']
     fk('skill', 'instructions', name, 'discuss', error='unknown_skill')
     rule = fk('skill', 'instructions', name, 'read-book', '--session', opened['session'])['text']
-    assert 'Первое слово имеет номер 0' in rule
+    assert 'The first word is at index 0' in rule
 
     book = folder / 'sample.txt'
     original = book.read_bytes()

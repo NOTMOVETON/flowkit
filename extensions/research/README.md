@@ -1,25 +1,25 @@
-# Исследования · `research@0.7.1`
+# Research · `research@0.7.3`
 
-Русскоязычное расширение для FlowKit 0.8.1 с `core@0.3.8`, который устанавливается при `init`. Профиль `investigate` отвечает на ограниченный вопрос и возвращает точные редакции свидетельств. `inspect-source` проверяет источник, `prototype` проводит изолированный опыт, `synthesize` сопоставляет наблюдения. Навыки можно читать отдельно; открытие сессии не запускает исследование.
+An English-language extension for FlowKit 0.8.2 with `core@0.3.9`, which `init` installs. The `investigate` profile answers a bounded question and returns exact versions of the evidence. `inspect-source` checks a source, `prototype` runs an isolated experiment, and `synthesize` compares observations. You can read the skills separately; opening a session does not start an investigation.
 
-## Создание лаборатории
+## Create a laboratory
 
-Из корня пакета запустите в Bash. Пример использует отдельный workspace и новый каталог проекта.
+Run this in Bash from the package root. The example uses a separate workspace and a new project directory.
 
 ```bash
 demo="$(mktemp -d)"
 flowkit init "$demo/workspace"
 fk() { flowkit --workspace "$demo/workspace" "$@"; }
 fk install "$PWD"
-fk project templates research@0.7.1
-fk project create research@0.7.1 laboratory lab "$demo/lab"
-# При необходимости уточните условия владельца в "$demo/lab/method.md".
+fk project templates research@0.7.3
+fk project create research@0.7.3 laboratory lab "$demo/lab" --language English
+# If needed, clarify the owner's conditions in "$demo/lab/method.md".
 fk register "$demo/lab"
 ```
 
-В существующем workspace пропустите `init` и укажите его путь. Шаблон `laboratory` задаёт место для наблюдений и отчётов. `project create` читает установленный снимок, подставляет ID в `AGENTS.md` и создаёт `instance.yaml`, `map.yaml` и `work/tree.yaml`. `method.md` принадлежит лаборатории: в нём уточняют разрешённые данные, среду и условия опытов. Место публикации определяет поручение. В шаблоне роль `observations` принимает `research.observation@0.7.1` в `observations/`, роль `reports` — `research.report@0.7.1` в `reports/`. `placement context` показывает правила и заготовку для каждого типа; шаблон проекта не создаёт этих материалов.
+If you already have a workspace, skip `init` and use its path. The `laboratory` template defines where to store observations and reports. `project create` reads the installed snapshot, fills in the ID in `AGENTS.md`, and creates `instance.yaml`, `map.yaml`, and `work/tree.yaml`. The laboratory owns `method.md`: use it to specify which data, environments, and experimental conditions are allowed. The assignment determines the publication destination. In the template, the `observations` role accepts `research.observation@0.7.3` in `observations/`, and the `reports` role accepts `research.report@0.7.3` in `reports/`. `placement context` shows the rules and template for each type; the project template does not create these materials.
 
-## Пример: сравнить выдачу для `ORWELL` и `Orwell`
+## Example: compare the results for `ORWELL` and `Orwell`
 
 ```bash
 fk processes lab
@@ -28,24 +28,24 @@ fk skill view lab investigate contract
 fk session open lab --skill investigate
 ```
 
-Сохраните ключ сессии (`Session` в ответе) в `SESSION`. Создайте назначение из пяти входов; каталог содержит только две записи, а приложение не проверяется.
+Save the session key (`Session` in the response) in `SESSION`. Create an assignment with five inputs. The catalog contains only two records, and the application is not being tested.
 
 ```bash
 cat > "$demo/question.yaml" <<'YAML'
 name: comparison
-title: Сравнить выдачу для ORWELL и Orwell
-current_state: Подготовлены вопрос, данные и критерий для проверки в модели.
+title: Compare the results for ORWELL and Orwell
+current_state: The question, data, and criterion are ready for a check in the model.
 assignment:
   skill: investigate
   inputs:
-    question: {text: 'Совпадают ли результаты для ORWELL и Orwell?'}
-    scope: {text: 'Только локальная модель, не работающая библиотека.'}
+    question: {text: 'Do ORWELL and Orwell return the same results?'}
+    scope: {text: 'Local model only, not the live library application.'}
     sources: {text: 'Orwell → book-1; Wells → book-2.'}
-    criterion: {text: 'У обоих запросов единственный результат book-1.'}
+    criterion: {text: 'Each query returns book-1 as its only result.'}
     destination:
-      data: {instance: lab, path: reports/comparison.md, type: research.report@0.7.1}
-  result: Ответ по модели, ограничение и точные редакции отчёта и наблюдения.
-  return: Вернуть экземпляр, путь и ID@VERSION каждого сохранённого материала.
+      data: {instance: lab, path: reports/comparison.md, type: research.report@0.7.3}
+  result: The model result, its limits, and exact versions of the report and observation.
+  return: Return the instance, path, and ID@VERSION of each saved material.
 YAML
 fk work create lab --id comparison --input-file "$demo/question.yaml" --session "$SESSION"
 fk work instructions lab comparison --session "$SESSION"
@@ -59,38 +59,38 @@ for query in ('ORWELL', 'Orwell'):
 PY
 ```
 
-Ожидаемый вывод опыта: `ORWELL ['book-1']` и `Orwell ['book-1']`. Это свидетельство о двух запросах в модели с `casefold()`, а не проверка работающей библиотеки. Запишите фактический исход после запуска.
+The expected output is `ORWELL ['book-1']` and `Orwell ['book-1']`. This is evidence about two queries in a model that uses `casefold()`, not a check of the live library application. Record the actual outcome after running the experiment.
 
 ```bash
-fk placement context lab --role observations --type research.observation@0.7.1
+fk placement context lab --role observations --type research.observation@0.7.3
 fk material open lab observations/casefold.md --session "$SESSION"
 mkdir -p "$demo/lab/observations"
 cat > "$demo/lab/observations/casefold.md" <<'MD'
-# Выдача для двух записей фамилии в модели
+# Model results for two case variants of the surname
 
-Набор: `Orwell → book-1; Wells → book-2`. В Python 3 оставляем записи,
-для которых `name.casefold() == query.casefold()`.
+Dataset: `Orwell → book-1; Wells → book-2`. In Python 3, keep the records
+for which `name.casefold() == query.casefold()`.
 
-`ORWELL` вернул `['book-1']`, `Orwell` вернул `['book-1']`.
-Опыт не запускался в библиотечном приложении.
+`ORWELL` returned `['book-1']`, and `Orwell` returned `['book-1']`.
+The experiment did not run in the library application.
 MD
 printf 'attributes: {origin: model}\n' > "$demo/observation.yaml"
 fk material save lab observations/casefold.md --metadata-file "$demo/observation.yaml" --session "$SESSION"
 ```
 
-Из квитанции возьмите ID и версию наблюдения в `OBS_ID` и `OBS_VERSION`. Не подставляйте примерный ID. Сохраните отчёт со связью на эту редакцию:
+From the save receipt, put the observation ID and version in `OBS_ID` and `OBS_VERSION`. Do not use a sample ID. Save the report with a relation to that exact version:
 
 ```bash
-fk placement context lab --role reports --type research.report@0.7.1
+fk placement context lab --role reports --type research.report@0.7.3
 fk material open lab reports/comparison.md --session "$SESSION"
 mkdir -p "$demo/lab/reports"
 cat > "$demo/lab/reports/comparison.md" <<MD
-# ORWELL и Orwell нашли одну и ту же книгу в модели
+# ORWELL and Orwell found the same book in the model
 
-На наборе из двух записей оба запроса вернули единственный результат book-1.
-Критерий выполнен по наблюдению $OBS_ID@$OBS_VERSION.
-Для повторения примените casefold() к запросу и фамилии перед сравнением.
-Вывод не относится к выдаче приложения, другим наборам или раскладкам.
+On the two-record dataset, each query returned book-1 as its only result.
+Observation $OBS_ID@$OBS_VERSION shows that the criterion was met.
+To reproduce the result, apply casefold() to the query and surname before comparing them.
+The result does not apply to the library application, other datasets, or other keyboard layouts.
 MD
 cat > "$demo/report.yaml" <<YAML
 attributes: {evidence_origin: model}
@@ -101,26 +101,26 @@ YAML
 fk material save lab reports/comparison.md --metadata-file "$demo/report.yaml" --session "$SESSION"
 ```
 
-Из последней квитанции возьмите ID и версию отчёта в `REPORT_ID` и `REPORT_VERSION`. Если проверка состоялась и адреса доступны заказчику, верните ответ и обе точные редакции в результате работы:
+From the last save receipt, put the report ID and version in `REPORT_ID` and `REPORT_VERSION`. If the check took place and the requester can access the addresses, return the answer and both exact versions in the work outcome:
 
 ```bash
 cat > "$demo/answer.yaml" <<YAML
-text: 'В модели оба запроса нашли book-1; приложение не проверено. В lab доступны reports/comparison.md и observations/casefold.md.'
+text: 'In the model, both queries found book-1; the application was not checked. In lab, see reports/comparison.md and observations/casefold.md.'
 materials: ['$REPORT_ID@$REPORT_VERSION', '$OBS_ID@$OBS_VERSION']
 YAML
 fk close comparison --project lab --outcome-file "$demo/answer.yaml" --session "$SESSION"
 ```
 
-Для повторного чтения содержания используйте `fk read lab ID@VERSION --session "$SESSION"`. Не перечитывайте материал для проверки номера редакции: используйте квитанцию сохранения. В рабочих файлах нет служебной шапки. Для состояния работ используйте `fk work overview lab` и `fk work show lab comparison`, а не чтение дерева `format: 2` или карты материалов.
+To read the contents again, use `fk read lab ID@VERSION --session "$SESSION"`. To verify the version number, use the save receipt rather than rereading the material. Working files do not contain a metadata header. For work status, use `fk work overview lab` and `fk work show lab comparison` instead of reading the `format: 2` tree or the material map.
 
-## Что передать отдельному исполнителю
+## What to give a separate investigator
 
-Если опыт выполняет тот же агент, ему достаточно исходного задания и методики шага. Для отдельного назначения прочитайте `skill view PROJECT PATH contract` у `investigate` или `prototype`; у `inspect-source` и `synthesize` используйте `skill brief`. Передайте ребёнку конкретные входы по полному пути вхождения и условия возврата, а не только ссылку на родителя. Отдельная работа получает `--parent WORK`, исполнитель — свой ключ сессии и `work instructions PROJECT CHILD --session KEY`. CLI проверяет наличие полей, а исполнитель — их достаточность и совместимость с правилами.
+If the same agent runs the experiment, the original assignment and the step's method are enough. When assigning separate work, use `skill view PROJECT PATH contract` for `investigate` or `prototype`, and `skill brief` for `inspect-source` or `synthesize`. Give the child assignment its concrete inputs at the full skill path and specify what to return; do not just point to the parent. Create the separate work item with `--parent WORK`. The investigator uses their own session key and `work instructions PROJECT CHILD --session KEY`. The CLI checks that the fields are present; the investigator checks that they are sufficient and compatible with the rules.
 
-## Вызов из другого проекта
+## Invoke the skill from another project
 
-Подключение не требует конкретного пакета заказчика. Проект вызова задаёт свой `baseline`, связывает выбранный псевдоним `connections` с зарегистрированной лабораторией и объявляет применение с `target: connection:ALIAS/investigate`. Найдите полный путь `PATH` через `flowkit skill children PROJECT PARENT_PATH`; прочитайте `flowkit skill view PROJECT PATH contract`. Сохраните поручение в дереве `PROJECT`, указав найденный путь в `assignment.skill`. Полное применение читайте через `flowkit session open PROJECT --skill PATH`. Для вложенных шагов используйте `skill children PROJECT PATH`: `inspect-source`, `prototype` и `synthesize` получают свои входы и условия возврата по фактическим путям.
+Connecting to the laboratory does not require the requesting project to use any particular package. The requesting project defines its own `baseline`, maps the chosen `connections` alias to a registered laboratory, and declares a skill use with `target: connection:ALIAS/investigate`. Find the full `PATH` with `flowkit skill children PROJECT PARENT_PATH`; read `flowkit skill view PROJECT PATH contract`. Save the assignment in the `PROJECT` tree with that path in `assignment.skill`. To read the full skill instructions, use `flowkit session open PROJECT --skill PATH`. For nested steps, use `skill children PROJECT PATH`: give `inspect-source`, `prototype`, and `synthesize` their own inputs and return requirements at their actual paths.
 
-У внешнего задания `baseline` и маршрут предков принадлежат **проекту вызова**. Условия его подключения дополняют методику; обязательные условия самой лаборатории берутся из её `method.md` и действуют и при местном запуске, и при внешнем вызове со всеми шагами. Если правила ветви лаборатории ограничивают внешние поручения, включите их в лабораторный `method.md`, а не в правила заказчика; при смене ветви перепроверьте их.
+For an external assignment, the `baseline` and the ancestor path come from the **requesting project**. Its connection rules supplement the method. The laboratory's mandatory conditions come from its own `method.md` and apply to both local and external investigations, including all steps. If the laboratory's branch rules limit external assignments, put those rules in the laboratory's `method.md`, not in the requesting project's rules. Recheck them when the branch changes.
 
-Проект вызова не становится получателем по умолчанию. Для сохранённого поручения исполнитель открывает дочернюю сессию в `PROJECT`, читает `work instructions PROJECT WORK --session KEY` и использует её ключ для разрешённых действий по согласованному адресу (например, `material open lab …` и `material save lab …`). Маршрут не даёт обратного доступа и не объединяет области знаний. Если согласованное место не принимает точный тип или путь, сообщите о препятствии, не публикуйте в другом месте.
+The requesting project does not become the default destination. For a saved assignment, the investigator opens a child session in `PROJECT`, reads `work instructions PROJECT WORK --session KEY`, and uses that session key for authorized actions at the agreed address (for example, `material open lab …` and `material save lab …`). The route does not grant access in the opposite direction or merge knowledge scopes. If the agreed destination does not accept the exact type or path, report the blocker instead of publishing elsewhere.

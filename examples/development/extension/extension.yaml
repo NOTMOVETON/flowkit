@@ -1,28 +1,29 @@
 id: development
-version: '0.1.1'
-dependencies: [core@0.3.8]
+version: '0.1.2'
+dependencies: [core@0.3.9]
 process: process.yaml
 processes:
   discuss:
-    when: Нужно уточнить правило, устранить противоречие или обновить только документацию.
-    input: Вопрос, наблюдаемый случай и явно разрешённые правки.
-    method: Сопоставить основания навыком clarify-rule; после решения и при разрешении на запись обновить материалы навыком update-docs.
-    result: Согласованное правило и проверенные редакции затронутых документов либо открытый вопрос.
-    stop: Нет решения или полномочия на запись — не менять материалы; согласование правила не запускает поставку.
+    when: A rule needs clarification, a contradiction needs resolving, or only the documentation needs updating.
+    input: A question, an observed case, and the changes explicitly authorized.
+    method: Compare the source materials using clarify-rule. After a decision, update the materials using update-docs if you have permission to write.
+    result: An agreed rule and verified revisions of the affected documents, or an open question.
+    stop: Without a decision or permission to write, do not change any materials. Agreeing on a rule does not start delivery.
   deliver:
-    when: Есть отдельное поручение изменить приложение по согласованному правилу.
-    input: Граница изменения, точные редакции оснований, условия проверки и приёмки.
-    method: Выполнить один проверяемый срез навыком deliver-slice и привести затронутые документы в соответствие.
-    result: Результат реализации, точные редакции документов и фактические свидетельства проверки и приёмки.
-    stop: Нет проверяемого основания или обязательного решения — остановить срез; обязательное ревью нельзя заменить самопроверкой.
+    when: A separate assignment calls for changing the application to follow an agreed rule.
+    input: The scope of the change, exact revisions of the source materials, and verification and acceptance conditions.
+    method: Complete one verifiable slice using deliver-slice and bring the affected documents into line with it.
+    result: The implementation result, exact document revisions, and evidence from verification and acceptance.
+    stop: If there is no verifiable basis or a required decision is missing, stop work on the slice. Self-checks cannot replace mandatory review.
 context:
   views:
     entry:
-      description: Короткий вход в совместную разработку документации и кода.
+      description: A brief introduction to developing documentation and code together.
       assembly: [ancestors, purpose]
       ancestors: {include: 'space:/ancestors'}
       purpose:
         text: >-
-          Ведите контракты, руководство и примеры на русском; сверяйте их при изменении правила
-          или поведения продукта. Выберите процесс по поручению и действующим условиям экземпляра.
-          Для следующего шага берите только нужный навык и точные редакции затронутых материалов.
+          Maintain contracts, the guide, and examples in Russian. Check that they agree whenever a rule
+          or product behavior changes. Choose the process based on the assignment and the instance's
+          current conditions. For the next step, consult only the relevant skill and exact revisions
+          of the affected materials.

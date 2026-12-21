@@ -1,3 +1,3 @@
-# Представление результата разработки
+# Report development results
 
-Формулируйте один вопрос на заметку. Для поведения связывайте сценарий с обязательством, точной технической формой и проверяемым примером. В обычной выдаче назовите наблюдаемый итог, точные редакции, проверенные команды и открытый вопрос. Подробный журнал сохраняйте в рабочих записях и выдавайте по запросу.
+Answer one question per note. Link each behavior to its scenario, obligation, exact technical form and a reproducible example. Report the observable result, exact revisions, commands actually run and any open question. Keep detailed evidence in work records and provide it only on request.

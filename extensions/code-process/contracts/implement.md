@@ -1,25 +1,25 @@
-# Поручение ведущему поставки
+# Assignment for the delivery lead
 
-Для всей реализации передайте `basis`, `scope` и `authority`. Достаточно согласованного основания, по которому можно выполнить и проверить поручение. Для отдельного шага выберите его собственный навык; не заводите поставку для ответа на вопрос. Укажите рабочую копию и исходную ревизию, если они известны. Пример для `work create --input-file FILE` (замените условные ID, путь и ревизию):
+For the entire implementation, provide `basis`, `scope`, and `authority`. An agreed basis sufficient to carry out and verify the assignment is enough. For a single step, choose that step's own skill; do not start delivery just to answer a question. Specify the checkout and starting revision if known. Example for `work create --input-file FILE` (replace the placeholder IDs, path, and revision):
 
 ```yaml
-title: Разрешить черновик без ISBN
-current_state: Контракт согласован, реализация поручена.
+title: Allow drafts without an ISBN
+current_state: The contract is agreed and implementation is authorized.
 assignment:
   skill: implement
   inputs:
     basis: {material: {instance: cards, ref: 'CONTRACT_ID@2'}}
-    scope: {text: 'Сохранять черновик без ISBN; отклонять публикацию без ISBN. Импорт не менять.'}
-    authority: {text: 'Владелец разрешил подготовку, правку и проверку в тестовой копии cards. Развёртывание не разрешено. Решение по точной редакции результата реализации принимает владелец.'}
-    checkout: {text: '/test/cards, BASE_COMMIT; только эта копия.'}
+    scope: {text: 'Save drafts without an ISBN; reject publication without an ISBN. Do not change imports.'}
+    authority: {text: 'The owner authorized preparation, editing, and verification in the cards test checkout. Deployment is not authorized. The owner decides whether to accept the exact version of the implementation result.'}
+    checkout: {text: '/test/cards, BASE_COMMIT; this checkout only.'}
     run:
       data:
         models: {prepare: 'Sol 6.2 medium', execute: 'Sol 6.2 low'}
         independent_review: false
-  result: 'Точная редакция результата реализации с доказательствами по обоим критериям и требуемым решением владельца.'
-  return: 'Владельцу: точные редакции, критерии и исходы либо конкретный блокирующий шаг. Записать исход в работе.'
+  result: 'The exact version of the implementation result with evidence for both criteria and the required decision from the owner.'
+  return: 'To the owner: exact versions, criteria, and outcomes, or the specific step that is blocked. Record the outcome in the work item.'
 ```
 
-`run` необязателен. Можно передать часть значений или сказать их в запросе. `models` задаёт модели и уровни рассуждения по используемым ролям (`discuss`, `prepare`, `execute`, `review`). `independent_review` выбирает отдельного проверяющего, `review_required` — человеческую приёмку. Используйте логические значения. Выбор этого запуска заменяет только соответствующие значения по умолчанию, не обязательные правила. Недостающее ведущий спрашивает одним сообщением до запуска. Модели запускает среда агента, не FlowKit. При продолжении используйте сохранённый выбор и точную редакцию результата; не дублируйте выполненные поручения.
+`run` is optional. You can provide some of its values or state them in the request. `models` sets the models and reasoning levels for the roles used (`discuss`, `prepare`, `execute`, `review`). `independent_review` controls whether there is a separate reviewer; `review_required` controls whether human acceptance is required. Use boolean values. Choices for this run override only the corresponding defaults, not mandatory rules. The lead asks for any missing choices in one message before launching assignees. The agent environment launches the models, not FlowKit. When resuming, use the saved choices and the exact version of the result; do not repeat completed assignments.
 
-Пример результата: «Результат реализации `IMPLEMENTATION_RESULT_ID@2` на `FIX_COMMIT`: черновик без ISBN сохранён, публикация отклонена; команды и наблюдения по обоим критериям записаны. Импорт не изменён. Отдельное ревью отключено. Редакция предъявлена владельцу; его решения пока нет, работа `in_progress`. Развёртывания не было». При выбранном ревью приложите результат ревью другого исполнителя по той же редакции.
+Example result: “Implementation result `IMPLEMENTATION_RESULT_ID@2` at `FIX_COMMIT`: the draft without an ISBN was saved and publication was rejected; commands and observations for both criteria are recorded. Imports were not changed. Separate review was disabled. The version was presented to the owner; their decision is pending, so the work remains `in_progress`. There was no deployment.” If review was selected, include the review result from another assignee for the same version.

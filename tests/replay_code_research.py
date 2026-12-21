@@ -232,8 +232,8 @@ def research(run):
 def main():
     siblings = Path(__file__).resolve().parents[2]
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--code-package', type=Path, default=siblings / 'flowkit-code/extension',
-                        help='Каталог точного пакета code-process@0.2.0 с шаблоном instance')
+    parser.add_argument('--code-package', type=Path, required=True,
+                        help='Directory containing the archived code-process@0.2.0 package and instance template')
     parser.add_argument('--research-package', type=Path, default=siblings / 'flowkit-wiki/extensions/research',
                         help='Каталог точного пакета research@0.2.0')
     args = parser.parse_args()

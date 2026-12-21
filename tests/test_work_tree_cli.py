@@ -43,7 +43,7 @@ class Workspace:
         if declared_inputs:
             add_required_input_packages(self.fixtures)
         monkeypatch.chdir(base)
-        assert self.result('init', self.root)['core'] == 'core@0.3.8'
+        assert self.result('init', self.root)['core'] == 'core@0.3.9'
         for name in ('mock-beta', 'mock-alpha'):
             self.result('install', self.fixtures / name)
         self.register('beta-local')
@@ -160,7 +160,7 @@ def test_fresh_worker_gets_the_saved_assignment_and_exact_input_in_two_calls(ass
     ):
         assert content in text
     assert 'Wrong generation.' not in text
-    assert '### Порядок сборки' not in text
+    assert '### Assembly order' not in text
     repeated = workspace.result(*instructions, *worker_session)
     assert repeated['text'].strip() == text.strip()
     assert repeated['selection']['owner'] == 'beta-local'
@@ -178,7 +178,7 @@ def test_fresh_worker_gets_the_saved_assignment_and_exact_input_in_two_calls(ass
     for source in ('work/tree.yaml', 'skills/verify-marker/SKILL.md', 'observations.md', exact, note['digest']):
         assert source in report
     assert 'Last line of the original observations.' in report
-    assert 'Дословный stdout' in report
+    assert 'Verbatim stdout' in report
 
 
 def test_work_create_rejects_missing_inputs_declared_by_package(tmp_path, monkeypatch):
@@ -186,7 +186,7 @@ def test_work_create_rejects_missing_inputs_declared_by_package(tmp_path, monkey
     workspace.register('alpha')
     for mode in ('brief', 'describe'):
         brief = workspace.result('skill', mode, 'alpha', 'create-marker.check')['text']
-        assert 'Обязательные входы — `expected`, `path`' in brief
+        assert 'Required inputs — `expected`, `path`' in brief
     sample = workspace.fixtures / 'requests' / 'blue-assignment.yaml'
     work = load(sample.read_bytes())
     assignment = work['assignment']
@@ -267,7 +267,7 @@ def test_skill_and_work_tree_without_workflows(tmp_path, monkeypatch):
     assert update.exit_code == 0, update.envelope
     assert update.envelope['mutation'] == {'status': 'saved'}
     updated = update.envelope['result']
-    assert update.stdout.startswith('Изменения сохранены в `alpha`.\n')
+    assert update.stdout.startswith('Changes saved in `alpha`.\n')
     assert all(value in update.stdout for value in (f'`{parent_id}`', 'revision 2', updated['status_label']))
     assert updated['main_question'] == 'Совпала ли метка?'
     assert updated['questions'] == ['Сверены байты?', 'Файл существует?']
@@ -308,7 +308,7 @@ def test_skill_and_work_tree_without_workflows(tmp_path, monkeypatch):
     closed = workspace.run('close', parent_id, '--project', 'alpha', '--note', 'Метка записана и сверена.',
                            format='markdown')
     assert closed.exit_code == 0, closed.envelope
-    assert closed.stdout.startswith('Изменения сохранены в `alpha`.\n')
+    assert closed.stdout.startswith('Changes saved in `alpha`.\n')
     assert all(value in closed.stdout for value in (
         f'`{parent_id}`', closed.envelope['result']['status_label'], 'revision 4', 'Метка записана и сверена.',
     ))
@@ -343,7 +343,7 @@ def test_short_close_resolves_project_and_replays(tmp_path, monkeypatch):
     assert replayed.exit_code == 0, replayed.envelope
     assert replayed.envelope['result'] == original.envelope['result']
     assert replayed.envelope['mutation'] == {'status': 'replayed', 'original_call': original.envelope['call_id']}
-    assert replayed.stdout.startswith('Повтор запроса. Возвращён результат исходного вызова.\n')
+    assert replayed.stdout.startswith('Request replayed. The original call result was returned.\n')
     assert f"revision {original.envelope['result']['revision']}" in replayed.stdout
     assert f"revision {updated['revision']}" not in replayed.stdout
     database = Database(workspace.root)
@@ -361,6 +361,6 @@ def test_short_close_resolves_project_and_replays(tmp_path, monkeypatch):
     unchanged = workspace.run('work', 'migrate', 'beta-local', format='markdown')
     assert unchanged.exit_code == 0, unchanged.envelope
     assert unchanged.envelope['mutation'] == {'status': 'unchanged'}
-    assert unchanged.stdout.startswith('Уже в требуемом состоянии.\n')
+    assert unchanged.stdout.startswith('Already in the requested state.\n')
     monkeypatch.chdir(workspace.fixtures / 'instances' / 'beta-local')
     assert workspace.result('work', 'show', work_id)['status'] == 'done'

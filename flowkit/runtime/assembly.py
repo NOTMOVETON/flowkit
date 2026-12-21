@@ -490,7 +490,7 @@ def skill_view(occurrence: Occurrence, view: str, scope: Scope, snapshot: Snapsh
         fragments.extend(engine.expand(effective_view(occurrence, 'brief'), scope, parts=parts))
         if not parts and (sources := required_input_sources(occurrence)):
             keys = dict.fromkeys(key for source in sources for key in source.value)
-            fragments.append({'text': 'Обязательные входы — ' + ', '.join(f'`{key}`' for key in keys),
+            fragments.append({'text': 'Required inputs — ' + ', '.join(f'`{key}`' for key in keys),
                               'source': engine.capture(sources[0], scope),
                               'dependencies': [engine.capture(source, scope) for source in sources[1:]]})
         return join_fragments(fragments)

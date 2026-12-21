@@ -1,6 +1,6 @@
-# Установка каждого пакета начинается с чистого workspace FlowKit 0.8.1.
-core: core@0.3.8
-versions: {wiki: 0.7.1, research: 0.7.1, code-process: 0.7.2}
+# Start each installation in a clean workspace with FlowKit 0.8.2.
+core: core@0.3.9
+versions: {wiki: 0.7.3, research: 0.7.3, code-process: 0.7.3}
 packages:
   wiki: [orient, curate, create-instance, review-space, edit-guidance]
   research: [investigate, inspect-source, prototype, synthesize]
@@ -46,7 +46,7 @@ research:
     scope: Только локальная модель, не работающая библиотека.
     sources: 'Список: Orwell → book-1; Wells → book-2.'
     criterion: У обоих запросов единственный результат book-1.
-    destination: lab, reports/comparison.md, research.report@0.7.1
+    destination: lab, reports/comparison.md, research.report@0.7.3
   steps:
     inspect-source: {source: 'Каталог, снимок 1', claim: 'Orwell → book-1', access: 'Только переданная копия'}
     prototype: {hypothesis: 'Регистр не влияет на результат', scope: 'Изолированная модель', inputs: 'ORWELL, Orwell', snapshot: 'Orwell → book-1; Wells → book-2.', criterion: 'Оба результата — book-1'}
@@ -57,21 +57,21 @@ research:
 rsvp:
   development:
     id: rsvp-dev
-    extension: code-process@0.7.2
+    extension: code-process@0.7.3
     connections: {experiments: lab}
     occurrences:
       discuss.architecture:
         instructions:
           assembly: [limits, examples]
-          limits: {text: 'Сначала согласуйте вопрос эксперимента. Для пробы используйте только синтетический текст.'}
-          examples: {text: 'Сравните позиции на границе строки.'}
+          limits: {text: 'Agree on the experimental question first. Use synthetic text only.'}
+          examples: {text: 'Compare positions across a line break.'}
         use:
           prototype:
             target: connection:experiments/prototype
-            shared: {text: 'Изолированная проба на синтетическом тексте. Книги читателя не открывать.'}
+            shared: {text: 'Use isolated synthetic text. Do not open the reader’s books.'}
             views:
-              brief: {text: 'Передайте гипотезу, границы, текст, исходное состояние и проверяемый исход. Нужны измерения, не вывод о читателях.'}
-  library: {id: reading, extension: rsvp@0.1.1}
+              brief: {text: 'Provide the hypothesis, scope, text, initial state and expected outcome. Return measurements, not claims about readers.'}
+  library: {id: reading, extension: rsvp@0.1.2}
   application_files: [app/read.py]
   absent: [discuss.prototype, architecture.prototype, discuss.scenarios.prototype, implement.discuss.architecture.prototype]
   work:
