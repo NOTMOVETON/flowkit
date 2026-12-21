@@ -26,7 +26,6 @@ spaces:
   manual:
     extension: development
     settings:
-      deliver: {enabled: false}
       discuss:
         replace:
           when: Требуется уточнение руководства.
@@ -76,7 +75,7 @@ expected:
   added_to_wiki: {id: shelf, parent: books, visible_from: cards}
   hierarchy: {relation: core.part_of, archived_parent: 3, current_parent: 4, republish_child: false}
   outside_wiki: {detach: cards, include: [cards], still_connected: lab, shared_hit: false}
-  manual: {discuss_method: Воспроизвести шаги читателя и исправить руководство., deliver: disabled}
+  manual: {discuss_method: Воспроизвести шаги читателя и исправить руководство., deliver: enabled}
   cards: {deliver: enabled, slice_without_review: rejected}
   target_cases:
     - {archived_v1: true, exact_target: 1, current: 2}

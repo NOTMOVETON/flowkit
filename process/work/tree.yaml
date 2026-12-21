@@ -767,3 +767,36 @@ works:
     revision: 3
     action: status
     at: '2026-12-18T17:39:08+00:00'
+  project-templates:
+  - id: project-templates
+    name: project-templates
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Отделить шаблоны расширения от проекта и его подключений
+    current_state: Проект из описанных шаблонов. Служебные файлы создаёт FlowKit;
+      внешняя возможность только в выбранном месте конкретного проекта.
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-21T07:41:30+00:00'
+  - id: project-templates
+    name: project-templates
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Отделить шаблоны расширения от проекта и его подключений
+    current_state: Уточнить договор и сценарии; проверить установку, отдельные роли
+      и локальные дополнения.
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-21T07:41:30+00:00'
+    note: Уточнить договор и сценарии; проверить установку, отдельные роли и локальные
+      дополнения.

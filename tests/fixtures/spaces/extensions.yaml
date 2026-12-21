@@ -1,16 +1,34 @@
-# Установка каждого пакета начинается с чистого workspace FlowKit 0.6.0.
-core: core@0.3.5
-versions: {wiki: 0.5.0, research: 0.5.0, code-process: 0.5.1}
+# Установка каждого пакета начинается с чистого workspace FlowKit 0.7.0.
+core: core@0.3.6
+versions: {wiki: 0.6.0, research: 0.6.0, code-process: 0.6.0}
 packages:
   wiki: [orient, curate, create-instance, review-space, edit-guidance]
   research: [investigate, inspect-source, prototype, synthesize]
   code-process: [initialize, discuss, scenarios, architecture, document, roadmap, implement, prepare, execute, review]
 projects:
-  library: {package: wiki, template: instance, processes: []}
-  books: {package: wiki, template: instance, parent: library, processes: []}
-  lab: {package: research, template: instance, processes: [investigate]}
-  cards: {package: code-process, template: instance, parent: books, connections: {research: lab}, processes: [discuss, deliver]}
-  manual: {package: code-process, template: docs-only, processes: [discuss]}
+  library: {package: wiki, template: space, processes: []}
+  books: {package: wiki, template: space, parent: library, processes: []}
+  lab: {package: research, template: laboratory, processes: [investigate]}
+  cards:
+    package: code-process
+    template: development
+    processes: [discuss, deliver]
+    parent: books
+    connections: {research: lab}
+    occurrences:
+      discuss.architecture:
+        use:
+          investigate:
+            target: connection:research/investigate
+            shared: {file: 'instance:/limits.md'}
+  manual: {package: code-process, template: development, processes: [discuss, deliver]}
+independent_requests:
+  - [document, implement, document]
+  - [implement, document, implement]
+creation:
+  development: [AGENTS.md, project.md, implement.md, instance.yaml, map.yaml, work/tree.yaml, plans/talk.yaml, plans/ship.yaml]
+  forbidden: [research.md, limits.md]
+  collision: AGENTS.md
 knowledge:
   query: ISBN
   wiki_members: [books, cards, library]
@@ -18,13 +36,14 @@ knowledge:
   path: knowledge/contracts/publication.md
   metadata: {attributes: {level: semantic}}
 research:
-  skill: discuss.investigate
+  skill: discuss.architecture.investigate
+  absent: [discuss.investigate, architecture.investigate, discuss.scenarios.investigate, implement.discuss.architecture.investigate]
   inputs:
     question: Совпадают ли результаты для ORWELL и Orwell?
     scope: Только локальная модель, не работающая библиотека.
     sources: 'Список: Orwell → book-1; Wells → book-2.'
     criterion: У обоих запросов единственный результат book-1.
-    destination: lab, reports/comparison.md, research.report@0.5.0
+    destination: lab, reports/comparison.md, research.report@0.6.0
   steps:
     inspect-source: {source: 'Каталог, снимок 1', claim: 'Orwell → book-1', access: 'Только переданная копия'}
     prototype: {hypothesis: 'Регистр не влияет на результат', scope: 'Изолированная модель', inputs: 'ORWELL, Orwell', snapshot: 'Orwell → book-1; Wells → book-2.', criterion: 'Оба результата — book-1'}
@@ -35,7 +54,7 @@ research:
 rsvp:
   development:
     id: rsvp-dev
-    extension: code-process@0.5.1
+    extension: code-process@0.6.0
     connections: {experiments: lab}
     occurrences:
       discuss.architecture:
