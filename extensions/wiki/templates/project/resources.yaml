@@ -5,4 +5,4 @@ resources:
     notes:
       directory: notes
       types:
-        core.note@0.3.3: {template: templates/note.md}
+        core.note@0.3.7: {template: templates/note.md}

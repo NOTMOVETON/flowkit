@@ -817,3 +817,50 @@ works:
     revision: 3
     action: status
     at: '2026-12-21T08:36:43+00:00'
+  result-language:
+  - id: result-language
+    name: result-language
+    parent: null
+    description: Разделить шаблоны, переименовать результаты, уточнить поведение и
+      выбор языка при создании проекта.
+    main_question: Как передавать язык и проверяемые результаты исполнителям?
+    questions: []
+    materials: []
+    title: Понятные результаты, русские инструкции и язык проекта
+    current_state: Уточняем контракт и сценарии.
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-21T08:47:29+00:00'
+  - id: result-language
+    name: result-language
+    parent: null
+    description: Разделить шаблоны, переименовать результаты, уточнить поведение и
+      выбор языка при создании проекта.
+    main_question: Как передавать язык и проверяемые результаты исполнителям?
+    questions: []
+    materials: []
+    title: Понятные результаты, русские инструкции и язык проекта
+    current_state: Уточняем контракт и сценарии.
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-21T08:47:29+00:00'
+  - id: result-language
+    name: result-language
+    parent: null
+    description: Разделить шаблоны, переименовать результаты, уточнить поведение и
+      выбор языка при создании проекта.
+    main_question: Как передавать язык и проверяемые результаты исполнителям?
+    questions: []
+    materials: []
+    title: Понятные результаты, русские инструкции и язык проекта
+    current_state: Уточняем контракт и сценарии.
+    status: done
+    outcome: Русские инструкции, язык проекта, шаблоны и результаты разделены. CLI
+      0.8.0 установлен. Проверены создание и краткий контракт ревью.
+    revision: 3
+    action: status
+    at: '2026-12-21T09:14:40+00:00'

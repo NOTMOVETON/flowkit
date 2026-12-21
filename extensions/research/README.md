@@ -1,6 +1,6 @@
-# Исследования · `research@0.6.0`
+# Исследования · `research@0.7.0`
 
-Русскоязычное расширение для FlowKit 0.7.0 с `core@0.3.6`, который устанавливается при `init`. Профиль `investigate` отвечает на ограниченный вопрос и возвращает точные редакции свидетельств. `inspect-source` проверяет источник, `prototype` проводит изолированный опыт, `synthesize` сопоставляет наблюдения. Навыки можно читать отдельно; открытие сессии не запускает исследование.
+Русскоязычное расширение для FlowKit 0.8.0 с `core@0.3.7`, который устанавливается при `init`. Профиль `investigate` отвечает на ограниченный вопрос и возвращает точные редакции свидетельств. `inspect-source` проверяет источник, `prototype` проводит изолированный опыт, `synthesize` сопоставляет наблюдения. Навыки можно читать отдельно; открытие сессии не запускает исследование.
 
 ## Создание лаборатории
 
@@ -11,13 +11,13 @@ demo="$(mktemp -d)"
 flowkit init "$demo/workspace"
 fk() { flowkit --workspace "$demo/workspace" "$@"; }
 fk install "$PWD"
-fk project templates research@0.6.0
-fk project create research@0.6.0 laboratory lab "$demo/lab"
+fk project templates research@0.7.0
+fk project create research@0.7.0 laboratory lab "$demo/lab"
 # При необходимости уточните условия владельца в "$demo/lab/method.md".
 fk register "$demo/lab"
 ```
 
-В существующем workspace пропустите `init` и укажите его путь. Шаблон `laboratory` задаёт место для наблюдений и отчётов. `project create` читает установленный снимок, подставляет ID в `AGENTS.md` и создаёт `instance.yaml`, `map.yaml` и `work/tree.yaml`. `method.md` принадлежит лаборатории: в нём уточняют разрешённые данные, среду и условия опытов. Место публикации определяет поручение. В шаблоне роль `observations` принимает `research.observation@0.6.0` в `observations/`, роль `reports` — `research.report@0.6.0` в `reports/`. `placement context` показывает правила и заготовку для каждого типа; шаблон проекта не создаёт этих материалов.
+В существующем workspace пропустите `init` и укажите его путь. Шаблон `laboratory` задаёт место для наблюдений и отчётов. `project create` читает установленный снимок, подставляет ID в `AGENTS.md` и создаёт `instance.yaml`, `map.yaml` и `work/tree.yaml`. `method.md` принадлежит лаборатории: в нём уточняют разрешённые данные, среду и условия опытов. Место публикации определяет поручение. В шаблоне роль `observations` принимает `research.observation@0.7.0` в `observations/`, роль `reports` — `research.report@0.7.0` в `reports/`. `placement context` показывает правила и заготовку для каждого типа; шаблон проекта не создаёт этих материалов.
 
 ## Пример: сравнить выдачу для `ORWELL` и `Orwell`
 
@@ -43,7 +43,7 @@ assignment:
     sources: {text: 'Orwell → book-1; Wells → book-2.'}
     criterion: {text: 'У обоих запросов единственный результат book-1.'}
     destination:
-      data: {instance: lab, path: reports/comparison.md, type: research.report@0.6.0}
+      data: {instance: lab, path: reports/comparison.md, type: research.report@0.7.0}
   result: Ответ по модели, ограничение и точные редакции отчёта и наблюдения.
   return: Вернуть экземпляр, путь и ID@VERSION каждого сохранённого материала.
 YAML
@@ -62,7 +62,7 @@ PY
 Ожидаемый вывод опыта: `ORWELL ['book-1']` и `Orwell ['book-1']`. Это свидетельство о двух запросах в модели с `casefold()`, а не проверка работающей библиотеки. Запишите фактический исход после запуска.
 
 ```bash
-fk placement context lab --role observations --type research.observation@0.6.0
+fk placement context lab --role observations --type research.observation@0.7.0
 fk material open lab observations/casefold.md --session "$SESSION"
 mkdir -p "$demo/lab/observations"
 cat > "$demo/lab/observations/casefold.md" <<'MD'
@@ -81,7 +81,7 @@ fk material save lab observations/casefold.md --metadata-file "$demo/observation
 Из квитанции возьмите ID и версию наблюдения в `OBS_ID` и `OBS_VERSION`. Не подставляйте примерный ID. Сохраните отчёт со связью на эту редакцию:
 
 ```bash
-fk placement context lab --role reports --type research.report@0.6.0
+fk placement context lab --role reports --type research.report@0.7.0
 fk material open lab reports/comparison.md --session "$SESSION"
 mkdir -p "$demo/lab/reports"
 cat > "$demo/lab/reports/comparison.md" <<MD

@@ -1,6 +1,6 @@
 ---
 id: 7664841d-dac7-525b-b5e7-a3dbfe4911c5
-version: 8
+version: 9
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
@@ -17,7 +17,7 @@ relations:
 
 # Что должен получить исследователь от проекта и вернуть заказчику?
 
-В [поставке 0.6.0](../../../../extensions/research/README.md) поручение создают в дереве **заказчика** (`cards`), а публикуют у согласованного получателя (в [контрольном случае](../../../../tests/fixtures/spaces/extensions.yaml) — `lab`). Для локального `discuss.architecture.investigate` нужны `question`, `scope`, `sources`, `criterion`, `destination`. Дочерняя сессия открывается у заказчика. `work instructions cards WORK --session KEY` передаёт его `baseline`, условия связи и ограничения лаборатории из `method.md`. Если ограничения ветви лаборатории должны применяться и вовне, автор включает их в `method.md`. Внешнее задание не наследует второй маршрут автоматически.
+В [поставке 0.7.0](../../../../extensions/research/README.md) поручение создают в дереве **заказчика** (`cards`), а публикуют у согласованного получателя (в [контрольном случае](../../../../tests/fixtures/spaces/extensions.yaml) — `lab`). Для локального `discuss.architecture.investigate` нужны `question`, `scope`, `sources`, `criterion`, `destination`. Дочерняя сессия открывается у заказчика. `work instructions cards WORK --session KEY` передаёт его `baseline`, условия связи и ограничения лаборатории из `method.md`. Если ограничения ветви лаборатории должны применяться и вовне, автор включает их в `method.md`. Внешнее задание не наследует второй маршрут автоматически.
 
 Для отдельного назначения `inspect-source` требуются `source`, `claim`, `access`; для `prototype` — `hypothesis`, `scope`, `inputs`, `snapshot`, `criterion`; для `synthesize` — `question`, `criterion`, `observations`. Входы указывают в самом назначении, а не подразумевают из разговора. Без одного обязательного поля CLI отклоняет запись; разрешения, достаточность фактов и совместимость условий проверяет агент. Верните в результате работы ограничения и обе ссылки: отчёт и использованное наблюдение. Заказчик читает их у `lab`, не через общий поиск в своей вики.
 

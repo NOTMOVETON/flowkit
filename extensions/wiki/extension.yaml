@@ -1,11 +1,12 @@
 id: wiki
-version: '0.6.0'
-dependencies: [core@0.3.6]
+version: '0.7.0'
+dependencies: [core@0.3.7]
 knowledge: descendants
 process: process.yaml
 project_templates:
   space:
     description: Корень или узел общей вики с правилами ветви, экспортами навыков и местом для переиспользуемых заметок.
+    language_question: На каком языке отвечать и писать новые материалы?
     config: [templates/project/context.yaml, templates/project/resources.yaml]
     files:
       AGENTS.md:
@@ -13,7 +14,7 @@ project_templates:
         description: Вход агента в зарегистрированную библиотеку. ID подставляется при создании; при входе укажите свой workspace.
       rules/local.md:
         source: templates/project/rules/local.md
-        description: Обязательные правила работы в этой библиотеке. Уточните её назначение и местные ограничения.
+        description: Обязательные правила работы в этой библиотеке. Выбранный язык подставляется при создании; уточните назначение библиотеки и местные ограничения.
       rules/shared.md:
         source: templates/project/rules/shared.md
         description: Общие правила публикации для библиотеки и её зарегистрированных потомков. Оставьте здесь только условия, действующие на всю ветвь.
@@ -30,8 +31,8 @@ context:
       local:
         render:
           data: {skills: '$process.skills'}
-          template: 'pkg:core@0.3.6/templates/skill-catalog.md'
+          template: 'pkg:core@0.3.7/templates/skill-catalog.md'
       exports:
         render:
           data: {skills: '$space.skills'}
-          template: 'pkg:core@0.3.6/templates/skill-catalog.md'
+          template: 'pkg:core@0.3.7/templates/skill-catalog.md'

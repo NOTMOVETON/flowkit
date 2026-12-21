@@ -55,7 +55,11 @@ def create_project(fk, folder, package, template):
     for file in description['files'].values():
         assert file['description'].strip()
 
-    created = fk('project', 'create', package, template, name, folder)
+    language = CASE['creation']['language']
+    assert description['language_question']
+    created = fk('project', 'create', package, template, name, folder, '--language', language)
+    assert created['language'] == language
+    assert f'Язык ответов и новых материалов: {language}.' in (folder / CASE['creation']['language_files'][template]).read_text()
     assert (created['package'], created['template'], created['id']) == (package, template, name)
     assert Path(created['path']) == folder
     assert created['registered'] is False
@@ -329,7 +333,7 @@ def test_two_checks_and_exact_delivery_inputs(fk, tmp_path, independent_review):
     plan = save(fk, tmp_path, 'cards', 'work/plans/repeat.md', '# Повторить один ввод дважды')
     inputs = {field: {'material': {'instance': 'cards', 'ref': ref(note)}} for field, note in [('task', task), ('plan', plan)]}
     job = {'title': 'Проверить повтор', 'current_state': 'Критерии согласованы.', 'assignment': {
-        'skill': 'execute', 'inputs': inputs, 'return': 'Сохранить результат.', 'result': 'Кандидат.'}}
+        'skill': 'execute', 'inputs': inputs, 'return': 'Сохранить результат.', 'result': 'Результат реализации.'}}
     create = ('work', 'create', 'cards', '--input-file', tmp_path / 'job.yaml')
     write(tmp_path / 'job.yaml', job)
     assert fk(*create, error='assignment_input_missing')['missing'] == ['checkout']
@@ -345,4 +349,4 @@ def test_two_checks_and_exact_delivery_inputs(fk, tmp_path, independent_review):
     assert f'independent_review: {str(independent_review).lower()}' in handoff and 'review_required: false' in handoff
     job['assignment']['skill'] = 'review'
     write(tmp_path / 'job.yaml', job)
-    assert fk(*create, error='assignment_input_missing')['missing'] == ['candidate']
+    assert fk(*create, error='assignment_input_missing')['missing'] == ['implementation-result']

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 from .definitions import keys, string, unique
 from .errors import FlowError
@@ -33,9 +34,24 @@ def _merge(config: dict, fragment: dict, label: str) -> None:
             raise FlowError('invalid_declaration', f'Conflicting project settings: {label}.{key}')
 
 
-def _compile(registry: Registry, package: str, template: str, spec: dict, project_id: str) -> dict[str, bytes]:
+def _language(spec: dict, value: str | None) -> str | None:
+    question = spec.get('language_question')
+    if question is None:
+        if value is not None:
+            raise FlowError('invalid_arguments', 'This template does not accept --language', field='language')
+        return None
+    language = value.strip(' ') if value else ''
+    if len(language) > 64 or not re.fullmatch(r'[^\W_]+(?:[ -][^\W_]+)*', language):
+        raise FlowError('invalid_arguments', f'{question} (--language)', field='language')
+    return language
+
+
+def _compile(registry: Registry, package: str, template: str, spec: dict, project_id: str,
+             language: str | None = None) -> dict[str, bytes]:
     label = f'project_templates.{template}'
-    keys(spec, {'description', 'config', 'files'}, label)
+    keys(spec, {'description', 'config', 'files', 'language_question'}, label)
+    if 'language_question' in spec:
+        string(spec['language_question'], f'{label}.language_question')
     string(spec.get('description'), f'{label}.description')
     sources = unique(spec.get('config'), f'{label}.config')
     if not sources:
@@ -58,13 +74,20 @@ def _compile(registry: Registry, package: str, template: str, spec: dict, projec
         files[destination] = content.encode('utf-8')
 
     add('instance.yaml', dump({'id': project_id, 'extension': package, **config}))
+    uses_language = False
     for path, entry in mapping(spec.get('files'), f'{label}.files').items():
         item = mapping(entry, path)
         keys(item, {'source', 'description'}, path)
         string(item.get('description'), f'{path}.description')
         source = _path(item.get('source'))
         text = utf8(registry.package_file(package, source), source)
+        if '{{language}}' in text:
+            uses_language = True
+            if language is not None:
+                text = text.replace('{{language}}', language)
         add(path, text.replace('{{project}}', project_id))
+    if uses_language != ('language_question' in spec):
+        raise FlowError('invalid_declaration', label + ' requires both language_question and {{language}} or neither')
 
     resources = mapping(config.get('resources', {}), 'resources')
     if 'material_map' in resources:
@@ -90,12 +113,14 @@ def templates(registry: Registry, package: str) -> dict:
     return {'package': package, 'templates': _templates(registry.package(package))}
 
 
-def create(snapshot: Snapshot, package: str, template: str, project_id: str, path: str) -> dict:
+def create(snapshot: Snapshot, package: str, template: str, project_id: str, path: str,
+           language: str | None = None) -> dict:
     registry = snapshot.registry
     choices = _templates(registry.package(package))
     if template not in choices:
         raise FlowError('unknown_template', f'No project template {template!r} in {package}', template=template)
-    files = _compile(registry, package, template, choices[template], name(project_id, 'project ID'))
+    language = _language(choices[template], language)
+    files = _compile(registry, package, template, choices[template], name(project_id, 'project ID'), language)
     root = Path(path)
     if (not root.name or _RESERVED.intersection(root.parts) or not root.parent.is_dir()
             or any(p.is_symlink() for p in (root, *root.parents)) or root.exists() and not root.is_dir()):
@@ -114,4 +139,4 @@ def create(snapshot: Snapshot, package: str, template: str, project_id: str, pat
     for relative, content in files.items():
         registry.store.stage(root.parent, f'{root.name}/{relative}', None, content)
     return {'package': package, 'template': template, 'id': project_id, 'path': path,
-            'files': list(files), 'registered': False}
+            'files': list(files), 'registered': False, **({'language': language} if language else {})}

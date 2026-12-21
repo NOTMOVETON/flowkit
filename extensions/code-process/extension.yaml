@@ -1,11 +1,12 @@
 id: code-process
-version: '0.6.0'
+version: '0.7.0'
 description: Обсуждение, документация и поставка продукта по отдельным поручениям.
-dependencies: [core@0.3.6]
+dependencies: [core@0.3.7]
 process: process.yaml
 ontology: ontology/definitions.yaml
 project_templates:
   development:
+    language_question: На каком языке отвечать и писать новые материалы?
     description: Документация и разработка продукта по независимым поручениям в одном проекте.
     config: [templates/project/resources.yaml, templates/project/context.yaml]
     files:
@@ -29,7 +30,7 @@ processes:
     when: Есть отдельное поручение изменить реализацию с проверяемым результатом.
     input: Точное согласованное основание для этого изменения, проверяемые критерии, границы доступа и условия приёмки.
     method: Ведущий implement уточняет модели и необходимость отдельной проверки до запуска исполнителей. Он организует подготовку, исполнение, выбранные проверки и требуемую приёмку. Для отдельного шага используйте его собственный навык.
-    result: Конкретная редакция кандидата, свидетельства по критериям и требуемые решения.
+    result: Конкретная редакция результата реализации, свидетельства по критериям и требуемые решения.
     stop: При дефекте вернитесь к исполнению, при изменении критерия — к подготовке. Закрывайте работу только по результатам всех требуемых проверок и решений о точной редакции.
     review_required: true
 context:
@@ -48,18 +49,18 @@ context:
       steps:
         render:
           data: {project: '$project.id'}
-          template: templates/discussion-steps.md
+          template: instructions/navigation.md
       inherited:
         render:
           data: {skills: '$space.skills'}
-          template: 'pkg:core@0.3.6/templates/skill-catalog.md'
+          template: 'pkg:core@0.3.7/templates/skill-catalog.md'
     catalog:
       description: Навыки разработки и команды получения методик.
       render:
         data: {skills: '$process.skills'}
-        template: 'pkg:core@0.3.6/templates/skill-catalog.md'
+        template: 'pkg:core@0.3.7/templates/skill-catalog.md'
     ontology:
       description: Как выбрать заметку и сохранить её вместе со связями.
       assembly: [writing, editing]
       writing: {file: instructions/writing.md}
-      editing: {file: 'pkg:core@0.3.6/skills/flowkit/references/materials.md'}
+      editing: {file: 'pkg:core@0.3.7/skills/flowkit/references/materials.md'}

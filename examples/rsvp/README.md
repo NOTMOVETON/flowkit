@@ -4,7 +4,7 @@
 
 ## Прочитать текст
 
-В Bash из `examples/rsvp/` с FlowKit 0.7.0 и Python 3:
+В Bash из `examples/rsvp/` с FlowKit 0.8.0 и Python 3:
 
 ```bash
 demo="$(mktemp -d)"
@@ -33,8 +33,8 @@ python3 extension/app/read.py "$demo/reading/sample.txt" --start 2 --delay 0
 ```bash
 fk install ../../extensions/research
 fk install ../../extensions/code-process
-fk project create research@0.6.0 laboratory lab "$demo/lab"
-fk project create code-process@0.6.0 development rsvp-dev "$demo/rsvp-dev"
+fk project create research@0.7.0 laboratory lab "$demo/lab" --language русский
+fk project create code-process@0.7.0 development rsvp-dev "$demo/rsvp-dev" --language русский
 cp -R extension "$demo/rsvp-dev/extension"
 python3 - "$demo/rsvp-dev" <<'PY'
 from pathlib import Path

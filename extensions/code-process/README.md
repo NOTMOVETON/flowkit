@@ -1,10 +1,10 @@
-# Проектная документация и разработка · `code-process@0.6.0`
+# Проектная документация и разработка · `code-process@0.7.0`
 
 Один проект поддерживает и документацию, и проверяемые изменения реализации. Можно начать с любого из этих поручений и затем переключаться в обе стороны без перенастройки и без полного комплекта проектных заметок. Разрешение на правку документации не даёт права менять код, а поручение на реализацию не даёт права менять проектную документацию.
 
 ## Первый вход
 
-Запустите из корня репозитория с CLI FlowKit **0.7.0** в `PATH`. `init` устанавливает `core@0.3.6`; в уже подготовленном workspace с этой версией можно пропустить `init`.
+Запустите из корня репозитория с CLI FlowKit **0.8.0** в `PATH`. `init` устанавливает `core@0.3.7`; в уже подготовленном workspace с этой версией можно пропустить `init`.
 
 ```bash
 flowkit --version
@@ -12,15 +12,15 @@ W=$(mktemp -d)
 fk() { flowkit --workspace "$W" "$@"; }
 flowkit init "$W"
 fk install extensions/code-process
-fk project templates code-process@0.6.0
-fk project create code-process@0.6.0 development cards "$W/cards"
+fk project templates code-process@0.7.0
+fk project create code-process@0.7.0 development cards "$W/cards" --language русский
 fk register "$W/cards"
 fk session open cards --context
 ```
 
-Для своего проекта подставьте свободный ID и путь без конфликта с существующими файлами. `project create` создаёт `AGENTS.md` (подставляет ID), `project.md`, `implement.md`, `instance.yaml` и пустые `map.yaml`, `work/tree.yaml`, `plans/talk.yaml`, `plans/ship.yaml`. Заметки и рабочие задания не создаются. `register` подключает подготовленный проект. Шаблон не предназначен для обновления поверх существующего проекта.
+При создании спросите один раз, на каком языке отвечать и писать новые материалы. В примере выбран русский. Для своего проекта подставьте свободный ID и путь без конфликта с существующими файлами. `project create` создаёт `AGENTS.md` (подставляет ID), `project.md`, `implement.md`, `instance.yaml` и пустые `map.yaml`, `work/tree.yaml`, `plans/talk.yaml`, `plans/ship.yaml`. Заметки и рабочие задания не создаются. `register` подключает подготовленный проект. Шаблон не предназначен для обновления поверх существующего проекта.
 
-До регистрации доступны `fk operations 'project create'`, `fk operations register` и `fk instructions pkg:code-process@0.6.0 skills/initialize/SKILL.md#/body`. После открытия сохраните ключ сессии из ответа как `SESSION` и вызывайте:
+До регистрации доступны `fk operations 'project create'`, `fk operations register` и `fk instructions pkg:code-process@0.7.0 skills/initialize/SKILL.md#/body`. После открытия сохраните ключ сессии из ответа как `SESSION` и вызывайте:
 
 ```bash
 fk skill instructions cards initialize --session "$SESSION"
@@ -39,21 +39,21 @@ fk skill children cards implement --session "$SESSION"
 | [`project.md`](templates/project/project.md) | Общие границы разработки. По мере подтверждения внесите назначение, пользователей, источники знаний, корни исходников, рабочие команды и ответственных. Разделяйте сведения по репозиториям и отмечайте пробелы. Текст доступен исполнителям: не храните в нём чувствительные данные. |
 | [`implement.md`](templates/project/implement.md) | Указания ведущему при поставке. Запишите согласованные постоянные модели по ролям, выбор отдельного ревью по умолчанию и обязательные ограничения. Если их ещё нет, оставьте исходное указание уточнять недостающее. |
 
-При создании отдельного материала запросите его шаблон через `placement context PROJECT --role ROLE --type TYPE` (например, `code-process.contract@0.6.0`). Шаблон — вопросы к обычному Markdown, а не обязательный набор заголовков. Заполняйте только те роли, которые нужны текущей работе.
+При создании отдельного материала запросите его шаблон через `placement context PROJECT --role ROLE --type TYPE` (например, `code-process.contract@0.7.0`). Шаблон — вопросы к обычному Markdown, а не обязательный набор заголовков. Заполняйте только те роли, которые нужны текущей работе.
 
 | Роль | Шаблон | Когда нужен и что заполнить |
 |---|---|---|
-| `concepts` | [`concept`](templates/concept.md) | Если читателю нужна граница понятия: определение, ближайший неподходящий случай и практическое следствие. |
-| `scenarios` | [`scenario`](templates/scenario.md) | Если нужно показать наблюдаемый исход: участник, цель, начальные условия, шаги, результат и значимый отказ. |
-| `contracts` | [`contract`](templates/contract.md) | Если нужно зафиксировать проверяемое обещание: условия, ответственная сторона, результат и отказ. При сохранении задайте `attributes.level`: `semantic` для обещания участнику, `technical` для интерфейса. |
-| `architecture` | [`architecture`](templates/architecture.md) | Если нужно пояснить устройство: уровень схемы, путь запроса, ответственность и существенные границы отказа. |
-| `decisions` | [`decision`](templates/decision.md) | Если нужно объяснить выбор: статус, автор, область, альтернативы, основание и условие пересмотра. |
-| `tasks` | [`slice`](templates/slice.md) | При подготовке среза: точные основания, рабочая копия, критерии, границы и полномочия; в `attributes` укажите оба логических флага проверки и приёмки. |
-| `plans` | [`plan`](templates/plan.md) | Для согласованного среза: точная редакция задания, последовательность, зависимости и способы проверки. |
-| `candidates` | [`candidate`](templates/candidate.md) | После исполнения: точные ссылки, проверенная редакция или воспроизводимый diff, команды, результаты и ограничения. |
-| `assessments` | [`assessment`](templates/assessment.md) | Для отдельной оценки кандидата: проверенный снимок, наблюдения по критериям, замечания и пределы проверки. |
+| `concepts` | [`concept`](templates/knowledge/concept.md) | Если читателю нужна граница понятия: определение, ближайший неподходящий случай и практическое следствие. |
+| `scenarios` | [`scenario`](templates/knowledge/scenario.md) | Если нужно показать наблюдаемый исход: участник, цель, начальные условия, шаги, результат и значимый отказ. |
+| `contracts` | [`contract`](templates/knowledge/contract.md) | Если нужно зафиксировать проверяемое обещание: условия, ответственная сторона, результат и отказ. При сохранении задайте `attributes.level`: `semantic` для обещания участнику, `technical` для интерфейса. |
+| `architecture` | [`architecture`](templates/knowledge/architecture.md) | Если нужно пояснить устройство: уровень схемы, путь запроса, ответственность и существенные границы отказа. |
+| `decisions` | [`decision`](templates/knowledge/decision.md) | Если нужно объяснить выбор: статус, автор, область, альтернативы, основание и условие пересмотра. |
+| `tasks` | [`slice`](templates/work/slice.md) | При подготовке среза: точные основания, рабочая копия, критерии, границы и полномочия; в `attributes` укажите оба логических флага проверки и приёмки. |
+| `plans` | [`plan`](templates/work/plan.md) | Для согласованного среза: точная редакция задания, последовательность, зависимости и способы проверки. |
+| `implementation-results` | [`implementation-result`](templates/work/implementation-result.md) | После исполнения: точные ссылки, проверенная редакция или воспроизводимый diff, команды, результаты и ограничения. |
+| `review-results` | [`review-result`](templates/work/review-result.md) | Для независимого ревью реализации: проверенный снимок, наблюдения по критериям, замечания и пределы проверки. |
 
-[`discussion-steps.md`](templates/discussion-steps.md) выводит навигацию в контексте входа. Его заполняет FlowKit по ID открытого проекта; копировать его не нужно.
+[`navigation.md`](instructions/navigation.md) выводит навигацию в контексте входа. Его заполняет FlowKit по ID открытого проекта; копировать его не нужно.
 
 ## Что агент сделает сам
 
@@ -66,7 +66,7 @@ fk skill children cards implement --session "$SESSION"
 | Проверить выбор на случае или распределить ответственность | `discuss.scenarios`, `discuss.architecture` | Наблюдаемый исход или описание взаимодействия |
 | Обновить знания | `document` или `discuss.document` | Понятия, сценарии, архитектура, решения, контракты в `knowledge/` |
 | Расставить приоритеты | `roadmap` | `talk` для вопросов, отдельно `ship` для поставок |
-| Поставить изменение | `implement`; для отдельного поручения — `prepare`, `execute` или `review` | Задание, план, кандидат и при необходимости оценка в разных каталогах `work/`; требуемая приёмка по точному кандидату |
+| Поставить изменение | `implement`; для отдельного поручения — `prepare`, `execute` или `review` | Задание, план, результат реализации и при необходимости результат ревью в разных каталогах `work/`. Приёмка относится к проверенной редакции. |
 
 Список прямых шагов зависит от открытого вхождения: проверяйте его через `skill children PROJECT PATH`, а не по таблице. Если нужно передать шаг, прочитайте `skill view PROJECT PATH contract` или `skill brief PROJECT PATH`, если отдельного контракта нет.
 
@@ -75,7 +75,7 @@ fk skill children cards implement --session "$SESSION"
 В сессии проекта `cards` сохраните ключ как `SESSION`. Ниже создаётся **новый** согласованный контракт в пустой копии шаблона. Для существующего файла сперва сравните текст и основания. При показе незарегистрированной правки остановитесь, покажите различие пользователю и спросите, как с ним поступить.
 
 ```bash
-fk placement context cards --role contracts --type code-process.contract@0.6.0 --session "$SESSION"
+fk placement context cards --role contracts --type code-process.contract@0.7.0 --session "$SESSION"
 fk material open cards knowledge/contracts/publication.md --session "$SESSION"
 mkdir -p "$W/cards/knowledge/contracts"
 printf '# Когда нужен ISBN?\n\nЧерновик можно сохранить без ISBN. Публикация без него отклоняется.\n' > "$W/cards/knowledge/contracts/publication.md"
@@ -101,7 +101,7 @@ fk material save cards knowledge/contracts/publication.md --metadata-file "$W/co
 
 ### Какие проверки нужны
 
-В `attributes` задания `code-process.slice@0.6.0` два обязательных логических поля. Строки и `null` не подходят. Таблица действует и для всей поставки через `implement`, и для отдельных заданий.
+В `attributes` задания `code-process.slice@0.7.0` два обязательных логических поля. Строки и `null` не подходят. Таблица действует и для всей поставки через `implement`, и для отдельных заданий.
 
 | `independent_review` | `review_required` | Что ещё нужно после самопроверки |
 |---|---|---|
@@ -112,6 +112,6 @@ fk material save cards knowledge/contracts/publication.md --metadata-file "$W/co
 
 **По умолчанию профиль требует приёмки человеком.** Если владелец проекта разрешает разные условия для разных заданий, в `instance.yaml` до регистрации можно установить `settings: {deliver: {review_required: false}}`. Для обязательной независимой оценки зафиксируйте местное правило и выставляйте `independent_review: true`. Конфликт с профилем или поручением требует пересмотра задания, а не ослабления правила. CLI проверяет поля, но не устанавливает полномочия людей и не доказывает независимость проверки.
 
-В `implement.prepare` добавьте `checkout`, в `implement.execute` — также `task` и `plan`, в `implement.review` — ещё `candidate`. Для самостоятельных `execute` и `review` действуют их собственные контракты. Передавайте документы как точные материалы, например `task: {material: {instance: cards, ref: ID@VERSION}}`. Исполнитель получает только своё назначение через `work instructions`; создание работы не запускает агента. После дефекта новая редакция кандидата требует новых применимых проверок и новой обязательной приёмки. Не выдавайте ожидание решения за завершение работы.
+В `implement.prepare` добавьте `checkout`, в `implement.execute` — также `task` и `plan`, в `implement.review` — ещё `implementation-result`. Для самостоятельных `execute` и `review` действуют их собственные контракты. Передавайте документы как точные материалы, например `task: {material: {instance: cards, ref: ID@VERSION}}`. Исполнитель получает только своё назначение через `work instructions`; создание работы не запускает агента. После дефекта новая редакция результата реализации требует новых применимых проверок и новой обязательной приёмки. Не выдавайте ожидание решения за завершение работы.
 
 За актуальной сводкой обращайтесь к `flowkit work overview cards`; для деталей используйте `work show` или `roadmap show`. Не читайте служебные YAML. Ссылка `work` связывает пункт плана с работой, а изменение статуса работы не требует дублирующей правки самого плана. Справка по формату: `fk operations 'work create'`.

@@ -1,6 +1,6 @@
 ---
 id: 7855e75b-f3a7-53b2-ab8b-4755c593a182
-version: 9
+version: 10
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
@@ -22,7 +22,7 @@ relations:
 
 # Какие данные и переходы связывают кодовый срез с человеческим решением?
 
-В [поставке 0.6.0](../../../../extensions/code-process/README.md) `discuss` и `deliver` — описания процессов, не автоматы переходов. Для обоих используется [дерево работ](../../../../flowkit/bundled/core-0.3.4/skills/flowkit/references/work.md): `work create`, `work start`, `work update`, затем `close` или `cancel`. Факт ожидания и точная редакция кандидата сохраняются в работе, а не в отдельном статусе. Планы `talk` и `ship` обновляются отдельно.
+В [поставке 0.7.0](../../../../extensions/code-process/README.md) `discuss` и `deliver` — описания процессов, не автоматы переходов. Для обоих используется [дерево работ](../../../../flowkit/bundled/core-0.3.4/skills/flowkit/references/work.md): `work create`, `work start`, `work update`, затем `close` или `cancel`. Факт ожидания и точная редакция результата реализации сохраняются в работе, а не в отдельном статусе. Планы `talk` и `ship` обновляются отдельно.
 
 ## Прежняя проектная модель
 

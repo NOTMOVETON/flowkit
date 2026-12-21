@@ -232,7 +232,7 @@ def test_implement_assignment_requires_role_inputs_and_can_be_read_again(fk, tmp
         'checkout': {'text': 'Выделенная рабочая копия cards; исходная редакция checkout-1.'},
         'task': {'text': 'Срез: отклонить публикацию карточки без ISBN.'},
         'plan': {'text': 'Сначала проверить сохранение, затем отдельно проверить публикацию.'},
-        'candidate': {'text': 'Снимок candidate-1: публикация ошибочно принимает карточку без ISBN.'},
+        'implementation-result': {'text': 'Снимок реализации №1: публикация ошибочно принимает карточку без ISBN.'},
     }
     brief = fk('skill', 'brief', 'cards', path, '--session', parent)['text']
     assert all(f'`{field}`' in brief for field in required)

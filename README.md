@@ -9,9 +9,9 @@ FlowKit — локальная CLI, которая собирает инстру
 - **Понять модель:** [что такое пространство](process/knowledge/concepts/flowkit.md), [когда проекты видят знания друг друга](process/knowledge/concepts/knowledge-scope.md) и [откуда берутся процессы](process/knowledge/concepts/process-choice.md).
 - **Проследить поручение:** [кто видит прототипирование](process/knowledge/contracts/technical/05-occurrence.md), [как `discuss` ведёт к решению](process/knowledge/packages/code-process/discussion.md), [как `implement` организует реализацию](process/knowledge/packages/code-process/delivery.md). [Увидеть несколько работ и отложить одну](process/knowledge/contracts/technical/12-work-lifecycle.md).
 - **Поставить задачу:** [уточнить контракт карточки, не начав реализацию](process/knowledge/scenarios/runtime/15-spaces.md). Пример показывает, как агент находит противоречие, предлагает решение и [выбирает, о чём спросить](process/knowledge/contracts/semantic/initiative.md).
-- **Начать свой проект:** [выбрать шаблон расширения](extensions/README.md) через `flowkit project templates code-process@0.6.0` в CLI 0.7.0. [Создание](process/knowledge/contracts/technical/01-package.md#шаблоны-проекта) не переносит чужое состояние или подключения. В `code-process@0.6.0` [модели исполнителей и отдельное ревью](process/knowledge/packages/code-process/delivery.md) можно выбрать для проекта или одного запуска. [Разработка и проектная документация](extensions/code-process/README.md) — один проект без выбора режима. Можно начать с любого из двух направлений и вернуться к другому без перенастройки. [Вики](extensions/wiki/README.md) и [исследования](extensions/research/README.md) подключаются независимо.
+- **Начать свой проект:** [выбрать шаблон расширения](extensions/README.md) через `flowkit project templates code-process@0.7.0` в CLI 0.8.0. Инструкции и шаблоны написаны по-русски. Перед [созданием проекта](process/knowledge/contracts/technical/01-package.md#шаблоны-проекта) агент уточняет язык ответов и новых материалов и передаёт его в `--language`. Выбор относится только к этому проекту. В `code-process@0.7.0` [модели исполнителей и отдельное ревью](process/knowledge/packages/code-process/delivery.md) можно выбрать для проекта или одного запуска. [Разработка и проектная документация](extensions/code-process/README.md) — один проект без выбора режима. Можно начать с любого из двух направлений и вернуться к другому без перенастройки. [Вики](extensions/wiki/README.md) и [исследования](extensions/research/README.md) подключаются независимо.
 - **Расширить FlowKit:** [когда достаточно шаблона, а когда нужен пакет](process/knowledge/packages/core/choose-extension.md). [Документация и код продукта](process/knowledge/packages/code-process/index.md) принадлежат одному расширению.
-- **Попробовать CLI 0.7.0:** [прочитать текст через RSVP и отдельно открыть проект его разработки](examples/rsvp/README.md), [разобрать противоречие и исправить два Markdown-файла](examples/development/README.md) или [собрать своё расширение для двух проектов](process/knowledge/packages/core/choose-extension.md). [Границы реализации и проверок](process/work/proposals/spaces/status.md).
+- **Попробовать CLI 0.8.0:** [прочитать текст через RSVP и отдельно открыть проект его разработки](examples/rsvp/README.md), [разобрать противоречие и исправить два Markdown-файла](examples/development/README.md) или [собрать своё расширение для двух проектов](process/knowledge/packages/core/choose-extension.md). [Границы реализации и проверок](process/work/proposals/spaces/status.md).
 
 ## Один вопрос — от поиска до правки
 
@@ -66,7 +66,7 @@ flowkit --version
 
 ## Как передать поручение исполнителю
 
-Скопируйте два проверочных пакета в отдельный каталог. Команда `init` устанавливает встроенные релизы, включая рекомендованный `core@0.3.6`. Этот пример использует дерево работ и подключённый навык проверки.
+Скопируйте два проверочных пакета в отдельный каталог. Команда `init` устанавливает встроенные релизы, включая рекомендованный `core@0.3.7`. Этот пример использует дерево работ и подключённый навык проверки.
 
 ```bash
 demo="$(mktemp -d)"

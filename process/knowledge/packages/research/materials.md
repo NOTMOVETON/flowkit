@@ -1,6 +1,6 @@
 ---
 id: 8535b0cf-096b-5e11-aa87-2fd4b7c502f1
-version: 7
+version: 8
 type: core.note@0.1.5
 relations:
 - relation: core.part_of@0.1.5
@@ -22,7 +22,7 @@ relations:
 
 # Как получатель отличает отчёт о модели от наблюдения в действующей системе?
 
-В [пакете 0.6.0](../../../../extensions/research/README.md) разделены исходное наблюдение и итог. У `research.observation@0.6.0` запишите `attributes.origin`: `document`, `observed` или `model`. У `research.report@0.6.0` укажите `attributes.evidence_origin`, для нескольких способов — `mixed`, и объясните происхождение каждого тезиса. В карте 2 рабочие файлы содержат только Markdown. Передайте атрибуты и полные связи с точными редакциями наблюдений через `--metadata-file` вместе с `material save`.
+В [пакете 0.7.0](../../../../extensions/research/README.md) разделены исходное наблюдение и итог. У `research.observation@0.7.0` запишите `attributes.origin`: `document`, `observed` или `model`. У `research.report@0.7.0` укажите `attributes.evidence_origin`, для нескольких способов — `mixed`, и объясните происхождение каждого тезиса. В карте 2 рабочие файлы содержат только Markdown. Передайте атрибуты и полные связи с точными редакциями наблюдений через `--metadata-file` вместе с `material save`.
 
 ## Прежняя проектная модель
 

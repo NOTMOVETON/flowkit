@@ -1,0 +1,42 @@
+id: core
+version: 0.3.7
+dependencies: [core@0.3.6]
+ontology: ontology/definitions.yaml
+process: process.yaml
+context:
+  views:
+    entry:
+      description: Как выбрать следующий шаг без загрузки всех методик.
+      assembly: [tool, ancestors, catalog]
+      tool:
+        include: 'process.yaml#/skills/flowkit/views/full'
+        select: {skill: flowkit}
+      ancestors: {include: 'space:/ancestors'}
+      catalog: {include: 'extension.yaml#/context/views/catalog'}
+    catalog:
+      description: Работа с FlowKit и разработка расширений.
+      render:
+        data: {skills: '$process.skills'}
+        template: templates/skill-catalog.md
+    ontology:
+      description: Как редактировать заметки, указывать приёмку и связывать редакции.
+      assembly: [materials, note, based_on, part_of, requires, refines, illustrates, about]
+      materials: {file: skills/flowkit/references/materials.md}
+      note: {include: 'ontology/definitions.yaml#/types/core.note@0.3.7/instructions'}
+      based_on: {text: '`core.based_on@0.3.0` — укажите источник, который повлиял на вывод, и объясните, что именно взято из него.'}
+      part_of: {text: '`core.part_of@0.3.0` — свяжите часть с целым. Соседство файлов не доказывает эту связь.'}
+      requires: {text: '`core.requires@0.3.0` — укажите необходимую предпосылку. Что без неё нельзя понять, применить или завершить?'}
+      refines: {text: '`core.refines@0.3.0` — свяжите уточнение с исходным положением. Если смысл изменился, сначала разберите противоречие.'}
+      illustrates: {text: '`core.illustrates@0.3.0` — укажите положение, которое показывает пример. Пример не доказывает выполнение правила.'}
+      about: {text: '`core.about@0.3.0` — укажите основной предмет заметки, а не каждое упоминание.'}
+    navigation:
+      description: Команды для уточнения контекста и выбора навыков.
+      assembly: [views, skills]
+      views:
+        render:
+          data: {items: '$context.views'}
+          template: templates/context-navigation.md
+      skills:
+        render:
+          data: {items: '$process.skills'}
+          template: templates/context-navigation.md

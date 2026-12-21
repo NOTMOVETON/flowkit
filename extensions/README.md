@@ -1,12 +1,12 @@
-# Как начать проект · FlowKit 0.7.0
+# Как начать проект · FlowKit 0.8.0
 
-Установите нужный пакет из исходного дерева или архива исходников. Все три независимы и опираются на `core@0.3.6`, который устанавливает `init`. В пакете находятся инструкции и описанные шаблоны, а не рабочие каталоги проектов.
+Установите нужный пакет из исходного дерева или архива исходников. Все три независимы и опираются на `core@0.3.7`, который устанавливает `init`. В пакете находятся инструкции и описанные шаблоны, а не рабочие каталоги проектов.
 
 | Пакет | Шаблон | Для чего |
 |---|---|---|
-| [code-process@0.6.0](code-process/README.md) | `development` | Начать с кода или документации, возвращаться к любой задаче |
-| [wiki@0.6.0](wiki/README.md) | `space` | Объединить знания ветви вики |
-| [research@0.6.0](research/README.md) | `laboratory` | Проверять источники и гипотезы |
+| [code-process@0.7.0](code-process/README.md) | `development` | Начать с кода или документации, возвращаться к любой задаче |
+| [wiki@0.7.0](wiki/README.md) | `space` | Объединить знания ветви вики |
+| [research@0.7.0](research/README.md) | `laboratory` | Проверять источники и гипотезы |
 
 ## Один проект, разные поручения
 
@@ -17,8 +17,8 @@ W=$(mktemp -d)
 fk() { flowkit --workspace "$W" "$@"; }
 flowkit init "$W"
 fk install extensions/code-process
-fk project templates code-process@0.6.0
-fk project create code-process@0.6.0 development atlas "$W/atlas"
+fk project templates code-process@0.7.0
+fk project create code-process@0.7.0 development atlas "$W/atlas" --language русский
 fk register "$W/atlas"
 fk session open atlas --context
 fk skill brief atlas document

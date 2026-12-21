@@ -10,7 +10,7 @@ from flowkit.runtime.cli import execute
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GUIDE = ROOT / 'flowkit/bundled/core-0.3.6/skills/create-extension/references/minimal-package.md'
+GUIDE = ROOT / 'flowkit/bundled/core-0.3.7/skills/create-extension/references/minimal-package.md'
 
 
 @pytest.fixture
@@ -24,13 +24,13 @@ def fk(tmp_path):
         assert not call.exit_code, (call.stdout, call.stderr)
         return call.stdout if text else call.envelope['result']
 
-    assert run('init', tmp_path)['core'] == 'core@0.3.6'
+    assert run('init', tmp_path)['core'] == 'core@0.3.7'
     return run
 
 
 def test_reading_extension_from_bundled_walkthrough(fk, tmp_path):
     example = GUIDE.read_text(encoding='utf-8')
-    package, options = example.split('## Optional:')
+    package, options = example.split('## Дополнительно:')
     for path, _, body in re.findall(r"^cat > (reading-notes/\S+) <<'(\w+)'\n(.*?)^\2$", package, re.M | re.S):
         dest = tmp_path / path
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -41,7 +41,7 @@ def test_reading_extension_from_bundled_walkthrough(fk, tmp_path):
         project = f'reading-{name}'
         template = 'reading-with-notes' if name == 'print' else 'reading'
         root = tmp_path / name
-        fk('project', 'create', 'reading-notes@1.0.0', template, project, root)
+        fk('project', 'create', 'reading-notes@1.0.0', template, project, root, '--language', 'русский')
         assert (root / 'map.yaml').exists() == (name == 'print')
         assert project in (root / 'locator.md').read_text()
         (root / 'locator.md').write_text(f'Cite the {rule}.\n', encoding='utf-8')
@@ -55,7 +55,7 @@ def test_reading_extension_from_bundled_walkthrough(fk, tmp_path):
         assert 'check-excerpt' in fk('skill', 'header', project, 'check-excerpt', text=True)
         briefs.append(fk('skill', 'brief', project, 'check-excerpt', text=True))
         instructions = fk('session', 'open', project, '--skill', 'check-excerpt', text=True)
-        assert rule in instructions and 'name it and stop' in instructions
+        assert rule in instructions and 'назовите его и остановитесь' in instructions
         assert ('Cite the printed page' in instructions) == (name == 'print')
     assert briefs[0] == briefs[1]
     project = tmp_path / 'print'

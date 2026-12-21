@@ -797,18 +797,25 @@ def _markdown(request: Request, result: Data, text: str | None, *, publication_p
         from .navigation import markdown
         return markdown(result)
     if name == 'project.templates':
-        lines = [f"## Project templates · `{result['package']}`"]
+        lines = [f"## Шаблоны проектов · `{result['package']}`"]
         for key, spec in result['templates'].items():
             lines.append(f"\n**`{key}`** — {spec['description']}")
             lines.extend(f"- `{path}` ← `{item['source']}` — {item['description']}"
                          for path, item in spec['files'].items())
-            lines.append(_next_command(request, 'project', 'create', result['package'], key, 'ID', 'PATH'))
+            language = ()
+            if question := spec.get('language_question'):
+                lines.append(question)
+                language = ('--language', 'ЯЗЫК')
+            lines.append(_next_command(request, 'project', 'create', result['package'], key, 'ID', 'PATH', *language))
         if not result['templates']:
-            lines.append('No project templates declared.')
+            lines.append('В пакете нет шаблонов проектов.')
         return '\n'.join(lines) + '\n'
     if name == 'project.create':
-        lines = [f"`{result['id']}` · `{result['package']}` · `{result['template']}` · `{result['path']}`",
-                 *[f'- `{path}`' for path in result['files']], 'Not registered.']
+        lines = [f"`{result['id']}` · `{result['package']}` · `{result['template']}` · `{result['path']}`"]
+        if language := result.get('language'):
+            lines.append(f'Язык проекта: {language}.')
+        lines.extend(f'- `{path}`' for path in result['files'])
+        lines.append('Проект ещё не зарегистрирован.')
         if not publication_pending:
             lines.append(_next_command(replace(request, session=None), 'register', result['path']))
         return '\n'.join(lines) + '\n'
