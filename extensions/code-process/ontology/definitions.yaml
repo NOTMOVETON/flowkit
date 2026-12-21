@@ -1,5 +1,5 @@
 types:
-  code-process.concept@0.7.1:
+  code-process.concept@0.7.2:
     description: Понятие и граница его применения
     format: markdown-frontmatter
     instructions:
@@ -8,9 +8,9 @@ types:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.concept@0.7.1}
+            type: {const: code-process.concept@0.7.2}
             attributes: false
-  code-process.scenario@0.7.1:
+  code-process.scenario@0.7.2:
     description: Наблюдаемое поведение для участника
     format: markdown-frontmatter
     instructions:
@@ -19,9 +19,9 @@ types:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.scenario@0.7.1}
+            type: {const: code-process.scenario@0.7.2}
             attributes: false
-  code-process.contract@0.7.1:
+  code-process.contract@0.7.2:
     description: Проверяемое обещание или интерфейс
     format: markdown-frontmatter
     instructions:
@@ -30,7 +30,7 @@ types:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.contract@0.7.1}
+            type: {const: code-process.contract@0.7.2}
             attributes:
               type: object
               additionalProperties: false
@@ -38,7 +38,7 @@ types:
               properties:
                 level: {enum: [semantic, technical]}
           required: [attributes]
-  code-process.architecture@0.7.1:
+  code-process.architecture@0.7.2:
     description: Границы ответственности и взаимодействия
     format: markdown-frontmatter
     instructions:
@@ -47,9 +47,9 @@ types:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.architecture@0.7.1}
+            type: {const: code-process.architecture@0.7.2}
             attributes: false
-  code-process.decision@0.7.1:
+  code-process.decision@0.7.2:
     description: Выбор, основание и область полномочий
     format: markdown-frontmatter
     instructions:
@@ -58,9 +58,9 @@ types:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.decision@0.7.1}
+            type: {const: code-process.decision@0.7.2}
             attributes: false
-  code-process.slice@0.7.1:
+  code-process.slice@0.7.2:
     description: Проверяемый результат одного поручения
     format: markdown-frontmatter
     instructions:
@@ -69,7 +69,7 @@ types:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.slice@0.7.1}
+            type: {const: code-process.slice@0.7.2}
             attributes:
               type: object
               additionalProperties: false
@@ -78,7 +78,7 @@ types:
                 review_required: {type: boolean}
                 independent_review: {type: boolean}
           required: [attributes]
-  code-process.plan@0.7.1:
+  code-process.plan@0.7.2:
     description: Порядок исполнения отдельного задания
     format: markdown-frontmatter
     instructions:
@@ -87,9 +87,9 @@ types:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.plan@0.7.1}
+            type: {const: code-process.plan@0.7.2}
             attributes: false
-  code-process.implementation-result@0.7.1:
+  code-process.implementation-result@0.7.2:
     description: Предъявляемая редакция результата
     format: markdown-frontmatter
     instructions:
@@ -98,9 +98,9 @@ types:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.implementation-result@0.7.1}
+            type: {const: code-process.implementation-result@0.7.2}
             attributes: false
-  code-process.review-result@0.7.1:
+  code-process.review-result@0.7.2:
     description: Результат независимого ревью реализации
     format: markdown-frontmatter
     instructions:
@@ -109,6 +109,6 @@ types:
       allOf:
         - $ref: 'pkg:core@0.3.3/ontology/definitions.yaml#/schemas/material_envelope'
         - properties:
-            type: {const: code-process.review-result@0.7.1}
+            type: {const: code-process.review-result@0.7.2}
             attributes: false
 relations: {}

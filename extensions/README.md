@@ -4,7 +4,7 @@
 
 | Пакет | Шаблон | Для чего |
 |---|---|---|
-| [code-process@0.7.1](code-process/README.md) | `development` | Начать с кода или документации, возвращаться к любой задаче |
+| [code-process@0.7.2](code-process/README.md) | `development` | Начать с кода или документации, возвращаться к любой задаче |
 | [wiki@0.7.1](wiki/README.md) | `space` | Объединить знания ветви вики |
 | [research@0.7.1](research/README.md) | `laboratory` | Проверять источники и гипотезы |
 
@@ -23,8 +23,8 @@ W=$(mktemp -d)
 fk() { flowkit --workspace "$W" "$@"; }
 flowkit init "$W"
 fk install extensions/code-process
-fk project templates code-process@0.7.1
-fk project create code-process@0.7.1 development atlas "$W/atlas" --language русский
+fk project templates code-process@0.7.2
+fk project create code-process@0.7.2 development atlas "$W/atlas" --language русский
 fk register "$W/atlas"
 fk session open atlas --context
 fk skill brief atlas document

@@ -11,7 +11,7 @@ flowkit init "$W"
 for package in wiki research code-process; do fk install "extensions/$package"; done
 fk project create wiki@0.7.1 space library "$W/library" --language русский
 fk project create research@0.7.1 laboratory lab "$W/lab" --language русский
-fk project create code-process@0.7.1 development cards "$W/cards" --language русский
+fk project create code-process@0.7.2 development cards "$W/cards" --language русский
 fk register "$W/library"
 fk register "$W/lab"
 python3 - "$W/cards" <<'PY'

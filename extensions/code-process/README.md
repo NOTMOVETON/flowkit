@@ -1,4 +1,4 @@
-# Проектная документация и разработка · `code-process@0.7.1`
+# Проектная документация и разработка · `code-process@0.7.2`
 
 Один проект поддерживает и документацию, и проверяемые изменения реализации. Можно начать с любого из этих поручений и затем переключаться в обе стороны без перенастройки и без полного комплекта проектных заметок. Разрешение на правку документации не даёт права менять код, а поручение на реализацию не даёт права менять проектную документацию.
 
@@ -12,15 +12,15 @@ W=$(mktemp -d)
 fk() { flowkit --workspace "$W" "$@"; }
 flowkit init "$W"
 fk install extensions/code-process
-fk project templates code-process@0.7.1
-fk project create code-process@0.7.1 development cards "$W/cards" --language русский
+fk project templates code-process@0.7.2
+fk project create code-process@0.7.2 development cards "$W/cards" --language русский
 fk register "$W/cards"
 fk session open cards --context
 ```
 
 При создании спросите один раз, на каком языке отвечать и писать новые материалы. В примере выбран русский. Для своего проекта подставьте свободный ID и путь без конфликта с существующими файлами. `project create` создаёт `AGENTS.md` (подставляет ID), `project.md`, `implement.md`, `instance.yaml` и пустые `map.yaml`, `work/tree.yaml`, `plans/talk.yaml`, `plans/ship.yaml`. Заметки и рабочие задания не создаются. `register` подключает подготовленный проект. Шаблон не предназначен для обновления поверх существующего проекта.
 
-До регистрации доступны `fk operations 'project create'`, `fk operations register` и `fk instructions pkg:code-process@0.7.1 skills/initialize/SKILL.md#/body`. После открытия сохраните ключ сессии из ответа как `SESSION` и вызывайте:
+До регистрации доступны `fk operations 'project create'`, `fk operations register` и `fk instructions pkg:code-process@0.7.2 skills/initialize/SKILL.md#/body`. После открытия сохраните ключ сессии из ответа как `SESSION` и вызывайте:
 
 ```bash
 fk skill instructions cards initialize --session "$SESSION"
@@ -39,7 +39,7 @@ fk skill children cards implement --session "$SESSION"
 | [`project.md`](templates/project/project.md) | Общие границы разработки. По мере подтверждения внесите назначение, пользователей, источники знаний, корни исходников, рабочие команды и ответственных. Разделяйте сведения по репозиториям и отмечайте пробелы. Текст доступен исполнителям: не храните в нём чувствительные данные. |
 | [`implement.md`](templates/project/implement.md) | Указания ведущему при поставке. Запишите согласованные постоянные модели по ролям, выбор отдельного ревью по умолчанию и обязательные ограничения. Если их ещё нет, оставьте исходное указание уточнять недостающее. |
 
-При создании отдельного материала запросите его шаблон через `placement context PROJECT --role ROLE --type TYPE` (например, `code-process.contract@0.7.1`). Шаблон — вопросы к обычному Markdown, а не обязательный набор заголовков. Заполняйте только те роли, которые нужны текущей работе.
+При создании отдельного материала запросите его шаблон через `placement context PROJECT --role ROLE --type TYPE` (например, `code-process.contract@0.7.2`). Шаблон — вопросы к обычному Markdown, а не обязательный набор заголовков. Заполняйте только те роли, которые нужны текущей работе.
 
 | Роль | Шаблон | Когда нужен и что заполнить |
 |---|---|---|
@@ -75,7 +75,7 @@ fk skill children cards implement --session "$SESSION"
 В сессии проекта `cards` сохраните ключ как `SESSION`. Ниже создаётся **новый** согласованный контракт в пустой копии шаблона. Для существующего файла сперва сравните текст и основания. При показе незарегистрированной правки остановитесь, покажите различие пользователю и спросите, как с ним поступить.
 
 ```bash
-fk placement context cards --role contracts --type code-process.contract@0.7.1 --session "$SESSION"
+fk placement context cards --role contracts --type code-process.contract@0.7.2 --session "$SESSION"
 fk material open cards knowledge/contracts/publication.md --session "$SESSION"
 mkdir -p "$W/cards/knowledge/contracts"
 printf '# Когда нужен ISBN?\n\nЧерновик можно сохранить без ISBN. Публикация без него отклоняется.\n' > "$W/cards/knowledge/contracts/publication.md"
@@ -101,7 +101,7 @@ fk material save cards knowledge/contracts/publication.md --metadata-file "$W/co
 
 ### Какие проверки нужны
 
-В `attributes` задания `code-process.slice@0.7.1` два обязательных логических поля. Строки и `null` не подходят. Таблица действует и для всей поставки через `implement`, и для отдельных заданий.
+В `attributes` задания `code-process.slice@0.7.2` два обязательных логических поля. Строки и `null` не подходят. Таблица действует и для всей поставки через `implement`, и для отдельных заданий.
 
 | `independent_review` | `review_required` | Что ещё нужно после самопроверки |
 |---|---|---|

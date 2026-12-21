@@ -34,7 +34,7 @@ python3 extension/app/read.py "$demo/reading/sample.txt" --start 2 --delay 0
 fk install ../../extensions/research
 fk install ../../extensions/code-process
 fk project create research@0.7.1 laboratory lab "$demo/lab" --language русский
-fk project create code-process@0.7.1 development rsvp-dev "$demo/rsvp-dev" --language русский
+fk project create code-process@0.7.2 development rsvp-dev "$demo/rsvp-dev" --language русский
 cp -R extension "$demo/rsvp-dev/extension"
 python3 - "$demo/rsvp-dev" <<'PY'
 from pathlib import Path

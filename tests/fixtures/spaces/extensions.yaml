@@ -1,6 +1,6 @@
 # Установка каждого пакета начинается с чистого workspace FlowKit 0.8.1.
 core: core@0.3.8
-versions: {wiki: 0.7.1, research: 0.7.1, code-process: 0.7.1}
+versions: {wiki: 0.7.1, research: 0.7.1, code-process: 0.7.2}
 packages:
   wiki: [orient, curate, create-instance, review-space, edit-guidance]
   research: [investigate, inspect-source, prototype, synthesize]
@@ -57,7 +57,7 @@ research:
 rsvp:
   development:
     id: rsvp-dev
-    extension: code-process@0.7.1
+    extension: code-process@0.7.2
     connections: {experiments: lab}
     occurrences:
       discuss.architecture:
