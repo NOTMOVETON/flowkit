@@ -1,4 +1,5 @@
 from collections import defaultdict
+from hashlib import sha256
 from pathlib import Path
 
 import yaml
@@ -24,11 +25,22 @@ def test_current_knowledge_forms_one_tree_with_archived_parent_editions():
 
     children = defaultdict(list)
     archives = {}
-    for path, ref in placements.items():
-        opening, front_matter, _ = (ROOT / path).read_text(encoding='utf-8').split('---\n', 2)
-        assert not opening, f'{path} must begin with published front matter'
+    assert material_map['format_version'] == 2
+    for row in material_map['files']:
+        path = Path(row['path'])
+        if 'note' not in row:
+            continue
+        ref = row['note']
+        raw = (ROOT / path).read_bytes()
+        assert sha256(raw).hexdigest() == row['digest'], path
+        directory = ROOT / 'archive' / ref['id'] / f"v{ref['version']}"
+        edition, = directory.glob('*.md')
+        opening, front_matter, body = edition.read_bytes().split(b'---\n', 2)
+        assert not opening and raw == body, path
         header = yaml.safe_load(front_matter)
-        assert {field: header[field] for field in ('id', 'version', 'type')} == ref, path
+        assert header == {**ref, **row['metadata']}, path
+        if path not in placements:
+            continue
         parents = [
             edge['target'] for edge in header['relations']
             if edge['relation'].split('@', 1)[0] == 'core.part_of'

@@ -1,14 +1,3 @@
----
-id: fb60c343-0067-4c73-a5e1-edeff1a8dea8
-version: 3
-type: core.note@0.3.0
-relations:
-- relation: core.part_of@0.3.0
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
----
 
 # Как найти заметку и проверить последствия изменения без знания ID?
 

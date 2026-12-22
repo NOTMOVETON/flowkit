@@ -1,19 +1,3 @@
----
-id: a69ebb88-4286-45f0-9d67-afbfef86d2c0
-version: 2
-type: core.note@0.3.0
-relations:
-- relation: core.based_on@0.3.0
-  target:
-    kind: note
-    id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
-    version: 2
-- relation: core.based_on@0.3.0
-  target:
-    kind: note
-    id: ee686c20-9921-44b5-b361-a2a85f210d98
-    version: 1
----
 
 # Что проверено для human_accepted в core?
 

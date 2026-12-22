@@ -1,24 +1,3 @@
----
-id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
-version: 12
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 17
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: 1fef378a-52db-5628-ad88-cec35554adf4
-    version: 2
----
 
 # Что фиксирует установка пакета
 

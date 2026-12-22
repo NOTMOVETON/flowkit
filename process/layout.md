@@ -4,7 +4,7 @@ The [README](../README.md) links to the product concepts, contracts and architec
 
 The [instance manifest](../instance.yaml) defines roles, placement directories, allowed type versions and templates. The talk roadmap tracks discussion and ship tracks delivery. Work materials include tasks, plans, implementation results and reviews. Earlier releases use the names candidate and assessment. Historical records remain available for comparison.
 
-Role constraints apply to both new notes and revisions. Keep the original type version when revising a material with `id` and `based_on`. Restore requires every current revision to remain eligible for its role. For example, concepts in this project accept `core.note@0.3.0` and `code-process.concept@0.3.0` as well as earlier types supplied by the declared dependencies.
+Use `material open flowkit-dev PATH` and `material save flowkit-dev PATH` with the same session key. Edit only the Markdown body. FlowKit retains the ID and checks the base revision. For new concepts use `concepts` and `code-process.concept@0.7.4`. Retired contracts are for [archive recovery](history/README.md) only.
 
 ```bash
 flowkit work overview flowkit-dev

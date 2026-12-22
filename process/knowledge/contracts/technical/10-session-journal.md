@@ -1,34 +1,3 @@
----
-id: fe5ddef0-6480-59c1-b034-5648938efc81
-version: 9
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: e83ffd04-fe79-5b80-b7a7-c5743289a142
-    version: 2
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
-    version: 1
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 17
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: 7c8c0594-d310-5be6-826c-af304f076dc4
-    version: 2
----
 
 # Что сессия сохраняет о вызове
 

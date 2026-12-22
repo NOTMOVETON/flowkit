@@ -1,24 +1,3 @@
----
-id: 915c65a0-26b4-5a42-be73-64b1c23ca33d
-version: 10
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: e83ffd04-fe79-5b80-b7a7-c5743289a142
-    version: 2
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 3c680bfe-8f0a-5ce0-9ddb-10c244bd49dc
-    version: 1
----
 
 # Какие данные принимают YAML, схемы и CLI
 

@@ -1,29 +1,3 @@
----
-id: e7c4b4e7-523e-51fb-8504-67862b837684
-version: 7
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
-    version: 2
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: fe5ddef0-6480-59c1-b034-5648938efc81
-    version: 2
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: 1fef378a-52db-5628-ad88-cec35554adf4
-    version: 2
----
 
 # Как оркестратор beta передаёт узкую проверку третьему агенту?
 

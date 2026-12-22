@@ -1,24 +1,3 @@
----
-id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
-version: 10
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: e9087404-50cf-576f-8347-6001ddeaa123
-    version: 7
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 8c7e9734-bff5-53dd-8a4a-e273b6c859f7
-    version: 1
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
-    version: 2
----
 
 # Как карта экземпляра отличает текущий материал от навигационной ссылки?
 

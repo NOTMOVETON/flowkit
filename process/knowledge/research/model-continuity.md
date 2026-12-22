@@ -1,34 +1,3 @@
----
-id: e940b979-9dc8-596c-8aa9-0fe10bed2115
-version: 6
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 5
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 35b8f97c-8865-4598-8f22-5106d9971600
-    version: 1
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: a4da1a99-1072-46e8-84b9-18e7548b898d
-    version: 4
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 4
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 17
----
 
 # Какие обязательства прежней модели сохраняет переход к явным сборкам?
 

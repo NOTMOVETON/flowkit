@@ -1,32 +1,3 @@
----
-id: b513ec2f-5758-4791-8d45-cc275aa91345
-version: 19
-type: code-process.contract@0.1.4
-relations:
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 1
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 17
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 1
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 5
-attributes:
-  status: draft
-  level: semantic
----
 
 # Что FlowKit обязан сообщить агенту в обычном ответе?
 

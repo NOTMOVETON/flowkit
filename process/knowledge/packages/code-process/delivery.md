@@ -1,19 +1,3 @@
----
-id: e1ba33b4-432b-597d-be91-a92ee3c0399b
-version: 14
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
-    version: 5
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 68d30716-a6bf-50a3-bf93-7e524426cab0
-    version: 3
----
 
 # Как подготовить и выполнить один независимо проверяемый срез?
 

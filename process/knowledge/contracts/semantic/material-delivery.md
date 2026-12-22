@@ -1,19 +1,3 @@
----
-id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
-version: 7
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 5
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: b50c74d6-f7d4-5986-ac7c-e07f0525a908
-    version: 1
----
 
 # Что должен получить читатель опубликованного материала?
 

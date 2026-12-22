@@ -1,14 +1,3 @@
----
-id: ed6c317d-916b-462a-801a-3d904f7d92a4
-version: 2
-type: core.note@0.3.0
-relations:
-- relation: core.part_of@0.3.0
-  target:
-    kind: note
-    id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
-    version: 5
----
 
 # Когда агенту предложить расширение и как его проверить?
 

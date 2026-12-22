@@ -1,14 +1,3 @@
----
-id: 933e263c-acd5-43d0-add1-cb3e1dd4c12d
-version: 3
-type: core.note@0.3.0
-relations:
-- relation: core.part_of@0.3.0
-  target:
-    kind: note
-    id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-    version: 4
----
 
 # Как выбрать процесс и когда его изменить?
 

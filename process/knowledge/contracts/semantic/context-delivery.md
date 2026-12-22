@@ -1,19 +1,3 @@
----
-id: 1fef378a-52db-5628-ad88-cec35554adf4
-version: 14
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 5
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: a20149d5-a771-5e38-a102-146c2d10e533
-    version: 1
----
 
 # Каких инструкций достаточно новому исполнителю на выбранной границе?
 

@@ -1,24 +1,3 @@
----
-id: 47279e4d-4ecf-52cc-9d92-7f48f5a8c9c0
-version: 9
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
-    version: 2
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: 1fef378a-52db-5628-ad88-cec35554adf4
-    version: 2
----
 
 # Как агент находит следующую инструкцию
 

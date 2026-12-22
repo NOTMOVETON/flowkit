@@ -1,24 +1,3 @@
----
-id: c6b178ca-613f-56fb-b791-8383044462b6
-version: 8
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
-    version: 2
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: 1fef378a-52db-5628-ad88-cec35554adf4
-    version: 2
----
 
 # Как экземпляр включается в пространство
 

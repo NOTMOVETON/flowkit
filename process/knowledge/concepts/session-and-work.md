@@ -1,14 +1,3 @@
----
-id: d86a9917-a5c8-5a44-9a9e-4192192b16ec
-version: 6
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-    version: 4
----
 
 # Что сохраняют процесс, работа и сессия при смене исполнителя?
 

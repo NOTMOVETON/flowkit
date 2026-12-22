@@ -1,19 +1,3 @@
----
-id: d10c2f8e-c5ec-47ca-862d-0dcce94828cf
-version: 1
-type: code-process.slice@0.2.0
-relations:
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
-    version: 15
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 6
----
 
 # Проверить и предъявить FlowKit 0.2 на новом экземпляре разработки
 

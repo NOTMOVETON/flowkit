@@ -1,4 +1,11 @@
+from hashlib import sha256
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from flowkit.runtime.archive_contracts import ArchiveContracts
+from flowkit.runtime.errors import FlowError
 
 import yaml
 
@@ -6,6 +13,29 @@ from flowkit.runtime.cli import execute
 
 
 CASE = yaml.safe_load((Path(__file__).parent / 'fixtures/spaces/releases.yaml').read_text())
+
+
+def test_retired_contract_is_history_only():
+    row = CASE['archive_only']
+    raw = yaml.safe_dump({'types': {row['type']: {'required': ['relations']}}, 'relations': {}}).encode()
+    pin = {'path': 'contracts.yaml', 'digest': sha256(raw).hexdigest()}
+    registry = SimpleNamespace(instance=lambda _: {'config': {'archive_contracts': pin}},
+                               package_scope=lambda _: set())
+    snapshot = SimpleNamespace(registry=registry, instance_owner=lambda key: key, read=lambda *_: raw)
+    placements = {'a': {'note': {'version': row['current']}}}
+    contracts = ArchiveContracts(snapshot, 'demo', placements)
+    header = {'type': row['type'], 'id': 'a', 'version': row['previous']}
+    assert contracts.covers(header)
+    assert not contracts.covers(dict(header, version=row['current']))
+    assert not contracts.covers(dict(header, id='other'))
+    with pytest.raises(FlowError) as error:
+        contracts.validate(header)
+    assert error.value.code == 'schema_validation'
+    contracts.validate(dict(header, relations=[]))
+    raw += b'\n'
+    with pytest.raises(FlowError) as error:
+        ArchiveContracts(snapshot, 'demo', placements)
+    assert error.value.code == 'source_changed'
 
 
 def test_independent_releases(tmp_path):

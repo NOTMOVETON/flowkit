@@ -1,759 +1,2715 @@
-format_version: 1
-revision: 536
+format_version: 2
+revision: 537
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
   note:
     id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 19
-    type: code-process.contract@0.1.4
+    version: 20
+    type: code-process.contract@0.7.4
+  digest: b97e7a54859be16ad321a48d5d02981115de560d036c0f8e0b78054aa3aac2f1
+  metadata:
+    relations:
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 1
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 5
+    attributes:
+      level: semantic
 - path: process/knowledge/concepts/flowkit.md
   role: concepts
   note:
     id: a4da1a99-1072-46e8-84b9-18e7548b898d
-    version: 9
-    type: code-process.concept@0.1.4
-- path: README.md
-- path: AGENTS.md
-- path: instance.yaml
-- path: process/project.md
-- path: process/layout.md
-- path: process/work/states/discussion.yaml
-- path: process/work/states/slice.yaml
-- path: process/roadmaps/discussions.yaml
-- path: process/roadmaps/implementation.yaml
-- path: flowkit/bundled/core-0.2.1/skills/flowkit/SKILL.md
-- path: flowkit/bundled/core-0.2.1/skills/flowkit/references/work.md
-- path: flowkit/bundled/core-0.2.1/skills/flowkit/references/workspaces.md
-- path: flowkit/bundled/core-0.2.1/skills/flowkit/references/materials.md
-- path: flowkit/bundled/core-0.2.1/process.yaml
-- path: flowkit/bundled/core-0.2.1/ontology/definitions.yaml
-- path: flowkit/cli.py
-- path: flowkit/runtime/dispatch.py
-- path: flowkit/runtime/assembly.py
-- path: flowkit/runtime/roadmaps.py
-- path: flowkit/runtime/materials.py
-- path: flowkit/runtime/state.py
-- path: tests/test_v2_cli_journal.py
-- path: tests/test_v2_assembly.py
+    version: 10
+    type: code-process.concept@0.7.4
+  digest: 8da7234ee183cdba33c1e7ebc01f73c9bce8d6395dbf1fbc6af39833c9c68972
+  metadata:
+    relations:
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: b513ec2f-5758-4791-8d45-cc275aa91345
+        version: 5
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 157714cc-5aca-59f0-b4a8-d71546a583c5
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: b594c9fd-02ac-577d-beae-1cd938a066a2
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 6c79c616-5ee6-44ab-afb0-1c91ec8a672d
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 38835907-ca96-5a04-bf64-6239ec42a490
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: e940b979-9dc8-596c-8aa9-0fe10bed2115
+        version: 1
 - path: process/work/proposals/instruction-model/task.md
   role: work-records
   note:
     id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
-    version: 17
-    type: core.note@0.1.5
+    version: 18
+    type: core.note@0.3.9
+  digest: 5f26a4f2722134cd0fed0a05ad75e9bf0f8aa78684e6bbd2973d40ce0c879bde
+  metadata:
+    relations:
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+        version: 15
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 2
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
+        version: 2
 - path: process/knowledge/research/wiki-workflows.md
   role: research
   note:
     id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: core.note@0.3.9
+  digest: ad1e06f807cf5aa5553ac2473b46bc7218037b3a56dbb04372c2fe608f783b3b
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 38835907-ca96-5a04-bf64-6239ec42a490
+        version: 5
 - path: process/knowledge/extensions/index.md
   role: extensions
   note:
     id: 4a2563ba-b440-508c-9088-8cc63eb05f49
-    version: 4
-    type: core.note@0.1.5
+    version: 5
+    type: core.note@0.3.9
+  digest: b26ded6e6c9d15a5ca224b62874e776ac2fa1bed1efd0cbd8b28ee769ef2c4cf
+  metadata:
+    relations:
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: a4da1a99-1072-46e8-84b9-18e7548b898d
+        version: 8
 - path: process/knowledge/extensions/learning.md
   role: extensions
   note:
     id: adea470f-6074-5b8f-9f46-5cb2c3b3c5aa
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: 04bf6fb04423632203acc046e34261190254f44f80e80644b9cc092dd113a229
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/extensions/non-code-work.md
   role: extensions
   note:
     id: 5a984b96-0167-5c93-9009-caf88cff4292
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: 619431605f05b38223f555a22492b05c9a3c6c531847d5a1000c5640042f2835
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/extensions/concept-discussion.md
   role: extensions
   note:
     id: ec716bb3-a558-5f29-91be-50721f310592
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: 3c68ede12e6f3e1ed0b1742f9ae3169a88949bd32a2a77be68afc1bd065b62b1
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/concepts/index.md
   role: concepts
   note:
     id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-    version: 4
-    type: core.note@0.1.5
+    version: 5
+    type: code-process.concept@0.7.4
+  digest: 650b42106aaaeb997fb0c375dd583ccfe74466ede8635f488ed867324e4be8aa
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: a4da1a99-1072-46e8-84b9-18e7548b898d
+        version: 8
 - path: process/knowledge/concepts/package-and-instance.md
   role: concepts
   note:
     id: 6814a01b-b2f7-59cd-8c80-259efbb49eb5
-    version: 7
-    type: core.note@0.1.5
+    version: 8
+    type: code-process.concept@0.7.4
+  digest: 8b9f1ebbb1059a847da26850e132cfecb4d36dfa35d77bb37b8cd8e290512fa4
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 157714cc-5aca-59f0-b4a8-d71546a583c5
+        version: 4
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 2
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
+        version: 1
 - path: process/knowledge/concepts/instance-route.md
   role: concepts
   note:
     id: 96d2a772-0350-58b9-9fdf-65484eb32dab
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.concept@0.7.4
+  digest: bcdca7671a29fa11189cced5961496649fce91d82ccae3b3741cd3784cee0fe3
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 157714cc-5aca-59f0-b4a8-d71546a583c5
+        version: 4
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 6814a01b-b2f7-59cd-8c80-259efbb49eb5
+        version: 1
 - path: process/knowledge/concepts/skill-occurrence.md
   role: concepts
   note:
     id: a20149d5-a771-5e38-a102-146c2d10e533
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.concept@0.7.4
+  digest: 3d305575d949118256dd9d65416fc1108f5ddff6dfd6ae7e6f43747453019583
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 157714cc-5aca-59f0-b4a8-d71546a583c5
+        version: 4
 - path: process/knowledge/architecture/01-system.md
   role: architecture
   note:
     id: 6c79c616-5ee6-44ab-afb0-1c91ec8a672d
-    version: 4
-    type: core.note@0.1.5
+    version: 5
+    type: code-process.architecture@0.7.4
+  digest: 1cc99dddb179b53783df39d29bf17c6319a86d63e2ffb793a7f2d54bac0d952d
+  metadata:
+    relations:
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 1
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: a4da1a99-1072-46e8-84b9-18e7548b898d
+        version: 8
 - path: process/knowledge/architecture/02-instruction-path.md
   role: architecture
   note:
     id: 9493f435-a946-5056-a899-bf56ee5789da
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.architecture@0.7.4
+  digest: 766c10c1aeb33f77e2e4cd43150c7dac6c6af6e91a7dfef379366bd007bfe787
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 6c79c616-5ee6-44ab-afb0-1c91ec8a672d
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 1
 - path: process/knowledge/architecture/03-command-boundary.md
   role: architecture
   note:
     id: 7e8c8837-1574-54ad-92c4-58bd6d306b0a
-    version: 4
-    type: core.note@0.1.5
+    version: 5
+    type: code-process.architecture@0.7.4
+  digest: 70e4ebbdfcab13f4b3ff5d7ca9b89368748fdd5dd059205202b7d13188a51705
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 6c79c616-5ee6-44ab-afb0-1c91ec8a672d
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 1
 - path: process/knowledge/contracts/technical/00-index.md
   role: contracts
   note:
     id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-    type: core.note@0.1.5
+    version: 8
+    type: code-process.contract@0.7.4
+  digest: 828dfa8281132bd1f908573b795da10620b5496a43e16b5343a0ad20699e757f
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 5
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/01-package.md
   role: contracts
   note:
     id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
-    version: 12
-    type: core.note@0.1.5
+    version: 13
+    type: code-process.contract@0.7.4
+  digest: 0c09b5d570300a12c7081cb48cc4f1de24f940be12009b88d475591cf86d089b
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/02-space.md
   role: contracts
   note:
     id: c6b178ca-613f-56fb-b791-8383044462b6
-    version: 8
-    type: core.note@0.1.5
+    version: 9
+    type: code-process.contract@0.7.4
+  digest: 9f2f450a26048296ed01de7e6a71d8f306bf6cb51c7950f5f8f1f944634f01ff
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
+        version: 2
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/03-address.md
   role: contracts
   note:
     id: 556f5392-fc2a-5f27-a8cd-0b05a856fb53
-    version: 7
-    type: core.note@0.1.5
+    version: 8
+    type: code-process.contract@0.7.4
+  digest: f66977719eed6f12c77300ffc540688673ee75dd1193d5aff793f39d42acaa27
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
+        version: 2
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/04-assembly.md
   role: contracts
   note:
     id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
-    version: 9
-    type: core.note@0.1.5
+    version: 10
+    type: code-process.contract@0.7.4
+  digest: 21f618c88f3d1fe5d474f4e22d7da6c8b4499ab2e76b927a2659eab845195ce6
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 556f5392-fc2a-5f27-a8cd-0b05a856fb53
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/05-occurrence.md
   role: contracts
   note:
     id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
-    version: 12
-    type: core.note@0.1.5
+    version: 13
+    type: code-process.contract@0.7.4
+  digest: a3a5afdf01a9955b661b50b29082b4ffd84e169aaaece91e6b138a0b13e527e3
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
+        version: 2
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: dd0fa634-7377-568f-9d02-90fdce1edb4f
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/06-navigation.md
   role: contracts
   note:
     id: 47279e4d-4ecf-52cc-9d92-7f48f5a8c9c0
-    version: 9
-    type: core.note@0.1.5
+    version: 10
+    type: code-process.contract@0.7.4
+  digest: 4f1af3310d7de1e6c8b925bc0bc7a0c8286dc1ace65b80b265c92c749533fdec
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
+        version: 2
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/07-state-and-workflow.md
   role: contracts
   note:
     id: 68d30716-a6bf-50a3-bf93-7e524426cab0
-    version: 10
-    type: core.note@0.1.5
+    version: 11
+    type: code-process.contract@0.7.4
+  digest: a69b60d7c195903a189ca4e10e997f791d591df876eb93651bcf13005636711f
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: c6b178ca-613f-56fb-b791-8383044462b6
+        version: 2
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/08-transaction.md
   role: contracts
   note:
     id: fa1a5336-e2ec-58c2-85df-c0c00bb774ef
-    version: 8
-    type: core.note@0.1.5
+    version: 9
+    type: code-process.contract@0.7.4
+  digest: fa5e4007f06b535001773476a5bd4445dc3318df97bd55e1dbed7fd2bcdba885
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 99c2b8e9-60e7-5f56-818b-341f319c3cba
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 35b8f97c-8865-4598-8f22-5106d9971600
+        version: 1
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: ab8136e7-3f79-5a2c-9b3b-c80342a67530
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/09-material-graph.md
   role: contracts
   note:
     id: e9087404-50cf-576f-8347-6001ddeaa123
-    version: 8
-    type: core.note@0.1.5
+    version: 9
+    type: code-process.contract@0.7.4
+  digest: 3c58ce14b9017abf143142b8ef4d16447c33d35cacfda4849fa6dc3e7184064e
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 35b8f97c-8865-4598-8f22-5106d9971600
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 3c680bfe-8f0a-5ce0-9ddb-10c244bd49dc
+        version: 1
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/10-session-journal.md
   role: contracts
   note:
     id: fe5ddef0-6480-59c1-b034-5648938efc81
-    version: 9
-    type: core.note@0.1.5
+    version: 10
+    type: code-process.contract@0.7.4
+  digest: cd9c831b6b6873940e386f7bfd20b0a3c7a9c93e8fc41e63723003ff8d990aaa
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 7c8c0594-d310-5be6-826c-af304f076dc4
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/11-roadmap.md
   role: contracts
   note:
     id: 4ab717a5-1595-5f73-b88b-e87cb9a527ef
-    version: 8
-    type: core.note@0.1.5
+    version: 9
+    type: code-process.contract@0.7.4
+  digest: b3278cca9d78c1b26873971ae50abd44f46e708eaccfa041294a7b273fbd9c23
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 1
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 68d30716-a6bf-50a3-bf93-7e524426cab0
+        version: 1
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/12-work-lifecycle.md
   role: contracts
   note:
     id: 122d44b8-1c7f-54a8-8a6c-ff323a44e18f
-    version: 18
-    type: core.note@0.1.5
+    version: 19
+    type: code-process.contract@0.7.4
+  digest: 874ad1776ef1b01ae35c0131cd195a080734f5337c26c2a4c69a85320492199b
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: dd0fa634-7377-568f-9d02-90fdce1edb4f
+        version: 2
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 68d30716-a6bf-50a3-bf93-7e524426cab0
+        version: 3
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/16-command-api.md
   role: contracts
   note:
     id: d3a412e9-cbd8-5719-a807-fa0be9053693
-    version: 21
-    type: core.note@0.1.5
+    version: 22
+    type: code-process.contract@0.7.4
+  digest: caa823118de6aee982a06bcf02ba93cc290898d7880d13e62376da7f77508bd7
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: fe5ddef0-6480-59c1-b034-5648938efc81
+        version: 2
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
+        version: 2
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 2
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
+        version: 1
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/17-data-format.md
   role: contracts
   note:
     id: 915c65a0-26b4-5a42-be73-64b1c23ca33d
-    version: 10
-    type: core.note@0.1.5
+    version: 11
+    type: code-process.contract@0.7.4
+  digest: 935f5e4576220406806621ebf7a475271735aa7993d770fc9771a254413c82e7
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 3c680bfe-8f0a-5ce0-9ddb-10c244bd49dc
+        version: 1
+    attributes:
+      level: technical
 - path: process/knowledge/concepts/session-and-work.md
   role: concepts
   note:
     id: d86a9917-a5c8-5a44-9a9e-4192192b16ec
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: code-process.concept@0.7.4
+  digest: af02a806445f663e19afb474236c344e605c422bdeef3350b27dda8c47c627b5
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 157714cc-5aca-59f0-b4a8-d71546a583c5
+        version: 4
 - path: process/knowledge/concepts/material-identity.md
   role: concepts
   note:
     id: b50c74d6-f7d4-5986-ac7c-e07f0525a908
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: code-process.concept@0.7.4
+  digest: 962d7b5d64a44bf460fdb6b33a436c43b6c76948859d0d1760e0dab7ebe7bcb1
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 157714cc-5aca-59f0-b4a8-d71546a583c5
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
+        version: 1
 - path: process/knowledge/contracts/semantic/index.md
   role: contracts
   note:
     id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.contract@0.7.4
+  digest: 174bbde2d0c831c961e00eca1cc4a29d3b7e1c070c11444ff82e8c4225769d68
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: a4da1a99-1072-46e8-84b9-18e7548b898d
+        version: 8
+    attributes:
+      level: semantic
 - path: process/knowledge/contracts/semantic/context-delivery.md
   role: contracts
   note:
     id: 1fef378a-52db-5628-ad88-cec35554adf4
-    version: 14
-    type: core.note@0.1.5
+    version: 15
+    type: code-process.contract@0.7.4
+  digest: 7f5b72c2c2746a4ffb6994082774c3e22542a3be35848ad8e512be399edaeef7
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 5
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: a20149d5-a771-5e38-a102-146c2d10e533
+        version: 1
+    attributes:
+      level: semantic
 - path: process/knowledge/contracts/semantic/assignment-handoff.md
   role: contracts
   note:
     id: dd0fa634-7377-568f-9d02-90fdce1edb4f
-    version: 7
-    type: core.note@0.1.5
+    version: 8
+    type: code-process.contract@0.7.4
+  digest: 4e4cef9d024f316b987e7e7df1c998e1f03e5b8d74db72476271313f59d6c9e9
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 5
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 96d2a772-0350-58b9-9fdf-65484eb32dab
+        version: 1
+    attributes:
+      level: semantic
 - path: process/knowledge/contracts/semantic/work-evidence.md
   role: contracts
   note:
     id: e83ffd04-fe79-5b80-b7a7-c5743289a142
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.contract@0.7.4
+  digest: 7293f1cd90a577b3a6c3f8aef3b77bf3ac7d723e58fb8ca23e5620520361a1e1
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 5
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: d86a9917-a5c8-5a44-9a9e-4192192b16ec
+        version: 1
+    attributes:
+      level: semantic
 - path: process/knowledge/contracts/semantic/material-delivery.md
   role: contracts
   note:
     id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
-    version: 7
-    type: core.note@0.1.5
+    version: 8
+    type: code-process.contract@0.7.4
+  digest: 4a4dfcfff56ea42fce9d5c899540f3824c84a6778f385ee652880db0e39b57cc
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 5
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: b50c74d6-f7d4-5986-ac7c-e07f0525a908
+        version: 1
+    attributes:
+      level: semantic
 - path: process/knowledge/contracts/semantic/error-recovery.md
   role: contracts
   note:
     id: ab8136e7-3f79-5a2c-9b3b-c80342a67530
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.contract@0.7.4
+  digest: ebf352f4a04d581f67a4cb7978c4f840ccf3c7ab3d556e1311e528c12f7623d2
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 5
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 99c2b8e9-60e7-5f56-818b-341f319c3cba
+        version: 1
+    attributes:
+      level: semantic
 - path: process/knowledge/contracts/semantic/diagnostic-delivery.md
   role: contracts
   note:
     id: 7c8c0594-d310-5be6-826c-af304f076dc4
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: code-process.contract@0.7.4
+  digest: 80169fcd750d8167be171c88ed7a97bfcf7a1497c10d532572cc83054acf0643
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 5
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
+        version: 1
+    attributes:
+      level: semantic
 - path: process/knowledge/research/index.md
   role: research
   note:
     id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 7
-    type: core.note@0.1.5
+    version: 8
+    type: core.note@0.3.9
+  digest: 1730b5c906bdd49d9fc12c441f7bdbf4e4f61f13f343de6f23ef2dfea267a7a8
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: a4da1a99-1072-46e8-84b9-18e7548b898d
+        version: 8
 - path: process/knowledge/research/provenance.md
   role: research
   note:
     id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: core.note@0.3.9
+  digest: f267dcb82b451d097b1d1a50640bd10d2fe843391e8478da84fe99c8b86c035d
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 38835907-ca96-5a04-bf64-6239ec42a490
+        version: 5
 - path: process/knowledge/research/semantic-validation.md
   role: research
   note:
     id: 3c680bfe-8f0a-5ce0-9ddb-10c244bd49dc
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: core.note@0.3.9
+  digest: 89d20841f56aa648de4041712c9fb413e8d8f5302efa3fa5b27769d384bcd358
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 38835907-ca96-5a04-bf64-6239ec42a490
+        version: 5
 - path: process/knowledge/research/reading-paths.md
   role: research
   note:
     id: 2c091f83-4788-5ac5-b7fc-5f2712648f8b
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: core.note@0.3.9
+  digest: e5d1faf16fcdb7951c088ad84230c0b427621dc9c7c9fae76c30303ba9ffaef6
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 38835907-ca96-5a04-bf64-6239ec42a490
+        version: 5
 - path: process/knowledge/research/local-transactions.md
   role: research
   note:
     id: 99c2b8e9-60e7-5f56-818b-341f319c3cba
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: core.note@0.3.9
+  digest: f7ade04b09768bd41e04fdce096ca9768a43d06436f7e4e9efceee0d7a4af28c
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 38835907-ca96-5a04-bf64-6239ec42a490
+        version: 5
 - path: process/knowledge/packages/index.md
   role: packages
   note:
     id: b594c9fd-02ac-577d-beae-1cd938a066a2
-    version: 11
-    type: core.note@0.1.5
+    version: 12
+    type: core.note@0.3.9
+  digest: f175e956a986c26fe99aede1f2599fd93179871c76359b9ed4edee4f4a8e9e7e
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: a4da1a99-1072-46e8-84b9-18e7548b898d
+        version: 8
 - path: process/knowledge/packages/core/index.md
   role: packages
   note:
     id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: 98bc333eab3491c50aaa194740e3f843fbe1ca1548b6f73ee25f6d9a740556e0
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b594c9fd-02ac-577d-beae-1cd938a066a2
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
 - path: process/knowledge/packages/core/operations.md
   role: packages
   note:
     id: 8c7e9734-bff5-53dd-8a4a-e273b6c859f7
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: 029db33d68e33b0242b0f74017c6fe04a2882328121cdb417a3afd1b19731718
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
+        version: 5
 - path: process/knowledge/packages/core/authoring.md
   role: packages
   note:
     id: 3f741004-b60d-5189-912b-c66ea1121795
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: core.note@0.3.9
+  digest: 353ebc5dccf85f5182fad6e01efd7029afd7496ca80ed614fe7417f6f82239ae
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
+        version: 5
 - path: process/knowledge/packages/code-process/index.md
   role: packages
   note:
     id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
-    version: 12
-    type: core.note@0.1.5
+    version: 13
+    type: core.note@0.3.9
+  digest: a24c407ad3fab55a295c1ba79cb7e0059d68f910f7555a24704603e165edfeae
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b594c9fd-02ac-577d-beae-1cd938a066a2
+        version: 4
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
+        version: 2
 - path: process/knowledge/packages/code-process/discussion.md
   role: packages
   note:
     id: b7db4074-d081-5a8a-9b60-77585f006ed3
-    version: 11
-    type: core.note@0.1.5
+    version: 12
+    type: core.note@0.3.9
+  digest: 37619995cd0f9a542dffef0e9bf52d883cc88306b2bdfa2ca64aaaa7b49e88cb
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
+        version: 5
 - path: process/knowledge/packages/code-process/delivery.md
   role: packages
   note:
     id: e1ba33b4-432b-597d-be91-a92ee3c0399b
-    version: 14
-    type: core.note@0.1.5
+    version: 15
+    type: core.note@0.3.9
+  digest: 0fb39ee23705b480c6e37fe02b847e639a9c0b49e1f0ce7d3af3179f1512ad5b
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
+        version: 5
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 68d30716-a6bf-50a3-bf93-7e524426cab0
+        version: 3
 - path: process/knowledge/packages/code-process/review.md
   role: packages
   note:
     id: 6dea9d13-fc83-5475-9add-8c6f47309e0a
-    version: 11
-    type: core.note@0.1.5
+    version: 12
+    type: core.note@0.3.9
+  digest: 79e774bc1a6e30bcf5a6e3430f2cdf5f6e83b116d89e8b4840b9096dace2bf48
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 68d30716-a6bf-50a3-bf93-7e524426cab0
+        version: 3
 - path: process/knowledge/extensions/work-wiki.md
   role: extensions
   note:
     id: b4c419b4-d8fc-50b7-aa53-de0ecfe4b436
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: 7dee1906defb775f7c84ca796c293f894142688c3d9712ec15c0832bc0c73d60
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/extensions/human-assignments.md
   role: extensions
   note:
     id: 014448bb-87aa-5bc8-b7aa-a30cd1fb0615
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: df2c07c8f16c919108c3066fda7676b8769cd59d2ee73868aab5168831db85e8
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/extensions/home-operations.md
   role: extensions
   note:
     id: f9ba305a-83fe-5ad4-83f5-993d0aee51e5
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: ed63429acf60164ff0de2903329ebcf52a2e022951de26dfbbee5c23b677590e
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/extensions/source-reading.md
   role: extensions
   note:
     id: 568f8f5c-6b93-5e63-a372-8f7f05335861
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: 7ea268a6737aa3f6cc77905494cbf46e6ff76dbcf137de6a774d47cdf38fbe24
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/extensions/reader-editions.md
   role: extensions
   note:
     id: 003245f4-73fc-56cc-97a0-6dcaa0dae03d
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: 5568cf29d080e822896253b7ba3ab6c913d201ec191a7289ffb2c68308cbaf27
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/extensions/feedback.md
   role: extensions
   note:
     id: b99eca0d-e9a8-5f47-bd22-d9e46d659878
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: 31b3b5078ac559aa2b80bcfd17420e3edfc17e24b7dcb98524ddb0d0143e5a8b
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 4a2563ba-b440-508c-9088-8cc63eb05f49
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/research/model-continuity.md
   role: research
   note:
     id: e940b979-9dc8-596c-8aa9-0fe10bed2115
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: core.note@0.3.9
+  digest: 58f890d0076a83970e982b5fda3dba03dcb36c28761db1e47d385cd0f24fd069
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 38835907-ca96-5a04-bf64-6239ec42a490
+        version: 5
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 35b8f97c-8865-4598-8f22-5106d9971600
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: a4da1a99-1072-46e8-84b9-18e7548b898d
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: b513ec2f-5758-4791-8d45-cc275aa91345
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
 - path: process/knowledge/research/code-workflows.md
   role: research
   note:
     id: e8be289e-ca1c-5963-81d1-b35d88d0a4b5
-    version: 7
-    type: core.note@0.1.5
+    version: 8
+    type: core.note@0.3.9
+  digest: 8bf31058d55ac56971fb84018cf967ca339ec27311a47f6eab7c2a27bfb37704
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 38835907-ca96-5a04-bf64-6239ec42a490
+        version: 5
 - path: process/work/proposals/instruction-model/status.md
   role: work-records
   note:
     id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
-    version: 16
-    type: core.note@0.1.5
+    version: 17
+    type: core.note@0.3.9
+  digest: 418d495a590356e9f765b9eb20873ce33b9786d33fb9e96eb696113f55c7d532
+  metadata:
+    relations:
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+        version: 17
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
+        version: 7
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 3
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+        version: 1
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: 31574721-702e-475c-9b01-cf88127e6760
+        version: 1
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: 17fa7b4b-ac5d-4018-9968-7cc2ba58f098
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 31574721-702e-475c-9b01-cf88127e6760
+        version: 2
 - path: process/knowledge/contracts/technical/13-material-map.md
   role: contracts
   note:
     id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
-    version: 10
-    type: core.note@0.1.5
+    version: 11
+    type: code-process.contract@0.7.4
+  digest: 8f1feca134df759c648354fda918249170686422e66ef46181c8e892db568277
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: e9087404-50cf-576f-8347-6001ddeaa123
+        version: 7
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 8c7e9734-bff5-53dd-8a4a-e273b6c859f7
+        version: 1
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/packages/code-process/transitions.md
   role: packages
   note:
     id: 7855e75b-f3a7-53b2-ab8b-4755c593a182
-    version: 11
-    type: core.note@0.1.5
+    version: 12
+    type: core.note@0.3.9
+  digest: 8ed6dce16b99f48660e4a9f54e3cd0a5f569d022ec3adaffcf6da94e817408e4
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: e1ba33b4-432b-597d-be91-a92ee3c0399b
+        version: 6
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: e8be289e-ca1c-5963-81d1-b35d88d0a4b5
+        version: 1
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 2
 - path: process/knowledge/packages/wiki/index.md
   role: packages
   note:
     id: f69db3c7-8d9a-5c35-8ce4-5bcbe628a4ca
-    version: 11
-    type: core.note@0.1.5
+    version: 12
+    type: core.note@0.3.9
+  digest: 7467c415a688e56d554e315f0432dea824677d9a95faa81f5c540b61ec1e6d7f
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b594c9fd-02ac-577d-beae-1cd938a066a2
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/packages/wiki/inheritance.md
   role: packages
   note:
     id: 1f44b14f-5130-5cb9-bd7c-612d852ae0f4
-    version: 11
-    type: core.note@0.1.5
+    version: 12
+    type: core.note@0.3.9
+  digest: 2ae59705b3cb03a7257810d545223f9b0831b85b8ed4587e583f1855c3d5a630
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: f69db3c7-8d9a-5c35-8ce4-5bcbe628a4ca
+        version: 5
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: c6b178ca-613f-56fb-b791-8383044462b6
+        version: 2
 - path: process/knowledge/packages/wiki/registration.md
   role: packages
   note:
     id: 1eae3af9-f1a9-5378-bc12-58cdb6ff7ed9
-    version: 11
-    type: core.note@0.1.5
+    version: 12
+    type: core.note@0.3.9
+  digest: 9bbfce238c83591388e5577fe50fe52d9474065d262dc53918d19b025fb35820
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: f69db3c7-8d9a-5c35-8ce4-5bcbe628a4ca
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: c6b178ca-613f-56fb-b791-8383044462b6
+        version: 2
 - path: process/knowledge/packages/research/index.md
   role: packages
   note:
     id: df5aac3b-7180-5ebf-a7f0-d77abe8419f6
-    version: 10
-    type: core.note@0.1.5
+    version: 11
+    type: core.note@0.3.9
+  digest: 25f4a6424e5e7fc6ca0d33d57df0e1dd546c03a9ba02f8ec19f8c72c3ad4e31c
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b594c9fd-02ac-577d-beae-1cd938a066a2
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
+        version: 1
 - path: process/knowledge/packages/research/handoff.md
   role: packages
   note:
     id: 7664841d-dac7-525b-b5e7-a3dbfe4911c5
-    version: 10
-    type: core.note@0.1.5
+    version: 11
+    type: core.note@0.3.9
+  digest: 144dbdcb3d87f3644322372eafe7e19b729bf18ae96abdb5f0bceebeb124bb4e
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: df5aac3b-7180-5ebf-a7f0-d77abe8419f6
+        version: 5
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: dd0fa634-7377-568f-9d02-90fdce1edb4f
+        version: 2
 - path: process/knowledge/packages/research/evidence.md
   role: packages
   note:
     id: 5f23e758-df51-5f3a-9133-98eaeb754aec
-    version: 10
-    type: core.note@0.1.5
+    version: 11
+    type: core.note@0.3.9
+  digest: 67a136f7df3e9541fba7cc8c70a2780372903a2530408b3d2467b5d38c0b9a98
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: df5aac3b-7180-5ebf-a7f0-d77abe8419f6
+        version: 5
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 68d30716-a6bf-50a3-bf93-7e524426cab0
+        version: 3
 - path: process/knowledge/packages/core/context.md
   role: packages
   note:
     id: 8b23096d-da55-5023-be34-59306ed17642
-    version: 4
-    type: core.note@0.1.5
+    version: 5
+    type: core.note@0.3.9
+  digest: b39a3d3470c3633838c5900fd9a84622066b3127c698771db37b3ca3e23f12c6
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
+        version: 5
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
+        version: 2
 - path: process/knowledge/packages/core/ontology.md
   role: packages
   note:
     id: 9e4d2632-0520-5968-9784-27283c15f9fe
-    version: 4
-    type: core.note@0.1.5
+    version: 5
+    type: core.note@0.3.9
+  digest: c616d1372965ccc71ab5a5ebb1fb93027e39b4840208c2be74c52771f7a3dc84
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
+        version: 5
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
+        version: 17
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: e9087404-50cf-576f-8347-6001ddeaa123
+        version: 2
 - path: process/knowledge/packages/code-process/views.md
   role: packages
   note:
     id: 00dc38e3-d47a-5c98-855c-8813448cdaf6
-    version: 11
-    type: core.note@0.1.5
+    version: 12
+    type: core.note@0.3.9
+  digest: f536db1b93ec2913f6000b9d19a5e070f490f0dc4f044abe5250e534b855300b
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 44d1ba61-a0a4-5831-b930-6671c11ef4a1
+        version: 5
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
 - path: process/knowledge/packages/research/materials.md
   role: packages
   note:
     id: 8535b0cf-096b-5e11-aa87-2fd4b7c502f1
-    version: 9
-    type: core.note@0.1.5
+    version: 10
+    type: core.note@0.3.9
+  digest: 4d6e7e641b82d4d5ac625d357fa0e9018ab8940755283d238ae05045f6a8eb86
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 5f23e758-df51-5f3a-9133-98eaeb754aec
+        version: 5
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
+        version: 1
 - path: process/knowledge/scenarios/runtime/index.md
   role: scenarios
   note:
     id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.scenario@0.7.4
+  digest: 54dc2935644a72f9a9ef7fc25e38a3c1ca531e87157cddff8f7c5ca48b265165
+  metadata:
+    relations:
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 2
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: a4da1a99-1072-46e8-84b9-18e7548b898d
+        version: 8
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 2
 - path: process/knowledge/scenarios/runtime/01-fresh-alpha.md
   role: scenarios
   note:
     id: f6c100d2-c388-5175-b0d5-8dc6be727ddd
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: code-process.scenario@0.7.4
+  digest: 751b60c66673ce9c53dac3728e0ec055cf84ec363e9652b36f7d816dc023f24c
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 122d44b8-1c7f-54a8-8a6c-ff323a44e18f
+        version: 3
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 68d30716-a6bf-50a3-bf93-7e524426cab0
+        version: 3
 - path: process/knowledge/scenarios/runtime/02-child-check.md
   role: scenarios
   note:
     id: 4127112b-c261-5bc5-8c2a-b15110bdccfd
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.scenario@0.7.4
+  digest: 3a1a6668708539d02e1f91d92ac397f2871036f5d8bd5caeac4eedf7c8268407
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: dd0fa634-7377-568f-9d02-90fdce1edb4f
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: fe5ddef0-6480-59c1-b034-5648938efc81
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 122d44b8-1c7f-54a8-8a6c-ff323a44e18f
+        version: 3
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
+        version: 2
 - path: process/knowledge/scenarios/runtime/03-grandchild.md
   role: scenarios
   note:
     id: e7c4b4e7-523e-51fb-8504-67862b837684
-    version: 7
-    type: core.note@0.1.5
+    version: 8
+    type: code-process.scenario@0.7.4
+  digest: 6b5750a458692887225fd07034f9be9306e90643276062e3c0e264c2461c7149
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: fe5ddef0-6480-59c1-b034-5648938efc81
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
 - path: process/knowledge/scenarios/runtime/04-local-occurrences.md
   role: scenarios
   note:
     id: 8cf45f28-88e7-565b-9fc1-4d6289fc7185
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.scenario@0.7.4
+  digest: 42a535e53554fd91102de755e486ff5fe275e3b758535df90eeee864a676286c
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
+        version: 2
 - path: process/knowledge/scenarios/runtime/05-wiki-projects.md
   role: scenarios
   note:
     id: ea101248-c35d-5f51-9a69-4a3642641252
-    version: 7
-    type: core.note@0.1.5
+    version: 8
+    type: code-process.scenario@0.7.4
+  digest: 41664fd0870fb79d38bc2cdd33c947c653b9e123502bbc416c8769ff6fa3912a
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: c6b178ca-613f-56fb-b791-8383044462b6
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: dd0fa634-7377-568f-9d02-90fdce1edb4f
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: ea101248-c35d-5f51-9a69-4a3642641252
+        version: 2
 - path: process/knowledge/scenarios/runtime/06-parallel-roadmap.md
   role: scenarios
   note:
     id: aa561414-5353-5e47-a424-54d6160ea9e0
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.scenario@0.7.4
+  digest: 76d4d06844759773442fbc47ce21e6e3a0df82dac31126c39dc81679fa167551
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 4ab717a5-1595-5f73-b88b-e87cb9a527ef
+        version: 1
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: fa1a5336-e2ec-58c2-85df-c0c00bb774ef
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: e83ffd04-fe79-5b80-b7a7-c5743289a142
+        version: 2
 - path: process/knowledge/scenarios/runtime/07-recovery.md
   role: scenarios
   note:
     id: 0dd23230-1a67-523f-8b68-7e439d10f25e
-    version: 7
-    type: core.note@0.1.5
+    version: 8
+    type: code-process.scenario@0.7.4
+  digest: 7596bd4388d21414c4962567c430f12f9c891017cc71f7b81336ffd0de144b3b
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: fa1a5336-e2ec-58c2-85df-c0c00bb774ef
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: ab8136e7-3f79-5a2c-9b3b-c80342a67530
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
+        version: 2
 - path: process/knowledge/scenarios/runtime/08-historical-report.md
   role: scenarios
   note:
     id: 96a1697b-fc0d-5ca8-8be8-0e59bf85f92c
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: code-process.scenario@0.7.4
+  digest: dbe4f9e17a94db9046a3f3b1607e15266a2bef44f1f30914edd3d28956ac340d
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: fe5ddef0-6480-59c1-b034-5648938efc81
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 7c8c0594-d310-5be6-826c-af304f076dc4
+        version: 2
 - path: process/knowledge/packages/mocks/index.md
   role: packages
   note:
     id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: core.note@0.3.9
+  digest: b496a2f3f5c2d9dd3f9e8e9e59d0ef02e00ed6f1d4529d54fa9507599243a177
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b594c9fd-02ac-577d-beae-1cd938a066a2
+        version: 4
 - path: process/knowledge/packages/mocks/instances.md
   role: packages
   note:
     id: 6676172a-bc44-5711-b935-1fcbc27a79c6
-    version: 6
-    type: core.note@0.1.5
+    version: 7
+    type: core.note@0.3.9
+  digest: dcc582f1bd10e7522cf49cceb5be8bcfce724b642516d5d3533f5b4ea91df2a6
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
+        version: 6
 - path: process/knowledge/packages/mocks/alpha-skills.md
   role: packages
   note:
     id: 7f37458b-7d87-5df9-a7b2-af49e173f3fb
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: c567787c6ea1d050f7f8c71daa091bf4e8ba6e723790681b3a71ba52e162b5d1
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
+        version: 6
 - path: process/knowledge/packages/mocks/beta-skills.md
   role: packages
   note:
     id: 3926e162-bb1b-5e39-8674-46e34526f5a5
-    version: 4
-    type: core.note@0.1.5
+    version: 5
+    type: core.note@0.3.9
+  digest: 6a2e53a26bccdde1efbbf75b370109fd8e55b171d04ff4fb620cb522a713e67a
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
+        version: 6
 - path: process/knowledge/packages/mocks/alpha-work.md
   role: packages
   note:
     id: b492e396-afca-5ffc-b5cd-c38a63aaf535
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: 3d69f9842b60b96f3886a7fbed4d9e58714112fb8dee9178d92fbdc982bf18ec
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
+        version: 6
 - path: process/knowledge/packages/mocks/beta-work.md
   role: packages
   note:
     id: e3a77594-36d1-51dd-8bfa-ee9c85743304
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: f5fc357e2e03ead14f721a8f09249cd4839e0446def974764b218a93022b878f
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
+        version: 6
 - path: process/knowledge/packages/mocks/trace.md
   role: packages
   note:
     id: b8e25d85-cd76-5d39-8a6b-3d35a71c7133
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: core.note@0.3.9
+  digest: ca9392169c37c309b6632f3c9574405f44223704e82acf9f7808e8d447483581
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
+        version: 6
 - path: process/knowledge/contracts/technical/14-ontology-definitions.md
   role: contracts
   note:
     id: 80c075d5-5d3d-5596-9598-0ca2583aa5fa
-    version: 8
-    type: core.note@0.1.5
+    version: 9
+    type: code-process.contract@0.7.4
+  digest: 64c24eca7af53403d5515c45e0447d5ddac0256443658f47d1c2bba4f302bf3f
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: e9087404-50cf-576f-8347-6001ddeaa123
+        version: 7
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/concepts/native-skill-entry.md
   role: concepts
   note:
     id: f68ace1f-96fd-5b7f-b497-982062714694
-    version: 4
-    type: core.note@0.1.5
+    version: 5
+    type: code-process.concept@0.7.4
+  digest: 9c5c27905122d72d17c5ed4220fc9767af558d6ff0c6a01d93b6dd040690df4e
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 157714cc-5aca-59f0-b4a8-d71546a583c5
+        version: 4
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 6814a01b-b2f7-59cd-8c80-259efbb49eb5
+        version: 2
 - path: process/knowledge/contracts/technical/15-native-skill-projection.md
   role: contracts
   note:
     id: 6da19065-98c9-521f-8812-6455d6ed26da
-    version: 6
-    type: core.note@0.1.5
-- path: flowkit/runtime/native_skills.py
-- path: flowkit/runtime/registry.py
-- path: flowkit/runtime/database.py
-- path: flowkit/runtime/journal.py
-- path: flowkit/runtime/report.py
+    version: 7
+    type: code-process.contract@0.7.4
+  digest: d74760a62636b466283069172107bc44cc4160342169e211a35ae50f34117e76
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.refines@0.3.0
+      target:
+        kind: note
+        id: 1fef378a-52db-5628-ad88-cec35554adf4
+        version: 2
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: f68ace1f-96fd-5b7f-b497-982062714694
+        version: 1
+    attributes:
+      level: technical
 - path: process/knowledge/architecture/04-runtime-composition.md
   role: architecture
   note:
     id: 2119b84f-7f7a-5356-b381-c915abc85b49
-    version: 5
-    type: core.note@0.1.5
+    version: 6
+    type: code-process.architecture@0.7.4
+  digest: bcb744820bcedfe05cb7ecc24e61ecf4e5434f6ba6884a4dadc4ff6afcfb9cba
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 6c79c616-5ee6-44ab-afb0-1c91ec8a672d
+        version: 4
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 2119b84f-7f7a-5356-b381-c915abc85b49
+        version: 1
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 3
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 2119b84f-7f7a-5356-b381-c915abc85b49
+        version: 2
 - path: process/knowledge/concepts/process-state.md
   role: concepts
   note:
     id: e0409759-e8d9-4c61-a183-6cc09f10843e
-    version: 4
-    type: core.note@0.1.5
+    version: 5
+    type: code-process.concept@0.7.4
+  digest: fa6d5f6d770299956799d23106fef7af1d0135eb16fabb5ac06074a1420a15ef
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: d86a9917-a5c8-5a44-9a9e-4192192b16ec
+        version: 6
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: 68d30716-a6bf-50a3-bf93-7e524426cab0
+        version: 6
 - path: process/knowledge/contracts/technical/18-material-restore.md
   role: contracts
   note:
     id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
-    version: 7
-    type: core.note@0.1.5
-- path: process/style.md
-- path: process/history/README.md
+    version: 8
+    type: code-process.contract@0.7.4
+  digest: 6b8deacffc681f3b0d6eb32a7fc3b0164a9c39349d7a07947da1c9194c86f101
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
+        version: 10
+    attributes:
+      level: technical
 - path: process/work/tasks/instruction-model-runtime.md
   role: tasks
   note:
     id: d10c2f8e-c5ec-47ca-862d-0dcce94828cf
-    version: 1
-    type: code-process.slice@0.2.0
+    version: 2
+    type: code-process.slice@0.7.4
+  digest: ebe9922452220d8aed2461aa705e0ec2ff8c204b68e99d4041c60b842d1c8933
+  metadata:
+    relations:
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+        version: 15
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
+        version: 6
+    attributes:
+      review_required: true
+      independent_review: true
 - path: process/work/plans/instruction-model-runtime.md
   role: plans
   note:
     id: 453d692a-b27c-4b52-9d56-b7eb958e3251
-    version: 1
-    type: code-process.plan@0.2.0
+    version: 2
+    type: code-process.plan@0.7.4
+  digest: ab934bce93ca68a105578ad1b023e7938e5715f95064b8639238e4ba49c95d87
+  metadata:
+    relations:
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: d10c2f8e-c5ec-47ca-862d-0dcce94828cf
+        version: 1
 - path: process/knowledge/contracts/technical/19-workspace-upgrade.md
   role: contracts
   note:
     id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-    version: 8
-    type: core.note@0.2.0
+    version: 9
+    type: code-process.contract@0.7.4
+  digest: aa781397717c028e59aa803430c52e422050a27ff4a5162b93983909a0162196
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 2
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/20-workspace-compatibility.md
   role: contracts
   note:
     id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
-    version: 4
-    type: core.note@0.2.0
+    version: 5
+    type: code-process.contract@0.7.4
+  digest: 5f76066827afe4e7faea94b5ecdcb5c4422d738e10844e20e2bfb1f889fecd8e
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 1
+    attributes:
+      level: technical
 - path: process/knowledge/scenarios/runtime/09-project-upgrades.md
   role: scenarios
   note:
     id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
-    version: 8
-    type: core.note@0.2.0
+    version: 9
+    type: code-process.scenario@0.7.4
+  digest: ba50e36daa8304e5ee7638a78ad03a6d6cd48ff12ef07307ca63c6efca91cbd3
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
+        version: 1
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 3
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
+        version: 2
 - path: process/knowledge/contracts/technical/21-bundled-releases.md
   role: contracts
   note:
     id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
-    version: 17
-    type: core.note@0.2.0
+    version: 18
+    type: code-process.contract@0.7.4
+  digest: db6ce31bd357869046198cf899ac75d89f571c83bf966f471a983b65aa71b224
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
+        version: 4
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 2
+    - relation: core.requires@0.3.0
+      target:
+        kind: note
+        id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
+        version: 1
+    attributes:
+      level: technical
 - path: process/knowledge/research/local-upgrades.md
   role: research
   note:
     id: 8d5717b1-0f49-44ca-bbe7-04aa90ea91e8
-    version: 4
-    type: core.note@0.2.0
+    version: 5
+    type: core.note@0.3.9
+  digest: 71ddeaaa6c48879b159bbfd178b5862326ecc0ad0d24b102dd61ae406b3cec5e
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 38835907-ca96-5a04-bf64-6239ec42a490
+        version: 5
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 2
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
+        version: 1
 - path: process/work/candidates/instruction-model-runtime.md
-  role: candidates
+  role: implementation-results
   note:
     id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
-    version: 2
-    type: code-process.candidate@0.2.0
+    version: 3
+    type: code-process.implementation-result@0.7.4
+  digest: 230d0f89a3d6bdea8544636befa1dccb8857078cb5f06099bdc0d11217ed3a10
+  metadata:
+    relations:
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: d10c2f8e-c5ec-47ca-862d-0dcce94828cf
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 453d692a-b27c-4b52-9d56-b7eb958e3251
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
+        version: 17
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 6ccc65ba-27ea-463b-a9a2-42d2d55b1508
+        version: 7
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
+        version: 3
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 3
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 3
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 42a21940-adb8-492b-910a-cec113725c72
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 4f84a82a-629d-455e-b171-f7a758578864
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 9d1a3004-885d-46ce-bc76-1cf9640ff474
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: ea101248-c35d-5f51-9a69-4a3642641252
+        version: 4
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 4cda29a0-2b9a-4588-959d-0307a412c2a0
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+        version: 1
 - path: process/work/proposals/instruction-model/runtime-check.md
   role: work-records
   note:
     id: 17fa7b4b-ac5d-4018-9968-7cc2ba58f098
-    version: 2
-    type: core.note@0.2.0
+    version: 3
+    type: core.note@0.3.9
+  digest: d54e76332cfed5ee9762acd3a6006f369a5f64b750b97dacab1d4b9a19f91479
+  metadata:
+    relations:
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 2119b84f-7f7a-5356-b381-c915abc85b49
+        version: 3
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
+        version: 3
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
+        version: 3
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 31574721-702e-475c-9b01-cf88127e6760
+        version: 2
 - path: process/work/assessments/instruction-model-runtime.md
-  role: assessments
+  role: review-results
   note:
     id: 31574721-702e-475c-9b01-cf88127e6760
-    version: 2
-    type: code-process.assessment@0.2.0
+    version: 3
+    type: code-process.review-result@0.7.4
+  digest: 9ce808fb48ebdf07ebbe10eb005f7020316ca33307f41c4f971a5d45d52ae1ce
+  metadata:
+    relations:
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 31574721-702e-475c-9b01-cf88127e6760
+        version: 1
 - path: process/knowledge/scenarios/runtime/10-code-discussion.md
   role: scenarios
   note:
     id: 42a21940-adb8-492b-910a-cec113725c72
-    version: 6
-    type: core.note@0.2.0
+    version: 7
+    type: code-process.scenario@0.7.4
+  digest: 62b105808da877b863715d2a3c5637f667e8682c0fd76a8415ddd526acf6f961
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
 - path: process/knowledge/scenarios/runtime/11-code-research.md
   role: scenarios
   note:
     id: 4f84a82a-629d-455e-b171-f7a758578864
-    version: 6
-    type: core.note@0.2.0
+    version: 7
+    type: code-process.scenario@0.7.4
+  digest: 290c17b5cfc9e1adbb9d274ddfb8b078dc24110cf25f8c89f39f3c4bd3387af3
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: ea101248-c35d-5f51-9a69-4a3642641252
+        version: 3
 - path: process/knowledge/scenarios/runtime/12-agent-delegation.md
   role: scenarios
   note:
     id: 9d1a3004-885d-46ce-bc76-1cf9640ff474
-    version: 8
-    type: core.note@0.2.0
+    version: 9
+    type: code-process.scenario@0.7.4
+  digest: cadf01a26ae592825a00b90d5ed7f534eb6a92c7079face4df62231bcafb3df7
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 4127112b-c261-5bc5-8c2a-b15110bdccfd
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: e7c4b4e7-523e-51fb-8504-67862b837684
+        version: 2
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: 96a1697b-fc0d-5ca8-8be8-0e59bf85f92c
+        version: 3
 - path: process/knowledge/scenarios/runtime/13-upgrade-roundtrip.md
   role: scenarios
   note:
     id: 4cda29a0-2b9a-4588-959d-0307a412c2a0
-    version: 4
-    type: core.note@0.2.0
+    version: 5
+    type: code-process.scenario@0.7.4
+  digest: 48b1654fda50657795b0aef2a344efb5dbf8776d3370b651b4522c1d8c65104f
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
+    - relation: core.illustrates@0.3.0
+      target:
+        kind: note
+        id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
+        version: 3
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
+        version: 1
 - path: process/knowledge/contracts/technical/22-human-acceptance.md
   role: contracts
   note:
     id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
-    version: 3
-    type: core.note@0.3.0
+    version: 4
+    type: code-process.contract@0.7.4
+  digest: 66d2eb4c2d1ef2fe23c514a5816ca640808b394351f743cb6d6c735968123c3f
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: e9087404-50cf-576f-8347-6001ddeaa123
+        version: 7
+    attributes:
+      level: technical
 - path: process/knowledge/scenarios/runtime/14-human-acceptance.md
   role: scenarios
   note:
     id: ee686c20-9921-44b5-b361-a2a85f210d98
-    version: 2
-    type: core.note@0.3.0
+    version: 3
+    type: code-process.scenario@0.7.4
+  digest: 5803e9cec4e07337de95cb1cd05581b49276db033d9779f6fe8fbe20fc0501f5
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
 - path: process/work/proposals/human-acceptance/status.md
   role: work-records
   note:
     id: a69ebb88-4286-45f0-9d67-afbfef86d2c0
-    version: 2
-    type: core.note@0.3.0
+    version: 3
+    type: core.note@0.3.9
+  digest: 22aed43855fe987abdd282ffe0599cd7cdce20b274cf816ccc96d2cf5944d9fd
+  metadata:
+    relations:
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
+        version: 2
+    - relation: core.based_on@0.3.0
+      target:
+        kind: note
+        id: ee686c20-9921-44b5-b361-a2a85f210d98
+        version: 1
 - path: process/knowledge/concepts/knowledge-scope.md
   role: concepts
   note:
     id: 7992cfcd-2050-4367-9054-48b3325512f0
-    version: 1
-    type: core.note@0.3.0
+    version: 2
+    type: code-process.concept@0.7.4
+  digest: f80bad58ff35fa763ed68104b00e2a5a46e61a98194aa07fafa25c6057f9c3e9
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 157714cc-5aca-59f0-b4a8-d71546a583c5
+        version: 4
 - path: process/knowledge/concepts/process-choice.md
   role: concepts
   note:
     id: 933e263c-acd5-43d0-add1-cb3e1dd4c12d
-    version: 3
-    type: core.note@0.3.0
+    version: 4
+    type: code-process.concept@0.7.4
+  digest: 9b140c240ae65a8e6fcd0c8715e1cffc357dead0c9a152e81bb24f3958c5323f
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 157714cc-5aca-59f0-b4a8-d71546a583c5
+        version: 4
 - path: process/knowledge/contracts/semantic/initiative.md
   role: contracts
   note:
     id: bc8dad7e-93c4-474e-8811-4647df5282bd
-    version: 1
-    type: core.note@0.3.0
+    version: 2
+    type: code-process.contract@0.7.4
+  digest: 5e677f10265033f0dcd9829f7ec6161d5d3a8bac104f745a6aa60ec867a7a6fa
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
+        version: 5
+    attributes:
+      level: semantic
 - path: process/knowledge/scenarios/runtime/15-spaces.md
   role: scenarios
   note:
     id: 00641334-6bc4-4799-9e07-07b6e843100a
-    version: 11
-    type: core.note@0.3.0
+    version: 12
+    type: code-process.scenario@0.7.4
+  digest: c7b7b7d176aa7928f13510d9a5c596a7ff561d661a351a46e9ee40b291f585da
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: b54eec44-6c40-5163-8d58-24014a75b154
+        version: 5
 - path: process/knowledge/contracts/technical/23-space-profiles.md
   role: contracts
   note:
     id: 76280d06-13d3-4829-bd20-d5b438aa1a50
-    version: 9
-    type: core.note@0.3.0
+    version: 10
+    type: code-process.contract@0.7.4
+  digest: a7f5d7360edc700eb300d4e5d7cdb8e25ea6e955681803318d43727f168c93ad
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/24-material-navigation.md
   role: contracts
   note:
     id: fb60c343-0067-4c73-a5e1-edeff1a8dea8
-    version: 3
-    type: core.note@0.3.0
+    version: 4
+    type: code-process.contract@0.7.4
+  digest: fefa427ee57e04c99a39f8dcf45c61afd24d0563c5d8165faacafc3266097b2a
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    attributes:
+      level: technical
 - path: process/knowledge/contracts/technical/25-file-edit.md
   role: contracts
   note:
     id: f6777de1-de65-4c8d-be06-4c481ec2f3d2
-    version: 3
-    type: core.note@0.3.0
+    version: 4
+    type: code-process.contract@0.7.4
+  digest: ce96938565c0265d1aa30cb7eb636be9bf2431c3827f026d7fb46da04218b5fb
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
+        version: 7
+    attributes:
+      level: technical
 - path: process/knowledge/packages/core/choose-extension.md
   role: packages
   note:
     id: ed6c317d-916b-462a-801a-3d904f7d92a4
-    version: 2
-    type: core.note@0.3.0
+    version: 3
+    type: core.note@0.3.9
+  digest: c0f93900c6b58a33b1ffb6af1b99b06a7bc2c094252dfb99eb2a24c5c546e2b1
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
+        version: 5
 - path: process/work/proposals/spaces/status.md
   role: work-records
   note:
     id: bac6800d-b627-4136-84bd-35c98fb5a762
-    version: 18
-    type: core.note@0.3.0
+    version: 19
+    type: core.note@0.3.9
+  digest: 468745ce2000ee37781c926c4954aee70e1f17c20f5f306a0d0a89411fcb0abd
+  metadata:
+    relations:
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: a4da1a99-1072-46e8-84b9-18e7548b898d
+        version: 8

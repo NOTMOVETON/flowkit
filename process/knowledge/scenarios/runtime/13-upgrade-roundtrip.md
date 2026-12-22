@@ -1,24 +1,3 @@
----
-id: 4cda29a0-2b9a-4588-959d-0307a412c2a0
-version: 4
-type: core.note@0.2.0
-relations:
-- relation: core.part_of@0.2.0
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
-    version: 3
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
-    version: 1
----
 
 # Что сохраняется при обновлении CLI, пакета и обратном переходе?
 

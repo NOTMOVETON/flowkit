@@ -1,14 +1,3 @@
----
-id: d19b5306-dbdc-5cc9-bb28-b67bebf4d7a0
-version: 6
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 5
----
 
 # Какие данные нужны, чтобы объяснить происхождение версии и ответа?
 

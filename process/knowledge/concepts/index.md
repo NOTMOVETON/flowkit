@@ -1,14 +1,3 @@
----
-id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-version: 4
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: a4da1a99-1072-46e8-84b9-18e7548b898d
-    version: 8
----
 
 # Какими понятиями описывается работа через FlowKit?
 

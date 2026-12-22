@@ -1,0 +1,805 @@
+types:
+  core.note@0.1.5:
+    $ref: '#/$defs/s0'
+    $defs:
+      s0:
+        allOf:
+        - $ref: '#/$defs/s1'
+        - properties:
+            attributes: false
+            type:
+              const: core.note@0.1.5
+      s1:
+        additionalProperties: false
+        properties:
+          attributes:
+            type: object
+          id:
+            $ref: '#/$defs/s2'
+          relations:
+            $ref: '#/$defs/s3'
+          type:
+            $ref: '#/$defs/s5'
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - id
+        - version
+        - type
+        - relations
+        type: object
+      s2:
+        format: uuid
+        type: string
+      s3:
+        items:
+          $ref: '#/$defs/s4'
+        type: array
+        uniqueItems: true
+      s4:
+        additionalProperties: false
+        properties:
+          relation:
+            $ref: '#/$defs/s5'
+          target:
+            $ref: '#/$defs/s6'
+        required:
+        - relation
+        - target
+        type: object
+      s5:
+        pattern: ^[^@\s]+@[0-9]+\.[0-9]+\.[0-9]+$
+        type: string
+      s6:
+        oneOf:
+        - $ref: '#/$defs/s7'
+        - $ref: '#/$defs/s9'
+      s7:
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/$defs/s2'
+          kind:
+            const: note
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - kind
+        - id
+        - version
+        type: object
+      s8:
+        minimum: 1
+        type: integer
+      s9:
+        additionalProperties: false
+        properties:
+          id:
+            minLength: 1
+            type: string
+          kind:
+            const: instance
+        required:
+        - kind
+        - id
+        type: object
+  core.note@0.3.0:
+    $ref: '#/$defs/s0'
+    $defs:
+      s0:
+        allOf:
+        - $ref: '#/$defs/s1'
+        - properties:
+            attributes: false
+            type:
+              const: core.note@0.3.0
+      s1:
+        additionalProperties: false
+        properties:
+          attributes:
+            type: object
+          id:
+            $ref: '#/$defs/s2'
+          relations:
+            $ref: '#/$defs/s3'
+          type:
+            $ref: '#/$defs/s5'
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - id
+        - version
+        - type
+        - relations
+        type: object
+      s2:
+        format: uuid
+        type: string
+      s3:
+        items:
+          $ref: '#/$defs/s4'
+        type: array
+        uniqueItems: true
+      s4:
+        additionalProperties: false
+        properties:
+          relation:
+            $ref: '#/$defs/s5'
+          target:
+            $ref: '#/$defs/s6'
+        required:
+        - relation
+        - target
+        type: object
+      s5:
+        pattern: ^[^@\s]+@[0-9]+\.[0-9]+\.[0-9]+$
+        type: string
+      s6:
+        oneOf:
+        - $ref: '#/$defs/s7'
+        - $ref: '#/$defs/s9'
+      s7:
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/$defs/s2'
+          kind:
+            const: note
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - kind
+        - id
+        - version
+        type: object
+      s8:
+        minimum: 1
+        type: integer
+      s9:
+        additionalProperties: false
+        properties:
+          id:
+            minLength: 1
+            type: string
+          kind:
+            const: instance
+        required:
+        - kind
+        - id
+        type: object
+  core.note@0.2.0:
+    $ref: '#/$defs/s0'
+    $defs:
+      s0:
+        allOf:
+        - $ref: '#/$defs/s1'
+        - properties:
+            attributes: false
+            type:
+              const: core.note@0.2.0
+      s1:
+        additionalProperties: false
+        properties:
+          attributes:
+            type: object
+          id:
+            $ref: '#/$defs/s2'
+          relations:
+            $ref: '#/$defs/s3'
+          type:
+            $ref: '#/$defs/s5'
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - id
+        - version
+        - type
+        - relations
+        type: object
+      s2:
+        format: uuid
+        type: string
+      s3:
+        items:
+          $ref: '#/$defs/s4'
+        type: array
+        uniqueItems: true
+      s4:
+        additionalProperties: false
+        properties:
+          relation:
+            $ref: '#/$defs/s5'
+          target:
+            $ref: '#/$defs/s6'
+        required:
+        - relation
+        - target
+        type: object
+      s5:
+        pattern: ^[^@\s]+@[0-9]+\.[0-9]+\.[0-9]+$
+        type: string
+      s6:
+        oneOf:
+        - $ref: '#/$defs/s7'
+        - $ref: '#/$defs/s9'
+      s7:
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/$defs/s2'
+          kind:
+            const: note
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - kind
+        - id
+        - version
+        type: object
+      s8:
+        minimum: 1
+        type: integer
+      s9:
+        additionalProperties: false
+        properties:
+          id:
+            minLength: 1
+            type: string
+          kind:
+            const: instance
+        required:
+        - kind
+        - id
+        type: object
+  code-process.assessment@0.2.0:
+    $ref: '#/$defs/s0'
+    $defs:
+      s0:
+        allOf:
+        - $ref: '#/$defs/s1'
+        - properties:
+            attributes: false
+            type:
+              const: code-process.assessment@0.2.0
+      s1:
+        additionalProperties: false
+        properties:
+          attributes:
+            type: object
+          id:
+            $ref: '#/$defs/s2'
+          relations:
+            $ref: '#/$defs/s3'
+          type:
+            $ref: '#/$defs/s5'
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - id
+        - version
+        - type
+        - relations
+        type: object
+      s2:
+        format: uuid
+        type: string
+      s3:
+        items:
+          $ref: '#/$defs/s4'
+        type: array
+        uniqueItems: true
+      s4:
+        additionalProperties: false
+        properties:
+          relation:
+            $ref: '#/$defs/s5'
+          target:
+            $ref: '#/$defs/s6'
+        required:
+        - relation
+        - target
+        type: object
+      s5:
+        pattern: ^[^@\s]+@[0-9]+\.[0-9]+\.[0-9]+$
+        type: string
+      s6:
+        oneOf:
+        - $ref: '#/$defs/s7'
+        - $ref: '#/$defs/s9'
+      s7:
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/$defs/s2'
+          kind:
+            const: note
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - kind
+        - id
+        - version
+        type: object
+      s8:
+        minimum: 1
+        type: integer
+      s9:
+        additionalProperties: false
+        properties:
+          id:
+            minLength: 1
+            type: string
+          kind:
+            const: instance
+        required:
+        - kind
+        - id
+        type: object
+  code-process.plan@0.2.0:
+    $ref: '#/$defs/s0'
+    $defs:
+      s0:
+        allOf:
+        - $ref: '#/$defs/s1'
+        - properties:
+            attributes: false
+            type:
+              const: code-process.plan@0.2.0
+      s1:
+        additionalProperties: false
+        properties:
+          attributes:
+            type: object
+          id:
+            $ref: '#/$defs/s2'
+          relations:
+            $ref: '#/$defs/s3'
+          type:
+            $ref: '#/$defs/s5'
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - id
+        - version
+        - type
+        - relations
+        type: object
+      s2:
+        format: uuid
+        type: string
+      s3:
+        items:
+          $ref: '#/$defs/s4'
+        type: array
+        uniqueItems: true
+      s4:
+        additionalProperties: false
+        properties:
+          relation:
+            $ref: '#/$defs/s5'
+          target:
+            $ref: '#/$defs/s6'
+        required:
+        - relation
+        - target
+        type: object
+      s5:
+        pattern: ^[^@\s]+@[0-9]+\.[0-9]+\.[0-9]+$
+        type: string
+      s6:
+        oneOf:
+        - $ref: '#/$defs/s7'
+        - $ref: '#/$defs/s9'
+      s7:
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/$defs/s2'
+          kind:
+            const: note
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - kind
+        - id
+        - version
+        type: object
+      s8:
+        minimum: 1
+        type: integer
+      s9:
+        additionalProperties: false
+        properties:
+          id:
+            minLength: 1
+            type: string
+          kind:
+            const: instance
+        required:
+        - kind
+        - id
+        type: object
+  code-process.candidate@0.2.0:
+    $ref: '#/$defs/s0'
+    $defs:
+      s0:
+        allOf:
+        - $ref: '#/$defs/s1'
+        - properties:
+            attributes: false
+            type:
+              const: code-process.candidate@0.2.0
+      s1:
+        additionalProperties: false
+        properties:
+          attributes:
+            type: object
+          id:
+            $ref: '#/$defs/s2'
+          relations:
+            $ref: '#/$defs/s3'
+          type:
+            $ref: '#/$defs/s5'
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - id
+        - version
+        - type
+        - relations
+        type: object
+      s2:
+        format: uuid
+        type: string
+      s3:
+        items:
+          $ref: '#/$defs/s4'
+        type: array
+        uniqueItems: true
+      s4:
+        additionalProperties: false
+        properties:
+          relation:
+            $ref: '#/$defs/s5'
+          target:
+            $ref: '#/$defs/s6'
+        required:
+        - relation
+        - target
+        type: object
+      s5:
+        pattern: ^[^@\s]+@[0-9]+\.[0-9]+\.[0-9]+$
+        type: string
+      s6:
+        oneOf:
+        - $ref: '#/$defs/s7'
+        - $ref: '#/$defs/s9'
+      s7:
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/$defs/s2'
+          kind:
+            const: note
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - kind
+        - id
+        - version
+        type: object
+      s8:
+        minimum: 1
+        type: integer
+      s9:
+        additionalProperties: false
+        properties:
+          id:
+            minLength: 1
+            type: string
+          kind:
+            const: instance
+        required:
+        - kind
+        - id
+        type: object
+  code-process.concept@0.1.4:
+    $ref: '#/$defs/s0'
+    $defs:
+      s0:
+        allOf:
+        - $ref: '#/$defs/s1'
+        - properties:
+            attributes:
+              additionalProperties: false
+              properties:
+                status:
+                  enum:
+                  - draft
+                  - accepted
+                  - archived
+                  type: string
+              type: object
+            type:
+              const: code-process.concept@0.1.4
+      s1:
+        additionalProperties: false
+        properties:
+          attributes:
+            type: object
+          id:
+            $ref: '#/$defs/s2'
+          relations:
+            $ref: '#/$defs/s3'
+          type:
+            $ref: '#/$defs/s5'
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - id
+        - version
+        - type
+        - relations
+        type: object
+      s2:
+        format: uuid
+        type: string
+      s3:
+        items:
+          $ref: '#/$defs/s4'
+        type: array
+        uniqueItems: true
+      s4:
+        additionalProperties: false
+        properties:
+          relation:
+            $ref: '#/$defs/s5'
+          target:
+            $ref: '#/$defs/s6'
+        required:
+        - relation
+        - target
+        type: object
+      s5:
+        pattern: ^[^@\s]+@[0-9]+\.[0-9]+\.[0-9]+$
+        type: string
+      s6:
+        oneOf:
+        - $ref: '#/$defs/s7'
+        - $ref: '#/$defs/s9'
+      s7:
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/$defs/s2'
+          kind:
+            const: note
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - kind
+        - id
+        - version
+        type: object
+      s8:
+        minimum: 1
+        type: integer
+      s9:
+        additionalProperties: false
+        properties:
+          id:
+            minLength: 1
+            type: string
+          kind:
+            const: instance
+        required:
+        - kind
+        - id
+        type: object
+  code-process.contract@0.1.4:
+    $ref: '#/$defs/s0'
+    $defs:
+      s0:
+        allOf:
+        - $ref: '#/$defs/s1'
+        - properties:
+            attributes:
+              additionalProperties: false
+              properties:
+                level:
+                  enum:
+                  - semantic
+                  - technical
+                  type: string
+                status:
+                  enum:
+                  - draft
+                  - accepted
+                  - archived
+                  type: string
+              required:
+              - level
+              type: object
+            type:
+              const: code-process.contract@0.1.4
+          required:
+          - attributes
+      s1:
+        additionalProperties: false
+        properties:
+          attributes:
+            type: object
+          id:
+            $ref: '#/$defs/s2'
+          relations:
+            $ref: '#/$defs/s3'
+          type:
+            $ref: '#/$defs/s5'
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - id
+        - version
+        - type
+        - relations
+        type: object
+      s2:
+        format: uuid
+        type: string
+      s3:
+        items:
+          $ref: '#/$defs/s4'
+        type: array
+        uniqueItems: true
+      s4:
+        additionalProperties: false
+        properties:
+          relation:
+            $ref: '#/$defs/s5'
+          target:
+            $ref: '#/$defs/s6'
+        required:
+        - relation
+        - target
+        type: object
+      s5:
+        pattern: ^[^@\s]+@[0-9]+\.[0-9]+\.[0-9]+$
+        type: string
+      s6:
+        oneOf:
+        - $ref: '#/$defs/s7'
+        - $ref: '#/$defs/s9'
+      s7:
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/$defs/s2'
+          kind:
+            const: note
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - kind
+        - id
+        - version
+        type: object
+      s8:
+        minimum: 1
+        type: integer
+      s9:
+        additionalProperties: false
+        properties:
+          id:
+            minLength: 1
+            type: string
+          kind:
+            const: instance
+        required:
+        - kind
+        - id
+        type: object
+  code-process.slice@0.2.0:
+    $ref: '#/$defs/s0'
+    $defs:
+      s0:
+        allOf:
+        - $ref: '#/$defs/s1'
+        - properties:
+            attributes: false
+            type:
+              const: code-process.slice@0.2.0
+      s1:
+        additionalProperties: false
+        properties:
+          attributes:
+            type: object
+          id:
+            $ref: '#/$defs/s2'
+          relations:
+            $ref: '#/$defs/s3'
+          type:
+            $ref: '#/$defs/s5'
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - id
+        - version
+        - type
+        - relations
+        type: object
+      s2:
+        format: uuid
+        type: string
+      s3:
+        items:
+          $ref: '#/$defs/s4'
+        type: array
+        uniqueItems: true
+      s4:
+        additionalProperties: false
+        properties:
+          relation:
+            $ref: '#/$defs/s5'
+          target:
+            $ref: '#/$defs/s6'
+        required:
+        - relation
+        - target
+        type: object
+      s5:
+        pattern: ^[^@\s]+@[0-9]+\.[0-9]+\.[0-9]+$
+        type: string
+      s6:
+        oneOf:
+        - $ref: '#/$defs/s7'
+        - $ref: '#/$defs/s9'
+      s7:
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/$defs/s2'
+          kind:
+            const: note
+          version:
+            $ref: '#/$defs/s8'
+        required:
+        - kind
+        - id
+        - version
+        type: object
+      s8:
+        minimum: 1
+        type: integer
+      s9:
+        additionalProperties: false
+        properties:
+          id:
+            minLength: 1
+            type: string
+          kind:
+            const: instance
+        required:
+        - kind
+        - id
+        type: object
+relations:
+  core.part_of@0.1.5: {}
+  core.based_on@0.1.5: {}
+  core.part_of@0.3.0: {}
+  core.refines@0.1.5: {}
+  core.illustrates@0.1.5: {}
+  core.requires@0.1.5: {}
+  core.based_on@0.2.0: {}
+  core.part_of@0.2.0: {}
+  core.requires@0.2.0: {}
+  core.illustrates@0.2.0: {}
+  core.about@0.1.5: {}
+  core.about@0.2.0: {}
+  core.based_on@0.3.0: {}
+  core.about@0.3.0: {}
+unplaced:
+  1ddd7bb5-28aa-40f5-8404-d45c0e3a682c@17: 1325a04a9b770cdfd6d7499f4f33902a8b5c032c395ef04f57a09f30d9ba1aa9
+  35b8f97c-8865-4598-8f22-5106d9971600@1: 04ba7351cd42eabdfecb6ae462d58af313170b93be5edd5ad82c3393ca3e4b13
+  7feae398-0f5b-497c-968d-044e682e8144@1: ae3e1ecc069335acb721dce7530dce9fbb87b75694a6c509f36c18a7b91d6db8
+  b2f8c205-758d-4af0-9227-371b4b72d32b@5: 5aa6ee427e3257b026dc41cebd4e24e1fda781f1d9e21227becc171316d310dc
+  c97fe704-ea68-4caa-acf7-d7ba35589d16@2: 6589dbc419624c86e6e32b6fce68138f9eb9438ae20ff0e42ff1c53a76a34c88

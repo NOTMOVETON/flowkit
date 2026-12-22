@@ -1,19 +1,3 @@
----
-id: f9ba305a-83fe-5ad4-83f5-993d0aee51e5
-version: 5
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 4a2563ba-b440-508c-9088-8cc63eb05f49
-    version: 4
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
-    version: 1
----
 
 # Как подтвердить результат обслуживания домашнего сервера?
 

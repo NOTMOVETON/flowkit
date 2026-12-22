@@ -1,24 +1,3 @@
----
-id: 6814a01b-b2f7-59cd-8c80-259efbb49eb5
-version: 7
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-    version: 4
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-    version: 2
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
-    version: 1
----
 
 # Что в проекте задаёт версия пакета, а что задаёт экземпляр?
 

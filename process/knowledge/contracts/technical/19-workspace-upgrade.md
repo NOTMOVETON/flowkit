@@ -1,29 +1,3 @@
----
-id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-version: 8
-type: core.note@0.2.0
-relations:
-- relation: core.part_of@0.2.0
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.requires@0.2.0
-  target:
-    kind: note
-    id: 921bb4f4-404f-5c74-a808-a8cb3a3f4fe4
-    version: 4
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-    version: 1
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-    version: 2
----
 
 # Как сменить выбранную версию пакета в действующем workspace?
 

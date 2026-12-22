@@ -1,14 +1,3 @@
----
-id: ee686c20-9921-44b5-b361-a2a85f210d98
-version: 2
-type: core.note@0.3.0
-relations:
-- relation: core.part_of@0.3.0
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
----
 
 # Как проверить человеческое принятие при публикации и изменении заметки?
 

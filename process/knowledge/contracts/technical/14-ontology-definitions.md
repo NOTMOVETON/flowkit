@@ -1,19 +1,3 @@
----
-id: 80c075d5-5d3d-5596-9598-0ca2583aa5fa
-version: 8
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: e9087404-50cf-576f-8347-6001ddeaa123
-    version: 7
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: 99a4c09c-9e3e-503c-b5fc-f31bcafae429
-    version: 2
----
 
 # Как пакет объявляет типы и допустимые концы отношений?
 

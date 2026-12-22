@@ -1,29 +1,3 @@
----
-id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
-version: 17
-type: core.note@0.1.5
-relations:
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
-    version: 1
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 772af9b6-0b1d-43f7-84c8-5e14772c59d3
-    version: 15
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-    version: 2
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
-    version: 2
----
 
 # Реализация модели инструкций, процессов и пространств FlowKit
 

@@ -1,29 +1,3 @@
----
-id: aa561414-5353-5e47-a424-54d6160ea9e0
-version: 5
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: 4ab717a5-1595-5f73-b88b-e87cb9a527ef
-    version: 1
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: fa1a5336-e2ec-58c2-85df-c0c00bb774ef
-    version: 2
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: e83ffd04-fe79-5b80-b7a7-c5743289a142
-    version: 2
----
 
 # Что видят два агента, работающие с разными пунктами общего плана?
 

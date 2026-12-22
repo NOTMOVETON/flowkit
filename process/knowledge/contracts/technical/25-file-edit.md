@@ -1,14 +1,3 @@
----
-id: f6777de1-de65-4c8d-be06-4c481ec2f3d2
-version: 3
-type: core.note@0.3.0
-relations:
-- relation: core.part_of@0.3.0
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
----
 
 # Как зарегистрировать правку обычного Markdown без ручной смены версии?
 

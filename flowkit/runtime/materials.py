@@ -354,12 +354,19 @@ def _relation_targets(header):
         yield relation_id, target
 
 
-def _validate_header(snapshot, instance, header):
+def _validate_header(snapshot, instance, header, *, archive=None):
     owner, scope = _scope(snapshot, instance)
-    definition = _definition(snapshot, instance, 'type', header['type'])
-    validate(header, definition.address + '/schema', definition.owner, scope, snapshot)
+    retired = archive is not None and archive.covers(header)
+    if retired:
+        archive.validate(header)
+    else:
+        definition = _definition(snapshot, instance, 'type', header['type'])
+        validate(header, definition.address + '/schema', definition.owner, scope, snapshot)
     for relation_id, target in _relation_targets(header):
-        rules = mapping(snapshot.registry.definition('relation', relation_id, owner=owner).value, relation_id)
+        if retired:
+            rules = mapping(archive.relations.get(relation_id), relation_id)
+        else:
+            rules = mapping(snapshot.registry.definition('relation', relation_id, owner=owner).value, relation_id)
         if target['kind'] == 'note':
             row = read_record(snapshot, target['id'], target['version'])
             target_type = json.loads(row['header'])['type']

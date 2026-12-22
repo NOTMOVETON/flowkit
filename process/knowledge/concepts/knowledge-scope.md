@@ -1,14 +1,3 @@
----
-id: 7992cfcd-2050-4367-9054-48b3325512f0
-version: 1
-type: core.note@0.3.0
-relations:
-- relation: core.part_of@0.3.0
-  target:
-    kind: note
-    id: 157714cc-5aca-59f0-b4a8-d71546a583c5
-    version: 4
----
 
 # Какие знания доступны из этого пространства?
 

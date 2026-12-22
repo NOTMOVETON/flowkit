@@ -1,24 +1,3 @@
----
-id: 8cf45f28-88e7-565b-9fc1-4d6289fc7185
-version: 5
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
-    version: 2
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
-    version: 2
----
 
 # Как один агент выполняет разные применения одного навыка локально?
 

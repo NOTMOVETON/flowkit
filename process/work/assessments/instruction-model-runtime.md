@@ -1,24 +1,3 @@
----
-id: 31574721-702e-475c-9b01-cf88127e6760
-version: 2
-type: code-process.assessment@0.2.0
-relations:
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
-    version: 1
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
-    version: 2
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 31574721-702e-475c-9b01-cf88127e6760
-    version: 1
----
 
 # Проверка второй редакции FlowKit 0.2.1
 

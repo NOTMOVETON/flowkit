@@ -1,24 +1,3 @@
----
-id: 8d5717b1-0f49-44ca-bbe7-04aa90ea91e8
-version: 4
-type: core.note@0.2.0
-relations:
-- relation: core.part_of@0.2.0
-  target:
-    kind: note
-    id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 5
-- relation: core.about@0.2.0
-  target:
-    kind: note
-    id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-    version: 2
-- relation: core.about@0.2.0
-  target:
-    kind: note
-    id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
-    version: 1
----
 
 # Почему обновление локального инструмента и выбор пакета разделены?
 

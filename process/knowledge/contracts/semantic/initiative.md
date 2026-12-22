@@ -1,14 +1,3 @@
----
-id: bc8dad7e-93c4-474e-8811-4647df5282bd
-version: 1
-type: core.note@0.3.0
-relations:
-- relation: core.part_of@0.3.0
-  target:
-    kind: note
-    id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 5
----
 
 # Что агент делает сам, а о чём спрашивает?
 

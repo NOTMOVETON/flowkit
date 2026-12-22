@@ -1,14 +1,3 @@
----
-id: 453d692a-b27c-4b52-9d56-b7eb958e3251
-version: 1
-type: code-process.plan@0.2.0
-relations:
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: d10c2f8e-c5ec-47ca-862d-0dcce94828cf
-    version: 1
----
 
 # Как проверить и предъявить срез FlowKit 0.2?
 

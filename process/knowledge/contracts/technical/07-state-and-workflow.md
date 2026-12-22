@@ -1,24 +1,3 @@
----
-id: 68d30716-a6bf-50a3-bf93-7e524426cab0
-version: 10
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: c6b178ca-613f-56fb-b791-8383044462b6
-    version: 2
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: e83ffd04-fe79-5b80-b7a7-c5743289a142
-    version: 2
----
 
 # Как работа выбирает состояние, план и переход
 

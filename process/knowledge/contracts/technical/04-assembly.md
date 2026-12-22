@@ -1,29 +1,3 @@
----
-id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
-version: 9
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 556f5392-fc2a-5f27-a8cd-0b05a856fb53
-    version: 2
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 17
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: 1fef378a-52db-5628-ad88-cec35554adf4
-    version: 2
----
 
 # Как составляется представление
 

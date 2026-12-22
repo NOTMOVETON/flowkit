@@ -1,14 +1,3 @@
----
-id: e8be289e-ca1c-5963-81d1-b35d88d0a4b5
-version: 7
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 38835907-ca96-5a04-bf64-6239ec42a490
-    version: 5
----
 
 # Почему обсуждение, поставка и приёмка изменения требуют разного состояния?
 

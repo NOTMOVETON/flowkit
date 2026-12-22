@@ -1,19 +1,3 @@
----
-id: 4f84a82a-629d-455e-b171-f7a758578864
-version: 6
-type: core.note@0.2.0
-relations:
-- relation: core.part_of@0.2.0
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: ea101248-c35d-5f51-9a69-4a3642641252
-    version: 3
----
 
 # Что получает кодовый агент при подключении research к своему проекту?
 

@@ -1,14 +1,3 @@
----
-id: 76280d06-13d3-4829-bd20-d5b438aa1a50
-version: 9
-type: core.note@0.3.0
-relations:
-- relation: core.part_of@0.3.0
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
----
 
 # Как из расширения и местных условий получить действующие правила пространства?
 

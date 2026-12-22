@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 
+from .archive_contracts import ArchiveContracts
 from .database import digest, encoded
 from .errors import FlowError
 from .materials import (
@@ -249,8 +250,15 @@ def restore(snapshot, instance, *, archive, expected_map_revision, include_refs=
         _ensure_archive(store, known['archive_path'], revision.raw, identifier, version)
         owners[key] = known['instance']
 
+    archives = {}
     for key, revision in revisions.items():
-        _validate_header(snapshot, owners[key], revision.header)
+        owner = owners[key]
+        if owner not in archives:
+            placements = by_id if owner == instance else {
+                identifier: claim.entry for identifier, rows in claims.items()
+                for claim in rows if claim.instance == owner}
+            archives[owner] = ArchiveContracts(snapshot, owner, placements)
+        _validate_header(snapshot, owner, revision.header, archive=archives[owner])
 
     restored_placements = 0
     for identifier, row in by_id.items():

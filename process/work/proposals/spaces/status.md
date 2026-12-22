@@ -1,14 +1,3 @@
----
-id: bac6800d-b627-4136-84bd-35c98fb5a762
-version: 18
-type: core.note@0.3.0
-relations:
-- relation: core.about@0.3.0
-  target:
-    kind: note
-    id: a4da1a99-1072-46e8-84b9-18e7548b898d
-    version: 8
----
 
 # Что из модели пространств доступно в FlowKit?
 

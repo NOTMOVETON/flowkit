@@ -1,29 +1,3 @@
----
-id: 0dd23230-1a67-523f-8b68-7e439d10f25e
-version: 7
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: fa1a5336-e2ec-58c2-85df-c0c00bb774ef
-    version: 2
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: ab8136e7-3f79-5a2c-9b3b-c80342a67530
-    version: 2
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
-    version: 2
----
 
 # Как восстановить составное завершение после коммита и конфликта с ручной правкой?
 

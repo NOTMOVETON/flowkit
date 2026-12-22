@@ -1,24 +1,3 @@
----
-id: 6c79c616-5ee6-44ab-afb0-1c91ec8a672d
-version: 4
-type: core.note@0.1.5
-relations:
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 17
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: b75c6e71-0f51-593f-bfe3-5d4a28e5b6ba
-    version: 1
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: a4da1a99-1072-46e8-84b9-18e7548b898d
-    version: 8
----
 
 # Граница системы FlowKit
 

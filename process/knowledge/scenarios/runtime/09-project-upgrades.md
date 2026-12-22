@@ -1,29 +1,3 @@
----
-id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
-version: 8
-type: core.note@0.2.0
-relations:
-- relation: core.part_of@0.2.0
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: 1dcba6d3-d348-48d7-84b1-5458cc1ce200
-    version: 1
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-    version: 3
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
-    version: 2
----
 
 # Как обновить кодовый пакет в проекте и FlowKit в разработке пакета?
 

@@ -1,24 +1,3 @@
----
-id: 122d44b8-1c7f-54a8-8a6c-ff323a44e18f
-version: 18
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: dd0fa634-7377-568f-9d02-90fdce1edb4f
-    version: 2
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 68d30716-a6bf-50a3-bf93-7e524426cab0
-    version: 3
----
 
 # Как агент создаёт, ведёт и завершает одну работу?
 

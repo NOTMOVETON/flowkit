@@ -1033,3 +1033,19 @@ works:
     revision: 2
     action: status
     at: '2026-12-22T19:27:44+00:00'
+  - id: migrate-dev
+    name: migrate-dev
+    parent: null
+    description: null
+    main_question: null
+    questions: []
+    materials: []
+    title: Migrate flowkit-dev without changing historical editions
+    current_state: Rehearse the transition to independent packages and indexed Markdown.
+    status: done
+    outcome: Moved 121 current materials to indexed Markdown. Recovered all 807 editions
+      from files with identical IDs, versions and hashes. Verified the live project
+      entry, work overview, roadmap and two installed packages.
+    revision: 3
+    action: status
+    at: '2026-12-22T19:44:44+00:00'

@@ -1,19 +1,3 @@
----
-id: 4a2563ba-b440-508c-9088-8cc63eb05f49
-version: 4
-type: core.note@0.1.5
-relations:
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: c4d36ca5-6dde-5818-9f1a-01b4911c4340
-    version: 1
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: a4da1a99-1072-46e8-84b9-18e7548b898d
-    version: 8
----
 
 # Какие процессы стоит оформить отдельными расширениями?
 

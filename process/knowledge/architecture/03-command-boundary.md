@@ -1,24 +1,3 @@
----
-id: 7e8c8837-1574-54ad-92c4-58bd6d306b0a
-version: 4
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 6c79c616-5ee6-44ab-afb0-1c91ec8a672d
-    version: 4
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 17
-- relation: core.about@0.1.5
-  target:
-    kind: note
-    id: e83ffd04-fe79-5b80-b7a7-c5743289a142
-    version: 1
----
 
 # Где заканчивается одна команда
 

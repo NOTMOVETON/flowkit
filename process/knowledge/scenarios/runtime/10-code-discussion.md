@@ -1,14 +1,3 @@
----
-id: 42a21940-adb8-492b-910a-cec113725c72
-version: 6
-type: core.note@0.2.0
-relations:
-- relation: core.part_of@0.2.0
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
----
 
 # Как один агент начинает обсуждение архитектуры в чистом кодовом проекте?
 

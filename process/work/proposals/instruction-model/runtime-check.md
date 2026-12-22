@@ -1,39 +1,3 @@
----
-id: 17fa7b4b-ac5d-4018-9968-7cc2ba58f098
-version: 2
-type: core.note@0.2.0
-relations:
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 2119b84f-7f7a-5356-b381-c915abc85b49
-    version: 3
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
-    version: 3
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
-    version: 1
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 7fad8cf5-a1eb-455a-a6bc-5f4927afdc04
-    version: 3
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 60f5351f-8e10-4ff5-9a6a-b038d2c8e820
-    version: 2
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: 31574721-702e-475c-9b01-cf88127e6760
-    version: 2
----
 
 # Какие проверки подтверждают поставку FlowKit 0.2.1?
 

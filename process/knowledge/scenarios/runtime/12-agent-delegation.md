@@ -1,29 +1,3 @@
----
-id: 9d1a3004-885d-46ce-bc76-1cf9640ff474
-version: 8
-type: core.note@0.2.0
-relations:
-- relation: core.part_of@0.2.0
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: 4127112b-c261-5bc5-8c2a-b15110bdccfd
-    version: 2
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: e7c4b4e7-523e-51fb-8504-67862b837684
-    version: 2
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: 96a1697b-fc0d-5ca8-8be8-0e59bf85f92c
-    version: 3
----
 
 # Что получили три агента при независимой проверке `BLUE`?
 

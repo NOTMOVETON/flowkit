@@ -1,39 +1,3 @@
----
-id: 4127112b-c261-5bc5-8c2a-b15110bdccfd
-version: 5
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
-    version: 2
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: dd0fa634-7377-568f-9d02-90fdce1edb4f
-    version: 2
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: fe5ddef0-6480-59c1-b034-5648938efc81
-    version: 2
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: 122d44b8-1c7f-54a8-8a6c-ff323a44e18f
-    version: 3
-- relation: core.illustrates@0.1.5
-  target:
-    kind: note
-    id: 8e4a9b00-5867-586a-977f-7f6e851f79a2
-    version: 2
----
 
 # Как родитель передаёт проверку alpha независимому исполнителю beta?
 

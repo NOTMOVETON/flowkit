@@ -1,14 +1,3 @@
----
-id: 2bcc98bb-c7a8-4723-8f45-ec76fb9c0b1c
-version: 3
-type: core.note@0.3.0
-relations:
-- relation: core.part_of@0.3.0
-  target:
-    kind: note
-    id: e9087404-50cf-576f-8347-6001ddeaa123
-    version: 7
----
 
 # Что означает human_accepted в шапке материала?
 

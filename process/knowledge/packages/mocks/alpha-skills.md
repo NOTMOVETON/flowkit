@@ -1,14 +1,3 @@
----
-id: 7f37458b-7d87-5df9-a7b2-af49e173f3fb
-version: 5
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 75944aaa-014d-5f76-8ac6-ec7b20d1b49a
-    version: 6
----
 
 # Как mock-alpha переиспользует навыки записи и проверки?
 

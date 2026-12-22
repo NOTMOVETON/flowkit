@@ -1,34 +1,3 @@
----
-id: ea101248-c35d-5f51-9a69-4a3642641252
-version: 7
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.2.0
-  target:
-    kind: note
-    id: b54eec44-6c40-5163-8d58-24014a75b154
-    version: 5
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: c6b178ca-613f-56fb-b791-8383044462b6
-    version: 2
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: 1fef378a-52db-5628-ad88-cec35554adf4
-    version: 2
-- relation: core.illustrates@0.2.0
-  target:
-    kind: note
-    id: dd0fa634-7377-568f-9d02-90fdce1edb4f
-    version: 2
-- relation: core.based_on@0.2.0
-  target:
-    kind: note
-    id: ea101248-c35d-5f51-9a69-4a3642641252
-    version: 2
----
 
 # Как wiki даёт трём кодовым проектам общие правила и навык?
 

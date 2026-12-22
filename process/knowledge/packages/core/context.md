@@ -1,24 +1,3 @@
----
-id: 8b23096d-da55-5023-be34-59306ed17642
-version: 4
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 470500c1-8760-5d5a-bf4e-04d5e7ad0686
-    version: 5
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 1ddd7bb5-28aa-40f5-8404-d45c0e3a682c
-    version: 17
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
-    version: 2
----
 
 # Из каких файлов собирается полный вход core и как выбрать его часть?
 

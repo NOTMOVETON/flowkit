@@ -7,6 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from . import native_skills, work
+from .archive_contracts import ArchiveContracts
 from .contracts import Owner, Scope
 from .database import digest, encoded
 from .errors import FlowError
@@ -112,14 +113,16 @@ def _pins(snapshot, instance, new_scope):
     for role in config.get('roles', {}).values():
         for kind in role.get('types', {}):
             retain('type', kind)
+    placements = material_map(snapshot, instance, check_files=False)[3] if 'material_map' in config else {}
+    archive = ArchiveContracts(snapshot, instance, placements)
     for header in _material_headers(snapshot, instance):
+        if archive.covers(header):
+            continue
         retain('type', header['type'])
         for relation in header.get('relations', []):
             retain('relation', relation['relation'])
-    if 'material_map' in config:
-        _, _, _, placements = material_map(snapshot, instance, check_files=False)
-        for row in placements.values():
-            retain('type', row['note']['type'])
+    for row in placements.values():
+        retain('type', row['note']['type'])
     for _, subject in work._works(snapshot, instance):
         selection = subject.get('skill', {})
         needed.add(selection.get('package'))
@@ -225,10 +228,10 @@ def _validate_resources(snapshot, instance):
         document = snapshot.document(instance, resource)
         if resource.startswith('roadmaps/'):
             validate_plan(snapshot, instance, document.id, document.value, verify_links=True)
-    if 'material_map' in snapshot.config(instance):
-        material_map(snapshot, instance)
+    placements = material_map(snapshot, instance)[3] if 'material_map' in snapshot.config(instance) else {}
+    archive = ArchiveContracts(snapshot, instance, placements)
     for header in _material_headers(snapshot, instance):
-        _validate_header(snapshot, instance, header)
+        _validate_header(snapshot, instance, header, archive=archive)
 
 
 def _sources(rendered):

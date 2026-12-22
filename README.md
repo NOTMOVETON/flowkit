@@ -50,7 +50,7 @@ flowkit material open cards docs/card.md --session "$SESSION"
 flowkit material save cards docs/card.md --session "$SESSION"
 ```
 
-FlowKit maintains the index and archive. Check the meaning of the related example. If you encounter an unregistered edit, show the difference and ask what to do. Projects with format 1 maps, including `flowkit-dev`, still use a separate draft and `place`. Installing a newer CLI does not migrate a project.
+FlowKit maintains the index and archive. Check the meaning of the related example. If you encounter an unregistered edit, show the difference and ask what to do. `flowkit-dev` uses format 2 with `code-process@0.8.0` and `core@0.4.0`. Older projects with format 1 maps still use a separate draft and `place`. Installing a newer CLI does not migrate a project.
 
 ## Hand off an assignment
 

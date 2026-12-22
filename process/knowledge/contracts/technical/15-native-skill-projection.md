@@ -1,24 +1,3 @@
----
-id: 6da19065-98c9-521f-8812-6455d6ed26da
-version: 6
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: 1fef378a-52db-5628-ad88-cec35554adf4
-    version: 2
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: f68ace1f-96fd-5b7f-b497-982062714694
-    version: 1
----
 
 # Как регистрируется и обновляется выбранный локальный SKILL.md?
 

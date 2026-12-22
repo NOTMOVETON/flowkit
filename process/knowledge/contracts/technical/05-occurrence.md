@@ -1,24 +1,3 @@
----
-id: 6298fecc-aa68-5a49-9ea4-848c513a4eb1
-version: 12
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.requires@0.1.5
-  target:
-    kind: note
-    id: 6b4d30c6-c187-5be3-9bd7-204ce0058543
-    version: 2
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: dd0fa634-7377-568f-9d02-90fdce1edb4f
-    version: 2
----
 
 # Что выбирает путь применения навыка
 

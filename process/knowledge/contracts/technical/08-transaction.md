@@ -1,34 +1,3 @@
----
-id: fa1a5336-e2ec-58c2-85df-c0c00bb774ef
-version: 8
-type: core.note@0.1.5
-relations:
-- relation: core.part_of@0.1.5
-  target:
-    kind: note
-    id: 95b1c75c-c5a7-59c2-9ae5-1646229577cd
-    version: 7
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: e83ffd04-fe79-5b80-b7a7-c5743289a142
-    version: 2
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 99c2b8e9-60e7-5f56-818b-341f319c3cba
-    version: 1
-- relation: core.based_on@0.1.5
-  target:
-    kind: note
-    id: 35b8f97c-8865-4598-8f22-5106d9971600
-    version: 1
-- relation: core.refines@0.1.5
-  target:
-    kind: note
-    id: ab8136e7-3f79-5a2c-9b3b-c80342a67530
-    version: 2
----
 
 # Что гарантирует локальная транзакция
 
