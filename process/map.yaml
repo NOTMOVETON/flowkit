@@ -1,5 +1,5 @@
 format_version: 2
-revision: 537
+revision: 541
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -2713,3 +2713,59 @@ files:
         kind: note
         id: a4da1a99-1072-46e8-84b9-18e7548b898d
         version: 8
+- path: process/work/proposals/redesign/README.md
+  role: work-records
+  note:
+    id: f9841e0f-836d-4c14-b75c-d31ad82b986a
+    type: core.note@0.3.9
+    version: 1
+  digest: c54f05a85f906ceb074f6e01dc44e219d71df85cbda6fe7bd1be0ca7d146e5ed
+  metadata:
+    relations:
+    - relation: core.about@0.3.0
+      target:
+        kind: note
+        id: a4da1a99-1072-46e8-84b9-18e7548b898d
+        version: 10
+- path: process/work/proposals/redesign/decisions.md
+  role: work-records
+  note:
+    id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
+    type: core.note@0.3.9
+    version: 1
+  digest: 3c6b3fde326dd63f21fe0773cf282b7424da3688fe45ab7531e38ecafdeeab5b
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: f9841e0f-836d-4c14-b75c-d31ad82b986a
+        version: 1
+- path: process/work/proposals/redesign/spaces.md
+  role: work-records
+  note:
+    id: 9ba5bc4a-99f8-481e-b69f-853f5d7e9841
+    type: core.note@0.3.9
+    version: 1
+  digest: fcd5694c859a073d72f91cd2edcef3024e33378cd1dd5955bb28824aec635ca4
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: f9841e0f-836d-4c14-b75c-d31ad82b986a
+        version: 1
+- path: process/work/proposals/redesign/plan.md
+  role: work-records
+  note:
+    id: bbee2880-849f-4e1b-ac5d-2e49b18b812a
+    type: core.note@0.3.9
+    version: 1
+  digest: 307c30e6366e0290e1bfd8f84e2462f4fc034355c6eacc8e54dba67e7a1efc62
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: f9841e0f-836d-4c14-b75c-d31ad82b986a
+        version: 1

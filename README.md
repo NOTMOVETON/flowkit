@@ -6,6 +6,8 @@ For example, `rsvp-dev` uses the development extension to build a reading applic
 
 ## Start here
 
+For the redesign, start with the [discussion map](process/work/proposals/redesign/README.md) and [agreed requirements](process/work/proposals/redesign/decisions.md).
+
 - Understand [spaces](process/knowledge/concepts/flowkit.md), [knowledge scope](process/knowledge/concepts/knowledge-scope.md) and [process selection](process/knowledge/concepts/process-choice.md).
 - Build a reusable package with the [core authoring guide](flowkit/bundled/core-0.4.0/skills/create-extension/SKILL.md) and its [minimal example](flowkit/bundled/core-0.4.0/skills/create-extension/references/minimal-package.md).
 - [Read a book with RSVP](examples/rsvp/README.md) or [resolve a documentation conflict](examples/development/README.md). These examples do not require external repositories.
