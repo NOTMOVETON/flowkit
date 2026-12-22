@@ -1,5 +1,6 @@
 init: [core@0.4.0]
 legacy: core@0.2.0
+archive_only: {type: dispatch.retired@1.0.0, previous: 1, current: 2}
 schema: dispatch.ticket@1.0.0
 releases:
   - {version: '1.1.0', text: 'Describe an incident.'}

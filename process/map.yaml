@@ -1,11 +1,11 @@
 format_version: 1
-revision: 531
+revision: 536
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
   note:
     id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 18
+    version: 19
     type: code-process.contract@0.1.4
 - path: process/knowledge/concepts/flowkit.md
   role: concepts
@@ -597,7 +597,7 @@ files:
   role: contracts
   note:
     id: 2bc96c0f-f707-58b5-b0c6-8dbe42e12333
-    version: 5
+    version: 7
     type: core.note@0.1.5
 - path: process/style.md
 - path: process/history/README.md
@@ -629,7 +629,7 @@ files:
   role: scenarios
   note:
     id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
-    version: 7
+    version: 8
     type: core.note@0.2.0
 - path: process/knowledge/contracts/technical/21-bundled-releases.md
   role: contracts
@@ -755,5 +755,5 @@ files:
   role: work-records
   note:
     id: bac6800d-b627-4136-84bd-35c98fb5a762
-    version: 17
+    version: 18
     type: core.note@0.3.0
