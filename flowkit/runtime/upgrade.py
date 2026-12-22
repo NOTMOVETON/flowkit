@@ -88,12 +88,6 @@ def _work_owners(first: Registry, second: Registry, sources) -> list[str]:
     return sorted(seen)
 
 
-def _provider(registry, kind, definition):
-    row = registry.db.execute('SELECT package FROM ontology_definitions WHERE kind=? AND id=?',
-                              (kind, definition)).fetchone()
-    return row[0] if row is not None else None
-
-
 def _material_headers(snapshot, instance):
     rows = snapshot.registry.db.execute('''SELECT DISTINCT r.header FROM material_revisions r
         LEFT JOIN material_imports i ON r.id=i.id AND r.version=i.version AND i.instance=?
@@ -101,22 +95,31 @@ def _material_headers(snapshot, instance):
     return [json.loads(row[0]) for row in rows]
 
 
-def _pins(snapshot, instance):
+def _pins(snapshot, instance, new_scope):
     registry = snapshot.registry
     config = snapshot.config(instance)
     needed = set()
+    owner = Owner('instance', instance, 'instance.yaml')
+    checked = set()
+
+    def retain(kind, identifier):
+        if (kind, identifier) in checked:
+            return
+        checked.add((kind, identifier))
+        if not any(registry.declared_definition(key, kind, identifier) for key in new_scope):
+            needed.add(registry.definition(kind, identifier, owner=owner).owner.id)
+
     for role in config.get('roles', {}).values():
-        for kind, choices in role.get('types', {}).items():
-            needed.add(_provider(registry, 'type', kind))
-            if (address := choices.get('template', '')).startswith('pkg:'):
-                needed.add(address[4:].partition('/')[0])
+        for kind in role.get('types', {}):
+            retain('type', kind)
     for header in _material_headers(snapshot, instance):
-        needed.add(_provider(registry, 'type', header['type']))
+        retain('type', header['type'])
         for relation in header.get('relations', []):
-            needed.add(_provider(registry, 'relation', relation['relation']))
+            retain('relation', relation['relation'])
     if 'material_map' in config:
         _, _, _, placements = material_map(snapshot, instance, check_files=False)
-        needed.update(_provider(registry, 'type', row['note']['type']) for row in placements.values())
+        for row in placements.values():
+            retain('type', row['note']['type'])
     for _, subject in work._works(snapshot, instance):
         selection = subject.get('skill', {})
         needed.add(selection.get('package'))
@@ -174,7 +177,7 @@ def _manifests(snapshot, old, new, selected, candidates, reversal, blockers):
                 raise FlowError('config_changed', 'Live manifest differs from its registered bytes',
                                 path=str(path), expected_digest=digest(before), actual_digest=digest(live))
             original = record['config']
-            retained = _pins(snapshot, instance)
+            retained = _pins(snapshot, instance, new_scope)
             pins[instance] = sorted(retained & old_scope)
             if instance in reversal:
                 if digest(before) != reversal[instance]['after']:

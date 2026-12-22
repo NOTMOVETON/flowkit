@@ -258,19 +258,17 @@ class Registry:
         try:
             from .definitions import validate_package
             definitions = validate_package(self, candidate)
+            self._check_contracts(key, definitions)
         finally:
             del self._validating_packages[key]
-        for exact_id, kind, path in definitions:
-            found = self.db.execute('SELECT package FROM ontology_definitions WHERE id=?', (exact_id,)).fetchone()
-            if found is not None:
-                raise FlowError('definition_conflict', f'{exact_id} is provided by both {found[0]} and {key}',
-                                definition=exact_id, providers=[found[0], key])
         self.db.execute('INSERT INTO packages(id,digest,manifest,origin) VALUES (?,?,?,?)',
                         (key, checksum, raw, str(root)))
         for path, content in sorted(files.items()):
             self.db.execute('INSERT INTO package_files(package,path,raw) VALUES (?,?,?)', (key, path, content))
             self.store.stage(self.store.folder, f'packages/{key}/{path}', None, content)
-        self.db.executemany('INSERT INTO ontology_definitions(id,kind,package,path) VALUES (?,?,?,?)',
+        # Keep the original index as a contract witness, not a global instruction binding.
+        self.db.executemany('INSERT INTO ontology_definitions(id,kind,package,path) VALUES (?,?,?,?) '
+                            'ON CONFLICT(id,kind) DO NOTHING',
                             ((exact_id, kind, key, path) for exact_id, kind, path in definitions))
         return candidate
 
@@ -464,21 +462,53 @@ class Registry:
                             owner=owner.id, path=owner.path, package=key)
         self.package(key)
 
-    def definition(self, kind: str, exact_id: str, *, owner: Owner) -> Resource:
+    def declared_definition(self, key: str, kind: str, exact_id: str) -> Resource | None:
         from .resolver import Resolver, section
 
-        definition_version(exact_id)
+        path = self.package(key)['manifest'].get('ontology')
+        if not path:
+            return None
+        root = Resolver(self).read(Owner('package', key, path), None)
         table = {'type': 'types', 'relation': 'relations'}[kind]
-        if owner.kind == 'package' and owner.id in self._validating_packages:
-            manifest = self.package(owner.id)['manifest']
-            if 'ontology' in manifest:
-                own = Resolver(self).read(Owner('package', owner.id, manifest['ontology']), None)
-                if exact_id in mapping(own.value, own.address).get(table, {}):
-                    return section(own, (table, exact_id))
-        row = self.db.execute('SELECT package,path FROM ontology_definitions WHERE id=? AND kind=?',
+        if exact_id in mapping(root.value, root.address).get(table, {}):
+            return section(root, (table, exact_id))
+        return None
+
+    def _check_contracts(self, key, definitions):
+        from .schema import data_contract
+
+        seen = set()
+        for exact_id, kind, _ in definitions:
+            if exact_id in seen:
+                raise FlowError('definition_conflict', f'Multiple definitions of {exact_id} in {key}')
+            seen.add(exact_id)
+            row = self.db.execute('SELECT package,kind FROM ontology_definitions WHERE id=?', (exact_id,)).fetchone()
+            if row is None:
+                continue
+            first = row['package']
+            if (first.partition('@')[0] != key.partition('@')[0] or row['kind'] != kind
+                    or data_contract(self, kind, self.declared_definition(first, kind, exact_id))
+                    != data_contract(self, kind, self.declared_definition(key, kind, exact_id))):
+                raise FlowError('definition_conflict', f'{exact_id} conflicts between {first} and {key}',
+                                definition=exact_id, providers=[first, key])
+
+    def definition(self, kind: str, exact_id: str, *, owner: Owner) -> Resource:
+        definition_version(exact_id)
+        primary = owner.id if owner.kind == 'package' else self.instance(owner.id)['config']['extension']
+        if (own := self.declared_definition(primary, kind, exact_id)) is not None:
+            return own
+        row = self.db.execute('SELECT package FROM ontology_definitions WHERE id=? AND kind=?',
                               (exact_id, kind)).fetchone()
         if row is None:
             raise FlowError('unknown_definition', f'Unknown {kind} definition {exact_id}', kind=kind, definition=exact_id)
-        self.require_package(row['package'], owner)
-        root = Resolver(self).read(Owner('package', row['package'], row['path']), None)
-        return section(root, (table, exact_id))
+        family = row['package'].partition('@')[0]
+        scope = self.package_scope(owner)
+        matches = [item for key in sorted(scope - {primary}) if key.partition('@')[0] == family
+                   if (item := self.declared_definition(key, kind, exact_id)) is not None]
+        if len(matches) > 1:
+            raise FlowError('definition_conflict', f'Ambiguous providers for {exact_id}', definition=exact_id,
+                            providers=[item.owner.id for item in matches])
+        if not matches:
+            self.require_package(row['package'], owner)
+            raise FlowError('unknown_definition', f'Missing {kind} definition {exact_id}', definition=exact_id)
+        return matches[0]

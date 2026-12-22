@@ -7,7 +7,7 @@ For example, `rsvp-dev` uses the development extension to build a reading applic
 ## Start here
 
 - Understand [spaces](process/knowledge/concepts/flowkit.md), [knowledge scope](process/knowledge/concepts/knowledge-scope.md) and [process selection](process/knowledge/concepts/process-choice.md).
-- Build a reusable package with the [core authoring guide](flowkit/bundled/core-0.3.9/skills/create-extension/SKILL.md) and its [minimal example](flowkit/bundled/core-0.3.9/skills/create-extension/references/minimal-package.md).
+- Build a reusable package with the [core authoring guide](flowkit/bundled/core-0.4.0/skills/create-extension/SKILL.md) and its [minimal example](flowkit/bundled/core-0.4.0/skills/create-extension/references/minimal-package.md).
 - [Read a book with RSVP](examples/rsvp/README.md) or [resolve a documentation conflict](examples/development/README.md). These examples do not require external repositories.
 - To work on code and documentation in one project, use the separate `flowkit-code` repository. Install `../flowkit-code/extension` from the FlowKit checkout. Pass the exact key from the receipt to `flowkit project templates`. Ask for the output language once and pass it to `project create` with `--language`.
 - See how [discuss](process/knowledge/packages/code-process/discussion.md) helps resolve ambiguity and [implement](process/knowledge/packages/code-process/delivery.md) coordinates workers. Choose models and independent review per project or per run. [Track multiple tasks and defer one](process/knowledge/contracts/technical/12-work-lifecycle.md).
@@ -15,7 +15,7 @@ For example, `rsvp-dev` uses the development extension to build a reading applic
 ## Release boundaries
 
 - **CLI:** this repository owns the runtime and supported formats. Reinstall only when you want a new CLI build.
-- **Core:** maintain the versioned source under `flowkit/bundled/` here. The [catalog](flowkit/bundled/catalog.yaml) chooses what ships with a CLI build. To add a compatible core to an existing workspace, install its exact package directory and any missing dependencies in order. For example: `flowkit --workspace "$WORKSPACE" install ./flowkit/bundled/core-0.3.9`. This does not switch existing instances.
+- **Core:** maintain the versioned source under `flowkit/bundled/` here. The [catalog](flowkit/bundled/catalog.yaml) chooses what ships with a CLI build. To add a compatible core to an existing workspace, run `flowkit --workspace "$WORKSPACE" install --bundled core@0.4.0`. Older bundled releases are loaded only when requested or required by a package or project. This does not switch existing instances.
 - **Code process:** `../flowkit-code/extension/` is the sole source. Its repository owns versions, tests and usage instructions. Do not copy the package into FlowKit or reinstall the CLI for an extension update.
 - **Instances:** update explicit selections separately. Wiki and research are not distributed here. The runtime still supports external connections and shared knowledge scopes.
 
@@ -54,7 +54,7 @@ FlowKit maintains the index and archive. Check the meaning of the related exampl
 
 ## Hand off an assignment
 
-Use disposable copies of two test packages. `init` installs the bundled releases, including `core@0.3.9` with CLI 0.8.2.
+Use disposable copies of two test packages. CLI 0.9.0 installs only `core@0.4.0` on `init`. It still supplies `core.note@0.3.9` and the six `@0.3.0` relations. A package version identifies instructions and resources; a definition version identifies a data contract; a note revision identifies its content. Changing instructions alone does not require migrating notes.
 
 ```bash
 demo="$(mktemp -d)"

@@ -1,0 +1,91 @@
+schemas:
+  material_id: {type: string, format: uuid}
+  version: {type: integer, minimum: 1}
+  exact_name:
+    type: string
+    pattern: '^[^@\s]+@[0-9]+\.[0-9]+\.[0-9]+$'
+  material_ref:
+    type: object
+    additionalProperties: false
+    required: [kind, id, version]
+    properties:
+      kind: {const: note}
+      id: {$ref: '#/schemas/material_id'}
+      version: {$ref: '#/schemas/version'}
+  instance_ref:
+    type: object
+    additionalProperties: false
+    required: [kind, id]
+    properties:
+      kind: {const: instance}
+      id: {type: string, minLength: 1}
+  target_ref:
+    oneOf:
+      - {$ref: '#/schemas/material_ref'}
+      - {$ref: '#/schemas/instance_ref'}
+  relation:
+    type: object
+    additionalProperties: false
+    required: [relation, target]
+    properties:
+      relation: {$ref: '#/schemas/exact_name'}
+      target: {$ref: '#/schemas/target_ref'}
+  relations:
+    type: array
+    uniqueItems: true
+    items: {$ref: '#/schemas/relation'}
+  material_envelope:
+    type: object
+    additionalProperties: false
+    required: [id, version, type, relations]
+    properties:
+      id: {$ref: '#/schemas/material_id'}
+      version: {$ref: '#/schemas/version'}
+      type: {$ref: '#/schemas/exact_name'}
+      relations: {$ref: '#/schemas/relations'}
+      attributes: {type: object}
+      human_accepted:
+        type: boolean
+        description: Explicitly recorded human acceptance of this edition; absence does not establish acceptance.
+types:
+  core.note@0.3.9:
+    description: A note with exact links and optional human acceptance.
+    format: markdown-frontmatter
+    instructions:
+      text: >-
+        Answer one question. If a nearby note answers the same question, update it instead.
+        State your evidence and the limits of the conclusion. Cite the revisions you actually used.
+        Set human_accepted: true only after a person explicitly accepts this exact revision.
+        Never carry acceptance over from an earlier revision. A missing or false value does not establish acceptance.
+        Neither saving the note nor an agent's opinion replaces that decision. The CLI checks the field type, not the person's identity.
+    schema:
+      allOf:
+        - {$ref: '#/schemas/material_envelope'}
+        - properties:
+            type: {const: core.note@0.3.9}
+            attributes: false
+relations:
+  core.based_on@0.3.0:
+    description: The source used the target as evidence, a decision, or earlier content.
+    instructions:
+      file: ../instructions/relations/based_on.md
+  core.part_of@0.3.0:
+    description: The source is a component of the whole named by the target.
+    instructions:
+      file: ../instructions/relations/part_of.md
+  core.requires@0.3.0:
+    description: The target is needed to understand, apply, or complete the source.
+    instructions:
+      file: ../instructions/relations/requires.md
+  core.refines@0.3.0:
+    description: The source clarifies a statement in the target without changing its meaning.
+    instructions:
+      file: ../instructions/relations/refines.md
+  core.illustrates@0.3.0:
+    description: The source is a concrete example of the target’s idea, pattern, or behavior.
+    instructions:
+      file: ../instructions/relations/illustrates.md
+  core.about@0.3.0:
+    description: The target is a main subject of the source.
+    instructions:
+      file: ../instructions/relations/about.md

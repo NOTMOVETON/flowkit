@@ -1,0 +1,42 @@
+id: core
+version: 0.4.0
+dependencies: []
+process: process.yaml
+ontology: ontology/definitions.yaml
+context:
+  views:
+    entry:
+      description: Choose the next action without loading every method.
+      assembly: [tool, ancestors, catalog]
+      tool:
+        include: 'process.yaml#/skills/flowkit/views/full'
+        select: {skill: flowkit}
+      ancestors: {include: 'space:/ancestors'}
+      catalog: {include: 'extension.yaml#/context/views/catalog'}
+    catalog:
+      description: Use FlowKit or build an extension.
+      render:
+        data: {skills: '$process.skills'}
+        template: templates/skill-catalog.md
+    ontology:
+      description: Edit notes, record acceptance and link exact revisions.
+      assembly: [materials, note, based_on, part_of, requires, refines, illustrates, about]
+      materials: {file: skills/flowkit/references/materials.md}
+      note: {include: 'ontology/definitions.yaml#/types/core.note@0.3.9/instructions'}
+      based_on: {include: 'ontology/definitions.yaml#/relations/core.based_on@0.3.0/instructions'}
+      part_of: {include: 'ontology/definitions.yaml#/relations/core.part_of@0.3.0/instructions'}
+      requires: {include: 'ontology/definitions.yaml#/relations/core.requires@0.3.0/instructions'}
+      refines: {include: 'ontology/definitions.yaml#/relations/core.refines@0.3.0/instructions'}
+      illustrates: {include: 'ontology/definitions.yaml#/relations/core.illustrates@0.3.0/instructions'}
+      about: {include: 'ontology/definitions.yaml#/relations/core.about@0.3.0/instructions'}
+    navigation:
+      description: Inspect context and choose a skill.
+      assembly: [views, skills]
+      views:
+        render:
+          data: {items: '$context.views'}
+          template: templates/context-navigation.md
+      skills:
+        render:
+          data: {items: '$process.skills'}
+          template: templates/context-navigation.md

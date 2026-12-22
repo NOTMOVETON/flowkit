@@ -956,3 +956,51 @@ works:
     revision: 3
     action: status
     at: '2026-12-21T10:55:57+00:00'
+  independent-releases:
+  - id: independent-releases
+    name: independent-releases
+    parent: null
+    description: Чистая установка default; старые версии по запросу; стабильные типы
+      между релизами.
+    main_question: null
+    questions: []
+    materials: []
+    title: Разделить выпуск пакета, схему и редакцию заметки
+    current_state: Проработаны новые границы поставки.
+    status: open
+    outcome: null
+    revision: 1
+    action: create
+    at: '2026-12-22T18:55:02+00:00'
+  - id: independent-releases
+    name: independent-releases
+    parent: null
+    description: Чистая установка default; старые версии по запросу; стабильные типы
+      между релизами.
+    main_question: null
+    questions: []
+    materials: []
+    title: Разделить выпуск пакета, схему и редакцию заметки
+    current_state: Проработаны новые границы поставки.
+    status: in_progress
+    outcome: null
+    revision: 2
+    action: status
+    at: '2026-12-22T18:55:02+00:00'
+  - id: independent-releases
+    name: independent-releases
+    parent: null
+    description: Чистая установка default; старые версии по запросу; стабильные типы
+      между релизами.
+    main_question: null
+    questions: []
+    materials: []
+    title: Разделить выпуск пакета, схему и редакцию заметки
+    current_state: Проработаны новые границы поставки.
+    status: done
+    outcome: Проверены чистый init, старые зависимости по запросу и обновление code-process
+      0.7.4 → 0.8.0 с сохранением типа и редакции. 14 проверок реестра, 30 сценариев
+      CLI и расширения, иерархия и 625 ссылок. Существующие workspace не очищались.
+    revision: 3
+    action: status
+    at: '2026-12-22T19:11:53+00:00'

@@ -1,6 +1,7 @@
 """Offline JSON Schema evaluation with ontology-document-relative references."""
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -102,6 +103,41 @@ class _Schemas:
             for key, value in self.documents.items()
         )
         return Draft202012Validator({'$ref': address}, registry=registry, format_checker=FormatChecker(formats=['uuid']))
+
+
+class _ContractGraph(_Schemas):
+    """Compare validated schema graphs without binding the comparison to file locations."""
+
+    def __init__(self, registry: Registry) -> None:
+        super().__init__(registry, Scope(), None)
+        self.nodes: dict[str, int] = {}
+        self.bodies: list[Data] = []
+
+    def visit(self, resource: Resource) -> int:
+        if resource.address not in self.nodes:
+            index = len(self.bodies)
+            self.nodes[resource.address] = index  # reserve before traversing recursive refs
+            self.bodies.append(None)
+            ordered = json.loads(json.dumps(resource.value, sort_keys=True))
+            self.bodies[index] = self._normalize(ordered, resource, ())
+        return self.nodes[resource.address]
+
+    def _reference(self, value: str, resource: Resource, path: tuple[str, ...]) -> str:
+        target = self.resolver.resolve(value, resource.owner, self.scope, None)
+        return str(self.visit(target))
+
+
+def data_contract(registry: Registry, kind: str, definition: Resource) -> str:
+    from .resolver import section
+
+    if kind == 'relation':
+        value = {key: sorted(definition.value[key]) for key in ('source_types', 'target_types')
+                 if key in definition.value}
+    else:
+        graph = _ContractGraph(registry)
+        graph.visit(section(definition, ('schema',)))
+        value = {'format': definition.value['format'], 'schemas': graph.bodies}
+    return json.dumps(value, sort_keys=True)
 
 
 def check_schema(resource: Resource, registry: Registry, scope: Scope | None = None,

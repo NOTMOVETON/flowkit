@@ -12,7 +12,7 @@ from .database import Database
 from .errors import FlowError
 from .journal import CallEvent, ExecutionResult, Session
 from .operations import OPERATIONS, Request, find_operation, normalize
-from .registry import Registry
+from .registry import VERSION, Registry, dependencies, exact, mapping, name as registry_name
 from .state import Snapshot
 from .yamlio import dump
 
@@ -396,6 +396,86 @@ def _open(command: Command, args: dict) -> Output:
                                         context=args.get('context', False), occurrence=occurrence), **details)
 
 
+def _package_installed(registry: Registry, key: str) -> bool:
+    try:
+        registry.package(key)
+    except FlowError as exc:
+        if exc.code != 'unknown_package':
+            raise
+        return False
+    return True
+
+
+def _install_bundled_prerequisites(registry: Registry, roots: list[str], *, target: str | None = None) -> list[str]:
+    from .bundled import capture_release, catalog
+
+    paths = None
+    installed = []
+    visiting = {target} if target is not None else set()
+
+    def install(key: str) -> None:
+        nonlocal paths
+        if _package_installed(registry, key):
+            return
+        if paths is None:
+            _, paths = catalog()
+        if key not in paths:
+            return
+        if key in visiting:
+            raise FlowError('invalid_dependencies', f'Bundled dependency cycle at {key}', package=key)
+        visiting.add(key)
+        source, files = capture_release(key, paths)
+        manifest = mapping(registry.parse_yaml(files['extension.yaml'], source=str(source / 'extension.yaml')),
+                           'extension.yaml')
+        for dependency in dependencies(manifest.get('dependencies', [])):
+            install(dependency)
+        registry.install(source, files=files)
+        installed.append(key)
+        visiting.remove(key)
+
+    for root in roots:
+        install(root)
+    return installed
+
+
+def _install_target(command: Command) -> Output:
+    request, registry = command.request, command.registry
+    source = request.package_source
+    assert source is not None
+    prefix = 'package:0:'
+    files = {file.role.removeprefix(prefix): file.raw for file in request.files if file.role.startswith(prefix)}
+    init = request.operation.name == 'workspace.init'
+    prerequisites = []
+    if not (init and request.core_directory is not None) and 'extension.yaml' in files:
+        manifest = mapping(registry.parse_yaml(files['extension.yaml'], source=str(source / 'extension.yaml')),
+                           'extension.yaml')
+        identifier, version = manifest.get('id'), manifest.get('version')
+        if isinstance(identifier, str) and isinstance(version, str) and VERSION.fullmatch(version):
+            key = f'{registry_name(identifier, "package ID")}@{version}'
+            if not _package_installed(registry, key):
+                prerequisites = _install_bundled_prerequisites(
+                    registry, dependencies(manifest.get('dependencies', [])), target=key)
+    # Explicit targets still go through the ordinary immutable snapshot check.
+    result = _package_result(registry.install(source, files=files))
+    if init:
+        return Output({'workspace': str(command.database.root), 'core': result['id'],
+                       'packages': [*prerequisites, result['id']]})
+    return Output(result)
+
+
+def _registration_packages(registry: Registry, raw: bytes, path: str) -> list[str]:
+    from .native_skills import _declared_policies, _policy
+
+    config = mapping(registry.parse_yaml(raw, source=path), 'instance configuration')
+    instance = registry_name(config.get('id'), 'instance ID')
+    roots = [exact(config.get('extension')), *dependencies(config.get('dependencies', []))]
+    for field, declaration in _declared_policies(config):
+        for rule in _policy(declaration, f'{instance}/{field}').entries.values():
+            if 'package' in rule:
+                roots.append(rule['package'])
+    return roots
+
+
 def _invoke(command: Command) -> Output:
     request, db, registry = command.request, command.database, command.registry
     name = request.operation.name
@@ -405,21 +485,15 @@ def _invoke(command: Command) -> Output:
             _check_scope(command, instance)
             command.snapshot.touch(instance)
     if name in {'workspace.init', 'extension.install'}:
-        installed = []
-        for index, source in enumerate(request.package_sources):
-            prefix = f'package:{index}:'
-            files = {file.role.removeprefix(prefix): file.raw for file in request.files if file.role.startswith(prefix)}
-            installed.append(_package_result(registry.install(source, files=files)))
-        if name == 'workspace.init':
-            return Output({'workspace': str(db.root), 'core': request.default_core or installed[0]['id'],
-                           'packages': [package['id'] for package in installed]})
-        return Output(installed[0])
+        return _install_target(command)
     if name in {'project.templates', 'project.create'}:
         from .project_templates import create, templates
 
         return Output(templates(registry, **args) if name == 'project.templates' else create(command.snapshot, **args))
     if name == 'instance.register':
-        record = registry.register(**args, raw=request.file('manifest').raw)
+        manifest = request.file('manifest')
+        _install_bundled_prerequisites(registry, _registration_packages(registry, manifest.raw, manifest.path))
+        record = registry.register(**args, raw=manifest.raw)
         _check_scope(command, record['id'])
         command.snapshot.touch(record['id'])
         return Output(_instance_result(record, db.root))

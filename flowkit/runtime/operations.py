@@ -577,8 +577,7 @@ class Request:
     parse_error: FlowError | None = None
     arguments: dict[str, Data] = field(default_factory=dict)
     files: list[InputFile] = field(default_factory=list)
-    package_sources: list[Path] = field(default_factory=list)
-    default_core: str | None = None
+    package_source: Path | None = None
     # Compare-and-swap against the observation before input capture, not a later session update.
     edit_basis: str | None = None
 
@@ -679,23 +678,24 @@ def normalize(request: Request) -> None:
         arguments['path'] = str(path)
         request.capture('manifest', path)
     if name in {'workspace.init', 'extension.install'}:
-        from .bundled import releases
+        from .bundled import capture_release, catalog
         from .registry import capture_package
 
         if name == 'extension.install' and ('path' in arguments) == ('bundled' in arguments):
             raise FlowError('invalid_arguments', 'Use a package directory or --bundled, exclusively')
         if name == 'workspace.init' and request.core_directory is not None:
             directory = (request.cwd / request.core_directory).resolve()
-            packages = [(None, directory, capture_package(directory))]
-        elif 'path' in arguments and name == 'extension.install':
+            captured = capture_package(directory)
+        elif name == 'extension.install' and 'path' in arguments:
             directory = Path(arguments['path'])
-            packages = [(None, directory, capture_package(directory))]
+            captured = capture_package(directory)
         else:
-            request.default_core, packages = releases(selected=arguments.get('bundled'))
-        for index, (_, directory, captured) in enumerate(packages):
-            request.package_sources.append(directory)
-            for relative, raw in sorted(captured.items()):
-                request.capture(f'package:{index}:{relative}', directory / relative, raw)
+            default, paths = catalog()
+            directory, captured = capture_release(arguments.get('bundled', default), paths)
+        # Only the explicit snapshot is request input; missing prerequisites depend on workspace state.
+        request.package_source = directory
+        for relative, raw in sorted(captured.items()):
+            request.capture(f'package:0:{relative}', directory / relative, raw)
     if name in {'material.open', 'material.save'}:
         from .paths import local_path
         if request.session is None:

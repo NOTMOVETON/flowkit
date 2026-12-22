@@ -1,11 +1,11 @@
 format_version: 1
-revision: 524
+revision: 531
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
   note:
     id: b513ec2f-5758-4791-8d45-cc275aa91345
-    version: 17
+    version: 18
     type: code-process.contract@0.1.4
 - path: process/knowledge/concepts/flowkit.md
   role: concepts
@@ -196,7 +196,7 @@ files:
   role: contracts
   note:
     id: d3a412e9-cbd8-5719-a807-fa0be9053693
-    version: 20
+    version: 21
     type: core.note@0.1.5
 - path: process/knowledge/contracts/technical/17-data-format.md
   role: contracts
@@ -562,7 +562,7 @@ files:
   role: contracts
   note:
     id: 80c075d5-5d3d-5596-9598-0ca2583aa5fa
-    version: 7
+    version: 8
     type: core.note@0.1.5
 - path: process/knowledge/concepts/native-skill-entry.md
   role: concepts
@@ -629,13 +629,13 @@ files:
   role: scenarios
   note:
     id: af90c30b-1f46-42c6-94c2-623fb0f5d9f3
-    version: 6
+    version: 7
     type: core.note@0.2.0
 - path: process/knowledge/contracts/technical/21-bundled-releases.md
   role: contracts
   note:
     id: 8d978993-50d4-4b98-95f4-6b1a28d97f54
-    version: 16
+    version: 17
     type: core.note@0.2.0
 - path: process/knowledge/research/local-upgrades.md
   role: research
@@ -755,5 +755,5 @@ files:
   role: work-records
   note:
     id: bac6800d-b627-4136-84bd-35c98fb5a762
-    version: 15
+    version: 17
     type: core.note@0.3.0

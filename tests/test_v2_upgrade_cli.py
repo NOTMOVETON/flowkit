@@ -66,7 +66,7 @@ def releases(tmp_path_factory):
 def create_workspace(base, releases):
     base.mkdir()
     checkout = Checkout(base)
-    assert checkout.cli('init', base)['core'] == 'core@0.3.9'
+    assert checkout.cli('init', base)['core'] == 'core@0.4.0'
     for folder in releases:
         checkout.cli('install', folder)
     return checkout
@@ -188,7 +188,7 @@ def test_confirmed_upgrade_and_receipt_rollback_preserve_other_workspaces(projec
     outline = history.split(b'```text\n', 1)[1].split(b'\n```', 1)[0]
     assert supplied_bytes in history
     assert outline.count(b'flowkit --format yaml upgrade apply ') == 3
-    assert '[Повтор команды 2](#call-2)'.encode() in history
+    assert b'[Replay of command 2](#call-2)' in history
     assert all(result['receipt_id'].encode() in history for result in (receipt, returned))
 
 

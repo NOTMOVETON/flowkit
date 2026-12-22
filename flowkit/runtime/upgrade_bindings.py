@@ -35,6 +35,10 @@ def _data_fields(value, path):
 
 
 def _fields(config):
+    for role, record in config.get('resources', {}).get('roles', {}).items():
+        for kind, choices in record.get('types', {}).items():
+            if 'template' in choices:
+                yield ('resources', 'roles', role, 'types', kind, 'template')
     for view, node in config.get('context', {}).get('views', {}).items():
         yield from _address_fields(node, ('context', 'views', view))
     for occurrence, patch in config.get('occurrences', {}).items():
@@ -114,10 +118,19 @@ def rewrite(raw, config, old, new, *, keep_old: bool, source: str, package_closu
         address = _value(config, path)
         if isinstance(address, str) and address.startswith(old_prefix):
             replace(path, new_prefix + address[len(old_prefix):])
-    for path in _native_packages(config):
-        if _value(config, path) == old:
-            replace(path, new)
     dependencies = config.get('dependencies', [])
+    previous = package_closure([old])
+    replacements = package_closure([new])
+    for path in _native_packages(config):
+        bound = _value(config, path)
+        if bound == old:
+            replace(path, new)
+        elif bound in previous - replacements and bound not in dependencies:
+            # Rebind an inherited native provider only when the replacement is unique.
+            family = bound.partition('@')[0]
+            matches = [key for key in replacements if key.partition('@')[0] == family]
+            if len(matches) == 1:
+                replace(path, matches[0])
     updated = list(dict.fromkeys(new if key == old else key for key in dependencies))
     if changes or updated != dependencies:
         available = package_closure([desired['extension'], *updated])

@@ -317,9 +317,7 @@ def _ontology(declarations: _Declarations, resource: Resource, provider: str) ->
     result = []
     for kind, table in [('type', 'types'), ('relation', 'relations')]:
         for identifier, item in mapping(ontology.get(table, {}), table).items():
-            if definition_version(identifier) != provider.partition('@')[2]:
-                raise FlowError('invalid_definition_id', f'{identifier} version differs from its provider {provider}',
-                                definition=identifier, package=provider)
+            definition_version(identifier)  # data contracts have their own release cycle
             definition = mapping(item, identifier)
             string(definition.get('description'), f'{identifier}.description')
             declarations.assembly(section(resource, (table, identifier, 'instructions')))
