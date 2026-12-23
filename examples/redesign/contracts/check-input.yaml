@@ -1,0 +1,11 @@
+type: object
+additionalProperties: false
+required: [question, sources]
+properties:
+  question: {type: string, pattern: '\S', description: Specific subquestion for this helper.}
+  sources:
+    type: array
+    description: References to the records supplied with this subquestion.
+    items: {type: string, pattern: '\S'}
+    minItems: 1
+    uniqueItems: true

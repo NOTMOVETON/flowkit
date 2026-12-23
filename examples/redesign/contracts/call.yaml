@@ -1,25 +1,9 @@
-# A launch reported by the caller. Also check inputs against the selected skill.
+# An assignment with complete inputs. Also check inputs against the selected skill.
 type: object
 additionalProperties: false
-required: [parent_session, session, use, executor, inputs]
+required: [session, use, inputs]
 properties:
-  parent_session: {type: string, pattern: '\S', description: Session that owns the request.}
+  parent_session: {type: string, pattern: '\S', description: Calling session for delegated work. Omit for direct entry.}
   session: {type: string, pattern: '\S', description: Session assigned by the agent environment.}
-  use: {type: string, pattern: '\S', description: Name resolved in the calling instance.}
-  executor:
-    description: Who runs this one call. The environment must support the requested settings.
-    oneOf:
-      - type: object
-        additionalProperties: false
-        required: [kind]
-        properties:
-          kind: {const: current}
-      - type: object
-        additionalProperties: false
-        required: [kind, model, effort]
-        properties:
-          kind: {const: subagent}
-          model: {type: string, pattern: '\S', description: Model used by the coordinator.}
-          effort: {enum: [low, medium, high], description: Reasoning effort for this call.}
-          instructions: {type: string, pattern: '\S', description: Extra instructions for this coordinator.}
+  use: {type: string, pattern: '\S', description: Local alias or complete skill address.}
   inputs: {type: object, description: Values governed by the selected skill's input schema.}

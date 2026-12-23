@@ -1,4 +1,2 @@
-If an assumption could change the architecture and the project has no evidence,
-you can investigate it. Bring the finding and its limits back to the decision.
-
-{{ use.research.description }}
+If a design choice depends on an assumption the project evidence cannot settle,
+consider Research. Identify the uncertainty and which evidence would resolve it.

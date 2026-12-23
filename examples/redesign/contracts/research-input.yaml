@@ -28,4 +28,3 @@ properties:
     properties:
       model: {type: string, pattern: '\S', description: Model for each helper.}
       effort: {enum: [low, medium, high], description: Reasoning effort for each helper.}
-      instructions: {type: string, pattern: '\S', description: Extra instructions for each helper.}

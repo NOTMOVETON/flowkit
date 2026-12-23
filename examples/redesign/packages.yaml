@@ -10,7 +10,7 @@ code-process@1.0.0:
     clarify: {text: "Resolve only the open point holding up this change. Return to the lead."}
     handoff: {text: "Prepare the task and plan for the assigned agent."}
   instructions:
-    assembly: [behavior]
+    assemble: [behavior]
   skills:
     initialize:
       description: Establish a usable project entry.
@@ -65,7 +65,7 @@ code-process@1.0.0:
             participant: {type: string, pattern: '\S', description: 'Who is trying to do something?'}
             goal: {type: string, pattern: '\S', description: 'What should they accomplish and under which constraints?'}
       instructions:
-        assembly: [method, writing]
+        assemble: [method, writing]
         method: {text: "Show success, a material failure and when the participant can continue."}
       outputs:
         schema:
@@ -85,7 +85,7 @@ code-process@1.0.0:
             question: {type: string, pattern: '\S', description: 'Which design choice will change the outcome?'}
             constraints: {type: string, pattern: '\S', description: 'What limits the choice and what evidence is available?'}
       instructions:
-        assembly: [method, writing]
+        assemble: [method, writing]
         method: {text: "Compare options and identify the assumptions that could change the choice."}
       outputs:
         schema:
@@ -107,7 +107,7 @@ code-process@1.0.0:
             basis: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Which exact decisions or verified facts apply?'}
             destination: {type: string, pattern: '\S', description: 'Which project materials should reflect the change?'}
       instructions:
-        assembly: [method, writing]
+        assemble: [method, writing]
         method: {text: "Edit the source and its directly affected examples."}
       outputs:
         schema:
@@ -147,7 +147,7 @@ code-process@1.0.0:
             scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
             authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
       instructions:
-        assembly: [method, delivery]
+        assemble: [method, delivery]
         method: {text: "Reuse completed work. Arrange missing work, checks and any required acceptance."}
       outputs:
         schema:
@@ -161,10 +161,10 @@ code-process@1.0.0:
       use:
         discuss:
           required_inputs: [basis, scope, authority]
-          instructions: {assembly: [clarify]}
+          instructions: {assemble: [clarify]}
         prepare:
           required_inputs: [basis, scope, authority, checkout]
-          instructions: {assembly: [handoff]}
+          instructions: {assemble: [handoff]}
         execute:
           required_inputs: [basis, scope, authority, task, plan, checkout]
         review:
@@ -182,7 +182,7 @@ code-process@1.0.0:
             authority: {type: string, pattern: '\S', description: 'Who may change, check and accept the result?'}
             checkout: {type: string, pattern: '\S', description: 'Which working copy and starting revision are available?'}
       instructions:
-        assembly: [method, delivery]
+        assemble: [method, delivery]
         method: {text: "Define the criteria and the checks against the starting revision."}
       outputs:
         schema:
@@ -207,7 +207,7 @@ code-process@1.0.0:
             scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
             authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
       instructions:
-        assembly: [method, delivery]
+        assemble: [method, delivery]
         method: {text: "Make the change and report observations for each criterion."}
       outputs:
         schema:
@@ -232,7 +232,7 @@ code-process@1.0.0:
             scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
             authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
       instructions:
-        assembly: [method, delivery]
+        assemble: [method, delivery]
         method: {text: "Check each criterion and keep human acceptance separate."}
       outputs:
         schema:
@@ -268,7 +268,9 @@ research@1.0.0:
   assemblies:
     scope_format: {file: research/scope-format.md}
     scope_meaning: {file: research/scope-meaning.md}
-    worker_options: {file: research/workers.md}
+    collect: {file: research/collect.md}
+    workers: {file: research/workers.md}
+    check_records: {file: research/check-records.md}
     check_input: {file: research/check-input.md}
     investigate: {file: research/method.md}
     answer: {file: research/answer.md}
@@ -279,12 +281,21 @@ research@1.0.0:
       description: Investigate an open question against available evidence.
       inputs:
         schema: contracts/research-input.yaml
-        assembly: [scope_format, scope_meaning, worker_options]
+        assemble: [scope_format, scope_meaning]
       instructions:
-        assembly: [check_input, investigate]
+        assemble: [collect, check_input, investigate, workers]
       outputs:
         schema: contracts/research-output.yaml
-        assembly: [answer, sources, limits]
+        assemble: [answer, sources, limits]
+      use: [check]
+    check:
+      description: Check one subquestion against the assigned records.
+      inputs:
+        schema: contracts/check-input.yaml
+      instructions:
+        assemble: [check_records]
+      outputs:
+        schema: contracts/check-output.yaml
 
 autowiki@1.0.0:
   process: maintain

@@ -10,39 +10,49 @@
 assemblies:
   scope_format: {file: research/scope-format.md}
   scope_meaning: {file: research/scope-meaning.md}
-  worker_options: {file: research/workers.md}
+  collect: {file: research/collect.md}
+  workers: {file: research/workers.md}
+  check_records: {file: research/check-records.md}
   check_input: {file: research/check-input.md}
   investigate: {file: research/method.md}
   answer: {file: research/answer.md}
   sources: {file: research/sources.md}
   limits: {file: research/limits.md}
-
 skills:
   investigate:
     description: Investigate an open question against available evidence.
     inputs:
       schema: contracts/research-input.yaml
-      assembly: [scope_format, scope_meaning, worker_options]
+      assemble: [scope_format, scope_meaning]
     instructions:
-      assembly: [check_input, investigate]
+      assemble: [collect, check_input, investigate, workers]
     outputs:
       schema: contracts/research-output.yaml
-      assembly: [answer, sources, limits]
+      assemble: [answer, sources, limits]
+    use: [check]
+  check:
+    description: Check one subquestion against the assigned records.
+    inputs:
+      schema: contracts/check-input.yaml
+    instructions:
+      assemble: [check_records]
+    outputs:
+      schema: contracts/check-output.yaml
 ```
 
-Схема определяет имена полей, типы, обязательность, допустимые варианты и численные ограничения. `additionalProperties: false` закрывает каждый объект от неизвестных полей, включая вложенные. Если модель записана строкой, схема проверяет форму значения. Поддержку конкретной модели и возможность запуска проверяет среда агента.
-
-`assembly` везде читает перечисленные части по порядку. Участник получает описания полей из схемы и пояснения для своей задачи. Число обязательных источников достаточно задать в схеме один раз.
+Схема определяет имена полей, типы, обязательность, допустимые варианты и численные ограничения. `additionalProperties: false` закрывает каждый объект от неизвестных полей, включая вложенные. `assemble` читает части по порядку. Участник получает описания полей из схемы и пояснения для своей задачи. Число обязательных источников достаточно задать в схеме один раз.
 
 | Что собираем | Что объясняют файлы |
 |---|---|
-| Вход | [Способы передачи](../../../../examples/redesign/research/scope-format.md), [смысл ограничений](../../../../examples/redesign/research/scope-meaning.md) и [настройки помощников](../../../../examples/redesign/research/workers.md). |
-| Работа | [Как вернуть неподходящие данные](../../../../examples/redesign/research/check-input.md) и [как провести исследование](../../../../examples/redesign/research/method.md). |
+| Вход | [Способы передачи](../../../../examples/redesign/research/scope-format.md) и [смысл ограничений](../../../../examples/redesign/research/scope-meaning.md). |
+| Работа | [Сбор недостающего](../../../../examples/redesign/research/collect.md), [проверка входа](../../../../examples/redesign/research/check-input.md), [этапы исследования](../../../../examples/redesign/research/method.md) и [привлечение помощников](../../../../examples/redesign/research/workers.md). |
 | Выход | [Как сформулировать вывод](../../../../examples/redesign/research/answer.md), [что считать источником](../../../../examples/redesign/research/sources.md) и [как объяснить ограничения](../../../../examples/redesign/research/limits.md). |
 
 ## Какие значения передать
 
-По [схеме входа](../../../../examples/redesign/contracts/research-input.yaml) обязательны `question` и `scope`. Параметр `workers` можно опустить. Если его передали, требуются `model` и `effort`, а `instructions` можно добавить по необходимости. Пояснения в `assembly` описывают работу с этими данными. Файлы в значениях входа содержат сами материалы поручения.
+По [схеме входа](../../../../examples/redesign/contracts/research-input.yaml) для проведения исследования обязательны `question` и `scope`. При открытии навыка координатор помогает их собрать. Текущая сессия использует модель, которую выбрал пользователь. В обычном обращении достаточно указать вопрос и область проверки.
+
+Для совместимости с разовыми пожеланиями в примере оставлен необязательный `workers` с `model` и `effort` только для помощников. Оба поля нужны, если передан `workers`. Постоянные правила работы остаются в Markdown. Конкретный подвопрос создаёт координатор во время исследования.
 
 | Вариант `scope` | Что получает координатор |
 |---|---|
@@ -54,30 +64,22 @@ skills:
 
 ## Как зарегистрировать поручение
 
-1. Вызывающий агент выбирает `use: research` и заполняет вопрос и область проверки. FlowKit соединяет их с [настройками проекта](../../../../examples/redesign/wiki.yaml). При конфликте с закреплёнными параметрами показывает конкретное поле до запуска.
-2. Среда запускает координатора. Получив идентификатор, вызывающий агент сообщает FlowKit, кому и с какими значениями поручена работа. Пример полной записи приведён ниже. Идентификаторы условны.
-3. FlowKit проверяет [запись запуска](../../../../examples/redesign/contracts/call.yaml) и отдельно `inputs` по схеме выбранного навыка. Сопоставляет фактического исполнителя с согласованным. При несоответствии сообщает об этом вызывающему агенту.
-4. Координатор проверяет смысл задания и доступность файлов. Его помощники при наличии получают свои вопросы и настройки `workers`. Их ответы возвращаются координатору. Итоговый ответ координатора проверяют по [схеме выхода](../../../../examples/redesign/contracts/research-output.yaml) и по смыслу.
+При открытии навыка FlowKit показывает порядок работы и контракты. На этом этапе координатор уже может помогать со сбором данных. Для самостоятельного исследования получателем уточнения будет пользователь, для делегированного — родительский агент.
+
+После сбора обязательных значений агент сообщает FlowKit [связь сессий и заполненные входы](../../../../examples/redesign/contracts/call.yaml). Среда агента отвечает за запуск и выбор модели по настройкам пользователя. В [примере регистрации](../../../../examples/redesign/research.yaml) уже запущенному координатору передано готовое поручение.
 
 ```yaml
 parent_session: root
 session: research
 use: research
-executor:
-  kind: subagent
-  model: gpt-6.2-sol
-  effort: medium
-  instructions: Reconcile conflicting observations before reporting.
 inputs:
   question: Is the sender timestamp always present?
   scope: {file: inputs/d7.md}
-  workers:
-    model: gpt-6.2-sol
-    effort: low
-    instructions: Cite the exact record behind each observation.
 ```
 
-Вход `workers` принадлежит Research. Вызывающий может задать его заранее в проекте или заполнить при конкретном обращении, если значение свободно. Координатор получает собственные указания для этого запуска один раз. Они автоматически не переходят к его помощникам.
+При прямом входе агент использует текущую сессию и полный адрес `home.research.investigate`, опуская `parent_session`. Оба пути ведут к одной проверке входа и [одному контракту результата](../../../../examples/redesign/contracts/research-output.yaml).
+
+Если координатор выбирает помощника, он формирует для него [подвопрос и список записей](../../../../examples/redesign/contracts/check-input.yaml). В [ответе помощника](../../../../examples/redesign/contracts/check-output.yaml) достаточно наблюдения, ссылок на проверенные записи и ограничений. Собрать общее доказательство по всем источникам должен координатор.
 
 ## Что делать с ошибкой
 

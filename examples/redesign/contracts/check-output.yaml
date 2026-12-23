@@ -1,0 +1,12 @@
+type: object
+additionalProperties: false
+required: [observation, sources, limits]
+properties:
+  observation: {type: string, pattern: '\S', description: What the assigned records establish.}
+  sources:
+    type: array
+    description: Exact references supporting this observation.
+    items: {type: string, pattern: '\S'}
+    minItems: 1
+    uniqueItems: true
+  limits: {type: string, pattern: '\S', description: What remains unknown in this subset.}

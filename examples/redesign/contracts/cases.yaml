@@ -39,6 +39,19 @@ inputs:
       workers: {model: gpt-6.2-sol, effort: low, efort: high}
     schema: reject
     field: inputs.workers.efort
+  - name: worker-settings
+    value:
+      question: Is the timestamp optional?
+      scope: {file: inputs/d7.md}
+      workers: {model: gpt-6.2-sol, effort: low}
+    schema: pass
+  - name: task-in-worker-instructions
+    value:
+      question: Is the timestamp optional?
+      scope: D7
+      workers: {model: gpt-6.2-sol, effort: low, instructions: Check frame 42.}
+    schema: reject
+    field: inputs.workers.instructions
   - name: different-version
     value:
       question: Does D8 require a sender timestamp?

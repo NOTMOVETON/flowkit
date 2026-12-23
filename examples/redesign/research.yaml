@@ -63,18 +63,9 @@ sessions:
       parent_session: root
       session: research
       use: research
-      executor:
-        kind: subagent
-        model: gpt-6.2-sol
-        effort: medium
-        instructions: Reconcile conflicting observations before reporting.
       inputs:
         question: Is the sender timestamp always present?
         scope: {file: inputs/d7.md}
-        workers:
-          model: gpt-6.2-sol
-          effort: low
-          instructions: Cite the exact record behind each observation.
     outputs:
       finding: The sender timestamp is optional in D7 and absent on frame 42.
       sources: [manual@2, format@1, sender@4, receiver@3, decoder@1,
@@ -82,23 +73,47 @@ sessions:
       limits: The sample does not establish how often timestamps are missing in production.
     return_to: choose-clock
   manual:
-    parent: research
-    model: gpt-6.2-sol
-    effort: low
-    instructions: Cite the exact record behind each observation.
-    question: What do the specifications and implementation allow?
-    observation: D7 permits an absent sender timestamp.
-    sources: [manual@2, format@1, sender@4, receiver@3, decoder@1]
+    skill: home.research.check
+    registration:
+      parent_session: research
+      session: manual
+      use: check
+      inputs:
+        question: What do the specifications and implementation allow?
+        sources: [manual@2, format@1, sender@4, receiver@3, decoder@1]
+    outputs:
+      observation: D7 permits an absent sender timestamp.
+      sources: [manual@2, format@1, sender@4, receiver@3, decoder@1]
+      limits: The specification does not show whether an actual sample lacks the timestamp.
     return_to: research
   capture:
-    parent: research
-    model: gpt-6.2-sol
-    effort: low
-    instructions: Cite the exact record behind each observation.
-    question: Is the timestamp absent in any supplied sample?
-    observation: D7 frame 42 lacks a sender timestamp.
-    sources: [startup@2, capture@1, replay@3, test@5, checklist@2]
+    skill: home.research.check
+    registration:
+      parent_session: research
+      session: capture
+      use: check
+      inputs:
+        question: Is the timestamp absent in any supplied sample?
+        sources: [startup@2, capture@1, replay@3, test@5, checklist@2]
+    outputs:
+      observation: D7 frame 42 lacks a sender timestamp.
+      sources: [startup@2, capture@1, replay@3, test@5, checklist@2]
+      limits: The sample does not establish a production failure rate.
     return_to: research
+
+# Alternative entry. The existing session opens Research and collects a missing scope.
+direct:
+  session: solo
+  skill: home.research.investigate
+  user_request: Is the sender timestamp always present?
+  clarification: Which version and records should I check?
+  user_reply: Use the attached D7 records.
+  registration:
+    session: solo
+    use: home.research.investigate
+    inputs:
+      question: Is the sender timestamp always present?
+      scope: {file: inputs/d7.md}
 
 # The owner agrees to the design and later explicitly requests a single delivery.
 other_work:
@@ -146,9 +161,11 @@ assignment:
     acceptance: Awaiting the owner's decision on candidate-8.
 
 expected:
-  root_instructions: [behavior, method, writing, when_to_check, evidence]
+  root_instructions: [behavior, method, writing, when_to_research, suborchestrator, evidence]
   implementations: 1
   excluded: [export, alerts]
   after_revision: {available: missing-time@3, still_selected: missing-time@2}
-  when_executor_unavailable: Report the unmet executor requirement. Do not silently substitute.
-  direct_from_home: {executor: {kind: current}}
+  coordinator_instructions: [collect, check_input, investigate, workers]
+  helper_instructions: [check_records]
+  direct_coordinator: solo
+  when_delegation_unavailable: Report the unmet project instruction to the caller.

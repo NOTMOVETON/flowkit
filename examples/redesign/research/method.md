@@ -1,3 +1,3 @@
-Compare the records that bear on the question. You may split independent
-checks among helpers. Reconcile conflicting observations and return one finding
-to the caller. Leave the product decision to the caller.
+Identify the claims to verify. Compare records and reconcile conflicting
+observations. Synthesize one supported answer and state its limits. Leave any
+downstream product decision to the caller.

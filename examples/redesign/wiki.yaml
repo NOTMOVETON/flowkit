@@ -16,24 +16,15 @@ spaces:
       use:
         research:
           target: home.research.investigate
-          executor:
-            kind: subagent
-            model: gpt-6.2-sol
-            effort: medium
-            instructions: Reconcile conflicting observations before reporting.
-          inputs:
-            workers:
-              model: gpt-6.2-sol
-              effort: low
-              instructions: Cite the exact record behind each observation.
+          assemble: [when_to_research, suborchestrator]
       assemblies:
-        when_to_check: {file: rules/research.md}
+        when_to_research: {file: rules/research.md}
+        suborchestrator: {file: rules/suborchestrator.md}
         evidence: {text: Record the DDS version next to each observation.}
-        investigation: {assembly: [when_to_check, evidence]}
         publish: {file: rules/publish.md}
         team: {file: rules/team.md}
       instructions:
-        discuss.architecture: {append: [investigation]}
+        discuss.architecture: {append: [use.research, evidence]}
         discuss: {append: [publish]}
         implement.prepare: {replace: {handoff: team}}
     docs: {package: autowiki@1.0.0}
