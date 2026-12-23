@@ -1,0 +1,34 @@
+# Static records for the CodeProcess entry example. Keys are local to this instance.
+# Links in the example are paths within this document, not a proposed CLI syntax.
+instance: robotics.ai.project-1.code
+discussions:
+  inputs:
+    title: Входные данные
+    done: Согласовали обязательные поля.
+    next: Решить, как обрабатывать пропуски.
+  errors:
+    title: Ошибки
+    done: Разобрали варианты ответа.
+    next: Выбрать формат ошибки.
+implementation:
+  validation:
+    title: Проверка входных данных
+    done: Реализовали проверку типов.
+    next: Проверить граничные значения.
+    assignment: assignments/boundaries
+assignments:
+  boundaries:
+    title: Проверить граничные значения
+    status: в работе
+    work: implementation/validation
+  docs:
+    title: Обновить примеры ошибок
+    status: ждёт решения
+    work: discussions/errors
+roadmaps:
+  discussion:
+    title: План обсуждений
+    items: [discussions/inputs, discussions/errors]
+  development:
+    title: План разработки
+    items: [implementation/validation, assignments/docs]
