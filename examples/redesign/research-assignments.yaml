@@ -1,0 +1,22 @@
+# Proposed bookkeeping by FlowKit, separate from skill inputs and outputs.
+# Session names and helper results match the delegated case in robotics-research.yaml.
+assignments:
+  a1: {session: root,                   skill: discuss}
+  a2: {session: architect,              skill: architecture, parent: a1}
+  a3: {session: investigator,           skill: investigate,  parent: a2}
+  a4: {session: investigator-docs,      skill: check,        parent: a3}
+  a5: {session: investigator-decisions, skill: check,        parent: a3}
+
+# Deliberately finish the second check first. Resume a3 while a4 is still running.
+events:
+  - completed: a5
+    expected_recipient: a3
+  - resumed: a3
+    expected_ready: [a5]
+    expected_pending: [a4]
+  - completed: a4
+    expected_recipient: a3
+  - completed: a3
+    expected_recipient: a2
+  - completed: a2
+    expected_recipient: a1
