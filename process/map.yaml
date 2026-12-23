@@ -1,5 +1,5 @@
 format_version: 2
-revision: 601
+revision: 604
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -2732,8 +2732,8 @@ files:
   note:
     id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
     type: core.note@0.3.9
-    version: 13
-  digest: 2d40a2109d1bfc681b2959f6252da7ce55a68ebd1e5113a4b16b523d41bd6604
+    version: 14
+  digest: f1377ad1a7da65e2a867285e6635ed065a94b379344781ca837cfb8b78e812c1
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2746,8 +2746,8 @@ files:
   note:
     id: 9ba5bc4a-99f8-481e-b69f-853f5d7e9841
     type: core.note@0.3.9
-    version: 5
-  digest: 8235c6ff8ced24b65bbdc978af1c8cb868a10aed9e4e5728d2c8b109d88eda6d
+    version: 6
+  digest: bb37146348d07e960e9936fd47736bb3785ba3ef1d2590b576d261db71dd9b85
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2860,6 +2860,20 @@ files:
     type: core.note@0.3.9
     version: 2
   digest: 562671ec17ccbb2c548fd1c30d747fa917b01fe240a2cbc30b61e28d9407ebeb
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: f9841e0f-836d-4c14-b75c-d31ad82b986a
+        version: 8
+- path: process/work/proposals/redesign/robotics.md
+  role: work-records
+  note:
+    id: e0672dfe-3374-4ec9-a626-9cfc59cd7ad9
+    type: core.note@0.3.9
+    version: 1
+  digest: 145dc83de75f894803a60839484cf3b0dd8f99f852001f71e0859b762dbed6a4
   metadata:
     relations:
     - relation: core.part_of@0.3.0
