@@ -1,5 +1,5 @@
 format_version: 2
-revision: 589
+revision: 595
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -2732,8 +2732,8 @@ files:
   note:
     id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
     type: core.note@0.3.9
-    version: 11
-  digest: 56ba03ab3cb9cf3a3a9d120fd7322c1ee8c63e8b703edbbdadd40cfb7fb3e4db
+    version: 12
+  digest: 66d202d993d2f7024cb35652fe725fa1173659b38533ff238cb2c4e29c676a5c
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2760,8 +2760,8 @@ files:
   note:
     id: bbee2880-849f-4e1b-ac5d-2e49b18b812a
     type: core.note@0.3.9
-    version: 9
-  digest: f130ed616dd7a1034a09a9727616d6d335efaf5a8c20ef684deb34789b636900
+    version: 10
+  digest: df66ac991cb1d218557c6564adb2c3bf4662d82750d423bff84f1381a9426c19
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2774,8 +2774,8 @@ files:
   note:
     id: 0c0123cb-5eff-407f-b531-83392cb2ab2f
     type: core.note@0.3.9
-    version: 7
-  digest: aa40687179c173833b4ec5a947dbde4aa9e642f33f9227a0d66f28bd598266a8
+    version: 8
+  digest: 58458c008e4543cc2eec1ea9606ac97dba3d953aa676cf2329f63b44c3dea1bc
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2788,8 +2788,8 @@ files:
   note:
     id: c14eeb29-8b8f-40fb-80bd-0d6d64b80573
     type: core.note@0.3.9
-    version: 6
-  digest: 2a8587d2307b40d2b19df671355641f1dd9942c1be107ca3bf2814d2dae3b814
+    version: 7
+  digest: c74df0c3169e260783f47d6d309a6af8f79734401f8ca388e96bbab7a70be022
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2830,8 +2830,8 @@ files:
   note:
     id: 519a73e2-9ce8-41d2-a06a-f48d3d886367
     type: core.note@0.3.9
-    version: 3
-  digest: e7abbd11a474a46c521297fb5a913092f2c9fb5d0653a4a443a2b1f50266a37b
+    version: 4
+  digest: 132eb8072965010488c81ac11e4553e5c606fded4a921b64a1a510097566b757
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2844,8 +2844,8 @@ files:
   note:
     id: f53f4fb2-63a8-471c-ad17-e9e655db4840
     type: core.note@0.3.9
-    version: 1
-  digest: 8f71e2142a9291d13f082ab51ab7556609c6f5fff9a3cef686fa70656a9a430c
+    version: 2
+  digest: 13eb2fc20b30b067989a8dc3a5c1831e77176e18992da48ad7037ac011815b36
   metadata:
     relations:
     - relation: core.part_of@0.3.0

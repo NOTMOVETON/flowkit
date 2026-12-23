@@ -165,7 +165,7 @@ expected:
   implementations: 1
   excluded: [export, alerts]
   after_revision: {available: missing-time@3, still_selected: missing-time@2}
-  coordinator_instructions: [collect, inputs, check_input, investigate, workers, outputs]
-  helper_instructions: [check_records, outputs]
+  coordinator_instructions: [collect, check_input, investigate, workers]
+  helper_instructions: [check_records]
   direct_coordinator: solo
   when_delegation_unavailable: Report the unmet project instruction to the caller.

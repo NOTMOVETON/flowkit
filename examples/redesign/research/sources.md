@@ -1,1 +1,1 @@
-The `sources` list must contain at least {{ outputs.schema.properties.sources.minItems }} distinct supporting records. Two links to one record count once. When evidence falls short, the investigation stays open.
+Count two links to the same record as one source. Keep the investigation open until `sources` meets the minimum in the output schema.

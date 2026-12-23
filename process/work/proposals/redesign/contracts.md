@@ -27,26 +27,26 @@ skills:
       schema: contracts/research-input.yaml
       assemble: [scope_format, scope_meaning]
     instructions:
-      assemble: [collect, inputs, check_input, investigate, workers, outputs]
+      assemble: [collect, check_input, investigate, workers]
+    use: [check]
     outputs:
       schema: contracts/research-output.yaml
       assemble: [answer, sources, limits]
-    use: [check]
   check:
     description: Check one subquestion against the assigned records.
     inputs:
       schema: contracts/check-input.yaml
-      assemble: [check_request]
     instructions:
-      assemble: [check_records, outputs]
+      assemble: [check_records]
     outputs:
       schema: contracts/check-output.yaml
-      assemble: [check_result]
 ```
 
-Схема определяет имена полей, типы, обязательность, допустимые варианты и численные ограничения. `additionalProperties: false` закрывает каждый объект от неизвестных полей, включая вложенные. `assemble` читает части по порядку. Внутри `instructions.assemble` имена `inputs` и `outputs` раскрывают одноимённые сборки **текущего** навыка. Например, у `check` слово `outputs` означает `check_result`, у `investigate` — `answer`, `sources` и `limits`.
+Схема задаёт имена полей, типы, обязательность и ограничения. `additionalProperties: false` исключает неизвестные поля в каждом объекте, включая вложенные. FlowKit показывает эту же схему в блоке `yaml`. При ссылке на файл вставляет всё его содержимое, сохраняя порядок полей, форматирование и комментарии. Затем идут тексты `assemble` целиком в указанном порядке.
 
-Текст вокруг значений берётся из Markdown и объявленных строк YAML. Схема влияет на текст только там, где автор сослался на её поле. В [инструкции об источниках](../../../../examples/redesign/research/sources.md) число берётся из `{{ outputs.schema.properties.sources.minItems }}`. Проверка структуры выполняется независимо от того, какие поля напечатаны. [Примеры подстановок по абзацам](context.md).
+У `check` в `inputs` и `outputs` указаны только схемы. Объявленные в пакете пояснения `check_request` и `check_result` остаются доступными для отдельного подключения через `assemble`. Само объявление файла в `assemblies` не добавляет его в контекст.
+
+[В примере](context.md) координатор видит обе схемы `check`, а получатель поручения дополнительно видит `check_records` и конкретные значения задания. Порог для итогового исследования задан один раз в `research-output.yaml`. [Пояснение к источникам](../../../../examples/redesign/research/sources.md) описывает, как учитывать две ссылки на один материал.
 
 | Что собираем | Что объясняют файлы |
 |---|---|

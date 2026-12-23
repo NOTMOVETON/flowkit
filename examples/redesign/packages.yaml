@@ -285,21 +285,19 @@ research@1.0.0:
         schema: contracts/research-input.yaml
         assemble: [scope_format, scope_meaning]
       instructions:
-        assemble: [collect, inputs, check_input, investigate, workers, outputs]
+        assemble: [collect, check_input, investigate, workers]
+      use: [check]
       outputs:
         schema: contracts/research-output.yaml
         assemble: [answer, sources, limits]
-      use: [check]
     check:
       description: Check one subquestion against the assigned records.
       inputs:
         schema: contracts/check-input.yaml
-        assemble: [check_request]
       instructions:
-        assemble: [check_records, outputs]
+        assemble: [check_records]
       outputs:
         schema: contracts/check-output.yaml
-        assemble: [check_result]
 
 autowiki@1.0.0:
   process: maintain

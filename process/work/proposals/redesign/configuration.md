@@ -48,21 +48,28 @@ instructions:
   discuss.architecture: {append: [use.research, evidence]}
 ```
 
-`assemble` читает файлы по порядку. `append` добавляет к `discuss.architecture` подсказку и правило о версии. В `pet.code` такой настройки нет. Порядок и текст вставок задаёт автор каждого файла.
+`append` добавляет к `discuss.architecture` возможность вызвать Research и правило о версии. В `pet.code` такой настройки нет.
 
 ## Что увидит каждый агент
 
-[Дословные тексты с источниками каждого абзаца](context.md) показаны отдельно. В [шаблоне вызова](../../../../examples/redesign/rules/suborchestrator.md) две вставки.
+В месте `use.research` FlowKit автоматически собирает описание, вход и выход `investigate`. В каждом контракте сначала идёт исходный YAML целиком, затем пояснения из `assemble` по порядку. Следом идут местные правила вызова. Вот [точный текст с источниками](context.md) и порядок файлов для вызывающего агента.
 
-```markdown
-Base the question on the decision at hand. The investigator can help narrow the scope.
-
-{{ use.research.inputs }}
-
-{{ use.research.outputs }}
+```text
+use.research
+├── description   packages.yaml → investigate.description
+├── inputs
+│   ├── contracts/research-input.yaml
+│   ├── research/scope-format.md
+│   └── research/scope-meaning.md
+├── outputs
+│   ├── contracts/research-output.yaml
+│   ├── research/answer.md
+│   ├── research/sources.md
+│   └── research/limits.md
+└── assemble
+    ├── rules/research.md
+    └── rules/suborchestrator.md
 ```
-
-Первая раскрывает `scope_format` и `scope_meaning`. Вторая раскрывает `answer`, `sources` и `limits` целиком. Удаление вставки убирает текст в этом месте. Условия проверки результата в схеме сохраняются.
 
 По [собранной инструкции CodeProcess](../../../../examples/redesign/rendered/architecture.md) агент формулирует поручение на основании текущего обсуждения.
 
@@ -73,7 +80,7 @@ inputs:
   scope: {file: inputs/d7.md}
 ```
 
-В [инструкции исследователя](../../../../examples/redesign/rendered/investigate.md) появляются значения этого поручения. Сборку `outputs` исследователь получает из своего пакета. Для делегирования отдельных проверок он видит описание входов и выходов `check` в том месте, где их упоминает [шаблон](../../../../examples/redesign/research/workers.md).
+В [инструкции исследователя](../../../../examples/redesign/rendered/investigate.md) видны значения поручения. Между `instructions` и `outputs` в описании `investigate` стоит `use: [check]`. Здесь появляется описание `check` и два блока YAML из [check-input.yaml](../../../../examples/redesign/contracts/check-input.yaml) и [check-output.yaml](../../../../examples/redesign/contracts/check-output.yaml). [Правило делегирования](../../../../examples/redesign/research/workers.md) объясняет, когда воспользоваться проверкой.
 
 Один помощник проверяет [спецификацию и реализацию](../../../../examples/redesign/rendered/check-manual.md), другой — [запись измерений](../../../../examples/redesign/rendered/check-capture.md). Им переданы разные значения для одного [шаблона проверки](../../../../examples/redesign/research/check-records.md). Требование десяти источников относится к итоговому ответу Research.
 
