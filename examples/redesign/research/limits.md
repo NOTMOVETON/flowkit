@@ -1,2 +1,1 @@
-In `limits`, explain which cases the evidence leaves open and why that matters
-for the caller's decision. Mention any unresolved disagreement between sources.
+The text in `limits` explains which cases remain unverified and how that affects the decision.

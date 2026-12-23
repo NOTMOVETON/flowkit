@@ -4,7 +4,7 @@
 code-process@1.0.0:
   process: develop
   assemblies:
-    behavior: {text: "Use the agreed project boundaries and report what you verified."}
+    behavior: {file: instructions/behavior.md}
     writing: {text: "Distinguish the proposed design from observed behavior."}
     delivery: {text: "Stay within the assigned scope and record the exact revision checked."}
     clarify: {text: "Resolve only the open point holding up this change. Return to the lead."}
@@ -86,7 +86,7 @@ code-process@1.0.0:
             constraints: {type: string, pattern: '\S', description: 'What limits the choice and what evidence is available?'}
       instructions:
         assemble: [method, writing]
-        method: {text: "Compare options and identify the assumptions that could change the choice."}
+        method: {file: instructions/architecture.md}
       outputs:
         schema:
           type: object
@@ -270,7 +270,9 @@ research@1.0.0:
     scope_meaning: {file: research/scope-meaning.md}
     collect: {file: research/collect.md}
     workers: {file: research/workers.md}
+    check_request: {file: research/check-request.md}
     check_records: {file: research/check-records.md}
+    check_result: {file: research/check-result.md}
     check_input: {file: research/check-input.md}
     investigate: {file: research/method.md}
     answer: {file: research/answer.md}
@@ -283,7 +285,7 @@ research@1.0.0:
         schema: contracts/research-input.yaml
         assemble: [scope_format, scope_meaning]
       instructions:
-        assemble: [collect, check_input, investigate, workers]
+        assemble: [collect, inputs, check_input, investigate, workers, outputs]
       outputs:
         schema: contracts/research-output.yaml
         assemble: [answer, sources, limits]
@@ -292,10 +294,12 @@ research@1.0.0:
       description: Check one subquestion against the assigned records.
       inputs:
         schema: contracts/check-input.yaml
+        assemble: [check_request]
       instructions:
-        assemble: [check_records]
+        assemble: [check_records, outputs]
       outputs:
         schema: contracts/check-output.yaml
+        assemble: [check_result]
 
 autowiki@1.0.0:
   process: maintain

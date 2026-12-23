@@ -12,7 +12,9 @@ assemblies:
   scope_meaning: {file: research/scope-meaning.md}
   collect: {file: research/collect.md}
   workers: {file: research/workers.md}
+  check_request: {file: research/check-request.md}
   check_records: {file: research/check-records.md}
+  check_result: {file: research/check-result.md}
   check_input: {file: research/check-input.md}
   investigate: {file: research/method.md}
   answer: {file: research/answer.md}
@@ -25,7 +27,7 @@ skills:
       schema: contracts/research-input.yaml
       assemble: [scope_format, scope_meaning]
     instructions:
-      assemble: [collect, check_input, investigate, workers]
+      assemble: [collect, inputs, check_input, investigate, workers, outputs]
     outputs:
       schema: contracts/research-output.yaml
       assemble: [answer, sources, limits]
@@ -34,13 +36,17 @@ skills:
     description: Check one subquestion against the assigned records.
     inputs:
       schema: contracts/check-input.yaml
+      assemble: [check_request]
     instructions:
-      assemble: [check_records]
+      assemble: [check_records, outputs]
     outputs:
       schema: contracts/check-output.yaml
+      assemble: [check_result]
 ```
 
-Схема определяет имена полей, типы, обязательность, допустимые варианты и численные ограничения. `additionalProperties: false` закрывает каждый объект от неизвестных полей, включая вложенные. `assemble` читает части по порядку. Участник получает описания полей из схемы и пояснения для своей задачи. Число обязательных источников достаточно задать в схеме один раз.
+Схема определяет имена полей, типы, обязательность, допустимые варианты и численные ограничения. `additionalProperties: false` закрывает каждый объект от неизвестных полей, включая вложенные. `assemble` читает части по порядку. Внутри `instructions.assemble` имена `inputs` и `outputs` раскрывают одноимённые сборки **текущего** навыка. Например, у `check` слово `outputs` означает `check_result`, у `investigate` — `answer`, `sources` и `limits`.
+
+Текст вокруг значений берётся из Markdown и объявленных строк YAML. Схема влияет на текст только там, где автор сослался на её поле. В [инструкции об источниках](../../../../examples/redesign/research/sources.md) число берётся из `{{ outputs.schema.properties.sources.minItems }}`. Проверка структуры выполняется независимо от того, какие поля напечатаны. [Примеры подстановок по абзацам](context.md).
 
 | Что собираем | Что объясняют файлы |
 |---|---|

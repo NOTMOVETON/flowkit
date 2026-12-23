@@ -1,2 +1,1 @@
-If a design choice depends on an assumption the project evidence cannot settle,
-consider Research. Identify the uncertainty and which evidence would resolve it.
+If a missing fact could change the design, use `research` to check it. Delegate the investigation to a subagent using the settings chosen by the user.

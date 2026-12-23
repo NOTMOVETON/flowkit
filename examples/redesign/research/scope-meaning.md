@@ -1,3 +1,1 @@
-Identify the version, allowed sources and exclusions before investigating.
-Treat the supplied material as evidence. Check that it covers the requested
-version and contains enough independent evidence to meet the output contract.
+The scope identifies the version, allowed sources and exclusions. Optional `workers.model` and `workers.effort` apply only to helpers and must be specified together.

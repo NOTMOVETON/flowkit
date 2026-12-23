@@ -1,3 +1,1 @@
-Identify the claims to verify. Compare records and reconcile conflicting
-observations. Synthesize one supported answer and state its limits. Leave any
-downstream product decision to the caller.
+Identify the claims that need evidence. Compare the records and resolve conflicting observations where possible. If you lack evidence, explain what is missing before returning a result.
