@@ -1,0 +1,27 @@
+# Static client requests for a temporary copy of workspace/ with the three packages installed.
+session: primary
+cases:
+  - operation: open
+    arguments: {}
+    expected: {entry: core, map_includes: [lab.code, lab.research, sandbox.code]}
+  - operation: brief
+    arguments: {address: lab.code.discuss.architecture}
+    expected: {input: question, output: design, method: absent}
+  - operation: open
+    arguments: {address: lab.code.discuss.architecture, inputs: {question: "Where should validation happen?"}}
+    expected: {method: present, linked_skill: lab.research.investigate}
+  - operation: open
+    arguments: {address: lab.code.discuss.architecture, inputs: {unrecognized: true}}
+    expected: {ok: false}
+  - operation: open
+    arguments: {address: lab.code.discuss.architecture, limit_bytes: 8}
+    expected: {ok: false, partial_context: false}
+  - operation: open
+    arguments: {address: lab.code.discuss.architecture, extra: true}
+    expected: {ok: false}
+  - operation: reset
+    arguments: {}
+    expected: {ok: true}
+  - operation: open
+    arguments: {address: lab.code.discuss, full: true}
+    expected: {entry: core, method: present}

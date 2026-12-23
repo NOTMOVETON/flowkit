@@ -1,0 +1,38 @@
+# How does an extension run code and confirm a state change?
+
+The extension declares an operation once in `extension.yaml`. The caller selects an instance and a registered name. A skill may list the operation to show its contract early. The same operation works without an active skill. Looking up an operation or opening a skill runs no handler. See [package installation and trust](packages.md) and [context assembly](context.md).
+
+## Execute a registered operation
+
+1. Read the instance with `state` to obtain its current revision and state. A new instance starts at revision 0 with an empty mapping. Different instances of a package have independent state. An optional package-level `state.schema` validates the initial empty mapping and every snapshot. A package change that cannot read the current snapshot requires an explicit migration.
+2. Call `call` with `instance`, `operation`, `inputs`, `expected_revision` and a fresh `request_id`. Keep that ID for retries of the same request. The package supplies the relative Python file in `handler` and the input and output contracts. The caller supplies data only.
+3. FlowKit checks the selected release, the user's explicit trust grant for its digest and project, and the inputs. A receipt lookup precedes the revision check. A stale revision yields `stale_revision` with the current revision. Reconcile any conflicting change and use a new request ID.
+4. For a fresh request, FlowKit invokes the registered Python file as a separate process without a shell. It verifies the proposal and the complete public reply before committing the state and receipt in one transaction. Validation failures, a nonzero exit, an oversized reply or a timeout produce no successful receipt.
+
+## Write a handler
+
+Read one JSON object from standard input with `inputs`, `state` and `revision`. Write one JSON object to standard output. Put the operation's public fields in `result`. An optional `state` mapping replaces the entire instance snapshot. Keep unrelated keys when updating a record. Omitting `state` leaves the snapshot unchanged. Map keys must be strings. Logs on standard output, duplicate keys, non-finite numbers and extra protocol fields are invalid.
+
+```json
+{"inputs":{"done":"Verified the parser"},"state":{"done":"Added the parser"},"revision":7}
+```
+
+```json
+{"result":{"done":"Verified the parser"},"state":{"done":"Verified the parser"}}
+```
+
+The Python process runs with the local user's operating-system permissions. Trust only reviewed code. A separate process provides no sandbox. Design handlers as deterministic state proposals. A transaction covers FlowKit data only. Remote writes, publication and other external effects require their own recovery protocol.
+
+## Use the receipt
+
+The extension's output schema covers the full reply. FlowKit inserts the reserved fields `ok`, `revision` and `mutation`. A successful call yields the operation's data and one of three statuses.
+
+| Status | Meaning |
+|---|---|
+| `saved` | FlowKit committed a changed snapshot and incremented its revision once. |
+| `unchanged` | The state stayed equal. The request has a durable receipt at the same revision. |
+| `replayed` | An exact retry returned the original result and revision with `mutation.original_call`. The handler did not run again. |
+
+After success, continue from the receipt. Reopening files to confirm that same save is unnecessary. A lost response can be recovered with the same request ID, operation, instance, inputs and expected revision. A different effect under that ID yields `request_id_conflict`. An old receipt describes its own commit even after newer writes. Request current state separately when that matters.
+
+The project-local SQLite store keeps YAML snapshots and receipts together. Concurrent changes serialize at commit. A retry of the same request cannot commit a second change. [Static operation cases](../../../../examples/engine/operations-cases.yaml) cover independent instances, lost replies and rejected proposals.

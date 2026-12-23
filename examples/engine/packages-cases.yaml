@@ -1,0 +1,74 @@
+# Specification examples. Save the contents of each manifest, without its wrapper key.
+extension:
+  format: 1
+  id: practice
+  version: 1.0.0
+  process: study
+  entry: review
+  skills:
+    review:
+      description: Explain an observation using the supplied material.
+      inputs:
+        schema:
+          type: object
+          additionalProperties: false
+          properties:
+            question: {type: string, minLength: 1, description: One claim to check.}
+          required: [question]
+      instructions:
+        text: Check the claim against the supplied material and name any missing evidence.
+      outputs:
+        schema:
+          type: object
+          additionalProperties: false
+          properties:
+            finding: {type: string, minLength: 1, description: The evidence and limits of the claim.}
+          required: [finding]
+
+standalone:
+  format: 1
+  entry: [study]
+  instances:
+    study:
+      package: practice@1.0.0
+
+shared:
+  format: 1
+  entry: [team.study]
+  spaces:
+    team:
+      description: Shared observations
+      instructions: State which revision you used.
+      instances:
+        study:
+          package: practice@1.0.0
+          assemblies:
+            reminder: {text: Include a short example.}
+          instructions:
+            review: {append: [reminder]}
+    personal:
+      description: Personal observations
+      instances:
+        study:
+          package: practice@1.0.0
+          notes: false
+
+cases:
+  - action: Install practice@1.0.0 twice with identical files.
+    expect: [installed, unchanged]
+  - action: Change one instruction and install with the same version.
+    expect: Reject the changed bytes and preserve the original.
+  - action: Install the change as 1.1.0 and switch only team.study from 1.0.0.
+    expect: {team.study: practice@1.1.0, personal.study: practice@1.0.0}
+  - action: Select team.study from 1.0.0 again after switching to 1.1.0.
+    expect: Reject the stale selection without overwriting the project file.
+  - action: Select practice@1.0.0 for team.study while expecting practice@1.1.0.
+    expect: Restore that release, retain the reminder and leave personal.study untouched.
+  - action: Add a resource that escapes the package directory or follows a symlink.
+    expect: Reject it before publishing a snapshot.
+  - action: Bind an uninstalled release or give a space and instance the same sibling key.
+    expect: Reject the project and identify the invalid reference.
+  - action: Modify an installed instruction on disk.
+    expect: Refuse to load the modified snapshot.
+  - action: Copy a project with an approved code package into a different directory.
+    expect: Require fresh execution approval for its new canonical project root.

@@ -1,6 +1,8 @@
 
 # Что FlowKit обязан сообщить агенту в обычном ответе?
 
+The [engine response contract](../../packages/engine/api.md) covers the new project format. Show the selected instructions and the next available actions. Keep transport acknowledgments private. Return the confirmed revision after a change. A preview, an accepted transport message and a confirmed work result are three different events.
+
 При восстановлении проверка по архивной схеме не делает старый тип доступным для записи. При несовпадении контрольной суммы указать файл архивных схем и остановиться; не предлагать заменить историческую редакцию.
 
 Сначала — ответ на текущий вопрос и необходимое следующее действие. Если явного назначения нет, открытые работы служат навигацией, а не приказом продолжить одну из них. Агент может работать без процесса. Для [самостоятельного разбора](initiative.md) важны границы видимых знаний, действующие правила и причина, по которой ответ мог оказаться неполным.

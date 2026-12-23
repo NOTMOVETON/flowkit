@@ -1,0 +1,38 @@
+format: 1
+id: study
+version: 1.0.0
+process: research
+
+assemblies:
+  scope: {file: scope.md}
+  sources: {file: sources.md}
+
+skills:
+  investigate:
+    description: Resolve a factual question using the assigned material.
+    delegation:
+      context:
+        assemble: [core.execution]
+    inputs:
+      schema: contracts/question.yaml
+      assemble: [scope]
+    instructions: {text: Reconcile conflicting records before drawing a conclusion.}
+    use: [check]
+    outputs:
+      schema: contracts/result.yaml
+      assemble: [sources]
+  check:
+    description: Verify a single claim.
+    delegation:
+      context:
+        assemble: [core.execution]
+    inputs:
+      schema: contracts/question.yaml
+    instructions: {text: Compare the cited wording with the claim and identify any exception.}
+    outputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [observation]
+        properties:
+          observation: {type: string, minLength: 1, description: What the assigned record establishes.}

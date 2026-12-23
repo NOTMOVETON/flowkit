@@ -1,0 +1,47 @@
+# Target packages in workspace/. Symbolic IDs stand for values issued at registration.
+# The coordinator may have a second assignment in the same session.
+assignments:
+  a1: {session: root,                   address: lab.code.discuss}
+  a2: {session: architect,              address: lab.code.discuss.architecture, parent_id: a1}
+  a3: {session: investigator,           address: lab.research.investigate, parent_id: a2}
+  a4: {session: investigator-docs,      address: lab.research.check, parent_id: a3}
+  a5: {session: investigator-decisions, address: lab.research.check, parent_id: a3}
+  a6: {session: investigator,           address: lab.research.investigate, parent_id: a2}
+  a7: {session: investigator-notes,     address: lab.research.check, parent_id: a6}
+
+create_check:
+  session: investigator
+  arguments:
+    address: lab.research.check
+    parent_id: a3
+    child_session: investigator-docs
+    inputs: {question: "Which fields are required?", scope: contract@3}
+    request_id: register-docs
+  expected: {id: a4, status: open, revision: 1}
+
+# Results are shown only on the owning assignment, even after a restart.
+resume:
+  completed_in_order: [a5, a7]
+  expected:
+    a3: {completed: [a5], open: [a4]}
+    a6: {completed: [a7], open: []}
+
+correction:
+  assignment: a4
+  events:
+    - {actor: investigator-docs, operation: assignments.problem, expected_revision: 1, status: needs_input}
+    - {actor: investigator, operation: assignments.correct, expected_revision: 2, status: open}
+    - {actor: investigator-docs, operation: assignments.complete, expected_revision: 3, status: completed}
+    - {actor: investigator, operation: assignments.problem, expected_revision: 4, status: needs_output}
+    - {actor: investigator-docs, operation: assignments.complete, expected_revision: 5, status: completed}
+  expected_revision: 6
+
+delivery:
+  - {event: prepare, session: root, token: old, fragments: {project: v1}}
+  - {event: failed_write, session: root, expected_received: {}}
+  - {event: prepare, session: root, token: new, fragments: {project: v2}}
+  - {event: acknowledge, session: root, token: new, expected_received: {project: v2}}
+  - {event: acknowledge, session: root, token: old, expected_received: {project: v2}}
+  - {event: inspect, session: architect, expected_received: {}}
+  - {event: reset, session: root, expected_received: {}}
+  - {event: acknowledge, session: root, token: new, expected_received: {}}

@@ -1,6 +1,8 @@
 
 # Что такое FlowKit и зачем нужны пространства?
 
+For new agent integrations, the [FlowKit engine](../packages/engine/index.md) separates project entry, the instructions selected for an executor and the evidence it produces. One project can bind multiple versions through separate instances. The host chooses how to run each agent. This protocol coexists with the registered workspaces described below.
+
 FlowKit — локальная система для работы человека и агентов в разных пространствах с общей моделью знаний. В библиотеке читатель разбирает книгу, в исследовании проверяет вывод экспериментом, в проекте принимает решение на основании отчёта. В каждом месте свои правила и инструменты. Везде можно найти заметку, понять её связи и открыть именно то издание, на котором основан вывод.
 
 **Общая модель не означает общий доступ.** Два проекта на одном компьютере изначально независимы. Когда проект включают в вики, расширение вики автоматически объединяет его знания с остальными участниками. Подключить исследователя, получить правила ветви и включить проект в общий поиск — три разных решения.

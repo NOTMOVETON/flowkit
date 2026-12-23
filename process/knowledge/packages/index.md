@@ -1,6 +1,8 @@
 
 # Как выбрать пакет для конкретного задания?
 
+For projects with `flowkit.yaml`, start with the [independent package and engine guide](engine/index.md). It defines exact version selection, authoring, installation, and the context each reader receives.
+
 В этом репозитории разрабатывают CLI и [встроенный core](core/index.md). Их версии независимы. Каталог поставки выбирает встроенные снимки, а существующие проекты сохраняют свои версии. Новый пакет можно установить в рабочую область без переустановки CLI.
 
 Кодовый процесс разрабатывают только в отдельном репозитории `../flowkit-code`, исходник — `extension/`. Установите его через `flowkit install ../flowkit-code/extension` и используйте точный ключ из ответа для `project templates` и `project create`. В шаблоне `development` документация и код доступны в любом порядке. Версии пакета и его проверки ведутся там же.

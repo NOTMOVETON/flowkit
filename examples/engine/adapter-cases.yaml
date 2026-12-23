@@ -1,0 +1,35 @@
+# Host transcripts use synthetic working directories and identities.
+# Mount a valid engine project at /work/wiki and create its nested docs directory.
+activated: [/work/wiki]
+cases:
+  - name: main entry
+    hook: {hook_event_name: SessionStart, source: startup, session_id: main, cwd: /work/wiki/docs}
+    expect: {project: /work/wiki, context: entry}
+  - name: unrelated directory
+    hook: {hook_event_name: SessionStart, source: startup, session_id: other, cwd: /work/outside}
+    expect: {context: absent, project_writes: false}
+  - name: inactive nested project
+    hook: {hook_event_name: SessionStart, source: startup, session_id: nested, cwd: /work/wiki/private}
+    nested_project: /work/wiki/private
+    expect: {context: absent, project_writes: false}
+  - name: child identity
+    hook: {hook_event_name: SubagentStart, session_id: main, agent_id: worker, agent_type: default, cwd: /work/wiki}
+    expect: {thread: worker, inherited_root_entry: false}
+  - name: two workers with one host session
+    metadata:
+      - {sessionId: main, threadId: worker}
+      - {sessionId: main, threadId: sibling}
+    expect: {distinct_delivery_histories: true}
+  - name: resume
+    hook: {hook_event_name: SessionStart, source: resume, session_id: main, cwd: /work/wiki}
+    expect: {context: entry}
+  - name: explicit recovery
+    expect: {full_context_available: true, requires_hook: false}
+  - name: malformed request
+    stdin: '{'
+    expect: {jsonrpc: '2.0', error_code: -32700, continues: true}
+  - name: deactivated project
+    deactivate: /work/wiki
+    expect: {previous_thread_can_read: false}
+  - name: remove plugin
+    expect: {plugin_installed: false, project_preserved: true}

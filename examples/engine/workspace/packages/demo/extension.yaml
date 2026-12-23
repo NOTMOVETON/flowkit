@@ -1,0 +1,64 @@
+format: 1
+id: demo
+version: 1.0.0
+process: design
+entry: orient
+
+assemblies:
+  project:
+    assemble:
+      - instance.metadata
+      - project.description
+      - project.instructions
+      - project.code
+      - project.documentation
+  compare: {file: compare.md}
+  boundaries: {text: Identify where the proposed design stops working.}
+  method: {assemble: [compare, boundaries]}
+
+skills:
+  orient:
+    description: Locate the relevant decision.
+    instructions: {text: Start with the open choice and its impact on readers.}
+    inputs:
+      schema: {type: object, additionalProperties: false, properties: {}}
+    outputs:
+      schema: {type: object, additionalProperties: false, properties: {}}
+  discuss:
+    description: Clarify an open choice.
+    instructions: {text: Compare the options with the user and preserve unresolved questions.}
+    inputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [question]
+        properties:
+          question: {type: string, minLength: 1, description: 'Which choice needs discussion?'}
+    use: [architecture]
+    outputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [decision]
+        properties:
+          decision: {type: string, minLength: 1, description: The agreed choice or the remaining question.}
+  architecture:
+    description: Select a design with supporting evidence.
+    delegation:
+      context:
+        assemble: [core.execution, core.ontology, project]
+    inputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [question]
+        properties:
+          question: {type: string, minLength: 1, description: 'Which design decision is needed?'}
+    instructions: {assemble: [method]}
+    outputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [design]
+        properties:
+          design: {type: string, minLength: 1, description: Proposed responsibilities and evidence.}

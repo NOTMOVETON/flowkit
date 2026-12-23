@@ -1,0 +1,11 @@
+type: object
+additionalProperties: false
+required: [finding, sources]
+properties:
+  finding: {type: string, minLength: 1, description: The supported conclusion.}
+  sources:
+    type: array
+    description: Distinct records supporting the conclusion.
+    minItems: 1
+    uniqueItems: true
+    items: {type: string, minLength: 1}

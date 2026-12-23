@@ -1,0 +1,7 @@
+# Use only the documents listed in scope.
+type: object
+additionalProperties: false
+required: [question, scope]
+properties:
+  question: {type: string, minLength: 1, description: 'Which specific fact needs verification?'}
+  scope: {type: string, minLength: 1, description: 'Which records may be read?'}

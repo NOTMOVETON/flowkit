@@ -1,0 +1,38 @@
+# A static test vector for a selected, trusted package with a progress operation.
+# The extension's result includes done, with FlowKit adding ok, revision and mutation.
+initial:
+  first: {revision: 7, state: {done: Added the parser}}
+  second: {revision: 0, state: {}}
+request:
+  instance: first
+  operation: progress
+  inputs: {done: Verified the parser}
+  expected_revision: 7
+  request_id: verify-7
+handler_request:
+  inputs: {done: Verified the parser}
+  state: {done: Added the parser}
+  revision: 7
+handler_response:
+  result: {done: Verified the parser}
+  state: {done: Verified the parser}
+receipt:
+  ok: true
+  revision: 8
+  mutation: {status: saved}
+  done: Verified the parser
+after_first_save:
+  - change: {}
+    expected: {status: replayed, revision: 8, handler_runs: 0}
+  - change: {inputs: {done: Changed intent}}
+    expected: {error: request_id_conflict, handler_runs: 0}
+  - change: {request_id: concurrent-7}
+    expected: {error: stale_revision, actual_revision: 8, handler_runs: 0}
+  - change: {request_id: confirm-8, expected_revision: 8}
+    expected: {status: unchanged, revision: 8}
+  - change: {instance: second, request_id: second-0, expected_revision: 0}
+    expected: {status: saved, revision: 1}
+rejected_proposals:
+  - {result: {ok: true, done: Verified the parser}}
+  - {result: {done: Verified the parser}, state: []}
+  - {result: {done: Verified the parser}, extra: true}

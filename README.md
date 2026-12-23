@@ -4,7 +4,11 @@ FlowKit is a local CLI that assembles instructions for an agent, finds related k
 
 For example, `rsvp-dev` uses the development extension to build a reading application. `reading` uses the RSVP extension to read books. Connecting a skill, inheriting rules and sharing knowledge in a wiki are three different choices.
 
-## Start here
+## Engine and Codex integration
+
+For projects using `flowkit.yaml`, start with the [engine specification](process/knowledge/packages/engine/index.md). Follow [working from the root](process/knowledge/packages/engine/using.md), [building a first extension](process/knowledge/packages/engine/authoring.md) and [setting up Codex](process/knowledge/packages/engine/adapter.md). The [example project](examples/engine/workspace/flowkit.yaml) and [acceptance scenarios](process/knowledge/packages/engine/scenarios.md) connect each behavior to a reproducible input. Check [implementation status](process/work/proposals/redesign/engine-status.md) before relying on an operation.
+
+## Registered workspaces and design history
 
 For the redesign, start with the [discussion map](process/work/proposals/redesign/README.md) and [agreed requirements](process/work/proposals/redesign/decisions.md). Compare [the exact text for each agent and its sources](process/work/proposals/redesign/context.md) with the [project instructions](process/work/proposals/redesign/configuration.md) and [skill contracts](process/work/proposals/redesign/contracts.md). Other static examples cover [ten decisions in one change](process/work/proposals/redesign/process.md), [delegated research](process/work/proposals/redesign/methods.md) and [combined search](process/work/proposals/redesign/search.md).
 

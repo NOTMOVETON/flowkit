@@ -1,0 +1,106 @@
+# Copy the workspace, install core, demo and study, and load it with the engine.
+# Treat each case as independent. Acknowledge only successful open steps.
+workspace: workspace/flowkit.yaml
+
+cases:
+  - name: Catalogs stop at descriptions
+    steps:
+      - address: lab.code
+        contains: [discuss, architecture, "Select a design with supporting evidence."]
+        absent: ["Compare feasible designs", "Reconcile conflicting records"]
+
+  - name: A preview reveals the contract
+    steps:
+      - address: lab.research.investigate
+        mode: brief
+        ordered:
+          - Resolve a factual question
+          - "# Use only the documents listed in scope."
+          - Name each permitted document
+          - "required: [finding, sources]"
+          - Cite the exact revision
+        absent: ["Reconcile conflicting records", "Verify a single claim", "Compare the cited wording"]
+
+  - name: Only this route exposes the research contract and caller guidance
+    steps:
+      - address: lab.code.discuss.architecture
+        inputs: {question: "Which design keeps the published format readable?"}
+        ordered:
+          - Compare feasible designs
+          - Identify where the proposed design stops working
+          - Resolve a factual question
+          - "# Use only the documents listed in scope."
+          - Name each permitted document
+          - "required: [finding, sources]"
+          - Cite the exact revision
+          - If a missing fact could change the decision
+          - "required: [design]"
+        absent: ["Compare the options with the user", "Reconcile conflicting records", "Verify a single claim"]
+      - address: lab.code.architecture
+        contains: ["Compare feasible designs"]
+        absent: ["Resolve a factual question", "If a missing fact could change the decision"]
+      - address: sandbox.code.discuss.architecture
+        contains: ["Compare feasible designs"]
+        absent: ["Resolve a factual question", "If a missing fact could change the decision"]
+
+  - name: An architect receives just the selected parents and the full skill
+    steps:
+      - address: lab.code.discuss.architecture
+        mode: delegated
+        inputs: {question: "How do we preserve compatibility?"}
+        ordered:
+          - The example project publishes
+          - Treat this example checkout as read-only
+          - Current design work
+          - Record decisions in the lab documentation
+          - How do we preserve compatibility?
+          - Compare feasible designs
+          - Resolve a factual question
+        absent: ["Independent experiments", "Compare the options with the user", "Reconcile conflicting records"]
+
+  - name: The investigator sees the check contract and each helper sees its own assignment
+    steps:
+      - address: lab.research.investigate
+        mode: delegated
+        session: investigator
+        inputs: {question: "Is the field required?", scope: "Current reference."}
+        ordered: ["Is the field required?", "Reconcile conflicting records", "Verify a single claim"]
+        absent: ["The example project publishes", "If a missing fact could change the decision", "Compare the cited wording"]
+      - address: lab.research.check
+        mode: delegated
+        session: first
+        inputs: {question: "What does the reference say?", scope: "Published reference."}
+        contains: ["What does the reference say?", "Compare the cited wording", "required: [observation]"]
+        absent: ["What did the team decide?", "Reconcile conflicting records"]
+      - address: lab.research.check
+        mode: delegated
+        session: second
+        inputs: {question: "What did the team decide?", scope: "Decision log."}
+        contains: ["What did the team decide?", "Compare the cited wording", "required: [observation]"]
+        absent: ["What does the reference say?", "Reconcile conflicting records"]
+
+  - name: Repeat only missing or changed implicit parents
+    steps:
+      - address: lab.code.discuss
+        contains: ["The example project publishes", "Compare the options with the user"]
+      - address: lab.code.discuss
+        contains: ["Compare the options with the user"]
+        absent: ["The example project publishes"]
+      - change: {file: docs/project.md, text: "Check the latest revision."}
+        address: lab.code.discuss
+        contains: ["Check the latest revision.", "Compare the options with the user"]
+        absent: ["The example project publishes"]
+      - address: lab.code.discuss
+        full: true
+        contains: ["Check the latest revision.", "Treat this example checkout as read-only"]
+      - address: lab.code.discuss
+        session: second
+        contains: ["Check the latest revision.", "Treat this example checkout as read-only"]
+
+  - name: A failed response leaves the delivery record untouched
+    steps:
+      - address: lab.code.discuss
+        limit_bytes: 8
+        expect_error: context_overflow
+      - address: lab.code.discuss
+        contains: ["The example project publishes", "Compare the options with the user"]

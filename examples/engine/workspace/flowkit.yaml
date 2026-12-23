@@ -1,0 +1,43 @@
+format: 1
+entry: [core]
+instances:
+  core: {package: core@1.0.0}
+
+spaces:
+  lab:
+    name: Lab
+    description: Current design work.
+    instructions: Record decisions in the lab documentation.
+    instances:
+      code:
+        package: demo@1.0.0
+        project:
+          description: docs/project.md
+          instructions: checkout/AGENTS.md
+          code: checkout
+          documentation: docs
+        assemblies:
+          research_rule: {file: caller.md}
+        use:
+          research:
+            target: lab.research.investigate
+            assemble: [research_rule]
+        instructions:
+          discuss.architecture:
+            append: [use.research]
+        delegation:
+          context:
+            discuss.architecture:
+              append: [space.description, space.instructions]
+      research: {package: study@1.0.0}
+  sandbox:
+    name: Sandbox
+    description: Independent experiments.
+    instances:
+      code:
+        package: demo@1.0.0
+        project:
+          description: docs/project.md
+          instructions: checkout/AGENTS.md
+          code: checkout
+          documentation: docs
