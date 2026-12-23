@@ -10,7 +10,32 @@ spaces:
         name: ИИ
         description: Методы искусственного интеллекта для роботов.
         instructions: Отделяй материалы по общему методу от решений конкретного проекта.
-        sections: [Материалы, Обучение, Проект 1, Проект 2, Проект 3]
+        sections: [Материалы, Обучение]
+        spaces:
+          project-1:
+            name: Проект 1
+            description: Первый проект по ИИ с локальным исследованием.
+            instances:
+              code:
+                package: code-process@1.0.0
+                use:
+                  research:
+                    target: robotics.ai.project-1.research.investigate
+                    assemble: [when_to_research, suborchestrator]
+                assemblies:
+                  when_to_research: {file: rules/research.md}
+                  suborchestrator: {file: rules/suborchestrator.md}
+                instructions:
+                  discuss.architecture: {append: [use.research]}
+              research: {package: research@1.0.0}
+          project-2:
+            name: Проект 2
+            description: Второй проект по ИИ с отдельным планом разработки.
+            instances:
+              code: {package: code-process@1.0.0}
+          project-3:
+            name: Проект 3
+            description: Третий проект по ИИ.
       localization:
         name: Локализация
         description: Определение положения и ориентации робота.
@@ -20,7 +45,14 @@ spaces:
         name: Электроника
         description: Устройства, схемы и работы с оборудованием.
         instructions: Для задачи по оборудованию укажи устройство, если оно известно.
-        sections: [Проект 1, Проект 2, Материалы, Некодовые задачи]
+        sections: [Материалы, Некодовые задачи]
+        spaces:
+          project-1:
+            name: Проект 1
+            description: Первый проект по электронике.
+          project-2:
+            name: Проект 2
+            description: Второй проект по электронике.
       math:
         name: Математика
         description: Математические основы робототехники.
