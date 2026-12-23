@@ -1,0 +1,27 @@
+# Static proposal for a local tool call. All IDs, field names and paths are illustrative.
+operation:
+  name: update-work
+  handler: src/operations/update_work.py
+  inputs: [work, done, next]
+
+# The adapter keeps the same request ID when retrying the same change.
+context:
+  instance: robotics.ai.project-1.code
+  expected_revision: 7
+  request_id: validation-types-7
+
+tool: flowkit_call
+arguments:
+  operation: update-work
+  inputs:
+    work: implementation/validation
+    done: Реализовали проверку типов.
+    next: Проверить граничные значения.
+
+result:
+  ok: true
+  mutation: {status: saved}
+  work: implementation/validation
+  revision: 8
+  done: Реализовали проверку типов.
+  next: Проверить граничные значения.
