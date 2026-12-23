@@ -1,5 +1,5 @@
 format_version: 2
-revision: 599
+revision: 601
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -2746,15 +2746,15 @@ files:
   note:
     id: 9ba5bc4a-99f8-481e-b69f-853f5d7e9841
     type: core.note@0.3.9
-    version: 4
-  digest: 1fb02ab96d94abf4d229377f1940dd1f3882dc1baa7e6b1a2db09b670d8f573b
+    version: 5
+  digest: 8235c6ff8ced24b65bbdc978af1c8cb868a10aed9e4e5728d2c8b109d88eda6d
   metadata:
     relations:
     - relation: core.part_of@0.3.0
       target:
         kind: note
         id: f9841e0f-836d-4c14-b75c-d31ad82b986a
-        version: 3
+        version: 8
 - path: process/work/proposals/redesign/plan.md
   role: work-records
   note:
@@ -2858,8 +2858,8 @@ files:
   note:
     id: f313dca2-4cb4-4183-9370-a09b083e8516
     type: core.note@0.3.9
-    version: 1
-  digest: a364b41507a973d25ffd808fa99abe693ec3870f128402724a662572b65396e6
+    version: 2
+  digest: 562671ec17ccbb2c548fd1c30d747fa917b01fe240a2cbc30b61e28d9407ebeb
   metadata:
     relations:
     - relation: core.part_of@0.3.0
