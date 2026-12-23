@@ -24,6 +24,22 @@ A catalog lists names and short descriptions for skills and operations, plus dec
 
 Fail with the affected route and reference when a name cannot be resolved, a group recurses, or a replacement matches zero or multiple positions. Keep task values separate from the resolution of assembly names or paths.
 
+## Include a small part of working state
+
+An extension can use `state_fields` as a source alongside `file`, `text` and `assemble`. Select a nonempty list of distinct top-level properties declared in that extension's `state.schema.properties`. Use a summary or links if the full roadmap would be too large.
+
+```yaml
+assemblies:
+  latest: {state_fields: [done]}
+  resume: {file: instructions/resume.md}
+instructions:
+  assemble: [resume, latest]
+```
+
+In this excerpt the named assemblies belong to the extension and the instructions belong to a skill. Put the selection in the entry method to give it to the whole instance, or in one method for a narrower audience. The [operation](operations.md) owns the meaning of `done`. The engine renders a fenced YAML value with `instance`, `revision` and the selected `state` mapping. A missing property is omitted. Before the first save the mapping is empty. Values remain data, including any template-like text.
+
+Read one snapshot per selected instance per response. Public contracts, previews and verification of a package do not fetch state. Keep state selectors out of contract explanations and caller guidance. Delegated work receives a state's projection only when its method or explicit delegate context includes it. A changed revision makes the entry fragment eligible for redelivery. See the [state examples](../../../../examples/engine/state-cases.yaml).
+
 ## Reuse delivered context
 
 Within one retained session, omit unchanged implicit parents already acknowledged for the same project and scope. Check the rendered content so a changed instruction appears on the next open. An explicit skill always provides its execution instructions and current task. A parent cannot acknowledge context for a child. Request `full` to repeat all applicable parts. Reset delivery history if retention is uncertain.

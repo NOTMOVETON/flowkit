@@ -1,0 +1,35 @@
+# A method or entry assembles the latest summary explicitly.
+declaration:
+  state:
+    schema:
+      type: object
+      additionalProperties: false
+      properties:
+        done: {type: string}
+        draft: {type: string}
+  assemblies:
+    latest: {state_fields: [done]}
+  instructions: {assemble: [latest]}
+cases:
+  - instance: first
+    revision: 0
+    state: {}
+    visible: {}
+  - instance: first
+    revision: 1
+    state: {done: Verified the parser, draft: Unpublished design}
+    visible: {done: Verified the parser}
+  - instance: second
+    revision: 0
+    state: {}
+    visible: {}
+  - instance: first
+    revision: 2
+    state: {done: "{{ task.question }}", draft: Private draft}
+    visible: {done: "{{ task.question }}"}
+invalid_selectors:
+  - {state_fields: []}
+  - {state_fields: [done, done]}
+  - {state_fields: [undeclared]}
+  - {state_fields: [done], text: Extra}
+brief_excludes: [Verified the parser, Unpublished design, Private draft]

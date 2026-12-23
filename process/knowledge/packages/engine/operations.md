@@ -36,3 +36,5 @@ The extension's output schema covers the full reply. FlowKit inserts the reserve
 After success, continue from the receipt. Reopening files to confirm that same save is unnecessary. A lost response can be recovered with the same request ID, operation, instance, inputs and expected revision. A different effect under that ID yields `request_id_conflict`. An old receipt describes its own commit even after newer writes. Request current state separately when that matters.
 
 The project-local SQLite store keeps YAML snapshots and receipts together. Concurrent changes serialize at commit. A retry of the same request cannot commit a second change. [Static operation cases](../../../../examples/engine/operations-cases.yaml) cover independent instances, lost replies and rejected proposals.
+
+To include the result in a future method, declare the useful top-level fields in the extension's state schema. Select these with a [state assembly](context.md#include-a-small-part-of-working-state). A progress summary, discussion queue and roadmap each belong to the extension that understands them.

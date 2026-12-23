@@ -10,6 +10,7 @@ At the documentation checkpoint the staged workspace and examples are specificat
 
 ## Delivery checks
 
+- Exercise the [state projection](../../../../examples/engine/state-cases.yaml) with two independent instances, changed revisions and previews. This check is pending at the specification checkpoint.
 - Install into a clean environment and exercise the [user](../../../knowledge/packages/engine/using.md) and [author](../../../knowledge/packages/engine/authoring.md) guides.
 - Exercise all registered tools, including negative contracts, untrusted handlers, independent instances, concurrent writes, restart and delivery recovery.
 - Verify a staged Codex plugin with disposable settings, an active project, a second inactive directory and a child thread. Preserve the user's actual profile.
