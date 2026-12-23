@@ -9,8 +9,6 @@ code-process@1.0.0:
     delivery: {text: "Stay within the assigned scope and record the exact revision checked."}
     clarify: {text: "Resolve only the open point holding up this change. Return to the lead."}
     handoff: {text: "Prepare the task and plan for the assigned agent."}
-  instructions:
-    assemble: [behavior]
   skills:
     initialize:
       description: Establish a usable project entry.
@@ -85,7 +83,7 @@ code-process@1.0.0:
             question: {type: string, pattern: '\S', description: 'Which design choice will change the outcome?'}
             constraints: {type: string, pattern: '\S', description: 'What limits the choice and what evidence is available?'}
       instructions:
-        assemble: [method, writing]
+        assemble: [behavior, method, writing]
         method: {file: instructions/architecture.md}
       outputs:
         schema:

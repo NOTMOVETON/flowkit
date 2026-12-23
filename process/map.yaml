@@ -1,5 +1,5 @@
 format_version: 2
-revision: 595
+revision: 599
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -2718,8 +2718,8 @@ files:
   note:
     id: f9841e0f-836d-4c14-b75c-d31ad82b986a
     type: core.note@0.3.9
-    version: 7
-  digest: 40a647e98df3be113a705c5c0d821a55c5aa7a0cbf87d1a589004825e4bdd66d
+    version: 8
+  digest: 9a7d35573479448355d765ab52b32e2cb20b17b2e196325a4b4968a0d7c91144
   metadata:
     relations:
     - relation: core.about@0.3.0
@@ -2732,15 +2732,15 @@ files:
   note:
     id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
     type: core.note@0.3.9
-    version: 12
-  digest: 66d202d993d2f7024cb35652fe725fa1173659b38533ff238cb2c4e29c676a5c
+    version: 13
+  digest: 2d40a2109d1bfc681b2959f6252da7ce55a68ebd1e5113a4b16b523d41bd6604
   metadata:
     relations:
     - relation: core.part_of@0.3.0
       target:
         kind: note
         id: f9841e0f-836d-4c14-b75c-d31ad82b986a
-        version: 7
+        version: 8
 - path: process/work/proposals/redesign/spaces.md
   role: work-records
   note:
@@ -2760,15 +2760,15 @@ files:
   note:
     id: bbee2880-849f-4e1b-ac5d-2e49b18b812a
     type: core.note@0.3.9
-    version: 10
-  digest: df66ac991cb1d218557c6564adb2c3bf4662d82750d423bff84f1381a9426c19
+    version: 11
+  digest: b84718b7d8d879e5ab5f9c75455a9ad7331c2406008838cea3aba42c80616be2
   metadata:
     relations:
     - relation: core.part_of@0.3.0
       target:
         kind: note
         id: f9841e0f-836d-4c14-b75c-d31ad82b986a
-        version: 7
+        version: 8
 - path: process/work/proposals/redesign/methods.md
   role: work-records
   note:
@@ -2853,3 +2853,17 @@ files:
         kind: note
         id: f9841e0f-836d-4c14-b75c-d31ad82b986a
         version: 7
+- path: process/work/proposals/redesign/entry.md
+  role: work-records
+  note:
+    id: f313dca2-4cb4-4183-9370-a09b083e8516
+    type: core.note@0.3.9
+    version: 1
+  digest: a364b41507a973d25ffd808fa99abe693ec3870f128402724a662572b65396e6
+  metadata:
+    relations:
+    - relation: core.part_of@0.3.0
+      target:
+        kind: note
+        id: f9841e0f-836d-4c14-b75c-d31ad82b986a
+        version: 8
