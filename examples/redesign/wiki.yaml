@@ -13,10 +13,15 @@ spaces:
         documentation: work/dds
         description: work/dds/project.md
         instructions: ../dds-client/AGENTS.md
+      use:
+        research:
+          target: home.research.investigate
+          inputs:
+            executor: {kind: subagent, model: gpt-6.2-sol, effort: medium}
       blocks:
-        research: {file: rules/research.md}
+        when_to_check: {file: rules/research.md}
         evidence: {text: Record the DDS version next to each observation.}
-        investigation: {appends: [research, evidence]}
+        investigation: {appends: [when_to_check, evidence]}
         publish: {file: rules/publish.md}
         team: {file: rules/team.md}
       instructions:

@@ -1,5 +1,6 @@
 # Design examples only. Each package has one process. Versions are illustrative.
-# The skill names, use paths and required inputs follow code-process@0.8.0.
+# CodeProcess keeps the ten skills and seven local use paths of code-process@0.8.0.
+# inputs and outputs describe the data. required_inputs lists enforced prerequisites.
 code-process@1.0.0:
   process: develop
   blocks:
@@ -9,45 +10,81 @@ code-process@1.0.0:
     clarify: {text: Resolve only the open point holding up this change. Return to the lead.}
     handoff: {text: Prepare the task and plan for the assigned agent.}
   appends: [behavior]
-  inputs:
-    basis: Which agreed decisions and exact revisions apply to this change?
-    scope: What outcome is required and what is excluded?
-    authority: Which actions and participants are authorized?
-    checkout: Which working copy and starting revision can be used?
-    task: Which exact task defines the acceptance criteria?
-    plan: Which exact plan defines the work and checks?
-    implementation-result: Which implementation result and revision should be reviewed?
   skills:
     initialize:
-      description: Establish and verify the project entry, sources and boundaries.
-      output: A usable project entry and any unresolved limits.
+      description: Establish a usable project entry.
+      inputs:
+        goal: Who uses the project and what do they need?
+        locations: Where are the repositories, documentation and existing project rules?
+      instructions: Verify the entry points, applicable rules and limits of authority.
+      outputs:
+        entry: Verified project locations and rules.
+        unresolved: Missing information that affects the next action.
     discuss:
-      description: Resolve a question using the available evidence.
-      output: An agreed decision or a specific open question.
+      description: Resolve a question about the product.
+      inputs:
+        question: What concrete choice needs a decision?
+        context: Which constraints, examples and earlier decisions apply?
+      instructions: Compare options with evidence. Record what the owner agrees to.
+      outputs:
+        decision: The exact agreed decision, if one was made.
+        open_question: What still needs an answer, if anything.
       use:
         scenarios: {target: scenarios}
         architecture: {target: architecture}
         document: {target: document}
     scenarios:
-      description: Show what a participant can observe for a goal and constraint.
+      description: Describe observable behavior.
+      inputs:
+        participant: Who is trying to do something?
+        goal: What should they accomplish and under which constraints?
+      instructions: Show success, a material failure and when the participant can continue.
       appends: [writing]
-      output: An expected outcome, a significant failure and a condition for continuing.
+      outputs:
+        scenarios: Concrete cases with observable outcomes and recovery conditions.
     architecture:
-      description: Compare designs, responsibilities, data owners and guarantees.
+      description: Choose a design for a specific scenario.
+      inputs:
+        question: Which design choice will change the outcome?
+        constraints: What limits the choice and what evidence is available?
+      required_inputs: [question, constraints]
+      instructions: Compare options and identify the assumptions that could change the choice.
       appends: [writing]
-      output: A design with explicit assumptions and verifiable promises.
+      outputs:
+        design: Recommended design, responsibilities and guarantees.
+        evidence: Sources and observations supporting the choice.
+        limits: Cases that the design cannot cover.
     document:
-      description: Record an agreed decision or verified fact where it belongs.
+      description: Publish an agreed decision or verified fact.
+      inputs:
+        basis: Which exact decisions or verified facts apply?
+        destination: Which project materials should reflect the change?
+      instructions: Edit the source and its directly affected examples.
       appends: [writing]
-      output: The affected revisions and the limits of verification.
+      outputs:
+        revisions: Published material references.
+        limits: Claims that remain unverified.
     roadmap:
-      description: Plan verifiable outcomes and their dependencies.
-      output: A proposed sequence or an authorized plan update.
+      description: Plan verifiable outcomes.
+      inputs:
+        goal: What outcome is wanted?
+        plan: Which existing plan and dependencies should be taken into account?
+      instructions: Propose the sequence and apply only authorized changes.
+      outputs:
+        roadmap: A proposal or the saved plan revision.
     implement:
-      description: Coordinate delivery of an agreed change and any required acceptance.
+      description: Coordinate delivery of an agreed change.
+      inputs:
+        basis: Which exact agreed revisions support the change?
+        scope: What outcome is required and what is excluded?
+        authority: Which actions, participants and acceptance decisions are authorized?
       required_inputs: [basis, scope, authority]
+      instructions: Reuse completed work. Arrange missing work, checks and any required acceptance.
       appends: [delivery]
-      output: The delivery result, verification and outstanding acceptance decisions.
+      outputs:
+        implementation-result: The exact change and its verification evidence, when available.
+        review-result: Independent findings, if requested.
+        acceptance: Who accepted which revision or what decision remains open.
       use:
         discuss:
           target: discuss
@@ -64,54 +101,80 @@ code-process@1.0.0:
           target: review
           required_inputs: [basis, scope, authority, task, plan, checkout, implementation-result]
     prepare:
-      description: Define the task, starting revision, success criteria and checks.
+      description: Make a task and a separate plan.
+      inputs:
+        basis: Which agreed requirements does the task implement?
+        scope: What outcome and exclusions apply?
+        authority: Who may change, check and accept the result?
+        checkout: Which working copy and starting revision are available?
+      instructions: Define the criteria and the checks against the starting revision.
       appends: [delivery]
-      output: Separate references to the task and plan revisions.
+      outputs:
+        task: Exact task revision including acceptance criteria.
+        plan: Exact plan revision including checks.
     execute:
-      description: Implement the assigned change and check each criterion.
+      description: Implement the assigned change.
+      inputs:
+        task: Which exact task defines the acceptance criteria?
+        plan: Which exact plan defines the work and checks?
+        checkout: Which working copy and starting revision may be changed?
       required_inputs: [task, plan, checkout]
+      instructions: Make the change and report observations for each criterion.
       appends: [delivery]
-      output: The implementation result with revision, observations and limits.
+      outputs:
+        implementation-result: Implementation revision, observations and limits.
     review:
-      description: Independently check the result against the task and plan.
+      description: Independently assess the change.
+      inputs:
+        task: Which task defines the acceptance criteria?
+        plan: Which plan defines the checks?
+        checkout: Where can the change be reproduced?
+        implementation-result: Which exact result and revision should be reviewed?
       required_inputs: [task, plan, checkout, implementation-result]
+      instructions: Check each criterion and keep human acceptance separate.
       appends: [delivery]
-      output: Findings and review limits. Human acceptance remains separate.
+      outputs:
+        review-result: Findings and limits for the reviewed revision.
 
 wiki@1.0.0:
   process: maintain
   skills:
     map:
-      description: Show where the agent can work and what each space offers.
-      output: A short map of spaces and available actions.
+      description: Show where the agent can work.
+      inputs:
+        root: Which wiki should be opened?
+      instructions: List the spaces and the actions available in each.
+      outputs:
+        map: A short list of destinations and capabilities.
 
 research@1.0.0:
   process: research
-  blocks:
-    delegate:
-      text: Assign this investigation to a subagent. Pass the question, scope and return address.
-    coordinate:
-      text: >-
-        Own the investigation. You may assign independent subquestions to other
-        agents within the available limits. Check their evidence and synthesize the answer.
   skills:
     investigate:
       description: Investigate an open question against available evidence.
-      call: {appends: [delegate]}
-      appends: [coordinate]
       inputs:
-        question: What uncertainty could change the decision?
+        question: Which uncertainty should be resolved?
         scope: Which versions and sources apply?
-      output: A finding with sources and limitations.
+        executor: Who runs this investigation, with which model and reasoning effort?
+      required_inputs: [question, scope, executor]
+      instructions: >-
+        Compare the sources. You may assign independent subquestions to other
+        agents within the available limits. Check their evidence and synthesize the answer.
+      outputs:
+        finding: What the evidence establishes.
+        sources: Exact sources for the finding.
+        limits: What the evidence cannot establish.
 
 autowiki@1.0.0:
   process: maintain
   skills:
     publish:
-      description: Preview and publish an approved page to the team wiki.
+      description: Publish an approved page to the team wiki.
       inputs:
-        page: The agreed document and its destination.
-      output: A preview or the verified page URL.
+        page: What document and destination have been agreed?
+      instructions: Preview the change. Publish only after approval and verify the page.
+      outputs:
+        page: A preview or the verified page URL.
 
 dst-task@1.0.0:
   process: delegate
@@ -119,5 +182,7 @@ dst-task@1.0.0:
     organize:
       description: Discuss and prepare a Tracker issue for another person.
       inputs:
-        assignment: The expected result, recipient and constraints.
-      output: A draft or a verified Tracker issue reference.
+        assignment: What result, recipient and constraints have been agreed?
+      instructions: Show the draft and submit it only with explicit approval.
+      outputs:
+        issue: A draft or a verified Tracker issue reference.

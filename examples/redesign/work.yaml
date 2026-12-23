@@ -1,17 +1,38 @@
 # Static case. Short names stand for exact, agreed material revisions.
 instance: pet.code
 # Ten calls, interleaved across three ongoing topics. No implicit next skill.
+skill: discuss
 calls:
-  - {work: playback, skill: discuss, decision: pause@2}
-  - {work: library,  skill: discuss, decision: import@1}
-  - {work: playback, skill: discuss, decision: resume@3}
-  - {work: display,  skill: discuss, decision: font@1}
-  - {work: library,  skill: discuss, decision: duplicates@1}
-  - {work: display,  skill: discuss, decision: contrast@2}
-  - {work: playback, skill: discuss, decision: speed@1}
-  - {work: library,  skill: discuss, decision: bookmarks@1}
-  - {work: display,  skill: discuss, decision: margins@1}
-  - {work: playback, skill: discuss, decision: shortcuts@2}
+  - work: playback
+    inputs: {question: "When should playback stop?", context: Pause control.}
+    outputs: {decision: pause@2}
+  - work: library
+    inputs: {question: "Which files are supported?", context: Offline imports.}
+    outputs: {decision: import@1}
+  - work: playback
+    inputs: {question: "Where should playback restart?", context: Previously paused chapter.}
+    outputs: {decision: resume@3}
+  - work: display
+    inputs: {question: "How should text size be selected?", context: Reader preferences.}
+    outputs: {decision: font@1}
+  - work: library
+    inputs: {question: "What happens on duplicate imports?", context: Local library.}
+    outputs: {decision: duplicates@1}
+  - work: display
+    inputs: {question: "How is contrast controlled?", context: Day and night modes.}
+    outputs: {decision: contrast@2}
+  - work: playback
+    inputs: {question: "Which speed changes are supported?", context: Playback settings.}
+    outputs: {decision: speed@1}
+  - work: library
+    inputs: {question: "Where are bookmarks stored?", context: Offline library.}
+    outputs: {decision: bookmarks@1}
+  - work: display
+    inputs: {question: "Which page margins are available?", context: Display settings.}
+    outputs: {decision: margins@1}
+  - work: playback
+    inputs: {question: "Which keyboard shortcuts are required?", context: Playback controls.}
+    outputs: {decision: shortcuts@2}
 
 # An unrelated agreement and an unresolved question stay outside the assignment.
 other_work:
@@ -21,7 +42,7 @@ other_work:
 assignment:
   skill: implement
   inputs:
-    basis:
+    basis: &basis
       - import@1
       - duplicates@1
       - bookmarks@1
@@ -32,8 +53,29 @@ assignment:
       - font@1
       - contrast@2
       - margins@1
-    scope: Deliver offline reading, local imports and display controls. Exclude export and sync.
-    authority: Prepare, implement and test in the personal reader checkout. No release.
+    scope: &scope Deliver offline reading, local imports and display controls. Exclude export and sync.
+    authority: &authority Prepare, implement and test in the personal reader checkout. No release.
+  preparation:
+    skill: implement.prepare
+    inputs:
+      basis: *basis
+      scope: *scope
+      authority: *authority
+      checkout: reader at base-3
+    outputs: {task: reader-task@1, plan: reader-plan@2}
+  execution:
+    skill: implement.execute
+    inputs:
+      basis: *basis
+      scope: *scope
+      authority: *authority
+      checkout: reader at base-3
+      task: reader-task@1
+      plan: reader-plan@2
+    outputs: {implementation-result: reader-change@1}
+  outputs:
+    implementation-result: reader-change@1
+    acceptance: Awaiting the owner's decision on reader-change@1.
 
 expected:
   implementations: 1

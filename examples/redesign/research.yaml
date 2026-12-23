@@ -1,33 +1,139 @@
-# Static handoff from the wiki root. IDs illustrate links, not a required API.
+# One fictional run. All DDS data, decisions, checks and IDs are illustrative.
+# Start at the wiki root. No tracker operation or measurement was performed.
 project_files:
   work/dds/project.md: The DDS client helps operators diagnose delivery delays on robots.
   ../dds-client/AGENTS.md: Run the timing tests in the client checkout. Never write to a live robot.
+sources:
+  manual@2: In the test build D7 the sender timestamp can be absent.
+  capture@1: In the D7 sample, frame 42 has no sender timestamp.
 
+# An instance can use the same skill many times across several open topics.
+instance: work.code
+skill: discuss
+calls:
+  - work: collection
+    inputs: {question: "Which records count?", context: Offline D7 captures.}
+    outputs: {decision: filter@1}
+  - work: timing
+    inputs: {question: "Can every frame show delay?", context: D7 capture format.}
+    helper: choose-clock
+    outputs: {decision: missing-time@2}
+  - work: display
+    inputs: {question: "Which unit?", context: Operator display.}
+    outputs: {decision: milliseconds@1}
+  - work: timing
+    inputs: {question: "What about clock skew?", context: Separate devices.}
+    outputs: {decision: clock-check@1}
+  - work: display
+    inputs: {question: "How do missing values appear?", context: Table rows.}
+    outputs: {decision: unknown-label@1}
+  - work: collection
+    inputs: {question: "How do we group frames?", context: Multiple topics.}
+    outputs: {decision: topic@2}
+  - work: timing
+    inputs: {question: "What enters the average?", context: Some delays are unknown.}
+    outputs: {decision: valid-only@1}
+  - work: collection
+    inputs: {question: "What about duplicates?", context: Replayed frames.}
+    outputs: {decision: dedup@1}
+  - work: display
+    inputs: {question: "What about an empty capture?", context: No samples to report.}
+    outputs: {decision: empty@1}
+  - work: display
+    inputs: {question: "How do operators find exclusions?", context: Summary view.}
+    outputs: {decision: excluded-count@1}
+
+# Details of the second discussion. The caller supplies only the unresolved inputs.
 sessions:
   root:
-    skill: work.code.discuss.architecture
     work: choose-clock
-    question: Can the receiver measure end-to-end delay for the installed DDS version?
+    skill: work.code.discuss.architecture
+    inputs:
+      question: Can we calculate delay for every frame?
+      constraints: Use the existing D7 capture. No changes to the sender.
+    request:
+      use: research
+      inputs:
+        question: Is the sender timestamp always present?
+        scope: D7, manual@2 and capture@1 only.
+    outputs:
+      design: Show unknown if the sender timestamp is missing. Exclude that frame from the mean.
+      evidence: [manual@2, capture@1]
+      limits: A timestamp alone cannot establish clock synchronization.
   research:
     parent: root
     skill: home.research.investigate
     inputs:
-      question: Which timestamps can the receiver rely on?
-      scope: Installed DDS version, its reference manual and the supplied test capture.
+      question: Is the sender timestamp always present?
+      scope: D7, manual@2 and capture@1 only.
+      executor: {kind: subagent, model: gpt-6.2-sol, effort: medium}
+    outputs:
+      finding: The sender timestamp is optional in D7 and absent on frame 42.
+      sources: [manual@2, capture@1]
+      limits: The sample does not establish how often timestamps are missing in production.
     return_to: choose-clock
   manual:
     parent: research
-    question: What does the reference manual guarantee about source timestamps?
+    question: What does the manual guarantee?
+    observation: D7 allows an absent sender timestamp.
+    source: manual@2
     return_to: research
   capture:
     parent: research
-    question: Which timestamps are present in the supplied capture?
+    question: Which frame lacks a timestamp?
+    observation: Frame 42 has no sender timestamp.
+    source: capture@1
     return_to: research
 
+# The owner agrees to the design and later explicitly requests a single delivery.
+other_work:
+  export: {decision: csv@1}
+  alerts: {question: "Who should be notified?"}
+assignment:
+  skill: implement
+  inputs:
+    basis: &basis [filter@1, missing-time@2, milliseconds@1, clock-check@1, unknown-label@1,
+            topic@2, valid-only@1, dedup@1, empty@1, excluded-count@1]
+    scope: &scope Deliver one offline delay report for D7. Exclude CSV export and alerts.
+    authority: &authority Prepare a task for a teammate and check the returned revision. No release.
+  # Work project rules select a teammate for this handoff. Submitting needs its own approval.
+  preparation:
+    skill: implement.prepare
+    inputs:
+      basis: *basis
+      scope: *scope
+      authority: *authority
+      checkout: ../dds-client at base-7
+    outputs: {task: report-task@1, plan: report-plan@1}
+  handoff:
+    skill: work.tasks.organize
+    inputs:
+      assignment: Ask the reporting teammate to implement report-task@1 using report-plan@1. No release.
+    approval: The owner approved this exact draft and recipient in the example.
+    outputs: {issue: EXAMPLE-42}
+  submission:
+    from: teammate
+    implementation-result: report-change@1
+  review:
+    skill: implement.review
+    inputs:
+      basis: *basis
+      scope: *scope
+      authority: *authority
+      checkout: ../dds-client at candidate-8
+      task: report-task@1
+      plan: report-plan@1
+      implementation-result: report-change@1
+    outputs: {review-result: report-review@1}
+  outputs:
+    implementation-result: report-change@1
+    review-result: report-review@1
+    acceptance: Awaiting the owner's decision on candidate-8.
+
 expected:
-  root_blocks: [behavior, writing, research, evidence]
-  caller_only: [delegate]
-  investigator_only: [coordinate]
-  answer_to_root: One synthesis with evidence and limitations.
-  remains_open: choose-clock
-  when_subagents_unavailable: Report the unmet delegation requirement to the caller.
+  root_blocks: [behavior, writing, when_to_check, evidence]
+  implementations: 1
+  excluded: [export, alerts]
+  after_revision: {available: missing-time@3, still_selected: missing-time@2}
+  when_executor_unavailable: Report the unmet executor requirement. Do not silently substitute.
+  direct_from_home: {executor: {kind: current}}
