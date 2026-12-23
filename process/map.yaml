@@ -1,5 +1,5 @@
 format_version: 2
-revision: 640
+revision: 643
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -2732,8 +2732,8 @@ files:
   note:
     id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
     type: core.note@0.3.9
-    version: 24
-  digest: 1a35ca078359910e26d3bec88862fd3a80005850fab5464c8bafa2444bf30d0b
+    version: 25
+  digest: 347e8b00967aeec35791ac237439a6103570c3fb26886993c4cce50486f93ba3
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2760,8 +2760,8 @@ files:
   note:
     id: bbee2880-849f-4e1b-ac5d-2e49b18b812a
     type: core.note@0.3.9
-    version: 18
-  digest: e9eeace97da949d624198b752e5270a66e842ae5abf96651eaf2a048d98e13e8
+    version: 19
+  digest: f4fa73c9a89b0a36a028ab4bbffc96f81f90d08732fc1f7e2a6c6b1597b120f0
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2872,8 +2872,8 @@ files:
   note:
     id: e0672dfe-3374-4ec9-a626-9cfc59cd7ad9
     type: core.note@0.3.9
-    version: 10
-  digest: 7a95bca3ed40fa66d5925e6cc5bc7782f28a7b0b4fb049d17b91c7044d658324
+    version: 11
+  digest: a5fc704170853391df048e9c47618604511f1d0aca37614ce88df49de2715e1f
   metadata:
     relations:
     - relation: core.part_of@0.3.0

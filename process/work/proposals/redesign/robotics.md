@@ -235,15 +235,15 @@ architect · robotics.ai.project-1.code.discuss.architecture
 │   ├── instructions/flowkit.md
 │   ├── instructions/execution.md
 │   └── instructions/ontology.md
-├── Wiki · Проект 1
-│   ├── description
-│   └── instructions
 ├── CodeProcess · code
 │   ├── robotics.ai.project-1.code · code-process@1.0.0 · develop
 │   ├── robotics/ai/project-1/project.md
 │   ├── ../project-1/AGENTS.md
 │   ├── ../project-1/                   — код
 │   └── robotics/ai/project-1/docs/      — документация
+├── Wiki · Проект 1
+│   ├── description
+│   └── instructions
 ├── Поручение от root
 │   ├── question
 │   └── constraints
@@ -258,7 +258,7 @@ architect · robotics.ai.project-1.code.discuss.architecture
     └── architecture.outputs.schema
 ```
 
-В этой сессии архитектор впервые получает обе схемы `architecture`. Основная сессия уже видела их в `use.architecture`. Карту Wiki, каталог CodeProcess, сводку прочих работ, методику `discuss` и историю переписки в поручение не включаем. Если нужен материал из обсуждения, его можно запросить отдельно. Форму настройки родительских материалов ещё предстоит выбрать.
+В этой сессии архитектор впервые получает обе схемы `architecture`. Основная сессия уже видела их в `use.architecture`. Карту Wiki, каталог CodeProcess, сводку прочих работ, методику `discuss` и историю переписки в поручение не включаем. Если нужен материал из обсуждения, его можно запросить отдельно. Ниже предлагаем [способ выбора этих материалов](#как-навык-выбирает-контекст).
 
 ### Два входа в investigate
 
@@ -280,7 +280,7 @@ root · текущая сессия
 
 ```text
 investigator · новая сессия, родитель architect
-├── Core · выбранный для примера минимум
+├── Core · минимум для исследователя
 │   ├── instructions/flowkit.md
 │   └── instructions/execution.md
 ├── Цель · robotics.ai.project-1.research.investigate
@@ -339,7 +339,7 @@ investigate
             └── investigator-decisions · check
 ```
 
-Сборка одинакова для каждого исполнителя. В `check-records.md` попадают значения только его поручения. Состав Core для изолированной проверки показан как предложение.
+Сборка одинакова для каждого исполнителя. В `check-records.md` попадают значения только его поручения. [Согласованный состав Core](decisions.md#контекст-подагента) для этой проверки такой же, как у отдельного координатора.
 
 ```text
 robotics.ai.project-1.research.check
@@ -362,6 +362,52 @@ robotics.ai.project-1.research.check
 Первый помощник проверяет обязательные поля по документации. Второй ищет исключения в принятых решениях. Оба возвращают наблюдение, ссылки и ограничения своему координатору. В их контекст FlowKit не включает методику `investigate`, исходное обсуждение и поручение соседа. Если материал недоступен, помощник сообщает координатору, какой записи не хватает.
 
 По [схеме ответа помощника](../../../../examples/redesign/contracts/check-output.yaml) достаточно одной ссылки. Координатор проверяет основания обоих ответов, устраняет повторы и собирает итоговые `finding`, `sources` и `limits`. В этом примере для итогового `sources` нужны десять разных источников. Если после проверки их меньше, координатор продолжает поиск. При передаче `workers` его настройки применяются к этим помощникам.
+
+### Как навык выбирает контекст
+
+Предложение для обсуждения. Автор один раз указывает нужные исполнителю материалы в `context.assemble`. Этот список одинаков для текущей сессии и подагента. В текущей сессии FlowKit добавляет только отсутствующие или изменившиеся части. В новой сессии он заново собирает их из объявленных источников. Поручение, входы, методика и выходы самого навыка передаются по прежним правилам.
+
+Фрагменты из [статического примера](../../../../examples/redesign/skill-context.yaml) показывают дополнения к [описаниям пакетов](../../../../examples/redesign/packages.yaml). Отдельно устанавливать или поддерживать такой файл не понадобится.
+
+```yaml
+code-process@1.0.0:
+  skills:
+    architecture:
+      context:
+        assemble: [core.execution, core.ontology, project]
+
+research@1.0.0:
+  skills:
+    investigate:
+      context:
+        assemble: [core.execution]
+    check:
+      context:
+        assemble: [core.execution]
+```
+
+| Имя в сборке | Источник |
+|---|---|
+| `core.execution` | Сборка Core из `instructions/flowkit.md` и `instructions/execution.md`. |
+| `core.ontology` | `instructions/ontology.md` из Core. |
+| `project` | Сборка CodeProcess из метаданных выбранного экземпляра, содержимого `project.md` и `AGENTS.md`, путей к коду и документации. |
+
+Адрес, пакет и процесс даёт `instance.metadata`. Источники `project.description` и `project.instructions` поставляют текст файлов, `project.code` и `project.documentation` дают пути. Ни один из этих источников не требует Wiki. Если проект работает внутри Wiki, у [экземпляра проекта 1](../../../../examples/redesign/robotics.yaml) можно дополнить конкретный путь.
+
+```yaml
+context:
+  discuss.architecture:
+    append: [space.description, space.instructions]
+instructions:
+  discuss.architecture:
+    append: [use.research]
+```
+
+Первый `append` добавляет сведения о текущем пространстве после `project`. Второй показывает архитектору, как вызвать исследование. Оба действуют только на указанном пути. Пакету CodeProcess не нужно знать об установке Wiki и Research.
+
+Список `context` берём у исполняемого навыка. При показе публичного контракта через `use` эта сборка не раскрывается. Каждое последующее поручение получает собственную сборку. Например, `check` не наследует ни описание проекта от архитектора, ни методику исследования от координатора.
+
+Если ни навык, ни экземпляр не указали `context`, предлагаем оставить только поручение и полную сборку навыка без дополнительных родительских материалов. Уже выданный контекст текущей сессии сохраняется. Обязательные правила среды продолжают действовать независимо от сборки FlowKit.
 
 ## Как проверить выбор
 
