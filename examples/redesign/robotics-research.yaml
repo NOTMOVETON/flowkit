@@ -1,0 +1,68 @@
+# Two alternatives for the same question. Only the registration objects are calls.
+# Session names and source references are illustrative. Aliases reuse test data.
+direct:
+  registration:
+    session: root
+    use: robotics.ai.project-1.research.investigate
+    inputs:
+      question: Какие ограничения на формат ответа уже приняты?
+      scope: Действующая документация и принятые решения из robotics/ai/project-1/docs/
+  helpers:
+    documentation:
+      registration:
+        parent_session: root
+        session: root-docs
+        use: check
+        inputs: &documentation
+          question: Какие поля объявлены обязательными?
+          sources: [contract@3, schema@2, reference@4, example@2, guide@1]
+      outputs: &documentation_result
+        observation: В документации обязательны код и сообщение.
+        sources: [contract@3, schema@2, reference@4, example@2, guide@1]
+        limits: Не проверялись ранее принятые исключения.
+    decisions:
+      registration:
+        parent_session: root
+        session: root-decisions
+        use: check
+        inputs: &decisions
+          question: Какие исключения согласованы в решениях проекта?
+          sources: [fields@1, compatibility@3, details@2, migration@1, exceptions@2]
+      outputs: &decisions_result
+        observation: Блок деталей разрешено пропускать.
+        sources: [fields@1, compatibility@3, details@2, migration@1, exceptions@2]
+        limits: Не проверялось фактическое поведение кода.
+
+delegated:
+  # Alternative to executing discuss.yaml → followup in the root session.
+  architect:
+    registration:
+      parent_session: root
+      session: architect
+      use: robotics.ai.project-1.code.discuss.architecture
+      inputs:
+        question: Где формировать ответ об ошибке?
+        constraints: Сохранить согласованные поля ответа.
+  investigator:
+    registration:
+      parent_session: architect
+      session: investigator
+      use: research
+      inputs:
+        question: Какие ограничения на формат ответа уже приняты?
+        scope: Действующая документация и принятые решения из robotics/ai/project-1/docs/
+    helpers:
+      documentation:
+        registration:
+          parent_session: investigator
+          session: investigator-docs
+          use: check
+          inputs: *documentation
+        outputs: *documentation_result
+      decisions:
+        registration:
+          parent_session: investigator
+          session: investigator-decisions
+          use: check
+          inputs: *decisions
+        outputs: *decisions_result

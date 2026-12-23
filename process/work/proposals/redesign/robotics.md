@@ -225,6 +225,144 @@ robotics.ai.project-1.code.discuss.architecture
 
 Пока агент только знает, как запросить исследование и какой ответ ожидать. Если он решит его запустить, исполнитель `investigate` получит методику исследования и контракт вложенного `check`. [Разделение инструкций между агентами](configuration.md#что-увидит-каждый-агент).
 
+### Что получает архитектор в отдельной сессии
+
+В [варианте с делегированием](../../../../examples/redesign/robotics-research.yaml) основная сессия ведёт `discuss` и передаёт вопрос архитектору. Автор CodeProcess выбирает, какие родительские материалы нужны архитектору. Путь сохраняется целиком, иначе потеряется местное дополнение `use.research`.
+
+```text
+architect · robotics.ai.project-1.code.discuss.architecture
+├── Core
+│   ├── instructions/flowkit.md
+│   ├── instructions/execution.md
+│   └── instructions/ontology.md
+├── Wiki · Проект 1
+│   ├── description
+│   └── instructions
+├── CodeProcess · code
+│   ├── robotics.ai.project-1.code · code-process@1.0.0 · develop
+│   ├── robotics/ai/project-1/project.md
+│   ├── ../project-1/AGENTS.md
+│   ├── ../project-1/                   — код
+│   └── robotics/ai/project-1/docs/      — документация
+├── Поручение от root
+│   ├── question
+│   └── constraints
+└── architecture
+    ├── description
+    ├── architecture.inputs.schema
+    ├── instructions
+    │   ├── instructions/behavior.md
+    │   ├── instructions/architecture.md
+    │   ├── packages.yaml → assemblies.writing
+    │   └── use.research                 — вся ветка из дерева выше
+    └── architecture.outputs.schema
+```
+
+В этой сессии архитектор впервые получает обе схемы `architecture`. Основная сессия уже видела их в `use.architecture`. Карту Wiki, каталог CodeProcess, сводку прочих работ, методику `discuss` и историю переписки в поручение не включаем. Если нужен материал из обсуждения, его можно запросить отдельно. Форму настройки родительских материалов ещё предстоит выбрать.
+
+### Два входа в investigate
+
+В [статическом примере](../../../../examples/redesign/robotics-research.yaml) один вопрос и одна область проверки переданы двумя способами. Это альтернативные запуски. Имена сессий условные. Поля `registration` соответствуют [контракту поручения](../../../../examples/redesign/contracts/call.yaml).
+
+**Прямой вход из корня Wiki.** Пользователь сам просит провести исследование. Координатором становится текущий агент на выбранной пользователем модели. Карта и Core уже есть в сессии. Если вопрос или область проверки неясны, координатор помогает их определить до регистрации полных входов.
+
+```text
+root · текущая сессия
+├── Уже есть · Core и Wiki
+├── Прямой выбор · robotics.ai.project-1.research.investigate
+├── Данные из запроса · direct.registration.inputs
+│   ├── question
+│   └── scope
+└── investigate · полная сборка ниже
+```
+
+**Исследование по поручению архитектора.** В этом проекте [местное правило](../../../../examples/redesign/rules/research.md) предписывает архитектору делегировать проверку. Короткое имя `research` разрешается в экземпляре CodeProcess вызывающего архитектора. Оно ведёт к тому же `robotics.ai.project-1.research.investigate`. При делегировании из основной сессии без отдельного архитектора родителем исследователя будет `root`.
+
+```text
+investigator · новая сессия, родитель architect
+├── Core · выбранный для примера минимум
+│   ├── instructions/flowkit.md
+│   └── instructions/execution.md
+├── Цель · robotics.ai.project-1.research.investigate
+├── Поручение · delegated.investigator.registration.inputs
+│   ├── question
+│   └── scope
+└── investigate · полная сборка ниже
+```
+
+Исследователь получает границы поиска из `scope`. Путь к документации здесь передан текстом. Копии файлов в этом примере нет. Карту Wiki, инструкции архитектора и правила вызова `rules/research.md` и `rules/suborchestrator.md` повторно ему не передаём. Требования среды к работе с файлами продолжают действовать.
+
+**Общая часть обоих входов.** Порядок задаёт [`research@1.0.0.skills.investigate`](../../../../examples/redesign/packages.yaml). В дереве показаны источники. В контекст попадают сами схемы и тексты. `workers` можно передать для будущих помощников. Этот вход не задаёт модель координатора.
+
+```text
+investigate
+├── packages.yaml → investigate.description
+├── inputs
+│   ├── contracts/research-input.yaml    — question, scope и необязательный workers
+│   ├── research/scope-format.md
+│   └── research/scope-meaning.md
+├── instructions
+│   ├── research/collect.md              — собрать недостающее
+│   ├── research/check-input.md          — проверить переданные question и scope
+│   ├── research/method.md               — провести исследование
+│   └── research/workers.md              — когда разделить проверку
+├── use.check
+│   ├── packages.yaml → check.description
+│   ├── contracts/check-input.yaml       — question, sources
+│   └── contracts/check-output.yaml      — observation, sources, limits
+└── outputs
+    ├── contracts/research-output.yaml   — finding, sources, limits
+    ├── research/answer.md
+    ├── research/sources.md
+    └── research/limits.md
+```
+
+`research/check-input.md` объясняет координатору проверку собственных входов. `contracts/check-input.yaml` описывает поручение будущему помощнику. Саму инструкцию `research/check-records.md` получает только исполнитель `check`. Открытие `investigate` не запускает помощников.
+
+По [контракту этого примера](../../../../examples/redesign/contracts/research-output.yaml) итог исследования содержит вывод, минимум десять разных источников и ограничения. При прямом входе агент отвечает пользователю. В цепочке `root → architect → investigator` исследователь возвращает результат архитектору, а тот передаёт в `root` своё решение по контракту `architecture`.
+
+### Что получает каждый помощник Research
+
+Координатор выделил два независимых вопроса. В [примере поручений](../../../../examples/redesign/robotics-research.yaml) меняется только то, какая сессия ведёт исследование. У каждого помощника своя сессия и собственная пара `question` и `sources`. Разделение на две проверки и по пять материалов в каждой выбрано для примера.
+
+```text
+Прямой вход
+└── root · investigate
+    ├── root-docs · check              — документация
+    └── root-decisions · check         — решения проекта
+
+Через архитектора
+└── root · discuss
+    └── architect · architecture
+        └── investigator · investigate
+            ├── investigator-docs · check
+            └── investigator-decisions · check
+```
+
+Сборка одинакова для каждого исполнителя. В `check-records.md` попадают значения только его поручения. Состав Core для изолированной проверки показан как предложение.
+
+```text
+robotics.ai.project-1.research.check
+├── Core
+│   ├── instructions/flowkit.md
+│   └── instructions/execution.md
+├── Поручение координатора
+│   ├── question                       — один подвопрос
+│   └── sources                        — только назначенные материалы
+└── check
+    ├── packages.yaml → check.description
+    ├── inputs
+    │   └── contracts/check-input.yaml
+    ├── instructions
+    │   └── research/check-records.md
+    └── outputs
+        └── contracts/check-output.yaml — observation, sources, limits
+```
+
+Первый помощник проверяет обязательные поля по документации. Второй ищет исключения в принятых решениях. Оба возвращают наблюдение, ссылки и ограничения своему координатору. В их контекст FlowKit не включает методику `investigate`, исходное обсуждение и поручение соседа. Если материал недоступен, помощник сообщает координатору, какой записи не хватает.
+
+По [схеме ответа помощника](../../../../examples/redesign/contracts/check-output.yaml) достаточно одной ссылки. Координатор проверяет основания обоих ответов, устраняет повторы и собирает итоговые `finding`, `sources` и `limits`. В этом примере для итогового `sources` нужны десять разных источников. Если после проверки их меньше, координатор продолжает поиск. При передаче `workers` его настройки применяются к этим помощникам.
+
 ## Как проверить выбор
 
 | Запрос из корня | Ожидаемый результат в этом примере |
