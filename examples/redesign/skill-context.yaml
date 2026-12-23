@@ -1,4 +1,5 @@
-# Proposed excerpts, not a second configuration file to maintain.
+# Proposed excerpts for the initial context of delegated work.
+# Direct entry still loads the applicable project and instance context.
 # The remaining skill sections are in packages.yaml.
 core@1.0.0:
   assemblies:
@@ -18,23 +19,27 @@ code-process@1.0.0:
         - project.documentation
   skills:
     architecture:
-      context:
-        assemble: [core.execution, core.ontology, project]
+      delegation:
+        context:
+          assemble: [core.execution, core.ontology, project]
 
 research@1.0.0:
   skills:
     investigate:
-      context:
-        assemble: [core.execution]
+      delegation:
+        context:
+          assemble: [core.execution]
     check:
-      context:
-        assemble: [core.execution]
+      delegation:
+        context:
+          assemble: [core.execution]
 
 # Local additions to this exact path in the CodeProcess instance in robotics.yaml.
 robotics.ai.project-1.code:
-  context:
-    discuss.architecture:
-      append: [space.description, space.instructions]
+  delegation:
+    context:
+      discuss.architecture:
+        append: [space.description, space.instructions]
   instructions:
     discuss.architecture:
       append: [use.research]

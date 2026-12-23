@@ -1,0 +1,23 @@
+# A single delegated investigation. Only registration is a FlowKit assignment.
+registration:
+  parent_session: root
+  session: investigator
+  use: robotics.ai.project-1.research.investigate
+  inputs:
+    question: Какие ограничения выбранного подхода уже зафиксированы?
+    scope: Ищи только в существующих заметках и материалах Wiki в robotics.ai и его подразделах.
+
+# Static expectations for this request. The investigator chooses the search area.
+expected:
+  space: robotics.ai
+  include: [robotics.ai.materials, robotics.ai.project-1, robotics.ai.project-2]
+  exclude: [robotics.localization, robotics.electronics]
+
+# Separate alternative. Optional local rule for every investigation in this instance.
+# This is instance configuration, not part of the registration above.
+instance_example:
+  assemblies:
+    wiki_sources: {file: rules/wiki-sources.md}
+  instructions:
+    investigate:
+      append: [wiki_sources]
