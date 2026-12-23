@@ -111,8 +111,12 @@ def _pins(snapshot, instance, new_scope):
             needed.add(registry.definition(kind, identifier, owner=owner).owner.id)
 
     for role in config.get('roles', {}).values():
-        for kind in role.get('types', {}):
+        for kind, choices in role.get('types', {}).items():
             retain('type', kind)
+            # The type and its placement template can have different providers.
+            template = choices.get('template', '')
+            if template.startswith('pkg:'):
+                needed.add(template[4:].partition('/')[0])
     placements = material_map(snapshot, instance, check_files=False)[3] if 'material_map' in config else {}
     archive = ArchiveContracts(snapshot, instance, placements)
     for header in _material_headers(snapshot, instance):

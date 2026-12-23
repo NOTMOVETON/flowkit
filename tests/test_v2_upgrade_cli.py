@@ -134,6 +134,23 @@ def begin(checkout, target, *, source=None, skill='record'):
     return checkout.cli('work', 'begin', target, 'question-1', '--revision', 2)
 
 
+def test_upgrade_keeps_the_provider_of_a_pinned_placement_template(tmp_path, releases):
+    checkout = create_workspace(tmp_path / 'workspace', releases)
+    template = f'pkg:{OLD}/Guide.md'
+    project = register(checkout, 'pinned', own_native=False, resources={
+        'material_map': 'map.yaml',
+        'roles': {'notes': {'directory': 'notes', 'types': {NOTE: {'template': template}}}},
+    })
+    options = plan_options('pinned')
+    preview = checkout.cli('upgrade', 'preview', *options)
+    assert preview['applicable'], preview['blockers']
+    apply_plan(checkout, preview, options)
+    manifest = yaml.safe_load((project / 'instance.yaml').read_text())
+    assert manifest['extension'] == NEW
+    assert OLD in manifest['dependencies']
+    assert manifest['resources']['roles']['notes']['types'][NOTE]['template'] == template
+
+
 def test_confirmed_upgrade_and_receipt_rollback_preserve_other_workspaces(projects, tmp_path, releases):
     checkout = projects
     peer = create_workspace(tmp_path / 'independent', releases)

@@ -35,10 +35,8 @@ def _data_fields(value, path):
 
 
 def _fields(config):
-    for role, record in config.get('resources', {}).get('roles', {}).items():
-        for kind, choices in record.get('types', {}).items():
-            if 'template' in choices:
-                yield ('resources', 'roles', role, 'types', kind, 'template')
+    # A role's placement template is pinned to its exact historical type.
+    # Changing either binding requires an explicit candidate manifest.
     for view, node in config.get('context', {}).get('views', {}).items():
         yield from _address_fields(node, ('context', 'views', view))
     for occurrence, patch in config.get('occurrences', {}).items():

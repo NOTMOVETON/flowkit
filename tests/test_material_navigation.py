@@ -28,8 +28,9 @@ def cards_workspace(tmp_path):
             return
         return response.stdout if format == 'markdown' else envelope['result']
 
-    core = run('init', tmp_path)['core']
-    assert core == 'core@0.4.0'
+    assert run('init', tmp_path)['core'] == 'core@0.4.0'
+    # This fixture publishes core.note@0.3.0, whose provider is installed on demand.
+    core = run('install', '--bundled', 'core@0.3.0')['id']
     spaces = fixture['spaces']
     wiki = tmp_path / 'wiki-extension'
     wiki.mkdir()
