@@ -1,0 +1,7 @@
+type: object
+additionalProperties: false
+required: [work, done, next]
+properties:
+  work: {type: string, pattern: '\S', description: Selected work record in this instance.}
+  done: {type: string, pattern: '\S', description: Result or decision that changed the situation.}
+  next: {type: string, pattern: '\S', description: Where to resume or what blocks progress.}

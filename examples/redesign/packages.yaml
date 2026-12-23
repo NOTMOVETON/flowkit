@@ -3,6 +3,15 @@
 # A local use can add requirements for fields already defined on the target skill.
 code-process@1.0.0:
   process: develop
+  # Illustrative registration only. No handler executes in this static example.
+  operations:
+    update-work:
+      description: Save progress and the next step for the selected work record.
+      handler: src/operations/update_work.py
+      inputs:
+        schema: contracts/update-work-input.yaml
+      outputs:
+        schema: contracts/update-work-output.yaml
   assemblies:
     behavior: {file: instructions/behavior.md}
     update_work: {file: instructions/update-work.md}
@@ -32,6 +41,9 @@ code-process@1.0.0:
             unresolved: {type: string, pattern: '\S', description: 'Missing information that affects the next action.'}
     discuss:
       description: Resolve a question about the product.
+      instructions:
+        assemble: [method, update_work]
+        method: {file: instructions/discuss.md}
       inputs:
         schema:
           type: object
@@ -43,9 +55,7 @@ code-process@1.0.0:
             basis: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Which exact agreed revisions support the change?'}
             scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
             authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
-      instructions:
-        assemble: [method, update_work]
-        method: {file: instructions/discuss.md}
+      operations: [update-work]
       use: [scenarios, architecture, document]
       outputs:
         schema:
@@ -208,8 +218,9 @@ code-process@1.0.0:
             scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
             authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
       instructions:
-        assemble: [method, delivery]
+        assemble: [method, delivery, update_work]
         method: {text: "Make the change and report observations for each criterion."}
+      operations: [update-work]
       outputs:
         schema:
           type: object

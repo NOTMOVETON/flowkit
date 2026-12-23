@@ -158,6 +158,31 @@ outputs:
 
 В действующей версии часть правил планирования находится в [roadmaps.py](../../../../flowkit/runtime/roadmaps.py), команды зарегистрированы в [dispatch.py](../../../../flowkit/runtime/dispatch.py), а [state.py](../../../../flowkit/runtime/state.py) отдельно обрабатывает `roadmaps`. Перенос в CodeProcess запланирован после завершения спецификации. Потребуется сохранить связи с работами и проверки версий.
 
+## Как навык получает операцию расширения
+
+Проект формата. В [описании пакета](../../../../examples/redesign/packages.yaml) у `operations` есть два места. На уровне пакета автор один раз регистрирует код и контракт. У навыка он перечисляет операции, которые нужно показать при его исполнении. В примере одну операцию используют `discuss` и `execute`.
+
+```yaml
+operations:
+  update-work:
+    description: Save progress and the next step for the selected work record.
+    handler: src/operations/update_work.py
+    inputs:
+      schema: contracts/update-work-input.yaml
+    outputs:
+      schema: contracts/update-work-output.yaml
+
+skills:
+  discuss:
+    operations: [update-work]
+  execute:
+    operations: [update-work]
+```
+
+Здесь показана только часть описаний навыков. При [открытии обсуждения](robotics.md#что-добавляется-при-вызове-discuss) агент получает имя, описание и полный YAML [входа](../../../../examples/redesign/contracts/update-work-input.yaml) и [успешного ответа](../../../../examples/redesign/contracts/update-work-output.yaml). Путь `handler` нужен движку. Вызов по имени выполняет зарегистрированный обработчик, а сам показ контракта не запускает код.
+
+Список `use` описывает доступные навыки. Список `operations` описывает программные действия. [Правило обновления](../../../../examples/redesign/instructions/update-work.md) объясняет, когда вызвать `update-work`. Навык может подключить то же правило через `assemble` или задать своё. Выдача описания операции сама по себе не даёт прав на изменение данных.
+
 ## Как агент обновляет состояние
 
 Пример правила в инструкции CodeProcess для активной работы.

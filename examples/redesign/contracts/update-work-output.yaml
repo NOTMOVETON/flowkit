@@ -1,0 +1,21 @@
+# Successful tool response. FlowKit supplies ok, mutation and revision.
+type: object
+additionalProperties: false
+required: [ok, mutation, work, revision, done, next]
+properties:
+  ok: {const: true, description: FlowKit confirmed the request.}
+  mutation:
+    type: object
+    description: Write receipt for this request.
+    additionalProperties: false
+    required: [status]
+    properties:
+      status: {enum: [saved, unchanged, replayed], description: Outcome of the write.}
+      original_call: {type: string, pattern: '\S', description: Call whose result was replayed.}
+    if: {properties: {status: {const: replayed}}}
+    then: {required: [original_call]}
+    else: {not: {required: [original_call]}}
+  work: {type: string, pattern: '\S', description: Work record covered by the receipt.}
+  revision: {type: integer, minimum: 1, description: Revision confirmed by this operation.}
+  done: {type: string, pattern: '\S', description: Recorded progress.}
+  next: {type: string, pattern: '\S', description: Recorded continuation point.}

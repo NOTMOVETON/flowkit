@@ -8,6 +8,7 @@ inputs:
   context: Варианты ответа уже разобраны.
 expected:
   instructions: [method, update_work]
+  operations: [update-work]
   use: [scenarios, architecture, document]
   research_at: discuss.architecture
   outputs:
