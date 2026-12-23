@@ -1,0 +1,41 @@
+format: 1
+id: progress
+version: 1.0.0
+process: track
+state:
+  schema:
+    type: object
+    additionalProperties: false
+    properties:
+      done: {type: string, pattern: '\S'}
+operations:
+  progress:
+    description: Save one confirmed milestone for this instance.
+    handler: handler.py
+    inputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [done]
+        properties:
+          done: {type: string, pattern: '\S', description: What was actually completed.}
+    outputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [ok, revision, mutation, done]
+        properties:
+          ok: {const: true}
+          revision: {type: integer, minimum: 0}
+          done: {type: string, pattern: '\S'}
+          mutation:
+            type: object
+            additionalProperties: false
+            required: [status]
+            properties:
+              status: {enum: [saved, unchanged, replayed]}
+              original_call: {type: string, minLength: 1}
+            if:
+              properties: {status: {const: replayed}}
+            then:
+              required: [original_call]

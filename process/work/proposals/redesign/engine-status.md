@@ -1,17 +1,36 @@
 # What has been verified for the engine and Codex adapter?
 
-This record tracks the [engine specification](../../../knowledge/packages/engine/index.md). The target is a working local engine, an installable Codex adapter, a small Core and independent extension examples. Domain workflows remain drafts for review. Existing 0.9 projects remain on their registered versions.
+The 2026-12-23 checks cover the [project engine](../../../knowledge/packages/engine/index.md), the local Codex plugin, the Core starter and independently installed examples. The [acceptance scenarios](../../../knowledge/packages/engine/scenarios.md) connect each behavior to one of eight static case sets. The specification was published first in `eaec05b` and extended for [selective working state](../../../../examples/engine/state-cases.yaml) in `8c9f49d`.
 
-## Specification checkpoint
+## Reproduce the checks
 
-The [scenarios](../../../knowledge/packages/engine/scenarios.md) connect each behavior to a static input. The [API](../../../knowledge/packages/engine/api.md), [package lifecycle](../../../knowledge/packages/engine/packages.md), [context rules](../../../knowledge/packages/engine/context.md), [sessions](../../../knowledge/packages/engine/sessions.md), [operations](../../../knowledge/packages/engine/operations.md) and [knowledge storage](../../../knowledge/packages/engine/knowledge.md) define the client boundary. Installation and host behavior have a separate [adapter contract](../../../knowledge/packages/engine/adapter.md).
+Use a clean checkout with `uv`, the locked dependencies and Codex CLI 0.179.0 available. The host test creates a temporary profile and uses a loopback server with scripted model responses. It exercises the real Codex client, plugin loader, hooks and MCP transport. It does not evaluate how well a live model follows a workflow.
 
-At the documentation checkpoint the staged workspace and examples are specification inputs. Production implementation and integrated runtime checks follow the documentation checkpoint. A host probe or a parsed manifest alone does not establish a successful release.
+```bash
+FLOWKIT_CODEX_E2E=1 uv run --locked --python 3.11 pytest -q
+FLOWKIT_CODEX_E2E=1 uv run --locked --python 3.10 pytest -q tests/engine
+FLOWKIT_CODEX_E2E=1 uv run --locked --python 3.12 pytest -q tests/engine
+uv build
+```
 
-## Delivery checks
+| Check | Result |
+|---|---|
+| Clean tree, Python 3.11.15 | 693 passed, including 465 engine and adapter tests and 228 existing CLI tests. |
+| Engine and adapter, Python 3.10.12 and 3.12.13 | The same 465 checks passed on each interpreter. |
+| Source distribution and wheel | Both built. A fresh environment loaded the engine, bundled Core and plugin resources from the installed wheel outside the checkout. |
+| Independent packages | 22 additional tests passed against that wheel in six separate example checkouts. These tests require the companion repositories. |
+| Installation in a disposable profile | Initial setup, refresh, entry, deactivation and removal succeeded with spaces in the installation path. Removing the plugin preserved the project. |
+| Published materials | Checked local links, exact archive editions, content digests, relation targets, examples and the source version for revised notes. |
 
-- Exercise the [state projection](../../../../examples/engine/state-cases.yaml) with two independent instances, changed revisions and previews. This check is pending at the specification checkpoint.
-- Install into a clean environment and exercise the [user](../../../knowledge/packages/engine/using.md) and [author](../../../knowledge/packages/engine/authoring.md) guides.
-- Exercise all registered tools, including negative contracts, untrusted handlers, independent instances, concurrent writes, restart and delivery recovery.
-- Verify a staged Codex plugin with disposable settings, an active project, a second inactive directory and a child thread. Preserve the user's actual profile.
-- Check installed wheel resources, legacy regression tests, exact published note relationships and upstream commit identities.
+## Behavior exercised
+
+- [Package lifecycle](../../../knowledge/packages/engine/packages.md) and [context assembly](../../../knowledge/packages/engine/context.md) covered independent versions, invalid projects, explicit links, local instruction changes, raw contracts, selective state, repeated opens and recovery after a failed delivery.
+- The [public API](../../../knowledge/packages/engine/api.md) and [assignments](../../../knowledge/packages/engine/sessions.md) covered contract failures, corrections, attachments, restarts, assignment ownership and separate caller and worker contexts.
+- In the [Codex adapter](../../../knowledge/packages/engine/adapter.md), a parent, child and grandchild used distinct thread identities. Workers opened and completed assigned work. A separate resume restored entry context. An inactive nested project received no parent entry. Clear and compact events were tested using hook payloads.
+- [Extension operations](../../../knowledge/packages/engine/operations.md) covered concurrent updates, stale revisions and replay. In the isolated client an unapproved handler was rejected even when the host allowed the tool. Approving the reviewed release enabled one write. Repeating the request returned the same revision.
+- [Knowledge storage](../../../knowledge/packages/engine/knowledge.md) covered exact editions, scoped text matches, supplied semantic references and bounded graph traversal. Embedding generation remains external.
+- The [user guide](../../../knowledge/packages/engine/using.md) and [author guide](../../../knowledge/packages/engine/authoring.md) have executable examples. Existing workspace upgrades retain pinned templates and their providers after `3fbbadc`.
+
+## Scope of this release
+
+Existing registered projects remain on their selected versions. The engine does not migrate them. The plugin needs approval in each project. Executable packages require a separate trust decision and run with local user privileges. Domain methods are examples for discussion. The checks establish the mechanics of combining them, without prescribing a workflow for every project.

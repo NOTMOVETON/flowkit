@@ -1,5 +1,5 @@
 format_version: 2
-revision: 669
+revision: 681
 files:
 - path: process/knowledge/contracts/semantic/agent-responses.md
   role: contracts
@@ -2920,8 +2920,8 @@ files:
   note:
     id: d9ff980c-bcfb-4989-aeb5-98b7eeb0c00a
     type: core.note@0.3.9
-    version: 1
-  digest: 8d793c2cf7d0d577469b1506153a758d11f015e5e982ec2f47cc8ee333ab33fb
+    version: 3
+  digest: e3d910dca77883c36e312647b08a2b2256f948446ac8e27c07f2a69d5fb4864e
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2934,13 +2934,23 @@ files:
         kind: note
         id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
         version: 27
+    - relation: core.based_on@0.3.0
+      target:
+        id: d9ff980c-bcfb-4989-aeb5-98b7eeb0c00a
+        kind: note
+        version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        id: d9ff980c-bcfb-4989-aeb5-98b7eeb0c00a
+        kind: note
+        version: 2
 - path: process/knowledge/packages/engine/api.md
   role: packages
   note:
     id: 8e9e1ca8-2a0f-4b40-9810-83ecb1144781
     type: core.note@0.3.9
-    version: 1
-  digest: 5740aa8444586af2961c3376062a3c4596407a1676070713dd3e640a3f75bb70
+    version: 2
+  digest: dcad26bbb2ccc3211c55f00ce04b37abf9f398ee9f3b0e42bf4768891ddeb6b6
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2953,13 +2963,18 @@ files:
         kind: note
         id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
         version: 27
+    - relation: core.based_on@0.3.0
+      target:
+        id: 8e9e1ca8-2a0f-4b40-9810-83ecb1144781
+        kind: note
+        version: 1
 - path: process/knowledge/packages/engine/architecture.md
   role: packages
   note:
     id: b92e807f-ebe0-4e1b-89f9-ef7722b07193
     type: core.note@0.3.9
-    version: 1
-  digest: e4cd842a4342f958e59179babfb16114b6621dc3e4d3c5e352a24d86477fb8d0
+    version: 2
+  digest: 93bb861b1d649d1b37340c11eddc5a0b27f669c690db92598f9008b8f5e68389
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -2972,6 +2987,11 @@ files:
         kind: note
         id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
         version: 27
+    - relation: core.based_on@0.3.0
+      target:
+        id: b92e807f-ebe0-4e1b-89f9-ef7722b07193
+        kind: note
+        version: 1
 - path: process/knowledge/packages/engine/authoring.md
   role: packages
   note:
@@ -2996,8 +3016,8 @@ files:
   note:
     id: 433aaada-cc34-4eb9-b70d-276f95aed663
     type: core.note@0.3.9
-    version: 2
-  digest: 4a8e4cab8fe46464ebebc1099732702de138e867b897ffcef5c0153b49ea5f54
+    version: 3
+  digest: 24e6970d54b854d7cde03cfb7308d13a0e97f36fb19d2c79f6681ec521f62108
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -3015,13 +3035,18 @@ files:
         id: 433aaada-cc34-4eb9-b70d-276f95aed663
         kind: note
         version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        id: 433aaada-cc34-4eb9-b70d-276f95aed663
+        kind: note
+        version: 2
 - path: process/knowledge/packages/engine/knowledge.md
   role: packages
   note:
     id: f73dceb9-f5a6-44c2-8133-652718331b8d
     type: core.note@0.3.9
-    version: 1
-  digest: b8b4d280b030e487518a22dd22b2058730962c356362ebd824ce1be2e9172540
+    version: 2
+  digest: 145a9c62b308ae31fb70c2b37b030a4659f74e9c676a0dfcbd4f54c1e6b6f85d
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -3034,13 +3059,18 @@ files:
         kind: note
         id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
         version: 27
+    - relation: core.based_on@0.3.0
+      target:
+        id: f73dceb9-f5a6-44c2-8133-652718331b8d
+        kind: note
+        version: 1
 - path: process/knowledge/packages/engine/operations.md
   role: packages
   note:
     id: fbdffdfd-9e13-4b03-a4ad-3c8ff6fd6e63
     type: core.note@0.3.9
-    version: 2
-  digest: 81b673e49c522dab16a64590612a27c9479ee3ce60390f0901f8ad76f2967c7d
+    version: 3
+  digest: 2e58a4b9fb70d8bf1c53167324679a30dbef2599d3304a64f258cf2debae5c38
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -3058,13 +3088,18 @@ files:
         id: fbdffdfd-9e13-4b03-a4ad-3c8ff6fd6e63
         kind: note
         version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        id: fbdffdfd-9e13-4b03-a4ad-3c8ff6fd6e63
+        kind: note
+        version: 2
 - path: process/knowledge/packages/engine/packages.md
   role: packages
   note:
     id: 1b5592ad-758a-4c29-bbaa-3471b6eab79e
     type: core.note@0.3.9
-    version: 1
-  digest: 14e2555b9af9c2fdcfae788ecc60ec5993e0adbbae30f5b089f10b5b43774529
+    version: 2
+  digest: 9a20eda235edabcfd04d7f9a194de7cdd574c4e8210009eeb03eafea204a2c4b
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -3077,13 +3112,18 @@ files:
         kind: note
         id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
         version: 27
+    - relation: core.based_on@0.3.0
+      target:
+        id: 1b5592ad-758a-4c29-bbaa-3471b6eab79e
+        kind: note
+        version: 1
 - path: process/knowledge/packages/engine/scenarios.md
   role: packages
   note:
     id: 0f689c09-149b-4f62-a934-39fad43fbca6
     type: core.note@0.3.9
-    version: 2
-  digest: a0b0d982c815edd94ae4c5a199a326e3802177272face011eb90455913f990d0
+    version: 3
+  digest: eda1a27f8c30660a9285f859f79887752a8f1e60f4f7e7f6b847b09624fcc31a
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -3101,13 +3141,18 @@ files:
         id: 0f689c09-149b-4f62-a934-39fad43fbca6
         kind: note
         version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        id: 0f689c09-149b-4f62-a934-39fad43fbca6
+        kind: note
+        version: 2
 - path: process/knowledge/packages/engine/sessions.md
   role: packages
   note:
     id: 674e0793-3b04-4e54-bceb-664690081ee9
     type: core.note@0.3.9
-    version: 1
-  digest: 78d23ce65d54c03aefeba5cb44af9614d5ca8bf006ae98dbf3fe4894f73ee2ab
+    version: 2
+  digest: cc3bd1cc306072470f7584ac629058cd2b242a3b601e1e7567c9562c758c7596
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -3120,13 +3165,18 @@ files:
         kind: note
         id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
         version: 27
+    - relation: core.based_on@0.3.0
+      target:
+        id: 674e0793-3b04-4e54-bceb-664690081ee9
+        kind: note
+        version: 1
 - path: process/knowledge/packages/engine/using.md
   role: packages
   note:
     id: e8661bce-a39a-48b6-b729-a6a2093c58de
     type: core.note@0.3.9
-    version: 1
-  digest: 1c8eb5eea24035ecfa6723909b31e33e0196d8f402792ef08666356f5966fed3
+    version: 2
+  digest: f21157c532de6252f61b5f7f5c27c28a3f11657729304ab6eced7a970bffeb7e
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -3139,13 +3189,18 @@ files:
         kind: note
         id: 0dafe11c-7b5e-45ab-8b77-4632de962fb2
         version: 27
+    - relation: core.based_on@0.3.0
+      target:
+        id: e8661bce-a39a-48b6-b729-a6a2093c58de
+        kind: note
+        version: 1
 - path: process/work/proposals/redesign/engine-status.md
   role: work-records
   note:
     id: aed340fa-4648-43a3-bc18-d2207c0b9695
     type: core.note@0.3.9
-    version: 2
-  digest: 73977edf7806662812af3eb169c72202cdbf1b7e83337e398cfec7f99da39fd3
+    version: 3
+  digest: 71b7b04f4a024dd71b2688a00f35c7b33738f30a545fb1967064e61891e08afa
   metadata:
     relations:
     - relation: core.part_of@0.3.0
@@ -3163,3 +3218,8 @@ files:
         id: aed340fa-4648-43a3-bc18-d2207c0b9695
         kind: note
         version: 1
+    - relation: core.based_on@0.3.0
+      target:
+        id: aed340fa-4648-43a3-bc18-d2207c0b9695
+        kind: note
+        version: 2

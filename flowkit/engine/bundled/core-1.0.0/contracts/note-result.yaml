@@ -1,0 +1,9 @@
+type: object
+additionalProperties: false
+required: [instance, ref]
+properties:
+  instance: {type: string, pattern: '\S', description: Collection owning the saved or existing note.}
+  ref:
+    type: string
+    pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@[1-9][0-9]*$'
+    description: Exact note edition established by the read or save receipt.

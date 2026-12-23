@@ -15,6 +15,8 @@ flowkit-engine --root "$demo" --session guide open core.create-note
 
 The first open gives the entry instructions and catalog. The second selects a method. Repeat the same session key while the agent retains its context. Use `--full` on an open when the earlier context may be gone. A new agent uses its own session. The [context guide](context.md) explains the difference between looking up a public contract and executing a skill.
 
+In Codex, the plugin can deliver the first entry automatically. Inside an approved project, use `flowkit_open` with `{"address":"core.create-note"}` to get the same method. For a named operation, convert dots to underscores and add the `flowkit_` prefix. For instance, the CLI request `notes.save` below corresponds to `flowkit_notes_save` with the same argument object. The transport supplies the acting thread. Administrative commands stay with the owner.
+
 ## Save a note and use it later
 
 When the owner asks to record a finding, look for an existing note that answers the same question. For the first save in this empty project, use the example UUID below. For your own note, generate a fresh UUID once. Keep the same ID and inputs if the original receipt was lost.

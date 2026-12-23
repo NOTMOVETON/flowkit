@@ -34,4 +34,6 @@ A `problem` contains `field`, `expected`, `actual` and `request`. Invalid input 
 
 Only a contract that explicitly declares a file or path input selects file handling. A string stays literal. A closed object with one required string `path` refers to a live, accessible project-relative file. A corresponding `file` object captures the file at assignment registration. A later source edit leaves the copy intact. `assignments.attachment` retrieves a bounded part of the selected source for the owner or executor. Neither a link nor an assignment expands filesystem access.
 
+For example, a declared input `scope: {file: design/scope.md}` produces attachment metadata with pointer `/scope`. Pass the assignment `id`, that `pointer` and an optional zero-based `offset` and `limit` to `assignments.attachment`. Continue at `next_offset` until it is null. Each UTF-8 input can contain up to eight MiB. A read defaults to 8,192 characters and accepts a limit from 1 to 65,536. A task may carry multiple file inputs. Internal `.git` and `.flowkit` files, symbolic links and hard-linked files are excluded.
+
 [Static session cases](../../../../examples/engine/sessions-cases.yaml) exercise two parallel replies, correction and failed delivery. [Operation receipts](operations.md) cover extension-owned state independently of assignment progress.

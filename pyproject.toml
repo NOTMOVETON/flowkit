@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "flowkit"
-version = "0.9.1"
+version = "0.10.0"
 description = "Local process state and context for independent agent extensions"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -17,14 +17,24 @@ Issues = "https://github.com/NOTMOVETON/flowkit/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["flowkit"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"plugins/flowkit" = "flowkit/codex/resources/plugin"
+".agents/plugins/marketplace.json" = "flowkit/codex/resources/marketplace.json"
+
 [tool.hatch.build.targets.sdist]
 include = [
     "/flowkit", "/tests", "/process", "/archive", "/examples",
+    "/plugins/flowkit", "/scripts/install-codex.sh",
     "/README.md", "/AGENTS.md", "/install.sh", "/instance.yaml", "/pyproject.toml", "/uv.lock",
 ]
 
+[tool.hatch.build.targets.sdist.force-include]
+".agents/plugins/marketplace.json" = ".agents/plugins/marketplace.json"
+
 [project.scripts]
 flowkit = "flowkit.cli:main"
+flowkit-engine = "flowkit.engine.cli:main"
+flowkit-codex = "flowkit.codex.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8,<10"]

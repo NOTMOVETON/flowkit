@@ -21,3 +21,15 @@ Follow [the reading example](authoring.md) using the supplied claim. Try a contr
 ## Test failures before release
 
 Check duplicate keys, unknown fields, invalid references, recursive assembly, traversal through links, swapped package content, lost acknowledgments, replays with different inputs, malformed handler output and stale state. Verify failures against the stored result as well as the response. A user should be able to recover from each ordinary failure without editing the internal registry or session store.
+
+## Reproduce the checks
+
+From a checkout, use the locked environment. The native host case requires the Codex CLI. It uses a temporary profile, a loopback model fixture and synthetic project data. Without the environment flag the normal suite skips that one host case.
+
+```bash
+uv run --locked pytest -q tests/engine
+FLOWKIT_CODEX_E2E=1 uv run --locked pytest -q
+uv build
+```
+
+[Engine tests](../../../../tests/engine/) exercise the [documented terminal examples](../../../../tests/engine/test_engine_guides.py), [API requests](../../../../tests/engine/test_api.py), [real Codex installation](../../../../tests/engine/test_codex_host.py) and the component contracts. The complete run includes the registered workspace regression suite.

@@ -20,6 +20,23 @@ cases:
       - {sessionId: main, threadId: worker}
       - {sessionId: main, threadId: sibling}
     expect: {distinct_delivery_histories: true}
+  - name: a worker delegates to another worker
+    max_depth: 2
+    metadata:
+      - {sessionId: main, threadId: main}
+      - {sessionId: main, threadId: worker}
+      - {sessionId: main, threadId: checker}
+    assignments:
+      - {owner_session: main, child_session: worker, id: first}
+      - {owner_session: worker, child_session: checker, id: second, parent_id: first}
+    expect: {separate_assignment_inputs: true, returns_to_immediate_caller: true}
+  - name: host tool access and package execution approval are independent
+    host_allows: [flowkit_call]
+    request: {instance: progress, operation: progress, inputs: {done: Checked the example}, expected_revision: 0, request_id: approval-test}
+    steps:
+      - {before_trust: untrusted_package}
+      - {after_trust: saved, revision: 1}
+      - {same_request: replayed, revision: 1}
   - name: resume
     hook: {hook_event_name: SessionStart, source: resume, session_id: main, cwd: /work/wiki}
     expect: {context: entry}

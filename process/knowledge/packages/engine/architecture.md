@@ -14,6 +14,19 @@ Codex plugin or local client
         └── Read, save or search versioned notes
 ```
 
+## Find the implementation
+
+| Component | Source and entry point |
+|---|---|
+| Client boundary | [Engine catalog and dispatch](../../../../flowkit/engine/api.py), [local administration](../../../../flowkit/engine/cli.py) |
+| Releases | [Package snapshots](../../../../flowkit/engine/packages/distribution.py), [project selection](../../../../flowkit/engine/packages/project.py), [owner approvals](../../../../flowkit/engine/packages/grants.py) |
+| Context | [Routes](../../../../flowkit/engine/context/routing.py), [ordered assemblies](../../../../flowkit/engine/context/parts.py), [reader-specific output](../../../../flowkit/engine/context/render.py) |
+| Collaboration | [Delivery history](../../../../flowkit/engine/services/delivery.py), [assignments](../../../../flowkit/engine/services/assignments.py), [file transfer](../../../../flowkit/engine/services/attachments.py) |
+| Executable extensions | [State and receipts](../../../../flowkit/engine/services/operations.py), [handler process](../../../../flowkit/engine/services/handler.py) |
+| Knowledge | [Note publication](../../../../flowkit/engine/knowledge/store.py), [scoped retrieval](../../../../flowkit/engine/knowledge/retrieval.py) |
+| Built-in starter | [Core entry and skill declarations](../../../../flowkit/engine/bundled/core-1.0.0/extension.yaml) |
+| Codex | [Plugin manifest](../../../../plugins/flowkit/plugin.json), [staging](../../../../flowkit/codex/stage.py), [hooks](../../../../flowkit/codex/hooks.py), [MCP transport](../../../../flowkit/codex/mcp.py) |
+
 ## Keep the engine independent of the client
 
 The [Codex adapter](adapter.md) translates host metadata and delivers text. A direct client can use the same operations with an explicit session key. Neither client decides which handler to execute by supplying a filesystem path. The engine exposes the validated tool catalog. Installation, changing package selection, granting code trust and authorizing an external directory stay in owner-operated administrative commands.
@@ -33,3 +46,5 @@ For delegated work, the host binds a separate session to an [assignment](session
 - A lost reply can be replayed with the original request key. Return a conflict when the effect differs. A session reset changes delivery history only. It never rewrites another actor's assignment or note.
 
 Scope to a local machine with regular files, advisory locks and atomic directory entries. A project under an untrusted operating system account, a distributed filesystem with weaker guarantees or a remote multi-user service requires additional isolation. See [the scenarios](scenarios.md) for the corresponding checks.
+
+The project manifest, referenced Markdown, `notes/` and `.flowkit/engine/` together describe the local project. Installed snapshots live in `.flowkit/engine/packages/`. Working state and receipts live in `.flowkit/engine/store.sqlite3`. Preserve them together for a complete backup with writers stopped. To share a clean example, distribute the configuration and package sources separately from private session and assignment data.

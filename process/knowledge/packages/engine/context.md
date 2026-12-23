@@ -24,6 +24,12 @@ A catalog lists names and short descriptions for skills and operations, plus dec
 
 Fail with the affected route and reference when a name cannot be resolved, a group recurses, or a replacement matches zero or multiple positions. Keep task values separate from the resolution of assembly names or paths.
 
+## Add a rule to one route
+
+In the example, `lab.code` defines a local alias under `use.research` with `target: lab.research.investigate`. Its `assemble` list supplies the [caller's rule](../../../../examples/engine/workspace/caller.md). The instance appends `use.research` only at `instructions.discuss.architecture`. The two packages can be installed and used independently. A caller can use the target address directly or select the linked route `lab.code.discuss.architecture.research`. In either case the executor receives the investigation method. A delegated investigation gets the selected investigation context without the discussion and architecture methods.
+
+Public input and output contracts are assembled automatically. For a sentence in the method that needs a specific task field, use `{{ task.question }}`. A project-owned instruction may include an exact skill description such as `{{ lab.research.investigate.description }}`. Missing optional task values remain visible as missing. A field absent from a closed object definition is a configuration error. Substitutions run once. Project descriptions, repository instructions, schemas and supplied values remain literal.
+
 ## Include a small part of working state
 
 An extension can use `state_fields` as a source alongside `file`, `text` and `assemble`. Select a nonempty list of distinct top-level properties declared in that extension's `state.schema.properties`. Use a summary or links if the full roadmap would be too large.

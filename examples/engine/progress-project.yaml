@@ -1,0 +1,4 @@
+format: 1
+instances:
+  first: {package: progress@1.0.0, description: Parser implementation.}
+  second: {package: progress@1.0.0, description: An independent experiment.}

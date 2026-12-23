@@ -1,0 +1,20 @@
+{
+  "name": "flowkit-local",
+  "interface": {
+    "displayName": "FlowKit"
+  },
+  "plugins": [
+    {
+      "name": "flowkit",
+      "source": {
+        "source": "local",
+        "path": "./plugins/flowkit"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

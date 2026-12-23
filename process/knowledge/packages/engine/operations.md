@@ -23,6 +23,8 @@ Read one JSON object from standard input with `inputs`, `state` and `revision`. 
 
 The Python process runs with the local user's operating-system permissions. Trust only reviewed code. A separate process provides no sandbox. Design handlers as deterministic state proposals. A transaction covers FlowKit data only. Remote writes, publication and other external effects require their own recovery protocol.
 
+The engine starts an isolated Python interpreter with an empty environment and the approved package as its working directory. Imports search Python's libraries before the handler's directory and package root. Bytecode generation is disabled. The handler must finish within ten seconds and each output stream is limited to one MiB. Keep supporting modules in the reviewed package. See the [complete operation walkthrough](../../../../examples/engine/README.md#save-progress-with-one-python-operation) for the manifest, handler, approval and retry commands.
+
 ## Use the receipt
 
 The extension's output schema covers the full reply. FlowKit inserts the reserved fields `ok`, `revision` and `mutation`. A successful call yields the operation's data and one of three statuses.

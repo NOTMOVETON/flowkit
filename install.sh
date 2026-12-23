@@ -9,7 +9,7 @@ if command -v uv >/dev/null 2>&1; then
 elif [[ -x "$user_bin/uv" ]]; then
     uv_bin="$user_bin/uv"
 else
-    printf 'Устанавливаю uv для текущего пользователя.\n'
+    printf 'Installing uv for the current user.\n'
     installer=$(mktemp "${TMPDIR:-/tmp}/flowkit-install.XXXXXXXX")
     trap 'rm -f -- "$installer"' EXIT
     curl --fail --location --silent --show-error --proto '=https' \
@@ -21,12 +21,14 @@ fi
 "$uv_bin" tool install --python '>=3.10' --reinstall-package flowkit "$source_dir"
 bin_dir=$("$uv_bin" tool dir --bin)
 "$bin_dir/flowkit" --version
+"$bin_dir/flowkit-engine" --version
+"$bin_dir/flowkit-codex" --help >/dev/null
 
 if [[ $(command -v flowkit || true) != "$bin_dir/flowkit" ]]; then
     if setup_message=$("$uv_bin" tool update-shell 2>&1); then
-        printf 'Чтобы использовать flowkit, откройте новый терминал.\n'
+        printf 'Open a new terminal to use FlowKit.\n'
     elif [[ $setup_message != *'configuration files are already up-to-date'* ]]; then
         printf '%s\n' "$setup_message" >&2
     fi
-    printf 'Для текущего терминала выполните:\n  export PATH=%q:"$PATH"\n' "$bin_dir"
+    printf 'Run this command to use FlowKit in the current terminal.\n  export PATH=%q:"$PATH"\n' "$bin_dir"
 fi

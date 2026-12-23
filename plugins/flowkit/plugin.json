@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "flowkit",
+  "version": "1.0.0",
+  "description": "Open a local project's instructions, search its notes and coordinate assignments through FlowKit.",
+  "repository": "https://github.com/NOTMOVETON/flowkit",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "FlowKit",
+        "shortDescription": "Project instructions, assignments and connected notes",
+        "category": "Productivity"
+      }
+    }
+  }
+}

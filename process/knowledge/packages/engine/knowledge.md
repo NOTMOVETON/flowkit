@@ -14,7 +14,7 @@ A task can narrow the permitted scope further. Honor the user's source limits ev
 
 FlowKit checks the version and publishes a complete Markdown file with YAML front matter under a project write lock. The receipt gives the owner, exact `ref` and version. A retry of the same write against the same base while its result is current returns that edition. A different write against an old base fails. Read the current edition, reconcile the change and retry with the correct base. Never overwrite or renumber previously published editions.
 
-`notes.read` takes `instance` and `ref`. A UUID alone selects the latest edition. An exact `UUID@version` selects that edition. Both return the exact reference, type, relations and body. Missing or malformed editions and paths through symbolic links are errors. These operations do not index arbitrary files or import a legacy workspace.
+`notes.read` takes `instance` and `ref`. A UUID alone selects the latest edition. An exact `UUID@version` selects that edition. Both return the exact reference, type, relations and body. Each edition is a regular, single-link file at `notes/INSTANCE/UUID/VERSION.md`. A missing edition, malformed metadata, a gap in numbering or a symbolic link causes an error. Publish changes through `notes.save`. The service keeps previous editions and cannot prevent direct edits by a user who owns the files. These operations do not index arbitrary files or import a legacy workspace.
 
 ## Interpret the links
 

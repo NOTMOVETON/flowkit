@@ -1,0 +1,114 @@
+format: 1
+id: core
+version: 1.0.0
+process: assist
+entry: flowkit
+
+assemblies:
+  flowkit: {file: instructions/flowkit.md}
+  run_skill: {file: instructions/execution.md}
+  execution: {assemble: [flowkit, run_skill]}
+  ontology: {file: instructions/ontology.md}
+  create_note: {file: instructions/create-note.md}
+  update_note: {file: instructions/update-note.md}
+  create_extension: {file: instructions/create-extension.md}
+
+skills:
+  flowkit:
+    description: Find the relevant project, method and evidence for the user's request.
+    inputs:
+      schema: {type: object, additionalProperties: false, properties: {}}
+    instructions: {assemble: [execution]}
+    outputs:
+      schema: {type: object, additionalProperties: false, properties: {}}
+  ontology:
+    description: Explain the meaning and direction of note types and relationships.
+    delegation:
+      context: {assemble: [execution]}
+    inputs:
+      schema:
+        type: object
+        additionalProperties: false
+        properties:
+          question: {type: string, pattern: '\S', description: "Which definition or proposed link needs clarification?"}
+    instructions: {assemble: [ontology]}
+    outputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [explanation]
+        properties:
+          explanation: {type: string, pattern: '\S', description: Applicable exact definitions and how they apply to the question.}
+  create-note:
+    description: Prepare and save a Markdown note answering one question.
+    delegation:
+      context: {assemble: [execution]}
+    inputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [instance, question]
+        properties:
+          instance: {type: string, pattern: '\S', description: Collection address in which to record the note.}
+          question: {type: string, pattern: '\S', description: Question the note should answer.}
+          scope: {type: string, pattern: '\S', description: Evidence to use and applicable limits.}
+    instructions: {assemble: [ontology, create_note]}
+    outputs:
+      schema: contracts/note-result.yaml
+  update-note:
+    description: Revise a published note while retaining its identity and earlier editions.
+    delegation:
+      context: {assemble: [execution]}
+    inputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [instance, ref, change]
+        properties:
+          instance: {type: string, pattern: '\S', description: Collection address owning the note.}
+          ref: {type: string, pattern: '\S', description: UUID or exact UUID@version of the note to revise.}
+          change: {type: string, pattern: '\S', description: Requested correction or addition and its evidence.}
+    instructions: {assemble: [ontology, update_note]}
+    outputs:
+      schema: contracts/note-result.yaml
+  create-extension:
+    description: Turn a useful practice into an independently installable FlowKit extension.
+    delegation:
+      context: {assemble: [execution]}
+    inputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [purpose]
+        properties:
+          purpose: {type: string, pattern: '\S', description: Practice to make reusable and the desired outcome.}
+          examples: {type: string, pattern: '\S', description: Existing methods and representative requests.}
+          directory: {type: string, pattern: '\S', description: Proposed package source directory.}
+    instructions: {assemble: [create_extension]}
+    outputs:
+      schema:
+        type: object
+        additionalProperties: false
+        required: [package, directory, verification]
+        properties:
+          package: {type: string, pattern: '^[a-z][a-z0-9_-]*@[0-9]+\.[0-9]+\.[0-9]+$', description: Exact package release tested.}
+          directory: {type: string, pattern: '\S', description: Package source directory.}
+          verification: {type: string, pattern: '\S', description: Observed checks and any open limitations.}
+
+ontology:
+  types:
+    core.note@0.3.9:
+      description: A note with exact links and optional human acceptance.
+  relations:
+    core.based_on@0.3.0:
+      description: The source used the target as evidence, a decision, or earlier content.
+    core.part_of@0.3.0:
+      description: The source is a component of the whole named by the target.
+    core.requires@0.3.0:
+      description: The target is needed to understand, apply, or complete the source.
+    core.refines@0.3.0:
+      description: The source clarifies a statement in the target without changing its meaning.
+    core.illustrates@0.3.0:
+      description: The source is a concrete example of the target’s idea, pattern, or behavior.
+    core.about@0.3.0:
+      description: The target is a main subject of the source.
