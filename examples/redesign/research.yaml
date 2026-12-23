@@ -3,10 +3,6 @@
 project_files:
   work/dds/project.md: The DDS client helps operators diagnose delivery delays on robots.
   ../dds-client/AGENTS.md: Run the timing tests in the client checkout. Never write to a live robot.
-sources:
-  manual@2: In the test build D7 the sender timestamp can be absent.
-  capture@1: In the D7 sample, frame 42 has no sender timestamp.
-
 # An instance can use the same skill many times across several open topics.
 instance: work.code
 skill: discuss
@@ -55,34 +51,53 @@ sessions:
       use: research
       inputs:
         question: Is the sender timestamp always present?
-        scope: D7, manual@2 and capture@1 only.
+        scope: {file: inputs/d7.md}
     outputs:
       design: Show unknown if the sender timestamp is missing. Exclude that frame from the mean.
       evidence: [manual@2, capture@1]
       limits: A timestamp alone cannot establish clock synchronization.
+  # The root agent reports the actual launch. The coordinator receives this assignment.
   research:
-    parent: root
     skill: home.research.investigate
-    inputs:
-      question: Is the sender timestamp always present?
-      scope: D7, manual@2 and capture@1 only.
-      executor: {kind: subagent, model: gpt-6.2-sol, effort: medium}
+    registration:
+      parent_session: root
+      session: research
+      use: research
+      executor:
+        kind: subagent
+        model: gpt-6.2-sol
+        effort: medium
+        instructions: Reconcile conflicting observations before reporting.
+      inputs:
+        question: Is the sender timestamp always present?
+        scope: {file: inputs/d7.md}
+        workers:
+          model: gpt-6.2-sol
+          effort: low
+          instructions: Cite the exact record behind each observation.
     outputs:
       finding: The sender timestamp is optional in D7 and absent on frame 42.
-      sources: [manual@2, capture@1]
+      sources: [manual@2, format@1, sender@4, receiver@3, decoder@1,
+                startup@2, capture@1, replay@3, test@5, checklist@2]
       limits: The sample does not establish how often timestamps are missing in production.
     return_to: choose-clock
   manual:
     parent: research
-    question: What does the manual guarantee?
-    observation: D7 allows an absent sender timestamp.
-    source: manual@2
+    model: gpt-6.2-sol
+    effort: low
+    instructions: Cite the exact record behind each observation.
+    question: What do the specifications and implementation allow?
+    observation: D7 permits an absent sender timestamp.
+    sources: [manual@2, format@1, sender@4, receiver@3, decoder@1]
     return_to: research
   capture:
     parent: research
-    question: Which frame lacks a timestamp?
-    observation: Frame 42 has no sender timestamp.
-    source: capture@1
+    model: gpt-6.2-sol
+    effort: low
+    instructions: Cite the exact record behind each observation.
+    question: Is the timestamp absent in any supplied sample?
+    observation: D7 frame 42 lacks a sender timestamp.
+    sources: [startup@2, capture@1, replay@3, test@5, checklist@2]
     return_to: research
 
 # The owner agrees to the design and later explicitly requests a single delivery.
@@ -131,7 +146,7 @@ assignment:
     acceptance: Awaiting the owner's decision on candidate-8.
 
 expected:
-  root_blocks: [behavior, writing, when_to_check, evidence]
+  root_instructions: [behavior, method, writing, when_to_check, evidence]
   implementations: 1
   excluded: [export, alerts]
   after_revision: {available: missing-time@3, still_selected: missing-time@2}

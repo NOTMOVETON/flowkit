@@ -1,0 +1,13 @@
+# This example contract asks for ten sources. The threshold belongs to this skill.
+type: object
+additionalProperties: false
+required: [finding, sources, limits]
+properties:
+  finding: {type: string, pattern: '\S', description: A supported answer to the assigned question.}
+  sources:
+    type: array
+    description: Distinct source references that support the finding.
+    minItems: 10
+    uniqueItems: true
+    items: {type: string, pattern: '\S'}
+  limits: {type: string, pattern: '\S', description: What remains unknown and why.}

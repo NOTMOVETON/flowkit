@@ -1,140 +1,246 @@
 # Design examples only. Each package has one process. Versions are illustrative.
-# CodeProcess keeps the ten skills and seven local use paths of code-process@0.8.0.
-# inputs and outputs describe the data. required_inputs lists enforced prerequisites.
+# Simple schemas are inline. Research uses separate files for constraints and instructions.
+# A local use can add requirements for fields already defined on the target skill.
 code-process@1.0.0:
   process: develop
-  blocks:
-    behavior: {text: Use the agreed project boundaries and report what you verified.}
-    writing: {text: Distinguish the proposed design from observed behavior.}
-    delivery: {text: Stay within the assigned scope and record the exact revision checked.}
-    clarify: {text: Resolve only the open point holding up this change. Return to the lead.}
-    handoff: {text: Prepare the task and plan for the assigned agent.}
-  appends: [behavior]
+  assemblies:
+    behavior: {text: "Use the agreed project boundaries and report what you verified."}
+    writing: {text: "Distinguish the proposed design from observed behavior."}
+    delivery: {text: "Stay within the assigned scope and record the exact revision checked."}
+    clarify: {text: "Resolve only the open point holding up this change. Return to the lead."}
+    handoff: {text: "Prepare the task and plan for the assigned agent."}
+  instructions:
+    assembly: [behavior]
   skills:
     initialize:
       description: Establish a usable project entry.
       inputs:
-        goal: Who uses the project and what do they need?
-        locations: Where are the repositories, documentation and existing project rules?
-      instructions: Verify the entry points, applicable rules and limits of authority.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [goal]
+          properties:
+            goal: {type: string, pattern: '\S', description: 'Who uses the project and what do they need?'}
+            locations: {type: string, pattern: '\S', description: 'Where are the repositories, documentation and existing project rules?'}
+      instructions: {text: "Verify the entry points, applicable rules and limits of authority."}
       outputs:
-        entry: Verified project locations and rules.
-        unresolved: Missing information that affects the next action.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [entry]
+          properties:
+            entry: {type: string, pattern: '\S', description: 'Verified project locations and rules.'}
+            unresolved: {type: string, pattern: '\S', description: 'Missing information that affects the next action.'}
     discuss:
       description: Resolve a question about the product.
       inputs:
-        question: What concrete choice needs a decision?
-        context: Which constraints, examples and earlier decisions apply?
-      instructions: Compare options with evidence. Record what the owner agrees to.
+        schema:
+          type: object
+          additionalProperties: false
+          anyOf: [{required: [question]}, {required: [basis, scope, authority]}]
+          properties:
+            question: {type: string, pattern: '\S', description: 'What concrete choice needs a decision?'}
+            context: {type: string, pattern: '\S', description: 'Which constraints, examples and earlier decisions apply?'}
+            basis: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Which exact agreed revisions support the change?'}
+            scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
+            authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
+      instructions: {text: "Compare options with evidence. Record what the owner agrees to."}
       outputs:
-        decision: The exact agreed decision, if one was made.
-        open_question: What still needs an answer, if anything.
-      use:
-        scenarios: {target: scenarios}
-        architecture: {target: architecture}
-        document: {target: document}
+        schema:
+          type: object
+          additionalProperties: false
+          anyOf: [{required: [decision]}, {required: [open_question]}]
+          properties:
+            decision: {type: string, pattern: '\S', description: 'The exact agreed decision, if one was made.'}
+            open_question: {type: string, pattern: '\S', description: 'What still needs an answer, if anything.'}
+      use: [scenarios, architecture, document]
     scenarios:
       description: Describe observable behavior.
       inputs:
-        participant: Who is trying to do something?
-        goal: What should they accomplish and under which constraints?
-      instructions: Show success, a material failure and when the participant can continue.
-      appends: [writing]
+        schema:
+          type: object
+          additionalProperties: false
+          required: [participant, goal]
+          properties:
+            participant: {type: string, pattern: '\S', description: 'Who is trying to do something?'}
+            goal: {type: string, pattern: '\S', description: 'What should they accomplish and under which constraints?'}
+      instructions:
+        assembly: [method, writing]
+        method: {text: "Show success, a material failure and when the participant can continue."}
       outputs:
-        scenarios: Concrete cases with observable outcomes and recovery conditions.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [scenarios]
+          properties:
+            scenarios: {type: string, pattern: '\S', description: 'Concrete cases with observable outcomes and recovery conditions.'}
     architecture:
       description: Choose a design for a specific scenario.
       inputs:
-        question: Which design choice will change the outcome?
-        constraints: What limits the choice and what evidence is available?
-      required_inputs: [question, constraints]
-      instructions: Compare options and identify the assumptions that could change the choice.
-      appends: [writing]
+        schema:
+          type: object
+          additionalProperties: false
+          required: [question, constraints]
+          properties:
+            question: {type: string, pattern: '\S', description: 'Which design choice will change the outcome?'}
+            constraints: {type: string, pattern: '\S', description: 'What limits the choice and what evidence is available?'}
+      instructions:
+        assembly: [method, writing]
+        method: {text: "Compare options and identify the assumptions that could change the choice."}
       outputs:
-        design: Recommended design, responsibilities and guarantees.
-        evidence: Sources and observations supporting the choice.
-        limits: Cases that the design cannot cover.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [design, evidence, limits]
+          properties:
+            design: {type: string, pattern: '\S', description: 'Recommended design, responsibilities and guarantees.'}
+            evidence: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Sources and observations supporting the choice.'}
+            limits: {type: string, pattern: '\S', description: 'Cases that the design cannot cover.'}
     document:
       description: Publish an agreed decision or verified fact.
       inputs:
-        basis: Which exact decisions or verified facts apply?
-        destination: Which project materials should reflect the change?
-      instructions: Edit the source and its directly affected examples.
-      appends: [writing]
+        schema:
+          type: object
+          additionalProperties: false
+          required: [basis, destination]
+          properties:
+            basis: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Which exact decisions or verified facts apply?'}
+            destination: {type: string, pattern: '\S', description: 'Which project materials should reflect the change?'}
+      instructions:
+        assembly: [method, writing]
+        method: {text: "Edit the source and its directly affected examples."}
       outputs:
-        revisions: Published material references.
-        limits: Claims that remain unverified.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [revisions]
+          properties:
+            revisions: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Published material references.'}
+            limits: {type: string, pattern: '\S', description: 'Claims that remain unverified.'}
     roadmap:
       description: Plan verifiable outcomes.
       inputs:
-        goal: What outcome is wanted?
-        plan: Which existing plan and dependencies should be taken into account?
-      instructions: Propose the sequence and apply only authorized changes.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [goal]
+          properties:
+            goal: {type: string, pattern: '\S', description: 'What outcome is wanted?'}
+            plan: {type: string, pattern: '\S', description: 'Which existing plan and dependencies should be taken into account?'}
+      instructions: {text: "Propose the sequence and apply only authorized changes."}
       outputs:
-        roadmap: A proposal or the saved plan revision.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [roadmap]
+          properties:
+            roadmap: {type: string, pattern: '\S', description: 'A proposal or the saved plan revision.'}
     implement:
       description: Coordinate delivery of an agreed change.
       inputs:
-        basis: Which exact agreed revisions support the change?
-        scope: What outcome is required and what is excluded?
-        authority: Which actions, participants and acceptance decisions are authorized?
-      required_inputs: [basis, scope, authority]
-      instructions: Reuse completed work. Arrange missing work, checks and any required acceptance.
-      appends: [delivery]
+        schema:
+          type: object
+          additionalProperties: false
+          required: [basis, scope, authority]
+          properties:
+            basis: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Which exact agreed revisions support the change?'}
+            scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
+            authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
+      instructions:
+        assembly: [method, delivery]
+        method: {text: "Reuse completed work. Arrange missing work, checks and any required acceptance."}
       outputs:
-        implementation-result: The exact change and its verification evidence, when available.
-        review-result: Independent findings, if requested.
-        acceptance: Who accepted which revision or what decision remains open.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [implementation-result, acceptance]
+          properties:
+            implementation-result: {type: string, pattern: '\S', description: 'The exact change and its verification evidence, when available.'}
+            review-result: {type: string, pattern: '\S', description: 'Independent findings, if requested.'}
+            acceptance: {type: string, pattern: '\S', description: 'Who accepted which revision or what decision remains open.'}
       use:
         discuss:
-          target: discuss
           required_inputs: [basis, scope, authority]
-          appends: [clarify]
+          instructions: {assembly: [clarify]}
         prepare:
-          target: prepare
           required_inputs: [basis, scope, authority, checkout]
-          appends: [handoff]
+          instructions: {assembly: [handoff]}
         execute:
-          target: execute
           required_inputs: [basis, scope, authority, task, plan, checkout]
         review:
-          target: review
           required_inputs: [basis, scope, authority, task, plan, checkout, implementation-result]
     prepare:
       description: Make a task and a separate plan.
       inputs:
-        basis: Which agreed requirements does the task implement?
-        scope: What outcome and exclusions apply?
-        authority: Who may change, check and accept the result?
-        checkout: Which working copy and starting revision are available?
-      instructions: Define the criteria and the checks against the starting revision.
-      appends: [delivery]
+        schema:
+          type: object
+          additionalProperties: false
+          required: [basis, scope, authority, checkout]
+          properties:
+            basis: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Which agreed requirements does the task implement?'}
+            scope: {type: string, pattern: '\S', description: 'What outcome and exclusions apply?'}
+            authority: {type: string, pattern: '\S', description: 'Who may change, check and accept the result?'}
+            checkout: {type: string, pattern: '\S', description: 'Which working copy and starting revision are available?'}
+      instructions:
+        assembly: [method, delivery]
+        method: {text: "Define the criteria and the checks against the starting revision."}
       outputs:
-        task: Exact task revision including acceptance criteria.
-        plan: Exact plan revision including checks.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [task, plan]
+          properties:
+            task: {type: string, pattern: '\S', description: 'Exact task revision including acceptance criteria.'}
+            plan: {type: string, pattern: '\S', description: 'Exact plan revision including checks.'}
     execute:
       description: Implement the assigned change.
       inputs:
-        task: Which exact task defines the acceptance criteria?
-        plan: Which exact plan defines the work and checks?
-        checkout: Which working copy and starting revision may be changed?
-      required_inputs: [task, plan, checkout]
-      instructions: Make the change and report observations for each criterion.
-      appends: [delivery]
+        schema:
+          type: object
+          additionalProperties: false
+          required: [task, plan, checkout]
+          properties:
+            task: {type: string, pattern: '\S', description: 'Which exact task defines the acceptance criteria?'}
+            plan: {type: string, pattern: '\S', description: 'Which exact plan defines the work and checks?'}
+            checkout: {type: string, pattern: '\S', description: 'Which working copy and starting revision may be changed?'}
+            basis: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Which exact agreed revisions support the change?'}
+            scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
+            authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
+      instructions:
+        assembly: [method, delivery]
+        method: {text: "Make the change and report observations for each criterion."}
       outputs:
-        implementation-result: Implementation revision, observations and limits.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [implementation-result]
+          properties:
+            implementation-result: {type: string, pattern: '\S', description: 'Implementation revision, observations and limits.'}
     review:
       description: Independently assess the change.
       inputs:
-        task: Which task defines the acceptance criteria?
-        plan: Which plan defines the checks?
-        checkout: Where can the change be reproduced?
-        implementation-result: Which exact result and revision should be reviewed?
-      required_inputs: [task, plan, checkout, implementation-result]
-      instructions: Check each criterion and keep human acceptance separate.
-      appends: [delivery]
+        schema:
+          type: object
+          additionalProperties: false
+          required: [task, plan, checkout, implementation-result]
+          properties:
+            task: {type: string, pattern: '\S', description: 'Which task defines the acceptance criteria?'}
+            plan: {type: string, pattern: '\S', description: 'Which plan defines the checks?'}
+            checkout: {type: string, pattern: '\S', description: 'Where can the change be reproduced?'}
+            implementation-result: {type: string, pattern: '\S', description: 'Which exact result and revision should be reviewed?'}
+            basis: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Which exact agreed revisions support the change?'}
+            scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
+            authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
+      instructions:
+        assembly: [method, delivery]
+        method: {text: "Check each criterion and keep human acceptance separate."}
       outputs:
-        review-result: Findings and limits for the reviewed revision.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [review-result]
+          properties:
+            review-result: {type: string, pattern: '\S', description: 'Findings and limits for the reviewed revision.'}
 
 wiki@1.0.0:
   process: maintain
@@ -142,28 +248,43 @@ wiki@1.0.0:
     map:
       description: Show where the agent can work.
       inputs:
-        root: Which wiki should be opened?
-      instructions: List the spaces and the actions available in each.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [root]
+          properties:
+            root: {type: string, pattern: '\S', description: 'Which wiki should be opened?'}
+      instructions: {text: "List the spaces and the actions available in each."}
       outputs:
-        map: A short list of destinations and capabilities.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [map]
+          properties:
+            map: {type: string, pattern: '\S', description: 'A short list of destinations and capabilities.'}
 
 research@1.0.0:
   process: research
+  assemblies:
+    scope_format: {file: research/scope-format.md}
+    scope_meaning: {file: research/scope-meaning.md}
+    worker_options: {file: research/workers.md}
+    check_input: {file: research/check-input.md}
+    investigate: {file: research/method.md}
+    answer: {file: research/answer.md}
+    sources: {file: research/sources.md}
+    limits: {file: research/limits.md}
   skills:
     investigate:
       description: Investigate an open question against available evidence.
       inputs:
-        question: Which uncertainty should be resolved?
-        scope: Which versions and sources apply?
-        executor: Who runs this investigation, with which model and reasoning effort?
-      required_inputs: [question, scope, executor]
-      instructions: >-
-        Compare the sources. You may assign independent subquestions to other
-        agents within the available limits. Check their evidence and synthesize the answer.
+        schema: contracts/research-input.yaml
+        assembly: [scope_format, scope_meaning, worker_options]
+      instructions:
+        assembly: [check_input, investigate]
       outputs:
-        finding: What the evidence establishes.
-        sources: Exact sources for the finding.
-        limits: What the evidence cannot establish.
+        schema: contracts/research-output.yaml
+        assembly: [answer, sources, limits]
 
 autowiki@1.0.0:
   process: maintain
@@ -171,10 +292,20 @@ autowiki@1.0.0:
     publish:
       description: Publish an approved page to the team wiki.
       inputs:
-        page: What document and destination have been agreed?
-      instructions: Preview the change. Publish only after approval and verify the page.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [page]
+          properties:
+            page: {type: string, pattern: '\S', description: 'What document and destination have been agreed?'}
+      instructions: {text: "Preview the change. Publish only after approval and verify the page."}
       outputs:
-        page: A preview or the verified page URL.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [page]
+          properties:
+            page: {type: string, pattern: '\S', description: 'A preview or the verified page URL.'}
 
 dst-task@1.0.0:
   process: delegate
@@ -182,7 +313,17 @@ dst-task@1.0.0:
     organize:
       description: Discuss and prepare a Tracker issue for another person.
       inputs:
-        assignment: What result, recipient and constraints have been agreed?
-      instructions: Show the draft and submit it only with explicit approval.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [assignment]
+          properties:
+            assignment: {type: string, pattern: '\S', description: 'What result, recipient and constraints have been agreed?'}
+      instructions: {text: "Show the draft and submit it only with explicit approval."}
       outputs:
-        issue: A draft or a verified Tracker issue reference.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [issue]
+          properties:
+            issue: {type: string, pattern: '\S', description: 'A draft or a verified Tracker issue reference.'}

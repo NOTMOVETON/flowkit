@@ -1,0 +1,31 @@
+type: object
+additionalProperties: false
+required: [question, scope]
+properties:
+  question:
+    type: string
+    pattern: '\S'
+    description: One uncertainty that could change the decision.
+  scope:
+    description: Allowed versions, sources and exclusions. Supply text, a live path or an attached file.
+    oneOf:
+      - {type: string, pattern: '\S'}
+      - type: object
+        additionalProperties: false
+        required: [path]
+        properties:
+          path: {type: string, pattern: '\S', description: Reference relative to the caller's root.}
+      - type: object
+        additionalProperties: false
+        required: [file]
+        properties:
+          file: {type: string, pattern: '\S', description: Attach a copy of this file to the assignment.}
+  workers:
+    type: object
+    description: Settings for helpers that the investigator may launch.
+    additionalProperties: false
+    required: [model, effort]
+    properties:
+      model: {type: string, pattern: '\S', description: Model for each helper.}
+      effort: {enum: [low, medium, high], description: Reasoning effort for each helper.}
+      instructions: {type: string, pattern: '\S', description: Extra instructions for each helper.}

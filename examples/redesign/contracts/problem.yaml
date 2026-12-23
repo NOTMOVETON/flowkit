@@ -1,0 +1,9 @@
+# Returned in the current assignment instead of a successful result.
+type: object
+additionalProperties: false
+required: [field, expected, actual, request]
+properties:
+  field: {type: string, pattern: '\S', description: Affected input or output.}
+  expected: {type: string, pattern: '\S', description: What the agreed contract requires.}
+  actual: {type: string, pattern: '\S', description: What was supplied or observed.}
+  request: {type: string, pattern: '\S', description: Smallest correction that lets this assignment continue.}

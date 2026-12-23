@@ -1,0 +1,86 @@
+# Static acceptance cases. "schema" checks the YAML structure. "agent" checks meaning.
+inputs:
+  - name: literal-scope-without-workers
+    value:
+      question: Does D7 require a sender timestamp?
+      scope: D7 records already supplied with this assignment.
+    schema: pass
+  - name: shared-document
+    value:
+      question: Does D7 require a sender timestamp?
+      scope: {path: inputs/d7.md}
+    schema: pass
+  - name: attached-document
+    value:
+      question: Does D7 require a sender timestamp?
+      scope: {file: inputs/d7.md}
+    schema: pass
+  - name: missing-question
+    value: {scope: D7}
+    schema: reject
+    field: inputs.question
+  - name: ambiguous-scope
+    value:
+      question: Is the timestamp optional?
+      scope: {path: inputs/d7.md, file: inputs/d7.md}
+    schema: reject
+    field: inputs.scope
+  - name: misplaced-coordinator
+    value:
+      question: Is the timestamp optional?
+      scope: D7
+      executor: {kind: subagent, model: gpt-6.2-sol, effort: medium}
+    schema: reject
+    field: inputs.executor
+  - name: misspelled-worker-setting
+    value:
+      question: Is the timestamp optional?
+      scope: D7
+      workers: {model: gpt-6.2-sol, effort: low, efort: high}
+    schema: reject
+    field: inputs.workers.efort
+  - name: different-version
+    value:
+      question: Does D8 require a sender timestamp?
+      scope: {file: inputs/d7.md}
+    schema: pass
+    agent: return
+    problem:
+      field: inputs.scope
+      expected: Records for D8.
+      actual: The attached scope only covers D7.
+      request: Provide D8 records or confirm that the question concerns D7.
+outputs:
+  - name: prose-only
+    value: The sender timestamp is sometimes absent.
+    schema: reject
+    field: outputs
+  - name: nine-sources
+    value:
+      finding: The timestamp is optional in D7.
+      sources: [manual@2, format@1, sender@4, receiver@3, decoder@1,
+                startup@2, capture@1, replay@3, test@5]
+      limits: Frequency unknown.
+    schema: reject
+    field: outputs.sources
+  - name: repeated-reference
+    value:
+      finding: The timestamp is optional in D7.
+      sources: [manual@2, format@1, sender@4, receiver@3, decoder@1,
+                startup@2, capture@1, replay@3, test@5, test@5]
+      limits: Frequency unknown.
+    schema: reject
+    field: outputs.sources
+  - name: two-locators-for-one-record
+    value:
+      finding: The timestamp is optional in D7.
+      sources: [manual@2, format@1, sender@4, receiver@3, decoder@1,
+                startup@2, capture@1, replay@3, test@5, 'test@5#summary']
+      limits: Frequency unknown.
+    schema: pass
+    agent: return
+    problem:
+      field: outputs.sources
+      expected: Ten distinct supporting records.
+      actual: The summary and the test refer to one record. Only nine are distinct.
+      request: Check another eligible record or report the evidence gap.
