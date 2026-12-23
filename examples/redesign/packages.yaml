@@ -5,6 +5,7 @@ code-process@1.0.0:
   process: develop
   assemblies:
     behavior: {file: instructions/behavior.md}
+    update_work: {file: instructions/update-work.md}
     writing: {text: "Distinguish the proposed design from observed behavior."}
     delivery: {text: "Stay within the assigned scope and record the exact revision checked."}
     clarify: {text: "Resolve only the open point holding up this change. Return to the lead."}
@@ -42,7 +43,10 @@ code-process@1.0.0:
             basis: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Which exact agreed revisions support the change?'}
             scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
             authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
-      instructions: {text: "Compare options with evidence. Record what the owner agrees to."}
+      instructions:
+        assemble: [method, update_work]
+        method: {file: instructions/discuss.md}
+      use: [scenarios, architecture, document]
       outputs:
         schema:
           type: object
@@ -51,7 +55,6 @@ code-process@1.0.0:
           properties:
             decision: {type: string, pattern: '\S', description: 'The exact agreed decision, if one was made.'}
             open_question: {type: string, pattern: '\S', description: 'What still needs an answer, if anything.'}
-      use: [scenarios, architecture, document]
     scenarios:
       description: Describe observable behavior.
       inputs:

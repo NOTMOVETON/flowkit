@@ -126,6 +126,43 @@ robotics.ai.project-1.code
 
 Если работ много, можно показывать короткие ссылки на списки и разворачивать сводку выбранного направления. У каждой работы своя точка продолжения. Дата последнего обращения к проекту не определяет, какую работу имел в виду пользователь.
 
+### Что добавляется при вызове discuss
+
+Предлагаемая сборка для запроса «Продолжим про ошибки» показана в [примере вызова](../../../../examples/redesign/discuss.yaml). Из [состояния CodeProcess](../../../../examples/redesign/code-work.yaml) выбраны одно обсуждение и относящийся к нему пункт плана. Карта Wiki и входная инструкция экземпляра уже есть в сессии.
+
+```text
+robotics.ai.project-1.code.discuss
+├── Выбранная работа · code-work.yaml
+│   ├── discussions/errors             — что разобрали и где остановились
+│   └── roadmaps/discussion            — пункт этой темы
+├── description                        — назначение discuss
+├── inputs
+│   ├── discuss.inputs.schema           — схема YAML целиком
+│   └── discuss.yaml → inputs           — question и context этого вызова
+├── instructions
+│   ├── instructions/discuss.md         — как вести обсуждение
+│   └── instructions/update-work.md     — когда и как обновить состояние
+├── use
+│   ├── scenarios
+│   │   ├── description
+│   │   ├── inputs.schema               — participant, goal
+│   │   └── outputs.schema              — scenarios
+│   ├── architecture
+│   │   ├── description
+│   │   ├── inputs.schema               — question, constraints
+│   │   └── outputs.schema              — design, evidence, limits
+│   └── document
+│       ├── description
+│       ├── inputs.schema               — basis, destination
+│       └── outputs.schema              — revisions, limits
+└── outputs
+    └── discuss.outputs.schema          — decision или open_question
+```
+
+Все `description` и `schema` взяты из [описаний навыков](../../../../examples/redesign/packages.yaml). В дереве у схем подписаны имена полей для ориентира. В контекст попадает полный исходный YAML каждой схемы. В [инструкции обсуждения](../../../../examples/redesign/instructions/discuss.md) описан метод. [Правило обновления](../../../../examples/redesign/instructions/update-work.md) объясняет, когда вызвать [операцию расширения](configuration.md#как-агент-обновляет-состояние).
+
+Для нового вопроса без сохранённой работы первая ветка отсутствует. Ссылки на работу и план не становятся обязательными входами `discuss`. Пока продолжать можно без дополнительных действий, агент вправе вернуть решение или открытый вопрос без вызова `scenarios`, `architecture` и `document`.
+
 ### Когда появляется Research
 
 На карте виден экземпляр `robotics.ai.project-1.research`. По правилу проекта `discuss.architecture` добавляет к инструкции вызывающего агента контракт `investigate` и местные правила вызова. Полная методика исследования и вложенный `check` нужны исполнителю `investigate`. При прямом запросе `architecture` настройка пути `discuss.architecture` в этом примере не применяется. [Как выглядит сборка по файлам](configuration.md).

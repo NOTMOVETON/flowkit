@@ -1,0 +1,14 @@
+# Static example. The selected work is separate from the skill's declared inputs.
+instance: robotics.ai.project-1.code
+skill: discuss
+work: discussions/errors
+roadmap: roadmaps/discussion
+inputs:
+  question: Какой формат ошибки выбрать?
+  context: Варианты ответа уже разобраны.
+expected:
+  instructions: [method, update_work]
+  use: [scenarios, architecture, document]
+  research_at: discuss.architecture
+  outputs:
+    open_question: Какой формат ошибки выбрать?
