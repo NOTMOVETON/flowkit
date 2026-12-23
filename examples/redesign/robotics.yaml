@@ -4,13 +4,17 @@ spaces:
     name: Робототехника
     description: Сюда идёт всё, что связано с робототехникой.
     instructions: Междисциплинарные материалы сохраняй в общем разделе с указателями из профильных разделов.
-    sections: [Материалы, Обучение]
+    instances:
+      materials: {name: Материалы, package: materials@1.0.0}
+      learning: {name: Обучение, package: learning@1.0.0}
     spaces:
       ai:
         name: ИИ
         description: Методы искусственного интеллекта для роботов.
         instructions: Отделяй материалы по общему методу от решений конкретного проекта.
-        sections: [Материалы, Обучение]
+        instances:
+          materials: {name: Материалы, package: materials@1.0.0}
+          learning: {name: Обучение, package: learning@1.0.0}
         spaces:
           project-1:
             name: Проект 1
@@ -36,16 +40,22 @@ spaces:
           project-3:
             name: Проект 3
             description: Третий проект по ИИ.
+            instances:
+              code: {package: code-process@1.0.0}
       localization:
         name: Локализация
         description: Определение положения и ориентации робота.
         instructions: В разборе метода укажи, какие измерения требуются.
-        sections: [Материалы, Обучение]
+        instances:
+          materials: {name: Материалы, package: materials@1.0.0}
+          learning: {name: Обучение, package: learning@1.0.0}
       electronics:
         name: Электроника
         description: Устройства, схемы и работы с оборудованием.
         instructions: Для задачи по оборудованию укажи устройство, если оно известно.
-        sections: [Материалы, Некодовые задачи]
+        instances:
+          materials: {name: Материалы, package: materials@1.0.0}
+          tasks: {name: Некодовые задачи, package: non-code-tasks@1.0.0}
         spaces:
           project-1:
             name: Проект 1
@@ -57,4 +67,5 @@ spaces:
         name: Математика
         description: Математические основы робототехники.
         instructions: Связывай новую тему с необходимыми для неё понятиями.
-        sections: [Обучение]
+        instances:
+          learning: {name: Обучение, package: learning@1.0.0}
