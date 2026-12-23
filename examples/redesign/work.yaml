@@ -1,0 +1,47 @@
+# Static case. Short names stand for exact, agreed material revisions.
+instance: pet.code
+# Ten calls, interleaved across three ongoing topics. No implicit next skill.
+calls:
+  - {work: playback, skill: discuss, decision: pause@2}
+  - {work: library,  skill: discuss, decision: import@1}
+  - {work: playback, skill: discuss, decision: resume@3}
+  - {work: display,  skill: discuss, decision: font@1}
+  - {work: library,  skill: discuss, decision: duplicates@1}
+  - {work: display,  skill: discuss, decision: contrast@2}
+  - {work: playback, skill: discuss, decision: speed@1}
+  - {work: library,  skill: discuss, decision: bookmarks@1}
+  - {work: display,  skill: discuss, decision: margins@1}
+  - {work: playback, skill: discuss, decision: shortcuts@2}
+
+# An unrelated agreement and an unresolved question stay outside the assignment.
+other_work:
+  export: {decision: csv@1}
+  sync: {question: "Which device wins on conflict?"}
+
+assignment:
+  skill: implement
+  inputs:
+    basis:
+      - import@1
+      - duplicates@1
+      - bookmarks@1
+      - pause@2
+      - resume@3
+      - speed@1
+      - shortcuts@2
+      - font@1
+      - contrast@2
+      - margins@1
+    scope: Deliver offline reading, local imports and display controls. Exclude export and sync.
+    authority: Prepare, implement and test in the personal reader checkout. No release.
+
+expected:
+  implementations: 1
+  excluded: [export, sync]
+  # A newer decision needs a deliberate change to the agreed basis.
+  after_revision: {available: resume@4, still_selected: resume@3}
+  # Independent entry is valid. Missing evidence affects only this review.
+  independent_request:
+    skill: review
+    inputs: {task: reader-task@1, plan: reader-plan@2, checkout: reader-at-candidate}
+    missing: [implementation-result]

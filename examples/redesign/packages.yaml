@@ -1,31 +1,104 @@
-# Abbreviated, fictional package manifests for wiki.yaml. Each has one process.
+# Design examples only. Each package has one process. Versions are illustrative.
+# The skill names, use paths and required inputs follow code-process@0.8.0.
 code-process@1.0.0:
   process: develop
-  steps:
+  blocks:
+    behavior: {text: Use the agreed project boundaries and report what you verified.}
+    writing: {text: Distinguish the proposed design from observed behavior.}
+    delivery: {text: Stay within the assigned scope and record the exact revision checked.}
+    clarify: {text: Resolve only the open point holding up this change. Return to the lead.}
+    handoff: {text: Prepare the task and plan for the assigned agent.}
+  appends: [behavior]
+  inputs:
+    basis: Which agreed decisions and exact revisions apply to this change?
+    scope: What outcome is required and what is excluded?
+    authority: Which actions and participants are authorized?
+    checkout: Which working copy and starting revision can be used?
+    task: Which exact task defines the acceptance criteria?
+    plan: Which exact plan defines the work and checks?
+    implementation-result: Which implementation result and revision should be reviewed?
+  skills:
+    initialize:
+      description: Establish and verify the project entry, sources and boundaries.
+      output: A usable project entry and any unresolved limits.
     discuss:
-      description: Discuss a change and record agreed decisions.
-      steps:
-        architecture:
-          description: Compare designs and identify assumptions that affect the choice.
-    prepare:
-      description: Prepare an implementation assignment from agreed requirements.
-      steps:
-        assign:
-          description: Prepare the assignment for an agent.
+      description: Resolve a question using the available evidence.
+      output: An agreed decision or a specific open question.
+      use:
+        scenarios: {target: scenarios}
+        architecture: {target: architecture}
+        document: {target: document}
+    scenarios:
+      description: Show what a participant can observe for a goal and constraint.
+      appends: [writing]
+      output: An expected outcome, a significant failure and a condition for continuing.
+    architecture:
+      description: Compare designs, responsibilities, data owners and guarantees.
+      appends: [writing]
+      output: A design with explicit assumptions and verifiable promises.
+    document:
+      description: Record an agreed decision or verified fact where it belongs.
+      appends: [writing]
+      output: The affected revisions and the limits of verification.
+    roadmap:
+      description: Plan verifiable outcomes and their dependencies.
+      output: A proposed sequence or an authorized plan update.
     implement:
-      description: Implement the agreed change and verify the result.
+      description: Coordinate delivery of an agreed change and any required acceptance.
+      required_inputs: [basis, scope, authority]
+      appends: [delivery]
+      output: The delivery result, verification and outstanding acceptance decisions.
+      use:
+        discuss:
+          target: discuss
+          required_inputs: [basis, scope, authority]
+          appends: [clarify]
+        prepare:
+          target: prepare
+          required_inputs: [basis, scope, authority, checkout]
+          appends: [handoff]
+        execute:
+          target: execute
+          required_inputs: [basis, scope, authority, task, plan, checkout]
+        review:
+          target: review
+          required_inputs: [basis, scope, authority, task, plan, checkout, implementation-result]
+    prepare:
+      description: Define the task, starting revision, success criteria and checks.
+      appends: [delivery]
+      output: Separate references to the task and plan revisions.
+    execute:
+      description: Implement the assigned change and check each criterion.
+      required_inputs: [task, plan, checkout]
+      appends: [delivery]
+      output: The implementation result with revision, observations and limits.
+    review:
+      description: Independently check the result against the task and plan.
+      required_inputs: [task, plan, checkout, implementation-result]
+      appends: [delivery]
+      output: Findings and review limits. Human acceptance remains separate.
 
 wiki@1.0.0:
   process: maintain
-  steps:
+  skills:
     map:
       description: Show where the agent can work and what each space offers.
+      output: A short map of spaces and available actions.
 
 research@1.0.0:
   process: research
-  steps:
+  blocks:
+    delegate:
+      text: Assign this investigation to a subagent. Pass the question, scope and return address.
+    coordinate:
+      text: >-
+        Own the investigation. You may assign independent subquestions to other
+        agents within the available limits. Check their evidence and synthesize the answer.
+  skills:
     investigate:
       description: Investigate an open question against available evidence.
+      call: {appends: [delegate]}
+      appends: [coordinate]
       inputs:
         question: What uncertainty could change the decision?
         scope: Which versions and sources apply?
@@ -33,7 +106,7 @@ research@1.0.0:
 
 autowiki@1.0.0:
   process: maintain
-  steps:
+  skills:
     publish:
       description: Preview and publish an approved page to the team wiki.
       inputs:
@@ -42,7 +115,7 @@ autowiki@1.0.0:
 
 dst-task@1.0.0:
   process: delegate
-  steps:
+  skills:
     organize:
       description: Discuss and prepare a Tracker issue for another person.
       inputs:

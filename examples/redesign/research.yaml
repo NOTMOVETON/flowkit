@@ -1,0 +1,33 @@
+# Static handoff from the wiki root. IDs illustrate links, not a required API.
+project_files:
+  work/dds/project.md: The DDS client helps operators diagnose delivery delays on robots.
+  ../dds-client/AGENTS.md: Run the timing tests in the client checkout. Never write to a live robot.
+
+sessions:
+  root:
+    skill: work.code.discuss.architecture
+    work: choose-clock
+    question: Can the receiver measure end-to-end delay for the installed DDS version?
+  research:
+    parent: root
+    skill: home.research.investigate
+    inputs:
+      question: Which timestamps can the receiver rely on?
+      scope: Installed DDS version, its reference manual and the supplied test capture.
+    return_to: choose-clock
+  manual:
+    parent: research
+    question: What does the reference manual guarantee about source timestamps?
+    return_to: research
+  capture:
+    parent: research
+    question: Which timestamps are present in the supplied capture?
+    return_to: research
+
+expected:
+  root_blocks: [behavior, writing, research, evidence]
+  caller_only: [delegate]
+  investigator_only: [coordinate]
+  answer_to_root: One synthesis with evidence and limitations.
+  remains_open: choose-clock
+  when_subagents_unavailable: Report the unmet delegation requirement to the caller.

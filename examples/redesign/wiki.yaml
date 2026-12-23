@@ -1,4 +1,4 @@
-# Design example only. Package versions are illustrative.
+# Design example only. Project paths are relative to the wiki root.
 entry: home.wiki
 spaces:
   home:
@@ -8,10 +8,21 @@ spaces:
   work:
     code:
       package: code-process@1.0.0
+      project:
+        code: ../dds-client
+        documentation: work/dds
+        description: work/dds/project.md
+        instructions: ../dds-client/AGENTS.md
+      blocks:
+        research: {file: rules/research.md}
+        evidence: {text: Record the DDS version next to each observation.}
+        investigation: {appends: [research, evidence]}
+        publish: {file: rules/publish.md}
+        team: {file: rules/team.md}
       instructions:
-        discuss.architecture: {append: rules/research.md}
-        discuss: {append: rules/publish.md}
-        prepare.assign: {replace: rules/team.md}
+        discuss.architecture: {appends: [investigation]}
+        discuss: {appends: [publish]}
+        implement.prepare: {replace: {handoff: team}}
     docs: {package: autowiki@1.0.0}
     tasks: {package: dst-task@1.0.0}
 
