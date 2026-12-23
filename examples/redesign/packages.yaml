@@ -1,0 +1,50 @@
+# Abbreviated, fictional package manifests for wiki.yaml. Each has one process.
+code-process@1.0.0:
+  process: develop
+  steps:
+    discuss:
+      description: Discuss a change and record agreed decisions.
+      steps:
+        architecture:
+          description: Compare designs and identify assumptions that affect the choice.
+    prepare:
+      description: Prepare an implementation assignment from agreed requirements.
+      steps:
+        assign:
+          description: Prepare the assignment for an agent.
+    implement:
+      description: Implement the agreed change and verify the result.
+
+wiki@1.0.0:
+  process: maintain
+  steps:
+    map:
+      description: Show where the agent can work and what each space offers.
+
+research@1.0.0:
+  process: research
+  steps:
+    investigate:
+      description: Investigate an open question against available evidence.
+      inputs:
+        question: What uncertainty could change the decision?
+        scope: Which versions and sources apply?
+      output: A finding with sources and limitations.
+
+autowiki@1.0.0:
+  process: maintain
+  steps:
+    publish:
+      description: Preview and publish an approved page to the team wiki.
+      inputs:
+        page: The agreed document and its destination.
+      output: A preview or the verified page URL.
+
+dst-task@1.0.0:
+  process: delegate
+  steps:
+    organize:
+      description: Discuss and prepare a Tracker issue for another person.
+      inputs:
+        assignment: The expected result, recipient and constraints.
+      output: A draft or a verified Tracker issue reference.

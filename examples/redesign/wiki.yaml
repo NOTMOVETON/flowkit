@@ -1,0 +1,19 @@
+# Design example only. Package versions are illustrative.
+entry: home.wiki
+spaces:
+  home:
+    wiki: {package: wiki@1.0.0}
+    research: {package: research@1.0.0}
+
+  work:
+    code:
+      package: code-process@1.0.0
+      instructions:
+        discuss.architecture: {append: rules/research.md}
+        discuss: {append: rules/publish.md}
+        prepare.assign: {replace: rules/team.md}
+    docs: {package: autowiki@1.0.0}
+    tasks: {package: dst-task@1.0.0}
+
+  pet:
+    code: {package: code-process@1.0.0}
