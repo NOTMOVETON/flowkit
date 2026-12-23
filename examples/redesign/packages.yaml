@@ -3,6 +3,7 @@
 # A local use can add requirements for fields already defined on the target skill.
 code-process@1.0.0:
   process: develop
+  # Operations belong to the extension and can be called without selecting a skill.
   # Illustrative registration only. No handler executes in this static example.
   operations:
     update-work:
@@ -55,6 +56,7 @@ code-process@1.0.0:
             basis: {type: array, items: {type: string, pattern: '\S'}, minItems: 1, uniqueItems: true, description: 'Which exact agreed revisions support the change?'}
             scope: {type: string, pattern: '\S', description: 'What outcome is required and what is excluded?'}
             authority: {type: string, pattern: '\S', description: 'Which actions, participants and acceptance decisions are authorized?'}
+      # Include the contract in this skill's context up front.
       operations: [update-work]
       use: [scenarios, architecture, document]
       outputs:
@@ -220,7 +222,6 @@ code-process@1.0.0:
       instructions:
         assemble: [method, delivery, update_work]
         method: {text: "Make the change and report observations for each criterion."}
-      operations: [update-work]
       outputs:
         schema:
           type: object

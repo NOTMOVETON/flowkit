@@ -13,3 +13,15 @@ expected:
   research_at: discuss.architecture
   outputs:
     open_question: Какой формат ошибки выбрать?
+
+# Optional next call in the same instance and session. Opening it does not run Research.
+followup:
+  skill: discuss.architecture
+  inputs:
+    question: Где формировать ответ об ошибке?
+    constraints: Сохранить согласованные поля ответа.
+  expected:
+    instructions: [behavior, method, writing]
+    append: [use.research]
+    use:
+      research: robotics.ai.project-1.research.investigate

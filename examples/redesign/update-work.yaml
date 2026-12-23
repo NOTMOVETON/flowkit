@@ -1,8 +1,8 @@
 # Static proposal. The registered handler and schemas are defined once in packages.yaml.
+# Only the instance is selected. No active skill is required.
 # The adapter keeps the same request ID when retrying the same change.
 context:
   instance: robotics.ai.project-1.code
-  skill: execute
   expected_revision: 7
   request_id: validation-types-7
 

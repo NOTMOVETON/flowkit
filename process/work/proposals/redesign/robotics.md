@@ -87,6 +87,8 @@ robotics.ai.project-1.code
     │       ├── roadmaps/discussion          — план обсуждений
     │       └── roadmaps/development         — план разработки
     └── Каталог CodeProcess
+        ├── Операции
+        │   └── update-work   — сохранить результат и следующий шаг работы
         ├── Навыки
         │   ├── initialize    — проверить устройство проекта
         │   ├── discuss       — обсудить вопрос и зафиксировать решение
@@ -184,11 +186,44 @@ robotics.ai.project-1.code.discuss
 
 Все `description` и `schema` взяты из [описаний навыков](../../../../examples/redesign/packages.yaml). В дереве у схем подписаны имена полей для ориентира. В контекст попадает полный исходный YAML каждой схемы. В [инструкции обсуждения](../../../../examples/redesign/instructions/discuss.md) описан метод. [Правило обновления](../../../../examples/redesign/instructions/update-work.md) объясняет, когда вызвать [операцию расширения](configuration.md#как-агент-обновляет-состояние).
 
-Для нового вопроса без сохранённой работы ветка «Выбранная работа» отсутствует. Ссылки на работу и план не становятся обязательными входами `discuss`. Агент вправе вернуть решение или открытый вопрос без вызова `scenarios`, `architecture` и `document`. [Объявление операций](configuration.md#как-навык-получает-операцию-расширения) показывает их контракты, а условие вызова задаётся в инструкции.
+Для нового вопроса без сохранённой работы ветка «Выбранная работа» отсутствует. Ссылки на работу и план не становятся обязательными входами `discuss`. Агент вправе вернуть решение или открытый вопрос без вызова `scenarios`, `architecture` и `document`. В `discuss` полный контракт `update-work` показан по просьбе автора навыка. [Операция доступна и без навыка](configuration.md#как-навык-получает-операцию-расширения).
 
 ### Когда появляется Research
 
-На карте виден экземпляр `robotics.ai.project-1.research`. По правилу проекта `discuss.architecture` добавляет к инструкции вызывающего агента контракт `investigate` и местные правила вызова. Полная методика исследования и вложенный `check` нужны исполнителю `investigate`. При прямом запросе `architecture` настройка пути `discuss.architecture` в этом примере не применяется. [Как выглядит сборка по файлам](configuration.md).
+На карте Wiki виден экземпляр `robotics.ai.project-1.research`. При обсуждении агент уже увидел описание `architecture` и схемы его входа и выхода в `use.architecture`. Если для решения нужен разбор архитектуры, агент задаёт `question` и `constraints` для [следующего вызова](../../../../examples/redesign/discuss.yaml). В той же сессии родительские инструкции остаются на месте.
+
+Дерево показывает контекст выбранного навыка. Знакомые части помечены. `append: [use.research]` в [настройках проекта 1](../../../../examples/redesign/robotics.yaml) дополняет инструкции после `writing`. Текст `writing` задан прямо в [описании пакета](../../../../examples/redesign/packages.yaml).
+
+```text
+robotics.ai.project-1.code.discuss.architecture
+├── description                         — уже виден в use.architecture
+├── inputs
+│   └── architecture.inputs.schema       — уже видна в use.architecture
+├── instructions
+│   ├── instructions/behavior.md
+│   ├── instructions/architecture.md     — question и constraints из discuss.yaml → followup.inputs
+│   ├── packages.yaml → assemblies.writing
+│   └── use.research → robotics.ai.project-1.research.investigate
+│       ├── packages.yaml → investigate.description
+│       ├── inputs
+│       │   ├── contracts/research-input.yaml
+│       │   ├── research/scope-format.md
+│       │   └── research/scope-meaning.md
+│       ├── outputs
+│       │   ├── contracts/research-output.yaml
+│       │   ├── research/answer.md
+│       │   ├── research/sources.md
+│       │   └── research/limits.md
+│       └── assemble
+│           ├── rules/research.md        — когда нужно исследование
+│           └── rules/suborchestrator.md — как поручить его подагенту
+└── outputs
+    └── architecture.outputs.schema      — уже видна в use.architecture
+```
+
+При прямом вызове `robotics.ai.project-1.code.architecture` и при вызове `robotics.ai.project-2.code.discuss.architecture` вся ветка `use.research` отсутствует. В первом случае выбран другой путь, во втором у экземпляра нет такого подключения.
+
+Пока агент только знает, как запросить исследование и какой ответ ожидать. Если он решит его запустить, исполнитель `investigate` получит методику исследования и контракт вложенного `check`. [Разделение инструкций между агентами](configuration.md#что-увидит-каждый-агент).
 
 ## Как проверить выбор
 
