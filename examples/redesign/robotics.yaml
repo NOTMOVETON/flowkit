@@ -19,9 +19,15 @@ spaces:
           project-1:
             name: Проект 1
             description: Первый проект по ИИ с локальным исследованием.
+            instructions: Ссылки на принятые решения сохраняй в документации проекта.
             instances:
               code:
                 package: code-process@1.0.0
+                project:
+                  code: ../project-1
+                  documentation: robotics/ai/project-1/docs
+                  description: robotics/ai/project-1/project.md
+                  instructions: ../project-1/AGENTS.md
                 use:
                   research:
                     target: robotics.ai.project-1.research.investigate
