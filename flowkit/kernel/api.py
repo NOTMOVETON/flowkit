@@ -1,0 +1,129 @@
+"""The boundary of the kernel: one table of commands and one way to run them."""
+
+from __future__ import annotations
+
+from functools import cached_property
+from pathlib import Path
+from types import MappingProxyType
+from typing import Any, Iterable, Mapping
+
+from .commands import config, context, extensions, hooks, project, search, state, storage, work
+from .commands.base import Command
+from .config import UserConfig
+from .errors import KernelError
+from .extensions.approvals import Approvals
+from .extensions.checks import load_extension
+from .extensions.model import CORE_ID, Extension
+from .extensions.sources import Sources, default_sources
+from .extensions.store import ExtensionStore
+from .io.paths import PROJECT_FILE, UserPaths, discover
+from .io.yaml import dump, load_value
+from .project.tree import Project, load_project
+from .schema import json_text, validate
+
+__all__ = ["BUNDLED", "COMMANDS", "Command", "Kernel", "KernelError", "discover", "dispatch", "dump", "load_value"]
+
+BUNDLED = Path(__file__).resolve().parents[1] / "extensions"
+COMMANDS: tuple[Command, ...] = tuple(
+    command for area in (project, extensions, context, storage, state, work, search, hooks, config)
+    for command in area.COMMANDS)
+
+
+def _by_name(commands: Iterable[Command]) -> Mapping[str, Command]:
+    table: dict[str, Command] = {}
+    for command in commands:
+        if command.name in table:
+            raise ValueError(f"Two commands are named {command.name}.")
+        table[command.name] = command
+    return MappingProxyType(table)
+
+
+_TABLE = _by_name(COMMANDS)
+
+
+class Kernel:
+    """Everything one command needs, built from a project root and the folders of a user."""
+
+    def __init__(self, root: Path | None, user: UserPaths, *, bundled: Path = BUNDLED,
+                 sources: Sources | None = None) -> None:
+        self._root = root
+        self.user = user
+        self.bundled = bundled
+        self.sources = sources or default_sources(bundled)
+        self.approvals = Approvals(user.approvals)
+        self.config = UserConfig(user.config_file)
+
+    @property
+    def has_project(self) -> bool:
+        """Tell whether the command runs in a project."""
+        return self._root is not None
+
+    @property
+    def root(self) -> Path:
+        """The project root."""
+        if self._root is None:
+            raise KernelError("project_not_found", "No FlowKit project here. Choose its root or run flowkit init.")
+        return self._root
+
+    @cached_property
+    def core(self) -> Extension:
+        """The bundled Core."""
+        return load_extension(self.bundled / CORE_ID, "bundled")
+
+    @cached_property
+    def store(self) -> ExtensionStore:
+        """Extensions installed for the user."""
+        return ExtensionStore(self.user.extensions, self.core)
+
+    def project(self) -> Project:
+        """Load the project as it is on disk now."""
+        return load_project(self.root, self.store, self.approvals)
+
+    def require_approved(self) -> None:
+        """Refuse to give project content to an agent before a person approved the project."""
+        if not self.approvals.project_allowed(self.root):
+            raise KernelError("project_not_approved", "A person must review this project and run: flowkit allow",
+                              root=str(self.root))
+
+
+def _project_root(command: Command, root: Path | None) -> Path | None:
+    if command.project == "new":
+        return Path(root or Path.cwd()).resolve()
+    if root is None:
+        found = discover(Path.cwd())
+    else:
+        try:
+            chosen = Path(root).resolve(strict=True)
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise KernelError("invalid_path", "Cannot open the project folder.", path=str(root)) from exc
+        found = chosen if discover(chosen) == chosen else None
+    if found is None and command.project == "required":
+        raise KernelError("project_not_found", f"No {PROJECT_FILE} here. Choose the project root or run flowkit init.",
+                          path=str(root or Path.cwd()))
+    return found
+
+
+def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, human: bool = False,
+             root: Path | None = None) -> dict[str, Any]:
+    """Run a command and return ``{ok: true, ...}`` or ``{ok: false, error: ...}``.
+
+    Without ``root`` the project is looked for from the current folder upwards. ``human`` may be
+    true only when a person runs the command in an interactive terminal.
+    """
+    try:
+        spec = _TABLE.get(command)
+        if spec is None:
+            raise KernelError("unknown_command", f"Unknown command {command!r}.", known=sorted(_TABLE))
+        if spec.audience == "human" and not human:
+            raise KernelError("human_required", f"Only a person can run {command}, in an interactive terminal.",
+                              command=command)
+        validate(spec.arguments, args, label=command)
+        kernel = Kernel(_project_root(spec, root), UserPaths.from_environment())
+        result = {"ok": True, **spec.run(kernel, session, args)}
+        json_text(result)
+        return result
+    except KernelError as exc:
+        return {"ok": False, "error": exc.as_dict()}
+    except OSError as exc:
+        return {"ok": False, "error": KernelError(
+            "file_error", f"A file could not be accessed: {exc.strerror}.", path=str(exc.filename or "")).as_dict()}

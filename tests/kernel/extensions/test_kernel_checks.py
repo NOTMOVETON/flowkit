@@ -1,0 +1,68 @@
+import pytest
+
+from flowkit.kernel.errors import KernelError
+from flowkit.kernel.extensions.assemblies import used_assemblies
+from flowkit.kernel.extensions.checks import load_extension
+from flowkit.kernel.extensions.contracts import declared_settings
+
+ONE = {"do": {"description": "x", "instructions": "method"}}
+
+
+def load(folder, core):
+    return load_extension(folder, "working", core=core)
+
+
+def test_sample_loads(make_extension, core):
+    extension = load(make_extension(), core)
+    assert extension.ref == "sample@1.0.0"
+    settings = declared_settings(extension, core)
+    assert settings["depth"]["investigate"][1] == "normal"
+
+
+@pytest.mark.parametrize(("changes", "code"), [
+    ({"assemblies": {"order": "instructions/none.md", "method": {"text": "m"}}}, "missing_file"),
+    ({"assemblies": {"order": ["method"], "method": ["order"]}}, "assembly_cycle"),
+    ({"entry": "none"}, "unknown_assembly"),
+    ({"entry": "core.none"}, "unknown_assembly"),
+    ({"assemblies": {"order": {"state_fields": ["queue"]}, "method": {"text": "m"}}}, "invalid_assembly"),
+    ({"types": {"note": {"description": "Own note"}}, "relations": None}, "invalid_manifest"),
+    ({"types": {}, "relations": {"about": {"description": "x"}}}, "invalid_manifest"),
+    ({"types": {}, "relations": {"r": {"description": "x", "to": ["core.none"]}}}, "invalid_manifest"),
+    ({"types": {"t": {"description": "x", "template": "none.md"}}, "relations": None}, "missing_file"),
+    ({"requires": {"core": ">=9"}}, "core_incompatible"),
+    ({"state": {"q": {"kind": "records", "fields": "contracts/none.yaml"}}}, "missing_file"),
+    ({"operations": None, "skills": ONE, "files": {"instructions/method.md": "x" * 10},
+      "assemblies": {"order": "instructions/.hidden/x.md", "method": {"text": "m"}}}, "invalid_path"),
+])
+def test_broken_extensions(make_extension, core, changes, code):
+    with pytest.raises(KernelError) as caught:
+        load(make_extension(**changes), core)
+    assert caught.value.code == code
+
+
+def test_missing_handler_and_open_contract(make_extension, core):
+    folder = make_extension()
+    (folder / "scripts/record.py").unlink()
+    with pytest.raises(KernelError) as caught:
+        load(folder, core)
+    assert caught.value.code == "missing_file"
+    folder = make_extension(files={"contracts/record.yaml": "type: object\n"})
+    with pytest.raises(KernelError) as caught:
+        load(folder, core)
+    assert caught.value.code == "invalid_contract"
+
+
+def test_route_may_only_require_inputs_the_caller_can_pass(make_extension, core):
+    skills = {"do": {"description": "x", "instructions": "method", "inputs": "contracts/brief.yaml",
+                     "use": {"again": {"target": "do", "required_inputs": ["folder"]}}}}
+    with pytest.raises(KernelError) as caught:
+        load(make_extension(skills=skills), core)
+    assert caught.value.code == "invalid_use"
+
+
+def test_used_assemblies_follow_references(make_extension, core):
+    extension = load(make_extension(assemblies={
+        "order": {"text": "o"}, "method": ["part", "core.flowkit"], "part": {"text": "p"}, "unused": {"text": "u"}}),
+        core)
+    used = used_assemblies(extension, extension.manifest["skills"]["investigate"]["instructions"], core, "x")
+    assert used == {"method", "part", "core.flowkit"}

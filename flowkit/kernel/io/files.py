@@ -1,0 +1,225 @@
+"""Confined project files: no symbolic links, atomic publication, exclusive locks."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+import errno
+import fcntl
+import os
+from pathlib import Path
+import secrets
+import stat
+from typing import ContextManager, Iterator
+
+from ..errors import KernelError
+from . import yaml
+from .paths import relative_path
+
+PROJECT_LOCK = ".flowkit/lock"
+MAX_FILE_BYTES = 16 * 1024 * 1024
+_DIR_FLAGS = os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW
+
+
+def _parts(path: str) -> tuple[str, ...]:
+    normalized = relative_path(path)
+    if normalized != path:
+        raise KernelError("invalid_path", "Use a normalized relative path.", path=path)
+    return () if path == "." else tuple(path.split("/"))
+
+
+def _file_parts(path: str) -> tuple[str, ...]:
+    parts = _parts(path)
+    if not parts:
+        raise KernelError("invalid_path", "Expected a file path.", path=path)
+    return parts
+
+
+def _io_error(exc: OSError, path: str) -> KernelError:
+    if exc.errno == errno.ENOENT:
+        return KernelError("missing_file", f"Missing file or directory: {path}", path=path)
+    if exc.errno in {errno.ENOTDIR, errno.ELOOP, errno.EISDIR, errno.ENXIO, errno.ENAMETOOLONG}:
+        return KernelError("invalid_path", f"Invalid file or directory: {path}", path=path)
+    return KernelError("file_error", f"Cannot access {path}: {exc.strerror}", path=path)
+
+
+@contextmanager
+def _directory(root: Path, parts: tuple[str, ...], *, create: bool = False) -> Iterator[int]:
+    """Resolve each segment from an open parent, including directories we create."""
+    current = os.open(root, _DIR_FLAGS)
+    try:
+        for name in parts:
+            if create:
+                try:
+                    os.mkdir(name, 0o700, dir_fd=current)
+                except FileExistsError:
+                    pass
+                else:
+                    os.fsync(current)
+            child = os.open(name, _DIR_FLAGS, dir_fd=current)
+            os.close(current)
+            current = child
+        yield current
+    finally:
+        os.close(current)
+
+
+def _require_regular(info: os.stat_result, path: str) -> None:
+    if not stat.S_ISREG(info.st_mode):
+        raise KernelError("invalid_path", f"Expected a regular file: {path}", path=path)
+
+
+def ensure_dir(root: Path, relative: str) -> Path:
+    """Create a folder and its parents below ``root``."""
+    try:
+        with _directory(root, _parts(relative), create=True):
+            return root / relative
+    except OSError as exc:
+        raise _io_error(exc, relative) from exc
+
+
+def read_bytes(root: Path, path: str, *, max_bytes: int = MAX_FILE_BYTES,
+               reject_hardlinks: bool = False) -> bytes:
+    """Read a regular file below ``root`` without following links."""
+    parts = _file_parts(path)
+    try:
+        with _directory(root, parts[:-1]) as folder:
+            fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+            try:
+                info = os.fstat(fd)
+                _require_regular(info, path)
+                if reject_hardlinks and info.st_nlink != 1:
+                    raise KernelError("invalid_path", "Expected a file with one link.", path=path)
+                if info.st_size <= max_bytes:
+                    with os.fdopen(fd, "rb", closefd=False) as stream:
+                        data = stream.read(max_bytes + 1)
+                    if len(data) <= max_bytes:
+                        return data
+                raise KernelError("file_too_large", f"File exceeds {max_bytes} bytes.", path=path)
+            finally:
+                os.close(fd)
+    except OSError as exc:
+        raise _io_error(exc, path) from exc
+
+
+def read_text(root: Path, path: str, *, max_bytes: int = MAX_FILE_BYTES,
+              reject_hardlinks: bool = False) -> str:
+    """Read a UTF-8 file below ``root`` without following links."""
+    try:
+        return read_bytes(root, path, max_bytes=max_bytes, reject_hardlinks=reject_hardlinks).decode("utf-8")
+    except UnicodeError as exc:
+        raise KernelError("invalid_utf8", f"Expected UTF-8 text: {path}", path=path) from exc
+
+
+def list_entries(root: Path, relative: str) -> list[str]:
+    """List a folder below ``root``; a missing folder is empty."""
+    parts = _parts(relative)
+    try:
+        with _directory(root, parts) as folder:
+            return sorted(os.listdir(folder))
+    except FileNotFoundError:
+        return []
+    except OSError as exc:
+        raise _io_error(exc, relative) from exc
+
+
+def write_text(root: Path, path: str, text: str, *, exclusive: bool = False) -> None:
+    """Publish a complete file in the same directory. Exclusive publication never replaces."""
+    parts = _file_parts(path)
+    try:
+        payload = text.encode("utf-8")
+    except UnicodeError as exc:
+        raise KernelError("invalid_utf8", f"Expected UTF-8 text: {path}", path=path) from exc
+    if len(payload) > MAX_FILE_BYTES:
+        raise KernelError("file_too_large", f"File exceeds {MAX_FILE_BYTES} bytes.", path=path)
+    try:
+        with _directory(root, parts[:-1], create=True) as folder:
+            dest = parts[-1]
+            try:
+                info = os.stat(dest, dir_fd=folder, follow_symlinks=False)
+            except FileNotFoundError:
+                mode = 0o600
+            else:
+                _require_regular(info, path)
+                if exclusive:
+                    raise KernelError("already_exists", f"File already exists: {path}", path=path)
+                mode = info.st_mode & 0o777
+            tmp = ".flowkit-write-" + secrets.token_hex(16)
+            fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=folder)
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(payload)
+                    stream.flush()
+                    os.fchmod(stream.fileno(), mode)
+                    os.fsync(stream.fileno())
+                if exclusive:
+                    os.link(tmp, dest, src_dir_fd=folder, dst_dir_fd=folder, follow_symlinks=False)
+                    os.unlink(tmp, dir_fd=folder)
+                else:
+                    os.replace(tmp, dest, src_dir_fd=folder, dst_dir_fd=folder)
+                os.fsync(folder)
+            finally:
+                try:
+                    os.unlink(tmp, dir_fd=folder)
+                except FileNotFoundError:
+                    pass
+    except FileExistsError as exc:
+        raise KernelError("already_exists", f"File already exists: {path}", path=path) from exc
+    except OSError as exc:
+        raise _io_error(exc, path) from exc
+
+
+@contextmanager
+def lock(root: Path, path: str) -> Iterator[None]:
+    """Hold an exclusive lock file. Not reentrant: only the outermost caller may take it."""
+    parts = _file_parts(path)
+    try:
+        with _directory(root, parts[:-1], create=True) as folder:
+            fd = os.open(parts[-1], os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
+                         0o600, dir_fd=folder)
+    except OSError as exc:
+        raise _io_error(exc, path) from exc
+    try:
+        status = os.fstat(fd)
+        _require_regular(status, path)
+        if status.st_nlink != 1:
+            raise KernelError("invalid_path", "A lock file must have a single link.", path=path)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def project_lock(root: Path) -> ContextManager[None]:
+    """Serialize changes to one project. Commands take it; the functions they call do not."""
+    return lock(root, PROJECT_LOCK)
+
+
+def read_yaml(root: Path, path: str) -> dict:
+    """Read a YAML mapping below ``root``."""
+    return yaml.load(read_text(root, path), source=path)
+
+
+def checked_path(path: Path, *, directory: bool) -> Path:
+    """Check every component of an absolute path without resolving symbolic links."""
+    if not path.is_absolute():
+        raise KernelError("invalid_path", "Expected an absolute path.", path=str(path))
+    current = Path(path.anchor)
+    for index, part in enumerate(path.parts[1:], 1):
+        if part == "..":
+            current = current.parent
+            continue
+        current = current / part
+        is_directory = directory or index < len(path.parts) - 1
+        try:
+            status = current.lstat()
+        except OSError as exc:
+            raise _io_error(exc, str(current)) from exc
+        except ValueError as exc:
+            raise KernelError("invalid_path", "Cannot access path.", path=str(current)) from exc
+        valid = stat.S_ISDIR(status.st_mode) if is_directory else stat.S_ISREG(status.st_mode)
+        if not valid:
+            raise KernelError("invalid_path", "Expected a folder or regular file without symbolic links.",
+                              path=str(current))
+    if not directory and current == Path(path.anchor):
+        raise KernelError("invalid_path", "Expected a regular file.", path=str(current))
+    return current

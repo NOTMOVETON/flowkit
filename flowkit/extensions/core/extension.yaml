@@ -1,0 +1,27 @@
+format: 2
+id: core
+version: 1.0.0
+description: Standard texts and definitions available in every FlowKit project
+entry: flowkit
+
+assemblies:
+  flowkit: {file: instructions/flowkit.md}
+
+skills:
+  use-flowkit:
+    description: Explain how to work with FlowKit in this project
+    instructions: instructions/use-flowkit.md
+
+types:
+  note: {description: "A note on one question, linked to the notes it relies on"}
+
+relations:
+  based_on: {description: "The source used the target as evidence, a decision, or earlier content."}
+  part_of: {description: "The source is a component of the whole named by the target."}
+  requires: {description: "The target is needed to understand, apply, or complete the source."}
+  refines: {description: "The source clarifies a statement in the target without changing its meaning."}
+  illustrates: {description: "The source is a concrete example of the target’s idea, pattern, or behavior."}
+  about: {description: "The target is a main subject of the source."}
+
+state:
+  works: {kind: works}

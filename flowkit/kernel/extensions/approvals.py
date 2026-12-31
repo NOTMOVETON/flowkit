@@ -1,0 +1,160 @@
+"""What a person allowed on this machine. One private file per approval, outside any project."""
+
+from __future__ import annotations
+
+from hashlib import sha256
+import os
+from pathlib import Path
+import stat
+
+from ..errors import KernelError
+from ..io import yaml
+from ..io.files import checked_path, read_yaml, write_text
+from .model import Extension
+
+
+def _identity(folder: Path) -> dict[str, object]:
+    """Identify a folder so that another one put at the same path needs its own approval."""
+    try:
+        status = folder.lstat()
+    except OSError as exc:
+        raise KernelError("missing_file", f"The approved folder {folder} is gone.", path=str(folder)) from exc
+    if not stat.S_ISDIR(status.st_mode):
+        raise KernelError("invalid_path", "Expected a folder.", path=str(folder))
+    return {"path": str(folder), "device": status.st_dev, "inode": status.st_ino}
+
+
+class Approvals:
+    """Approved projects, extension code and external paths of one user."""
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+
+    # Storage
+
+    def _checked_directory(self, *, create: bool) -> Path | None:
+        current = Path(self.directory.anchor)
+        for part in self.directory.parts[1:]:
+            current = current / part
+            try:
+                if create:
+                    current.mkdir(mode=0o700, exist_ok=True)
+                status = current.lstat()
+            except FileNotFoundError:
+                return None
+            except (OSError, ValueError) as exc:
+                raise KernelError("invalid_approvals", "Cannot access approvals.", path=str(current)) from exc
+            if not stat.S_ISDIR(status.st_mode):
+                raise KernelError("invalid_approvals", "The approvals path must not contain symbolic links.",
+                                  path=str(current))
+            if current == self.directory and (status.st_uid != os.getuid() or status.st_mode & 0o077):
+                raise KernelError("invalid_approvals", "Approvals must be private to the user.", path=str(current))
+            if status.st_uid not in (0, os.getuid()) or (
+                    status.st_mode & 0o002 and not status.st_mode & stat.S_ISVTX):
+                raise KernelError("invalid_approvals", "Other users can modify the approvals path.",
+                                  path=str(current))
+        return self.directory
+
+    @staticmethod
+    def _file(kind: str, *key: str) -> str:
+        return f"{kind}-{sha256(chr(0).join((kind, *key)).encode('utf-8')).hexdigest()}.yaml"
+
+    def _read(self, file: str) -> dict | None:
+        directory = self._checked_directory(create=False)
+        if directory is None:
+            return None
+        path = directory / file
+        try:
+            status = path.lstat()
+        except FileNotFoundError:
+            return None
+        if (not stat.S_ISREG(status.st_mode) or status.st_nlink != 1 or status.st_uid != os.getuid()
+                or status.st_mode & 0o022):
+            raise KernelError("invalid_approvals", "An approval must be a private file of the user.", path=str(path))
+        return read_yaml(directory, file)
+
+    def _grant(self, file: str, value: dict) -> None:
+        directory = self._checked_directory(create=True)
+        assert directory is not None
+        self._read(file)
+        write_text(directory, file, yaml.dump(value))
+
+    def _revoke(self, file: str) -> bool:
+        if self._read(file) is None:
+            return False
+        (self.directory / file).unlink()
+        return True
+
+    def _outside(self, root: Path) -> None:
+        if self.directory.is_relative_to(root):
+            raise KernelError("invalid_approvals", "Approvals must be stored outside the project.",
+                              path=str(self.directory))
+
+    # Projects
+
+    def allow_project(self, root: Path) -> None:
+        """Allow delivering the texts of the project at ``root`` to agents."""
+        self._outside(root)
+        self._grant(self._file("project", str(root)), {"project": _identity(root)})
+
+    def revoke_project(self, root: Path) -> bool:
+        """Forget the project; return whether it was approved."""
+        return self._revoke(self._file("project", str(root)))
+
+    def project_allowed(self, root: Path) -> bool:
+        """Tell whether this very folder was approved."""
+        self._outside(root)
+        return self._read(self._file("project", str(root))) == {"project": _identity(root)}
+
+    # Extension code
+
+    def approve_code(self, extension: Extension) -> None:
+        """Allow running the operations of these exact installed files."""
+        self._grant(self._file("code", extension.ref), {"extension": extension.ref, "digest": extension.digest})
+
+    def revoke_code(self, ref: str) -> bool:
+        """Forget the approval of an installed version."""
+        return self._revoke(self._file("code", ref))
+
+    def approve_folder(self, folder: Path) -> None:
+        """Allow a working folder: reading it from any project and running its operations."""
+        self._grant(self._file("folder", str(folder)), {"folder": _identity(checked_path(folder, directory=True))})
+
+    def revoke_folder(self, folder: Path) -> bool:
+        """Forget the approval of a working folder."""
+        return self._revoke(self._file("folder", str(folder)))
+
+    def folder_approved(self, folder: Path) -> bool:
+        """Tell whether this very working folder was approved."""
+        record = self._read(self._file("folder", str(folder)))
+        return record is not None and record == {"folder": _identity(folder)}
+
+    def code_approved(self, extension: Extension) -> bool:
+        """Tell whether operations of the extension may run."""
+        if extension.origin == "bundled" or not extension.operations:
+            return True
+        if extension.origin == "working":
+            return self.folder_approved(extension.root)
+        return self._read(self._file("code", extension.ref)) == {
+            "extension": extension.ref, "digest": extension.digest}
+
+    # Paths outside a project
+
+    def allow_path(self, root: Path, folder: Path) -> None:
+        """Allow the project at ``root`` to use a folder outside it."""
+        self._outside(root)
+        self._grant(self._file("path", str(root), str(folder)),
+                    {"project": _identity(root), "folder": _identity(checked_path(folder, directory=True))})
+
+    def revoke_path(self, root: Path, folder: Path) -> bool:
+        """Forget an approved outside folder."""
+        return self._revoke(self._file("path", str(root), str(folder)))
+
+    def path_allowed(self, root: Path, path: Path) -> bool:
+        """Tell whether ``path`` is, or lies in, a folder approved for the project."""
+        self._outside(root)
+        for folder in (path, *path.parents):
+            record = self._read(self._file("path", str(root), str(folder)))
+            if record is not None and record == {"project": _identity(root), "folder": _identity(folder)}:
+                return True
+        return False

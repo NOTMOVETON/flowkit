@@ -1,0 +1,666 @@
+# FlowKit kernel specification
+
+This is the working specification for the new FlowKit kernel. It turns the agreed decisions in
+[`DECISIONS.md`](../../DECISIONS.md) (Russian, authoritative on intent) into concrete formats,
+commands and module boundaries. Where this file and `DECISIONS.md` disagree on intent,
+`DECISIONS.md` wins; where `DECISIONS.md` is silent, this file decides.
+
+The existing `flowkit/engine/` package is the source of reusable code and of behaviour that
+does not change (context assembly, sessions and delivery, assignments, operation handlers,
+receipts, the error shape). The old `flowkit/runtime/`, `flowkit/cli.py`, `flowkit/engine/`
+and `flowkit/codex/` stay untouched until the cutover phase. New code must not import them:
+copy and adapt what is needed.
+
+## 1. Vocabulary
+
+| Term | Meaning |
+|---|---|
+| kernel | Mechanisms: commands, storage, search, checks. `flowkit/kernel/`. |
+| wrapper | Thin layer between the kernel and an agent environment: CLI, MCP server, Codex plugin, Claude plugin. `flowkit/adapters/`. |
+| extension | A method: skills, instructions, operation code, type descriptions. No user data. |
+| Core | The extension bundled with FlowKit and available in every project. |
+| project | A folder with `flowkit.yaml`. The boundary of links and search. |
+| instance | An extension applied to one concrete activity: a folder with `instance.yaml`, `map.yaml`, notes, state and local rules. |
+| address | Dotted path of instance names by nesting: `robotics.arm`. |
+| skill | What an agent opens to produce one kind of result. |
+| brief | The single input of a skill. |
+| setting | A value taken from the assignment, else the instance, else the extension default. |
+| operation | Extension code run only through a FlowKit command. |
+| note | An ordinary file in an instance folder. No front matter. |
+| map | `map.yaml`: folders with descriptions and files with id, type, links, edition. |
+| edition | Number of a registered version of a note. |
+| state | Memory of the course of work; made of parts declared by the extension. |
+| work | A record in the `works` state part. |
+| session | One conversation of an agent with a project, identified by a session key. |
+| assignment | A task one agent hands to another. |
+
+## 2. Where things live
+
+### 2.1 Per user
+
+Resolved through `flowkit.kernel.io.paths`. `FLOWKIT_HOME`, when set, replaces all three roots
+with `$FLOWKIT_HOME/{config,data,cache}` (tests always set it).
+
+| Path | Content |
+|---|---|
+| `$XDG_CONFIG_HOME/flowkit/config.yaml` | User settings (search provider, defaults). |
+| `$XDG_CONFIG_HOME/flowkit/approvals/` | Approved projects, approved extension code, approved external paths. One private file per approval, never symlinks. |
+| `$XDG_DATA_HOME/flowkit/extensions/<id>/<version>/` | Installed extensions (verbatim copy of the extension folder). |
+| `$XDG_DATA_HOME/flowkit/extensions/index.yaml` | For each `id@version`: source, digest, install time. |
+| `$XDG_CACHE_HOME/flowkit/models/` | Downloaded local search models. |
+
+### 2.2 Per project
+
+```
+<root>/
+  flowkit.yaml              project file (in git)
+  <instance folder>/        any number, may nest (in git)
+    instance.yaml           identity, settings, local rules
+    map.yaml                folders and files
+    state/                  state parts (default place)
+    archive/                closed works, pinned old editions (default place)
+    ...notes in ordinary folders...
+  .flowkit/                 machine-local cache, never in git
+    store.sqlite3           sessions, delivery memory, assignments, receipts, notices, presence
+    shadow/<address>/<id>   last registered text of each note (for diffs and revert)
+    index/                  search index
+    lock                    project lock file
+```
+
+`flowkit init` adds `.flowkit/` to `.gitignore` when the root is a git repository.
+
+## 3. Formats
+
+All YAML is loaded with the safe loader rules of the engine (string unique keys, no merge keys,
+no custom tags, depth 100, 100k nodes, files up to 16 MiB). Files that people edit
+(`flowkit.yaml`, `instance.yaml`) are rewritten with comment-preserving round trip
+(`ruamel.yaml`). Machine files (`map.yaml`, state, archive) are written in a canonical form:
+block style, two-space indent, UTF-8, keys in the documented order, one trailing newline.
+All writes are atomic (write to a temp file in the same folder, then rename).
+
+### 3.1 `flowkit.yaml`
+
+```yaml
+format: 2
+description: Personal knowledge wiki          # optional, short
+instructions: Rules that apply at the root    # optional: text or {file: path}
+extensions:                                    # what the project needs and where it comes from
+  code:     {version: 1.0.0, source: "git+https://example.org/flowkit-code.git@v1.0.0"}
+  research: {path: ../flowkit-research}        # working (development) mode, no version
+instances:                                     # connected instance folders, relative to root
+  - robotics
+  - {path: robotics/arm, name: arm}
+  - research
+search: {external: false}                      # optional project override, see 9.4
+```
+
+- `core` never appears in `extensions`: the bundled Core is always used.
+- An instance entry is a path string or `{path, name}`. `name` defaults to the last path
+  segment; for path `.` it defaults to the extension id. Names match `[^\W_][\w-]*`
+  (Unicode letters allowed), are unique among siblings and are compared case-sensitively.
+- Address: names of enclosing connected instances, outermost first, joined by `.`, then the
+  own name. An instance whose path is `.` encloses nothing for addressing purposes (its
+  children are not prefixed by its name). An instance folder may not be the same as, or
+  inside, the `state`/`archive` place of another instance.
+- `source` kinds: `git+<url>[@ref][#subdir]`, a local folder path, `bundled`. Recorded so the
+  project can be restored on another machine with `flowkit sync`.
+
+### 3.2 `instance.yaml`
+
+```yaml
+format: 1
+extension: code                 # required: extension id (version comes from flowkit.yaml)
+description: Arm controller      # defaults to the extension description
+project:                         # optional facts about the thing being worked on
+  code: ../../arm-fw             # relative to the instance folder
+  docs: docs
+  rules: ../../arm-fw/AGENTS.md  # repository rules, delivered at instance-rule priority
+rules: Local rules for every skill          # text or {file: path}
+settings: {depth: deep}          # values for setting inputs
+extensions: all                  # all | none | {only: [ids]} | {except: [ids]}; default all
+places: {state: state, archive: archive}    # optional relocation, relative to the instance folder
+state: {review: false}           # disable a state part
+skills:
+  implement:
+    add: Extra rule for this skill              # text or {file}
+    replace: {delivery: {file: rules/delivery.md}}   # replace a named assembly used by the skill
+    use: {check: research.check}                # attach another skill under an alias
+  roadmap: false                 # disable a skill
+types:                           # the instance's own note types
+  meeting: {description: Notes of one meeting, when: After each call, template: templates/meeting.md}
+```
+
+What an instance may not change: skill input and output contracts, the meaning of extension
+types and relations, operation code. A `replace` key must name an assembly the skill actually
+uses (error `invalid_replacement` otherwise). Paths that leave the project root require an
+approved external path (section 11).
+
+### 3.3 `map.yaml`
+
+```yaml
+format: 1
+ignore: ["build/**"]             # optional globs of files that are never reported as unregistered
+folders:
+  decisions: {about: Accepted decisions with their reasons}
+  questions: {about: Open questions for the owner, on_change: notify}
+files:
+  decisions/latency.md:
+    id: latency
+    type: decision
+    about: Latency is treated as unknown
+    links:
+      based_on: ["research:dds-jitter@2"]
+      about: [dds-overview]
+    edition: 3
+    digest: "sha256:…"
+    on_change: {hint: Re-check the latency budget}
+```
+
+- Keys of `files` are paths relative to the instance folder, `/`-separated, sorted. Any file
+  type may be registered; the digest is over raw bytes.
+- `id`: `[^\W_][\w-]{0,79}`, unique in the instance, never changes on move or rename.
+  The default id is a slug of the file stem (lower case, whitespace to `-`), made unique with
+  a numeric suffix.
+- `type` defaults to `note`. `about` is one line. Empty `links` and absent `on_change` are omitted.
+- Never scanned as notes: `instance.yaml`, `map.yaml`, the state and archive places, folders of
+  nested connected instances, `.git`, `.flowkit`, dot-files, and `ignore` globs.
+
+### 3.4 References
+
+`[address:]id[@edition]`. Without an address the reference is to the same instance. Without an
+edition it follows the current edition. References resolve only inside one project.
+
+### 3.5 Extension manifest `extension.yaml`
+
+```yaml
+format: 2
+id: research                     # [a-z][a-z0-9_-]*
+version: 1.0.0                   # X.Y.Z
+description: Answer questions with evidence
+requires: {core: ">=1.0"}        # optional; comparison operators >=, >, ==, <, <=, comma-joined
+entry: order                     # optional: assembly delivered when the instance is entered
+assemblies:                      # named text parts, engine semantics (text|file|assemble|state_fields)
+  order:  {file: instructions/order.md}
+  method: {file: instructions/method.md}
+skills:
+  investigate:
+    description: Answer a bounded question with evidence and limits
+    inputs: contracts/brief.yaml          # optional; default is the Core brief
+    outputs: contracts/report.yaml        # optional; default is the Core result
+    instructions: {assemble: [method]}    # required; a string is shorthand, see below
+    use: {check: {target: check}}         # optional routes, engine semantics
+    operations: [record]                  # optional
+    delegation: {context: {assemble: [method]}}   # optional
+  frame: {description: Turn a short request into a full brief, outputs: contracts/brief.yaml, instructions: instructions/frame.md}
+operations:
+  record: {description: Save a source record, inputs: contracts/record-in.yaml, outputs: contracts/record-out.yaml, handler: scripts/record.py, timeout: 10}
+types:
+  report: {description: Finished answer, when: At the end of an investigation, template: templates/report.md, on_change: {hint: Dependents may need a review}}
+relations:
+  supports: {description: The source gives evidence for the target, from: [source], to: [report]}
+layout:                          # initial folders, copied into the map when an instance is connected
+  reports: Finished reports
+  sources: Source records
+state:
+  works: core.works              # include the standard works part
+  queue: {kind: records, file: queue.yaml, fields: contracts/queue.yaml}
+migrate: migrate                 # optional operation run on version change
+initialize: initialize           # optional skill offered right after connecting; default: a skill named initialize
+```
+
+Rules:
+
+- Allowed top-level keys are exactly the ones above. `format`, `id`, `version` are required.
+  At least one skill. `process` from format 1 is accepted and ignored.
+- Shorthand: a string ending in `.md` where a section is expected means `{file: <string>}`;
+  any other string or a list means `{assemble: [...]}`.
+- The smallest valid extension: `format`, `id`, `version`, `description` and one skill with
+  `description` and `instructions`.
+- Types and relations carry no versions. `from`/`to` are optional lists of type names; absent
+  means any. Type names and relation names are `[a-z][a-z0-9_-]*`; references to another
+  extension's definitions are written `id.name` (only `core.*` and own names are allowed).
+- `on_change` on a type is the default for notes of that type (section 10).
+- Handlers are `.py` files inside the extension. `timeout` is 1–300 seconds, default 10.
+
+### 3.6 Contracts (inputs and outputs)
+
+A contract file is either a full JSON Schema (it has a top-level `type` or `$schema`), handled
+as in the engine, or the short form:
+
+```yaml
+required: [question]
+properties:
+  question: What must be found out          # string description => any non-empty JSON value
+  depth: {type: string, enum: [quick, normal, deep], description: How deep to dig}
+system:                    # filled by FlowKit, the caller may not pass these
+  folder: instance.folder
+  code:   caller.project.code
+  mode:   call.mode
+settings:                  # assignment value, else instance setting, else this default
+  depth: normal
+```
+
+- Short form expands to `type: object`, `additionalProperties: false`.
+- System sources: `instance.{address,folder,description}`, `instance.project.{code,docs}`,
+  `caller.{address,folder}`, `caller.project.{code,docs}`, `project.root`, `call.mode`
+  (`human` when the skill is opened directly in a session, `agent` when opened through an
+  assignment or a one-off call from another skill). A source that has no value resolves to
+  `null`; the field is then omitted. Passing a system field is error `system_input`.
+- Folder values are absolute paths.
+- A setting value is validated against the property schema wherever it comes from.
+- The Core brief (used when a skill declares no `inputs`): required `task`; optional `context`,
+  `scope`, `criteria`; system `mode`.
+- The Core result (used when a skill declares no `outputs`): required `result`.
+- Every output contract implicitly allows three optional fields: `brief` (the brief actually
+  used), `assumptions` (list of strings), `open_questions` (list of strings).
+
+## 4. Extensions: install, approve, connect
+
+- `install <source>`: copy the extension into the per-user store, compute the engine digest
+  (sha256 over length-framed sorted paths and bytes, excluding dot-files, `__pycache__`,
+  `node_modules`), validate, record the source. Installing the same `id@version` with a
+  different digest is `version_conflict`.
+- Source kinds are a registry (`flowkit.kernel.extensions.sources`): `folder`, `git`
+  (shallow clone with the system `git`), `bundled`. New kinds are added without touching callers.
+- `validate <folder>`: check that the extension is well formed (manifest rules, every
+  referenced file exists, contracts are valid, assemblies expand, handlers exist).
+- Working mode: `extensions: {x: {path: ...}}` reads the folder directly on every load, no copy,
+  no version pin. Instances of it are reported as "working".
+- `connect <extension> <folder> [--name]`: create the folder if missing, write `instance.yaml`,
+  write `map.yaml` with the extension `layout`, create empty state parts, add the instance and
+  (if absent) the extension to `flowkit.yaml`. Nothing existing is moved or overwritten; if
+  `instance.yaml` already exists the instance is reconnected as is.
+- `disconnect <address>`: remove the entry from `flowkit.yaml`; the folder stays.
+- `upgrade <extension> [--to version]`: for every instance of the extension run the `migrate`
+  operation of the new version (inputs `{from, to}`); if any migration fails nothing is
+  switched. Report which assemblies replaced by instances changed between the two versions.
+- A broken instance (missing extension, invalid files, incompatible Core) is disabled alone;
+  the others keep working and the project entry names the broken one and the reason.
+
+Approvals (per user, outside the project):
+
+| Approval | Granted by | Needed for |
+|---|---|---|
+| project | `init` in a terminal, or `allow` | any delivery of project text to an agent |
+| code | `install` in a terminal, or `approve <id>[@version]`; for a working folder `approve --path` once per folder | running operations and `on_change` operations of that extension |
+| external path | `allow-path <dir>` | any configured path outside the project root |
+| external service | `config search.external true` | sending note text to a remote embedding service |
+
+Approvals are granted only by commands marked *human* (section 12). Code approval is tied to
+the digest: a changed digest without reinstall needs approval again (working folders are
+approved by path identity instead). An extension without operations needs no code approval.
+
+## 5. Storage
+
+### 5.1 Check and registration
+
+`check [address]` compares every registered file with the map and scans for new files:
+
+| Status | Condition | What the agent does |
+|---|---|---|
+| unchanged | digest equal | nothing |
+| changed | digest differs | own edit: `register`; otherwise ask the owner: `accept`, `revert` or leave |
+| missing | file absent | ask the owner, then `forget` or restore |
+| moved | file absent and exactly one unregistered file has the same digest | automatic: path updated, id kept |
+| new | unregistered file | `register` |
+
+A check runs for an instance when it is entered in a session (`open`), when a note is read
+through `read`, and on `check`. There is no background watcher.
+
+`register <path...> [id=] [type=] [about=]`: new file → add an entry with edition 1; changed
+file → edition + 1, new digest, shadow copy updated. `accept` is `register` for a change made
+outside the session. `revert <path>` restores the shadow copy (error `no_shadow` when absent).
+`describe <path-or-folder> [id=] [type=] [about=] [on_change=]` edits map fields; a folder is
+added to `folders` on first description. `forget <path>` removes the entry (deleting the file
+itself is the agent's ordinary file operation, after asking the owner).
+
+Each registration result reports: the entry, prose links without a map link (5.2), dependents
+to notify (10.3), and, after a move, notes whose prose still points to the old path.
+
+### 5.2 Links
+
+- `link <from> <relation> <to...>` and `unlink <from> <relation> <to...>`; several targets per
+  call. The relation must be defined by Core, by the instance's extension or by the target's.
+  `from`/`to` type constraints are checked. A target is a reference (3.4).
+- Pinned target `x@N`: if N is the current edition, its text is copied at once to
+  `<archive>/editions/<id>/<N>.<ext>` of the owning instance; if N is older and not archived,
+  error `edition_unavailable`. When the last pinned link to an archived edition disappears the
+  archived copy is deleted.
+- `links <ref>` returns outgoing and incoming links; incoming ones are collected from all maps
+  in the project (cached in `.flowkit`, invalidated by map digests).
+- Prose links: Markdown `[text](path)` with a relative path and Obsidian `[[name]]`/`[[name|text]]`
+  are resolved to registered notes in the project. A resolved prose target with no map link
+  from this note is reported as "link without relation"; an unresolvable relative path as
+  "broken prose link". Reports never block.
+- Visibility is enforced: linking to or reading a note of an instance whose extension is not
+  visible from the acting instance is `not_visible`.
+
+### 5.3 Reading
+
+`read <ref>` returns path, entry, status after a check and, for `@N` of an archived edition,
+the archived path. `map <address> [path-prefix] [--type] [--limit]` lists folders and entries.
+`types <address>` lists the note types and relations available in the instance with their
+descriptions (Core + extension + instance).
+
+### 5.4 Problems
+
+`problems [address|--all]` lists: dangling links, broken prose links, prose links without
+relation, notes with no links at all, missing and unregistered files, folders without a
+description, archived editions nobody pins, broken instances.
+
+## 6. State
+
+### 6.1 Parts
+
+An extension declares parts under `state`. Kinds are a registry
+(`flowkit.kernel.state.kinds`): `works`, `records`, `document`.
+
+- `works`: declared by Core as `works`; included by `works: core.works`. File `works.yaml`
+  in the state place.
+- `records`: a mapping `name -> fields`, validated per record by `fields` (contract file).
+- `document`: one YAML document validated by `schema`.
+
+Files live in the instance's state place. An absent file means an empty part.
+
+### 6.2 The update command
+
+`set <address> <part>[.<record>] <op>...` where an op is `field=value` (set scalar or whole
+value; value parsed as YAML), `field+=item` (append to a list if absent), `field-=item` (remove
+from a list), `field=` (clear). For `document` parts `field` is a dotted path. A record is
+created on first `set` (for works `title` is then required). One `set` is atomic under the
+project lock and changes only the named fields.
+
+Conflicts: the kernel remembers, per session, the value of every field the session has been
+shown or has written. A scalar `=` on a field whose current value differs from what this
+session last saw (and is non-empty) fails with `field_changed {field, current}`; the error
+itself counts as showing the value, so repeating the command succeeds. `+=` and `-=` never
+conflict.
+
+`state <address> [part[.record]]` shows parts. `reopen <address> works.<name>` and
+`move <address> works.<name> before|after <other>` are described below.
+
+### 6.3 Works
+
+```yaml
+format: 1
+works:
+  calc:
+    title: Latency calculation
+    parent: filter              # optional; the parent may be a plain group with no skill
+    after: [clock]              # hard dependency
+    status: active              # open | active | paused | done | cancelled
+    urgent: true                # optional
+    skill: discuss              # set by FlowKit when a skill is opened with this work
+    question: What latency budget do we accept?
+    open: ["Is the clock monotonic?"]
+    now: Comparing two estimates
+    materials: [latency, "research:dds-jitter"]
+    outcome: null
+    done: {clock-check: Clock is monotonic}   # one line per closed child, written by FlowKit
+    updated: 2026-12-30
+```
+
+- Work names: `[^\W_][\w-]*`. The order of keys in the file is the soft queue among siblings;
+  `move` changes it.
+- `status=active` fails with `blocked {by: [...]}` while any `after` work is not `done`.
+- `status=done` requires a non-empty `outcome`. `done` and `cancelled` close the work:
+  it is removed from `works.yaml` and appended to `<archive>/works.yaml` with `closed: <date>`
+  and with `materials` pinned to current editions (`latency@3`, archiving those editions).
+  Closing a work with living children fails with `open_children`.
+- When a child closes, its living parent gets `done: {<child>: <outcome>}`. When the parent
+  closes, its `done` lines go to the archive record and disappear from the live state.
+- `reopen` moves a record back from the archive with status `open`, unpinning materials.
+- `materials` entries are references without editions and must resolve.
+- `updated` is set by FlowKit on every change. `skill` is set when `open <skill> --work <name>`
+  is called; that call also turns `open` into `active` (subject to `after`).
+- Presence: the store remembers which sessions touched a work recently; `state` and the
+  project entry show "also open in another session" (no locking).
+
+### 6.4 Merge
+
+`flowkit merge-file <base> <ours> <theirs> <path>` is a three-way merge for `map.yaml`,
+state part files and archive files: by entry/record and then by field. Lists merge as sets
+preserving order. A field changed differently on both sides is a conflict: the merged file
+keeps ours, the command exits 1 and prints the conflicting fields with both values; `--take
+theirs|ours` resolves all of them. `flowkit setup-git` writes `.gitattributes` entries and the
+local git merge-driver configuration.
+
+## 7. Context: entries, skills, briefs
+
+Engine semantics are preserved unless stated: section kinds, assembly lookup and limits,
+placeholders `{{task.x}}`, routes through `use`, two-phase delivery with acknowledgement,
+per-session deduplication of slotted parts, `full`, `reset`, `context_overflow` (never truncate).
+
+### 7.1 Project entry: `open` with no address
+
+Delivered parts, in order, each a remembered slot:
+
+1. Core entry text (how to work with FlowKit), short.
+2. Project `description` and `instructions`.
+3. Instances: address, extension, description, flags (working, broken + reason).
+4. Works with status `active` across instances: address, name, title, `now` (at most 20, then a count).
+5. Attention: counts of changed/missing/new files per instance, pending notices, presence notes.
+
+The whole entry must stay small (target under 6,000 characters); details are fetched by commands.
+
+### 7.2 Instance entry: `open <address>`
+
+Instance description, the extension `entry` assembly, instance `rules`, `project` facts,
+repository rules file (`project.rules`; skipped when the session's working directory is inside
+`project.code`), the instance's folders with descriptions, its skills (name + description,
+disabled ones omitted), visible extensions, active works, the result of `check` as counts.
+
+### 7.3 Skill: `open <address>.<skill> [--work name] [inputs]`
+
+Order: entries not yet delivered in this session (7.1 parts 1–2, 7.2), then the skill:
+description; the resolved brief (caller inputs + system values + settings, each marked with
+its origin); input and output contracts; instructions = extension assemblies with instance
+`replace` applied, then `skills.<skill>.add`, then (inside an assignment) the assignment's
+instructions; routes (`use`, including instance-attached ones) with their contracts;
+available operations; the work record when `--work` is given.
+
+Priority when texts conflict is stated in the output: extension instruction, then instance
+rules, then assignment instructions.
+
+Inputs are validated against the contract; a reference-typed input that names a note must
+resolve. `brief <address>.<skill>` returns description, contracts and required extras only.
+
+### 7.4 One-off calls and visibility
+
+`open ext:<extension>.<skill>` opens a skill of an installed extension with no instance:
+no folder, map or state; settings are extension defaults; `caller.*` system values come from
+the instance the session is working in (passed as `--from <address>`). It is allowed only if
+the extension is visible from the calling instance. `use` targets may also be `ext:<id>.<skill>`.
+
+### 7.5 Delegated context (fix of a known gap)
+
+When a skill is opened through an assignment in another session, the executor receives: the
+target skill's `delegation.context`, the instance additions for it, **the caller route's local
+additions and the caller's `project` facts**, and the assignment's inputs and instructions.
+A plain `open` without an assignment in a subagent session never delivers the root entry of a
+different project than the one bound to the parent session.
+
+## 8. Operations and assignments
+
+- Operations keep the engine protocol: separate Python process (`python -I -B -X utf8`), cwd =
+  extension folder, empty environment, stdin JSON, stdout JSON, 1 MiB per stream, process group
+  killed on timeout. stdin: `{inputs, state: {<part>: <content>}, system: {instance, folder,
+  root}}`. stdout: `{result, state?: {<part>: <new content>}}`. Returned parts replace the
+  stored ones after validation; the call holds the project lock. `request_id` replay and
+  receipts are kept. Callers no longer pass `expected_revision`.
+- `call <address> <operation> [inputs] --request-id` checks code approval, validates inputs
+  and outputs. One-off form: `call ext:<id> <operation>` (no state).
+- Assignments keep the engine rules (create, get, resume, complete, problem, correct,
+  attachment; owner/executor visibility; transitions; attachments limits; `assignment_changed`).
+  They live in `.flowkit/store.sqlite3`. An assignment may carry `work` (a work name in the
+  target instance) and `instructions` (text, highest priority). Completing validates outputs
+  against the skill's output contract.
+
+## 9. Search
+
+### 9.1 Command
+
+`search <query> [--in address|--tree address|--project] [--type t...] [--folder f...]
+[--depth 0..8] [--limit 1..100] [--archive]`. Default scope is the acting instance. Results:
+`{ref, edition, path, fragment, heading, found_by: [lexical|semantic|link], distance, via}`,
+sorted by distance then score. Scope respects visibility. `--archive` adds closed works.
+
+### 9.2 Pipeline
+
+1. Direct hits from every enabled retriever (lexical always; semantic when configured),
+   fused by reciprocal rank.
+2. Expansion along map links in both directions up to `--depth`, across instance borders
+   inside the scope, shortest path kept (engine graph rules).
+3. Filters by type and folder apply to direct hits; linked results are reported with their type.
+
+### 9.3 Modules
+
+`flowkit.kernel.search` exposes protocols `Retriever` (`update(doc)`, `remove(doc_id)`,
+`query(text, scope, limit)`), `Embedder` (`embed(texts) -> vectors`, `name`, `dimension`) and
+`Chunker`. Implementations are selected by configuration and registered by name; replacing one
+does not touch the others. The index lives in `.flowkit/index/`, is updated on registration,
+and is fully rebuilt by `index rebuild` or automatically when the configured embedder changes.
+
+### 9.3.1 Default stack
+
+Chosen after a comparison of local options (LightRAG was rejected: it needs an LLM call per
+chunk to build its own graph, which duplicates the explicit link graph of the map, requires
+Python ≥ 3.11 and is heavy even with extraction switched off).
+
+- Lexical (always on, no extra dependency): SQLite FTS5 with the `unicode61` tokenizer over
+  normalised text: lower case, `ё→е`, Snowball stemming (`snowballstemmer`; Russian for
+  Cyrillic tokens, English for Latin ones). Queries are normalised the same way.
+- Semantic (optional extra `flowkit[semantic]`): `fastembed` (ONNX, no PyTorch) with
+  `intfloat/multilingual-e5-small` (384 dimensions, `query: `/`passage: ` prefixes, mean
+  pooling, L2 normalisation). Vectors are a float32 matrix stored next to the SQLite chunk
+  table and searched by brute-force cosine with NumPy. The model is downloaded only by the
+  explicit command `index fetch-model`; normal runs never touch the network.
+- Remote: `HttpEmbedder` for any OpenAI-compatible `/embeddings` endpoint (OpenRouter
+  confirmed). Opt-in only, never a fallback.
+- Fusion: reciprocal rank fusion (k = 60), top 50 from each retriever; type and folder filters
+  applied before ranking.
+- Chunking: by heading; at most about 400 model tokens; the note title and heading path are
+  prefixed to each chunk; tiny sections are merged; long ones split at paragraphs with a small
+  overlap; code blocks are kept whole unless oversized.
+- Incremental: vectors are keyed by hash(embedder id, chunk text); orphans are deleted;
+  embedding is resumable; lexical search works immediately while embedding catches up.
+- Without the optional dependency or the model, search returns lexical results and says so,
+  with the command that enables semantic search.
+
+`Embedder` protocol: `id` (backend + model + revision + prefixes; a change triggers a rebuild),
+`dim`, `max_tokens`, `embed_documents(texts)`, `embed_query(text)`.
+
+### 9.4 Configuration
+
+User `config.yaml`, overridable by the project file:
+
+```yaml
+search:
+  semantic: local            # off | local | http
+  model: <default model>     # for local
+  http: {url: https://openrouter.ai/api/v1/embeddings, model: ..., key_env: OPENROUTER_API_KEY}
+  external: false            # must be true (set by a human) before `http` is used
+```
+
+A project may set `search: {external: false}` to forbid remote services, or select a provider.
+Keys are read from the environment or the user config, never from the project.
+
+## 10. Change hooks
+
+### 10.1 Rules
+
+`on_change` may be set on a type (extension), a folder or a file (map). The most specific
+wins: file, then nearest folder, then type. Values: `notify`, `{hint: text}`,
+`{operation: name}` (inputs `{path, id, event, edition}`; needs code approval).
+
+### 10.2 When they fire
+
+On `register`/`accept`, on `check` when a change is found, and inside `wait`. Changes made
+by a hook operation do not fire hooks.
+
+`wait <path...> [--timeout seconds]` blocks until one of the files changes on disk or the
+timeout passes (default 600, max 3600), then returns the changed path, a unified diff against
+the shadow copy and the hook result. Wrappers that can watch files ask the kernel for
+`watchlist` (all paths with an effective `on_change`) and call `changed <path>` on an event.
+
+### 10.3 Dependents
+
+When a note's edition grows, every note that links to it gets a notice in its own instance
+(coalesced per target): "X changed, edition 3 → 4; Y relies on it". Notices are stored in the
+project store and shown in the instance entry until acknowledged by `notices --ack`.
+
+## 11. Rules the kernel enforces
+
+- Human-only actions (cannot be relaxed by an extension or an instance): approving a project,
+  approving extension code, enabling an external service, approving a path outside the project.
+- These commands are not exposed to MCP. In the CLI they require an interactive terminal and
+  show what is being approved.
+- Everything an extension does goes through a FlowKit command; agents edit notes and code
+  directly but never run extension files themselves.
+
+## 12. Commands
+
+One table in `flowkit.kernel.api` drives the CLI, the MCP server and the docs. Each command has
+a name, a JSON schema for arguments, an audience (`agent` or `human`) and a function
+`(kernel, session, args) -> dict`. Results are `{ok: true, ...}`; failures
+`{ok: false, error: {code, message, details}}` (engine shape; CLI exit code 1).
+
+| Area | Agent commands | Human commands |
+|---|---|---|
+| project | `status` | `init`, `allow`, `revoke`, `allow-path`, `revoke-path`, `setup-git`, `sync` |
+| extensions | `extensions`, `validate`, `connect`, `disconnect` | `install`, `uninstall`, `approve`, `unapprove`, `upgrade` |
+| context | `open`, `brief`, `reset`, `ack` | |
+| storage | `check`, `register`, `accept`, `revert`, `describe`, `forget`, `read`, `map`, `types`, `link`, `unlink`, `links`, `problems` | |
+| state | `state`, `set`, `reopen`, `move` | `merge-file` |
+| work | `call`, `assignments.{create,get,resume,complete,problem,correct,attachment}` | |
+| search | `search`, `index` (status/rebuild) | |
+| hooks | `wait`, `watchlist`, `changed`, `notices` | |
+| config | `settings` (show/set instance settings) | `config` |
+
+Every agent command takes the session key from the wrapper. Human commands may also be run by
+an agent's shell but refuse to work without an interactive terminal.
+
+## 13. Code layout
+
+```
+flowkit/kernel/
+  errors.py            KernelError(code, message, details)
+  io/                  yaml.py, files.py (safe paths, atomic write, project lock), paths.py
+  schema.py            JSON Schema validation, short contract form
+  extensions/          manifest.py, store.py, sources.py, approvals.py
+  project/             config.py (flowkit.yaml), instance.py, tree.py (addresses, visibility), connect.py
+  storage/             map.py, register.py, links.py, archive.py, problems.py
+  state/               kinds.py, works.py, records.py, document.py, merge.py
+  context/             parts.py, bindings.py, routing.py, render.py, document.py, inputs.py, entry.py
+  sessions/            store.py, delivery.py, assignments.py, attachments.py, notices.py
+  operations/          handler.py, call.py
+  search/              api.py, chunk.py, lexical.py, semantic.py, embedders.py, graph.py
+  hooks/               rules.py, wait.py
+  commands/            project.py, extensions.py, context.py, storage.py, state.py, work.py, search.py, hooks.py, config.py
+  api.py               Kernel (composition root), COMMANDS table, dispatch
+flowkit/adapters/
+  cli/                 CLI built from COMMANDS
+  mcp/                 MCP stdio server built from COMMANDS (shared by all plugins)
+  codex/               hooks, plugin resources
+  claude/              hooks, plugin resources
+flowkit/extensions/core/   the bundled Core extension
+tests/kernel/          tests, one folder per area
+```
+
+Modularity rules:
+
+- Areas depend only downward: `io`, `errors`, `schema` → `extensions`, `project` → `storage`,
+  `state` → `context`, `sessions`, `operations`, `search`, `hooks` → `commands` → `api` → adapters.
+- Each replaceable part is a protocol plus a registry: extension sources, state kinds,
+  retrievers, embedders, chunkers. Wrappers use only `flowkit.kernel.api`.
+- Each `commands/<area>.py` exports `COMMANDS`; `api.py` only concatenates them. An area is
+  added or replaced without editing other areas.
+- No module-level mutable state; a `Kernel` object is built from a project root and user paths.
+
+## 14. Quality bar
+
+- Python ≥ 3.10, type hints, docstrings on public functions, no dead code.
+- Every command has tests through `flowkit.kernel.api.dispatch` in a temporary project with
+  `FLOWKIT_HOME` set; pure logic has unit tests. No test touches the real user home or network.
+- Error codes are stable strings listed in `errors.py`.
+- Run with `uv run --project . --locked pytest tests/kernel`.

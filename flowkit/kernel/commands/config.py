@@ -1,0 +1,88 @@
+"""Commands for user settings and for the settings of one instance."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from ..errors import KernelError
+from ..extensions.contracts import declared_settings
+from ..io.files import project_lock, write_text
+from ..io.paths import join
+from ..project.instance import INSTANCE_FILE, check_settings, parse_instance, read_instance_text, set_setting
+from ..project.tree import Instance
+from .base import Command, arguments, flag, text
+
+if TYPE_CHECKING:
+    from ..api import Kernel
+
+_SECRET = "http.key"
+_VALUE = {"description": "Value to store, as YAML.", "not": {"type": "null"}}
+
+
+def _changes(args: dict[str, Any], key: str) -> bool:
+    """Check the combination of arguments and tell whether something is stored or removed."""
+    unset = args.get("unset", False)
+    if ("value" in args or unset) and key not in args or ("value" in args and unset):
+        raise KernelError("invalid_request", f"Give {key} with either a value or unset.")
+    return "value" in args or unset
+
+
+def _masked(value: Any, path: str = "") -> Any:
+    if isinstance(value, dict):
+        return {key: _masked(item, f"{path}.{key}") for key, item in value.items()}
+    return "(hidden)" if path.endswith(_SECRET) and value is not None else value
+
+
+def _config(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    if _changes(args, "key"):
+        kernel.config.set(args["key"], args.get("value"))
+    if "key" not in args:
+        return {"file": str(kernel.config.path), "config": _masked(kernel.config.load())}
+    return {"key": args["key"], "value": _masked(kernel.config.get(args["key"]), args["key"])}
+
+
+def _describe(kernel: Kernel, instance: Instance) -> dict[str, Any]:
+    result = {}
+    for setting, skills in declared_settings(instance.extension, kernel.core).items():
+        node: dict[str, Any] = {}
+        if setting in instance.config.settings:
+            node["value"] = instance.config.settings[setting]
+        result[setting] = {**node, "defaults": {skill: default for skill, (_, default) in skills.items()}}
+    return result
+
+
+def _settings(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    kernel.require_approved()
+    address = args["address"]
+    if _changes(args, "name"):
+        with project_lock(kernel.root):
+            instance = kernel.project().instance(address)
+            _known(kernel, instance, args["name"])
+            changed = set_setting(read_instance_text(kernel.root, instance.path), args["name"], args.get("value"))
+            check_settings(parse_instance(changed), instance.extension, kernel.core)
+            write_text(kernel.root, join(instance.path, INSTANCE_FILE), changed)
+    instance = kernel.project().instance(address)
+    settings = _describe(kernel, instance)
+    if "name" in args:
+        _known(kernel, instance, args["name"])
+        settings = {args["name"]: settings[args["name"]]}
+    return {"address": address, "settings": settings}
+
+
+def _known(kernel: Kernel, instance: Instance, setting: str) -> None:
+    known = declared_settings(instance.extension, kernel.core)
+    if setting not in known:
+        raise KernelError("unknown_setting", f"No skill of {instance.address} has the setting {setting!r}.",
+                          setting=setting, known=sorted(known))
+
+
+COMMANDS: list[Command] = [
+    Command("config", "Show or change the settings of this user, for example search.external.",
+            arguments({"key": text("Dotted key; without it all settings are shown."), "value": _VALUE,
+                       "unset": flag("Remove the key.")}),
+            _config, "human", "optional", ("key", "value")),
+    Command("settings", "Show or change the setting values of an instance.",
+            arguments({"address": text("Instance address."), "name": text("Setting name."), "value": _VALUE,
+                       "unset": flag("Return to the default of the extension.")}, ["address"]),
+            _settings, positional=("address", "name", "value")),
+]

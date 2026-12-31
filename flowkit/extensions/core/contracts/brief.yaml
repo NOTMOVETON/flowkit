@@ -1,0 +1,10 @@
+# The common brief: used by every skill that does not declare its own inputs.
+required: [task]
+properties:
+  task: What must be done or found out
+  context: The situation by sections, with history when it matters
+  scope: What is included and what must stay untouched
+  criteria: How to tell that the result is good enough
+
+system:
+  mode: call.mode

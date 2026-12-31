@@ -1,0 +1,148 @@
+import pytest
+
+from flowkit.kernel.project.mapfile import render_map
+
+
+def test_connect_into_a_new_folder(sample):
+    result = sample.ok("connect", human=False, extension="sample", folder="robotics")
+    assert result == {"ok": True, "address": "robotics", "path": "robotics", "extension": "sample@1.0.0",
+                      "reconnected": False}
+    assert sample.yaml("robotics/instance.yaml") == {"format": 1, "extension": "sample"}
+    assert sample.read("robotics/map.yaml") == (
+        "format: 1\nfolders:\n  reports:\n    about: Finished reports\n  sources:\n    about: Source records\n"
+        "files: {}\n")
+    assert (sample.root / "robotics/state").is_dir()
+    config = sample.yaml("flowkit.yaml")
+    assert config["instances"] == ["robotics"]
+    assert config["extensions"]["sample"]["version"] == "1.0.0"
+    assert config["extensions"]["sample"]["source"].endswith("sample-src")
+
+
+def test_connect_into_a_folder_with_content(sample):
+    note = sample.write("notes/idea.md", "An idea\n")
+    sample.write("notes/state/old.md", "Old\n")
+    result = sample.ok("connect", extension="sample", folder="notes", name="ideas")
+    assert result["address"] == "ideas"
+    assert {item["code"] for item in result["notices"]} == {"existing_content", "existing_place"}
+    assert note.read_text() == "An idea\n" and sample.read("notes/state/old.md") == "Old\n"
+    assert sample.yaml("flowkit.yaml")["instances"] == [{"path": "notes", "name": "ideas"}]
+
+
+def test_connect_at_the_project_root(sample):
+    assert sample.ok("connect", extension="sample", folder=".")["address"] == "sample"
+    assert sample.ok("connect", extension="sample", folder="part")["address"] == "part"
+    assert sample.addresses() == {".": "sample", "part": "part"}
+
+
+def test_disconnect_keeps_the_folder_and_reconnect_picks_it_up(sample):
+    sample.ok("connect", extension="sample", folder="a")
+    sample.write("a/instance.yaml", "format: 1\nextension: sample\nsettings: {depth: deep}  # ours\n")
+    sample.write("a/map.yaml", "format: 1\nfolders: {}\nfiles: {}\n")
+    assert sample.ok("disconnect", address="a") == {"ok": True, "address": "a", "path": "a", "connected": False}
+    assert "instances" not in sample.yaml("flowkit.yaml") and (sample.root / "a/instance.yaml").is_file()
+    result = sample.ok("connect", extension="sample", folder="a", name="b")
+    assert result["reconnected"] is True and result["address"] == "b"
+    assert "# ours" in sample.read("a/instance.yaml")
+    assert sample.read("a/map.yaml") == "format: 1\nfolders: {}\nfiles: {}\n"
+
+
+def test_changed_addresses_of_nested_instances_are_reported(sample):
+    sample.ok("connect", extension="sample", folder="robotics/arm")
+    assert sample.ok("connect", extension="sample", folder="robotics")["addresses_changed"] == {"arm": "robotics.arm"}
+    assert sample.ok("disconnect", address="robotics")["addresses_changed"] == {"robotics.arm": "arm"}
+
+
+def test_refused_connections_leave_no_trace(sample, make_extension):
+    sample.ok("connect", extension="sample", folder="a")
+    before = sample.read("flowkit.yaml")
+    sample.fails("connect", "already_connected", extension="sample", folder="a/")
+    sample.fails("connect", "invalid_project", extension="sample", folder="deep/a")
+    sample.fails("connect", "invalid_location", extension="sample", folder="a/state/inner")
+    sample.fails("connect", "extension_not_installed", extension="other", folder="b")
+    sample.fails("connect", "extension_not_installed", extension="other@1.0.0", folder="b")
+    sample.fails("connect", "invalid_path", extension="sample", folder="../b")
+    sample.fails("connect", "invalid_name", extension="sample", folder="my notes")
+    sample.fails("connect", "invalid_name", extension="sample", folder="b", name="x.y")
+    sample.ok("install", source=str(make_extension(version="2.0.0")))
+    sample.fails("connect", "extension_mismatch", extension="sample@2.0.0", folder="b")
+    assert sample.read("flowkit.yaml") == before
+    assert not any((sample.root / name).exists() for name in ("b", "deep", "my notes", "a/state/inner"))
+
+
+def test_folder_of_another_extension_is_refused(sample):
+    sample.ok("connect", extension="sample", folder="a")
+    sample.ok("disconnect", address="a")
+    sample.fails("connect", "extension_mismatch", extension="core", folder="a")
+    assert sample.ok("connect", extension="core", folder="notes")["extension"] == "core@1.0.0"
+
+
+def test_newest_installed_version_is_chosen_once(sample, make_extension):
+    sample.ok("install", source=str(make_extension(version="1.10.0")))
+    assert sample.ok("connect", extension="sample", folder="a")["extension"] == "sample@1.10.0"
+    sample.ok("install", source=str(make_extension(version="2.0.0")))
+    assert sample.ok("connect", extension="sample", folder="b")["extension"] == "sample@1.10.0"
+
+
+def test_notices_about_code_facts_and_initialize(project, make_extension):
+    contract = "required: [code]\nsystem: {code: instance.project.code}\n"
+    skills = {"initialize": {"description": "Start", "instructions": "method", "inputs": "contracts/init.yaml"}}
+    project.ok("install", source=str(make_extension(skills=skills, files={"contracts/init.yaml": contract})))
+    project.ok("unapprove", extension="sample")
+    result = project.ok("connect", extension="sample", folder="a")
+    assert result["initialize"] == "a.initialize"
+    assert {item["code"] for item in result["notices"]} == {"code_not_approved", "missing_fact"}
+
+
+def test_working_folder_inside_the_project(project, make_extension):
+    folder = make_extension("project/tools/sample")
+    result = project.ok("connect", extension="./tools/sample", folder="a")
+    assert result["working"] is True
+    assert result["notices"][0]["code"] == "code_not_approved"
+    assert project.yaml("flowkit.yaml")["extensions"] == {"sample": {"path": "tools/sample"}}
+    (folder / "extension.yaml").write_text((folder / "extension.yaml").read_text().replace("1.0.0", "1.0.1", 1))
+    node = project.status()["instances"][0]
+    assert (node["extension"], node["working"]) == ("sample@1.0.1", True)
+    (folder / "extension.yaml").write_text("format: 2\n")
+    assert project.reason("a") == "invalid_fields"
+
+
+def test_working_folder_outside_the_project_is_approved_once(project, make_extension):
+    folder = make_extension()
+    project.fails("connect", "path_not_approved", extension="../sample-src", folder="a")
+    project.ok("approve", path=str(folder))
+    result = project.ok("connect", extension="../sample-src", folder="a")
+    assert "notices" not in result
+    (folder / "scripts/record.py").write_text("print('new')\n")
+    assert project.status()["extensions"] == [{"id": "sample", "working": True, "path": "../sample-src",
+                                               "version": "1.0.0", "code_approved": True}]
+    project.ok("unapprove", path=str(folder))
+    assert project.reason("a") == "path_not_approved"
+
+
+def test_comments_in_the_project_file_survive(sample):
+    sample.write("flowkit.yaml", "# mine\nformat: 2\ninstances: # list\n  - a  # first\n"
+                                 "extensions:\n  sample: {version: 1.0.0}  # pinned\n")
+    sample.write("a/instance.yaml", "format: 1\nextension: sample\n")
+    sample.ok("connect", extension="sample", folder="b")
+    assert sample.read("flowkit.yaml") == (
+        "# mine\nformat: 2\ninstances: # list\n  - a  # first\n  - b\n"
+        "extensions:\n  sample: {version: 1.0.0}  # pinned\n")
+    sample.ok("disconnect", address="b")
+    assert "- a  # first" in sample.read("flowkit.yaml") and "# mine" in sample.read("flowkit.yaml")
+
+
+def test_disconnect_a_broken_instance(sample):
+    sample.ok("connect", extension="sample", folder="a")
+    sample.write("a/instance.yaml", "broken: [")
+    assert sample.reason("a") == "invalid_yaml"
+    sample.ok("disconnect", address="a")
+    sample.fails("disconnect", "unknown_instance", address="a")
+
+
+@pytest.mark.parametrize("order", [("b.md", "a.md"), ("a.md", "b.md")])
+def test_map_is_canonical(order):
+    entry = {"digest": "sha256:0", "edition": 1, "links": {}, "type": "note", "id": "x"}
+    text = render_map({"files": {name: entry for name in order}, "folders": {}, "ignore": ["build/**"]})
+    assert text == ("format: 1\nignore:\n- build/**\nfolders: {}\nfiles:\n"
+                    "  a.md:\n    id: x\n    type: note\n    edition: 1\n    digest: sha256:0\n"
+                    "  b.md:\n    id: x\n    type: note\n    edition: 1\n    digest: sha256:0\n")

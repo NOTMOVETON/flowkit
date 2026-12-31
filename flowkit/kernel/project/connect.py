@@ -1,0 +1,164 @@
+"""Connect folders to a project as instances of extensions, and disconnect them."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+
+from ..errors import KernelError
+from ..extensions.approvals import Approvals
+from ..extensions.contracts import skill_inputs
+from ..extensions.model import CORE_ID, Extension
+from ..extensions.store import ExtensionStore
+from ..fields import is_name, local_name, split_ref
+from ..io.files import ensure_dir, list_entries, write_text
+from ..io.paths import PROJECT_FILE, join
+from .config import (
+    ExtensionPin, InstanceEntry, ProjectConfig, add_instance, instance_path, parse_config, read_config_text,
+    remove_instance,
+)
+from .instance import INSTANCE_FILE, load_instance, new_instance, parse_instance
+from .mapfile import MAP_FILE, new_map, render_map
+from .tree import Instance, Project, load_pinned, load_project, load_working
+
+
+@dataclass(frozen=True)
+class Connected:
+    """The outcome of connecting. ``moved`` maps old to new addresses of other instances."""
+
+    instance: Instance
+    reconnected: bool
+    moved: dict[str, str]
+    notices: tuple[dict[str, str], ...]
+
+
+def _choose_pin(reference: str, root: Path, config: ProjectConfig, store: ExtensionStore,
+                approvals: Approvals) -> ExtensionPin:
+    """Decide which extension files are meant; a choice already made by the project wins."""
+    if not is_name(reference.partition("@")[0]):
+        folder = Path(os.path.abspath(root / reference))
+        identifier = load_working(folder, root, store, approvals).id
+        pin = ExtensionPin(identifier, path=Path(os.path.relpath(folder, root)).as_posix())
+    else:
+        identifier, release = split_ref(reference)
+        declared = config.extensions.get(identifier)
+        if declared is not None and release is None:
+            return declared
+        ref = reference if release else store.latest(identifier)
+        record = store.index().get(ref)
+        if record is None:
+            raise KernelError("extension_not_installed", f"{ref} is not installed.", extension=ref)
+        pin = ExtensionPin(identifier, split_ref(ref)[1], _portable(record.source, root))
+    declared = config.extensions.get(identifier)
+    if declared is not None and (declared.version != pin.version or (
+            pin.path is not None and os.path.abspath(root / str(declared.path)) != os.path.abspath(root / pin.path))):
+        raise KernelError("extension_mismatch", f"The project already uses {declared.path or declared.ref}. "
+                          "All instances of an extension share one version.",
+                          extension=identifier, declared=declared.path or declared.ref)
+    return declared or pin
+
+
+def _portable(source: str, root: Path) -> str:
+    """Write a folder source inside the project relative to it, so that it survives a move."""
+    if os.path.isabs(source) and Path(source).is_relative_to(root):
+        return Path(source).relative_to(root).as_posix()
+    return source
+
+
+def _notices(instance: Instance, existing: list[str], core: Extension, approvals: Approvals,
+             ) -> tuple[dict[str, str], ...]:
+    notices = [{"code": warning.code, "message": warning.message} for warning in instance.warnings]
+    extension = instance.extension
+    if not approvals.code_approved(extension):
+        command = f"--path {extension.root}" if extension.origin == "working" else extension.ref
+        notices.append({"code": "code_not_approved", "message":
+                        f"Operations of {extension.id} will not run until a person approves: flowkit approve {command}"})
+    for skill in extension.manifest["skills"]:
+        contract = skill_inputs(extension, skill, core)
+        for name, source in contract.system.items():
+            fact = source.removeprefix("instance.project.")
+            if fact != source and name in contract.schema["required"] and fact not in instance.facts:
+                notices.append({"code": "missing_fact", "message":
+                                f"Skill {skill} needs project.{fact} in {join(instance.path, INSTANCE_FILE)}."})
+    used = [key for key, place in instance.places.items()
+            if place.parent == instance.folder and place.name in existing]
+    if used:
+        notices.append({"code": "existing_place", "message": "These folders existed before and now hold FlowKit's own "
+                        f"files: {', '.join(used)}. Set places in {INSTANCE_FILE} to use others."})
+    if existing:
+        notices.append({"code": "existing_content", "message":
+                        "The folder already had files. Nothing was moved; describe its folders and notes in the map."})
+    return tuple(notices)
+
+
+def connect(root: Path, reference: str, folder: str, name: str | None, store: ExtensionStore,
+            approvals: Approvals) -> Connected:
+    """Connect ``folder`` as an instance. The caller holds the project lock.
+
+    ``reference`` is ``core``, ``id``, ``id@version`` or the path of a working extension folder
+    relative to the project. A folder that already has ``instance.yaml`` is reconnected as is.
+    """
+    path = instance_path(folder, "instance folder")
+    if name is not None:
+        local_name(name, "instance name")
+    text = read_config_text(root)
+    before = load_project(root, store, approvals, config=parse_config(text))
+    if path in (entry.path for entry in before.config.instances):
+        raise KernelError("already_connected", f"{path} is already connected.", path=path)
+    if reference == CORE_ID:
+        pin, extension = None, store.core
+    else:
+        pin = _choose_pin(reference, root, before.config, store, approvals)
+        extension = load_pinned(pin, root, store, approvals)
+
+    existing = [entry for entry in list_entries(root, path) if not entry.startswith(".")]
+    reconnected = INSTANCE_FILE in existing
+    created = new_instance(extension.id)
+    own = load_instance(root, path) if reconnected else parse_instance(created)
+    if own.extension != extension.id:
+        raise KernelError("extension_mismatch", f"{path} is an instance of {own.extension}, not {extension.id}.",
+                          path=path, expected=extension.id, actual=own.extension)
+
+    updated = add_instance(text, InstanceEntry(path, name), pin)
+    after = load_project(root, store, approvals, config=parse_config(updated), pending={path: own})
+    instance = _checked(after, before, path)
+
+    ensure_dir(root, path)
+    if not reconnected:
+        write_text(root, join(path, INSTANCE_FILE), created, exclusive=True)
+        if any(instance.config.state.get(part, True) for part in extension.manifest["state"]):
+            ensure_dir(root, join(path, "state"))
+    if MAP_FILE not in existing:
+        write_text(root, join(path, MAP_FILE), render_map(new_map(extension.manifest["layout"])), exclusive=True)
+    write_text(root, PROJECT_FILE, updated)
+    return Connected(instance, reconnected, moved_addresses(before, after),
+                     () if reconnected else _notices(instance, existing, store.core, approvals))
+
+
+def _checked(after: Project, before: Project, path: str) -> Instance:
+    """Return the new instance, refusing a connection that breaks it or an existing one."""
+    for broken in after.broken.values():
+        if broken.path == path or broken.path in {item.path for item in before.instances.values()}:
+            raise broken.error
+    return next(item for item in after.instances.values() if item.path == path)
+
+
+def disconnect(root: Path, address: str, store: ExtensionStore, approvals: Approvals) -> tuple[str, dict[str, str]]:
+    """Remove an instance from ``flowkit.yaml``; its folder stays. The caller holds the lock.
+
+    Return the folder and the changed addresses of the instances that lay inside it.
+    """
+    text = read_config_text(root)
+    before = load_project(root, store, approvals, config=parse_config(text))
+    path = before.path_of(address)
+    updated = remove_instance(text, path)
+    after = load_project(root, store, approvals, config=parse_config(updated))
+    write_text(root, PROJECT_FILE, updated)
+    return path, moved_addresses(before, after)
+
+
+def moved_addresses(before: Project, after: Project) -> dict[str, str]:
+    """Compare the addresses of folders connected both before and after a change."""
+    old, new = before.addresses, after.addresses
+    return {old[path]: new[path] for path in old.keys() & new.keys() if old[path] != new[path]}

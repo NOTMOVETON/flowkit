@@ -1,0 +1,159 @@
+"""Commands that install, approve and connect extensions."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from ..errors import KernelError
+from ..extensions.checks import load_extension
+from ..extensions.model import CORE_ID, Extension
+from ..extensions.store import fetch_and_install
+from ..io.files import project_lock
+from ..project.connect import connect, disconnect
+from .base import Command, arguments, text
+from .project import describe_extensions
+
+if TYPE_CHECKING:
+    from ..api import Kernel
+
+
+def _operations(extension: Extension) -> list[dict[str, str]]:
+    return [{"name": key, "description": node["description"], "handler": node["handler"]}
+            for key, node in extension.operations.items()]
+
+
+def _list(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    installed = []
+    for record in kernel.store.index().values():
+        node: dict[str, Any] = {"extension": record.ref, "source": record.source}
+        try:
+            extension = kernel.store.load(record.ref)
+            node.update(description=extension.description, skills=list(extension.manifest["skills"]),
+                        code_approved=kernel.approvals.code_approved(extension))
+            if extension.modified:
+                node["modified"] = True
+        except KernelError as exc:
+            node["problem"] = {"code": exc.code, "message": exc.message}
+        installed.append(node)
+    result: dict[str, Any] = {"core": kernel.core.ref, "installed": installed}
+    if kernel.has_project and kernel.approvals.project_allowed(kernel.root):
+        result["project"] = describe_extensions(kernel)
+    return result
+
+
+def _validate(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    folder = Path(os.path.abspath(args["folder"]))
+    extension = load_extension(folder, "working", core=kernel.core)
+    counted = ("skills", "operations", "types", "relations", "state")
+    return {"valid": True, "extension": extension.ref, "description": extension.description,
+            **{group: list(extension.manifest[group]) for group in counted}}
+
+
+def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    kernel.require_approved()
+    with project_lock(kernel.root):
+        done = connect(kernel.root, args["extension"], args["folder"], args.get("name"), kernel.store,
+                       kernel.approvals)
+    instance = done.instance
+    result: dict[str, Any] = {"address": instance.address, "path": instance.path,
+                              "extension": instance.extension.ref, "reconnected": done.reconnected}
+    if instance.extension.origin == "working":
+        result["working"] = True
+    skill = instance.extension.manifest.get("initialize")
+    rules = instance.config.skills.get(skill) if skill else None
+    if skill and not done.reconnected and (rules is None or rules.enabled):
+        result["initialize"] = f"{instance.address}.{skill}"
+    if done.moved:
+        result["addresses_changed"] = done.moved
+    if done.notices:
+        result["notices"] = list(done.notices)
+    return result
+
+
+def _disconnect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    kernel.require_approved()
+    with project_lock(kernel.root):
+        path, moved = disconnect(kernel.root, args["address"], kernel.store, kernel.approvals)
+    return {"address": args["address"], "path": path, "connected": False,
+            **({"addresses_changed": moved} if moved else {})}
+
+
+def _install(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    extension, status = fetch_and_install(kernel.store, kernel.sources, args["source"], base=Path.cwd())
+    kernel.approvals.approve_code(extension)
+    record = kernel.store.index()[extension.ref]
+    return {"extension": extension.ref, "description": extension.description, "status": status,
+            "source": record.source, "digest": record.digest, "approved_operations": _operations(extension)}
+
+
+def _uninstall(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    ref = kernel.store.resolve(args["extension"])
+    kernel.store.uninstall(ref)
+    kernel.approvals.revoke_code(ref)
+    return {"extension": ref, "installed": False}
+
+
+def _selected(args: dict[str, Any]) -> Path | None:
+    """Return the working folder to approve, or ``None`` when an installed version is named."""
+    if ("path" in args) == ("extension" in args):
+        raise KernelError("invalid_request", "Name either an installed extension or a working folder with path.")
+    return Path(os.path.abspath(args["path"])) if "path" in args else None
+
+
+def _approve(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    folder = _selected(args)
+    if folder is not None:
+        extension = kernel.store.load_folder(folder)
+        kernel.approvals.approve_folder(folder)
+        return {"path": str(folder), "extension": extension.ref, "approved": True,
+                "approved_operations": _operations(extension)}
+    extension = kernel.store.load(kernel.store.resolve(args["extension"]))
+    kernel.approvals.approve_code(extension)
+    return {"extension": extension.ref, "digest": extension.digest, "approved": True,
+            "approved_operations": _operations(extension)}
+
+
+def _unapprove(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    folder = _selected(args)
+    if folder is not None:
+        return {"path": str(folder), "approved": False, "changed": kernel.approvals.revoke_folder(folder)}
+    ref = kernel.store.resolve(args["extension"])
+    return {"extension": ref, "approved": False, "changed": kernel.approvals.revoke_code(ref)}
+
+
+def _upgrade(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    raise KernelError("not_implemented", "upgrade is not available yet.")
+
+
+_INSTALLED = text("Installed extension: id or id@version.")
+_CODE = arguments({"extension": _INSTALLED, "path": text("Working folder of an extension instead.")})
+COMMANDS: list[Command] = [
+    Command("extensions", "List installed extensions and those this project declares.", arguments({}), _list,
+            project="optional"),
+    Command("validate", "Check that an extension folder is well formed.",
+            arguments({"folder": text("Extension folder; relative to the current folder.")}, ["folder"]), _validate,
+            project="optional", positional=("folder",)),
+    Command("connect", "Connect a folder of this project as an instance of an extension.",
+            arguments({
+                "extension": text(f"{CORE_ID}, id, id@version, or the path of a working extension folder relative to "
+                                  "the project, such as ./my-extension."),
+                "folder": text("Instance folder relative to the project; created when missing."),
+                "name": text("Name in addresses; by default the last part of the folder."),
+            }, ["extension", "folder"]), _connect, positional=("extension", "folder")),
+    Command("disconnect", "Remove an instance from the project. Its folder stays as it is.",
+            arguments({"address": text("Instance address.")}, ["address"]), _disconnect, positional=("address",)),
+    Command("install", "Install an extension for all projects of this user and approve its code.",
+            arguments({"source": text("Folder, git+<url>[@ref][#folder] or bundled:<id>.")}, ["source"]), _install,
+            "human", "optional", ("source",)),
+    Command("uninstall", "Remove an installed extension version.",
+            arguments({"extension": _INSTALLED}, ["extension"]), _uninstall, "human", "optional", ("extension",)),
+    Command("approve", "Let the operations of an extension run.", _CODE, _approve, "human", "optional",
+            ("extension",)),
+    Command("unapprove", "Withdraw the approval of extension code.", _CODE, _unapprove, "human", "optional",
+            ("extension",)),
+    Command("upgrade", "Switch the instances of an extension to another version.",
+            arguments({"extension": text("Extension id."), "to": text("Target version; by default the newest.")},
+                      ["extension"]), _upgrade, "human", positional=("extension",)),
+]
