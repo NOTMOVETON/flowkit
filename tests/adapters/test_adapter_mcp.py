@@ -6,6 +6,7 @@ import os
 import queue
 import subprocess
 import sys
+import time
 from threading import Event, Thread
 
 import pytest
@@ -269,6 +270,23 @@ def test_other_calls_are_answered_while_one_waits(client, space):
     file.write_text("two\n")
     reply = json.loads(server.process.stdout.readline())
     assert reply["id"] == 100 and "+two" in reply["result"]["content"][0]["text"]
+
+
+def test_a_cancelled_wait_tells_the_edit_to_the_next_one(client, space):
+    file = space.write("notes/plan.md", "one\n")
+    space.ok("register", instance="notes", paths=["plan.md"])
+    space.ok("describe", instance="notes", note="plan", on_change="notify")
+    server = client(cwd=space.root)
+    server.send(_call(100, "flowkit_wait", instance="notes", paths=["plan"], timeout=30))
+    assert server.request("ping")["result"] == {}
+    server.send({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 100}})
+    # Longer than a poll, so that a call that goes on would notice the edit first.
+    time.sleep(1)
+    file.write_text("two\n")
+    time.sleep(1)
+    assert space.notes()["plan.md"]["edition"] == 1
+    text, failed = server.call("flowkit_wait", instance="notes", paths=["plan"], timeout=20)
+    assert not failed and "+two" in text
 
 
 HUMAN = [command.name for command in api.COMMANDS if command.audience == "human"]

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 import time
 from typing import Any, Callable, Mapping, TextIO
 
@@ -36,8 +36,7 @@ class _Connection:
         self._caller = caller
         self._output = Lock()
         self._state = Lock()
-        self._running: dict[object, Thread] = {}
-        self._cancelled: set[object] = set()
+        self._running: dict[object, tuple[Thread, Event]] = {}
 
     def receive(self, line: str) -> None:
         """Handle one line of input."""
@@ -62,7 +61,7 @@ class _Connection:
         """Let running calls answer after the input ended, but not for longer than given."""
         deadline = time.monotonic() + seconds
         with self._state:
-            threads = list(self._running.values())
+            threads = [thread for thread, _ in self._running.values()]
         for thread in threads:
             thread.join(max(0.0, deadline - time.monotonic()))
 
@@ -84,21 +83,23 @@ class _Connection:
         request = params.get("requestId") if isinstance(params, dict) else None
         if method == "notifications/cancelled" and isinstance(request, (int, str)):
             with self._state:
-                if request in self._running:
-                    self._cancelled.add(request)
+                running = self._running.get(request)
+            if running is not None:
+                running[1].set()
 
     def _start(self, request: object, params: Mapping[str, Any]) -> None:
-        thread = Thread(target=self._call, args=(request, params), daemon=True)
+        cancelled = Event()
+        thread = Thread(target=self._call, args=(request, params, cancelled), daemon=True)
         with self._state:
-            self._running[request] = thread
+            self._running[request] = thread, cancelled
         thread.start()
 
-    def _call(self, request: object, params: Mapping[str, Any]) -> None:
+    def _call(self, request: object, params: Mapping[str, Any], cancelled: Event) -> None:
         with self._output:
             pass  # An answer this request may build on is being confirmed; see _send.
         confirm = None
         try:
-            reply = self._caller.call(params)
+            reply = self._caller.call(params, cancelled.is_set)
             message, confirm = {"jsonrpc": "2.0", "id": request, "result": reply.result}, reply.confirm
         except InvalidParams as exc:
             message = _error(request, -32602, str(exc))
@@ -106,9 +107,7 @@ class _Connection:
             message = _error(request, -32603, f"Internal error: {type(exc).__name__}")
         with self._state:
             self._running.pop(request, None)
-            cancelled = request in self._cancelled
-            self._cancelled.discard(request)
-        if not cancelled:
+        if not cancelled.is_set():
             self._send(message, confirm)
 
     def _send(self, message: Mapping[str, Any], confirm: Callable[[], None] | None = None) -> None:

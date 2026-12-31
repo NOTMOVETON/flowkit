@@ -35,9 +35,18 @@ works:
 def test_values_are_yaml_but_plain_text_stays_whole(lab):
     lab.set("works.x", "title=Fix #3 # now", 'now="Waiting: review"', "after=[]", "outcome=null")
     assert lab.works()["x"]["title"] == "Fix #3 # now" and lab.works()["x"]["now"] == "Waiting: review"
-    lab.refuses("invalid_value", "works.x", "question=Waiting: review")
-    lab.refuses("invalid_value", "works.x", "question=42")
-    lab.refuses("invalid_yaml", "works.x", "question=`code` first")
+    for text in ("Comparing: two estimates", "`code` first", "- a dash", "~", "007", "Yes, #3", "'tis so",
+                 '"One" and two', "First line\n  second: line\n"):
+        lab.set("works.x", f"question={text}")
+        assert lab.works()["x"]["question"] == text
+    for text in ("42", "-1.5", "true", "[a, b]", "{a: b}"):
+        lab.refuses("invalid_value", "works.x", f"question={text}")
+    lab.set("works.x", 'question="42"')
+    assert lab.works()["x"]["question"] == "42"
+    lab.set("works.x", "question= ")
+    assert "question" not in lab.works()["x"]
+    for text in ("[draft] a text", "{unclosed", '"one" and "two"', '"a": "b"'):
+        lab.refuses("invalid_yaml", "works.x", f"question={text}")
     lab.refuses("invalid_request", "works.x", "open+=")
     lab.refuses("schema_validation", "works.x", "no operation")
     lab.refuses("invalid_request", "works.x", "=value")
@@ -90,15 +99,30 @@ def test_a_work_waits_for_its_dependencies(lab):
     # Nobody can skip the wait by finishing a work that never began.
     assert lab.refuses("blocked", "works.calc", "status=done", "outcome=Guess")["by"] == waiting
     lab.set("works.clock", "status=cancelled")
-    assert lab.refuses("blocked", "works.calc", "status=active")["by"] == [{"work": "clock", "status": "cancelled"}]
     lab.ok("reopen", instance="a", target="works.clock")
+    assert lab.refuses("blocked", "works.calc", "status=active")["by"] == waiting
     lab.set("works.clock", "status=done", "outcome=Monotonic")
-    assert lab.set("works.calc", "status=active")["fields"] == {"status": "active"}
+    started = lab.set("works.calc", "status=active")
+    assert started["fields"] == {"status": "active"} and "cancelled_prerequisites" not in started
     # A dependency found later does not stop a work that has begun.
     lab.set("works.late", "title=Late")
     lab.set("works.calc", "after+=late", "now=Counting")
     lab.set("works.calc", "status=paused")
     lab.refuses("blocked", "works.calc", "status=active")
+
+
+def test_a_cancelled_prerequisite_is_named_and_blocks_nobody(lab):
+    lab.set("works.clock", "title=Clock", "status=cancelled", "outcome=No need")
+    lab.set("works.spare", "title=Spare", "status=cancelled")
+    for name in ("calc", "quick", "opened"):
+        lab.set(f"works.{name}", f"title={name}", "after=[clock, spare]")
+    dropped = [{"work": "clock", "outcome": "No need"}, {"work": "spare"}]
+    assert lab.set("works.calc", "status=active")["cancelled_prerequisites"] == dropped
+    assert "cancelled_prerequisites" not in lab.set("works.calc", "now=Counting")
+    closed = lab.set("works.quick", "status=done", "outcome=Done")
+    assert closed["status"] == "closed" and closed["cancelled_prerequisites"] == dropped
+    note = "It came after works that were cancelled: `clock` (No need); `spare`."
+    assert note in lab.text("a.investigate", work="opened") and note not in lab.text("a.investigate", work="opened")
 
 
 def test_closing_moves_the_work_and_pins_its_materials(lab):

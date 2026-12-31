@@ -58,6 +58,8 @@ def _add_wrappers(verbs: Any) -> dict[str, argparse.ArgumentParser]:
     about = "Show all commands, or how to use one."
     shown = verbs.add_parser("help", help=about, description=about)
     shown.add_argument("topic", nargs="?", metavar="COMMAND")
+    # They change nothing here, but whoever writes them with every command may do so with this one too.
+    _add_common(shown, root=argparse.SUPPRESS, session=argparse.SUPPRESS, json=argparse.SUPPRESS)
     return {"mcp": mcp, "hook": hook, "help": shown}
 
 
@@ -71,10 +73,11 @@ def _add_arguments(parser: argparse.ArgumentParser, command: api.Command) -> Non
             options["type"] = _yaml
         if name in command.positional:
             if kind == "array":
-                options["nargs"] = "+" if name in required else "*"
+                options["nargs"] = "+"
             elif name not in required:
                 options["nargs"] = "?"
-            parser.add_argument(name, metavar=name.upper(), **options)
+            # An optional list is not "*": argparse would settle it as empty before an option that precedes it.
+            parser.add_argument(name, metavar=name.upper(), **options).required = name in required
             continue
         if kind == "boolean":
             options["action"] = "store_true"

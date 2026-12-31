@@ -56,6 +56,13 @@ def test_common_options_stand_on_either_side(run, space, capsys, tmp_path):
     assert json.loads(capsys.readouterr().out)["ok"] is True
 
 
+def test_an_optional_list_may_follow_an_option():
+    parser, _ = build_parser()
+    given = vars(parser.parse_args(["set", "notes", "works.x", "--session", "s", "title=X", "now=Y"]))
+    assert given["changes"] == ["title=X", "now=Y"]
+    assert "changes" not in vars(parser.parse_args(["set", "notes", "queue.x", "--remove"]))
+
+
 def test_natural_forms(run, space):
     space.write("notes/a.md", "a")
     space.write("notes/b.md", "b")
@@ -199,6 +206,8 @@ def test_help(run):
     out = run("help", "register")[1]
     assert "FLOWKIT_SESSION" in run("help")[1] and "one terminal window share one" in " ".join(run("help")[1].split())
     assert "usage: flowkit register" in out and "Register your new or edited files in the map." in out
+    # Whoever passes the common options with every command may do so here as well.
+    assert run("help", "register", "--session", "s", "--json")[1] == run("help", "--root", "/r", "register")[1] == out
     with pytest.raises(SystemExit):
         run("help", "nothing")
 

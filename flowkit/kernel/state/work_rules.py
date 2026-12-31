@@ -20,8 +20,8 @@ Works = dict[str, dict[str, Any]]
 
 def _text(value: Any, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise KernelError("invalid_value", f"Expected text in {label}. Put text that YAML reads as something else in "
-                          "quotes.", field=label)
+        raise KernelError("invalid_value", f"Expected text in {label}. Put text that reads as a number, true, false or "
+                          "null in quotes.", field=label)
     return value
 
 
@@ -95,14 +95,21 @@ def works_file(works: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def blockers(works: Works, archive: Works, record: Mapping[str, Any]) -> list[dict[str, str]]:
-    """Return the works in ``after`` that are not done, with the status of each."""
+    """Return the works in ``after`` that are still to be done, with their status. A cancelled one blocks nobody."""
     known = {**archive, **works}
     states = {name: known[name]["status"] if name in known else "unknown" for name in record.get("after", ())}
-    return [{"work": name, "status": status} for name, status in states.items() if status != DONE]
+    return [{"work": name, "status": status} for name, status in states.items() if status not in CLOSED]
+
+
+def cancelled_prerequisites(works: Works, archive: Works, record: Mapping[str, Any]) -> list[dict[str, str]]:
+    """Return the cancelled works in ``after`` with the outcome of each: their result will never come."""
+    known = {**archive, **works}
+    return [{"work": name, **({"outcome": known[name]["outcome"]} if "outcome" in known[name] else {})}
+            for name in record.get("after", ()) if name in known and known[name]["status"] == CANCELLED]
 
 
 def require_free(works: Works, archive: Works, name: str, record: Mapping[str, Any]) -> None:
-    """Refuse to begin a work before everything it depends on is done."""
+    """Refuse to begin a work before everything it depends on is done or cancelled."""
     waiting = blockers(works, archive, record)
     if waiting:
         raise KernelError("blocked", f"{name} has to wait for {', '.join(item['work'] for item in waiting)}.",

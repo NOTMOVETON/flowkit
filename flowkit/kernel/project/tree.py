@@ -15,7 +15,7 @@ from ..extensions.store import ExtensionStore
 from ..fields import is_local_name
 from ..io.paths import contains
 from .config import ExtensionPin, ProjectConfig, load_config
-from .instance import InstanceConfig, check_instance, load_instance, resolve_places
+from .instance import InstanceConfig, check_instance, load_instance, resolve_facts, resolve_places
 from .locations import Locations
 
 # Address of an unreadable instance at the project root: its default name is unknown.
@@ -139,6 +139,18 @@ def load_pinned(pin: ExtensionPin, root: Path, store: ExtensionStore, approvals:
     return extension
 
 
+def load_declared(identifier: str, root: Path, config: ProjectConfig, store: ExtensionStore,
+                  approvals: Approvals) -> Extension:
+    """Load Core or an extension that ``flowkit.yaml`` declares."""
+    if identifier == CORE_ID:
+        return store.core
+    pin = config.extensions.get(identifier)
+    if pin is None:
+        raise KernelError("extension_not_declared", f"flowkit.yaml does not declare {identifier}.",
+                          extension=identifier)
+    return load_pinned(pin, root, store, approvals)
+
+
 class _Loader:
     def __init__(self, root: Path, config: ProjectConfig, store: ExtensionStore, approvals: Approvals) -> None:
         self.root = root
@@ -146,17 +158,14 @@ class _Loader:
         self.store = store
         self.approvals = approvals
         self.locations = Locations(root, approvals)
-        self.extensions: dict[str, Extension | KernelError] = {CORE_ID: store.core}
+        self.extensions: dict[str, Extension | KernelError] = {}
 
     def extension(self, identifier: str) -> Extension:
         """Load every extension once, also when loading fails."""
         if identifier not in self.extensions:
-            pin = self.config.extensions.get(identifier)
             try:
-                if pin is None:
-                    raise KernelError("extension_not_declared", f"flowkit.yaml does not declare {identifier}.",
-                                      extension=identifier)
-                self.extensions[identifier] = load_pinned(pin, self.root, self.store, self.approvals)
+                self.extensions[identifier] = load_declared(identifier, self.root, self.config, self.store,
+                                                            self.approvals)
             except KernelError as exc:
                 self.extensions[identifier] = exc
         found = self.extensions[identifier]
@@ -168,12 +177,7 @@ class _Loader:
         extension = self.extension(config.extension)
         places = resolve_places(config, path, self.locations)
         check_instance(config, path, extension, self.store.core, self.locations)
-        facts, warnings = {}, []
-        for key, value in config.project.items():
-            try:
-                facts[key] = self.locations.existing(path, value, f"project {key}", directory=key != "rules")
-            except KernelError as exc:
-                warnings.append(exc)
+        facts, warnings = resolve_facts(config, path, self.locations)
         return Instance(address, path, self.root / path, config, extension, places, facts, tuple(warnings))
 
 

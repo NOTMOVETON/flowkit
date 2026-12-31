@@ -44,8 +44,8 @@ class Caller:
         # Without any identity the connection itself is the conversation.
         self._fallback = host.process_key(environ) or environ.get("FLOWKIT_SESSION") or f"mcp:{uuid4().hex}"
 
-    def call(self, params: Mapping[str, Any]) -> Reply:
-        """Run the tool named by ``tools/call`` parameters."""
+    def call(self, params: Mapping[str, Any], cancelled: Callable[[], bool] | None = None) -> Reply:
+        """Run the tool named by ``tools/call`` parameters. ``cancelled`` tells whether the client gave it up."""
         name, given, meta = params.get("name"), params.get("arguments") or {}, params.get("_meta") or {}
         if not isinstance(name, str) or not isinstance(given, dict) or not isinstance(meta, dict):
             raise InvalidParams("Give a tool name and an object of arguments.")
@@ -59,7 +59,8 @@ class Caller:
             root = self._root(key, command, project)
         except api.KernelError as exc:
             return Reply(_content(error_text(exc.as_dict()), failed=True))
-        answer = Agent(self._services.dispatch, key, root).answer(command.name, self._completed(command, key, args))
+        agent = Agent(self._services.dispatch, key, root, cancelled)
+        answer = agent.answer(command.name, self._completed(command, key, args))
         if not answer.result["ok"]:
             return Reply(_content(error_text(answer.result["error"]), failed=True))
         return Reply(_content(result_text(answer.result)), answer.confirm)

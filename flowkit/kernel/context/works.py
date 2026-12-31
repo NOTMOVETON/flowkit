@@ -12,7 +12,7 @@ from ..state.closing import read_archive
 from ..state.kinds import read_part
 from ..state.memory import Memory
 from ..state.parts import Part, part_of, parts_of
-from ..state.work_rules import ACTIVE, Works, begin, live_work
+from ..state.work_rules import ACTIVE, OPEN, Works, begin, cancelled_prerequisites, live_work
 from .document import fenced_value, one_line
 from .providers import Scope, Section
 
@@ -129,8 +129,13 @@ def _remember(memory: Memory, listed: Sequence[tuple[Part, str, dict[str, Any]]]
 def _record(kernel: Kernel, memory: Memory, instance: Instance, name: str, skill: str) -> Iterator[Section]:
     """Show the work as it is once the skill is open; the state command area writes that change."""
     part = works_part(instance)
-    record = begin(read_part(kernel.root, part), read_archive(kernel.root, instance.places["archive"]), name, skill)
+    works, archive = read_part(kernel.root, part), read_archive(kernel.root, instance.places["archive"])
+    record = begin(works, archive, name, skill)
     note = f"\n\nThis work is {_ELSEWHERE}." if (instance.path, name) in memory.elsewhere() else ""
+    if works[name]["status"] == OPEN and (dropped := cancelled_prerequisites(works, archive, record)):
+        reasons = "; ".join(f"`{item['work']}`" + (f" ({one_line(item['outcome'])})" if "outcome" in item else "")
+                            for item in dropped)
+        note += f"\n\nIt came after works that were cancelled: {reasons}. Check that it still makes sense."
     yield Section("record", f"## Work `{name}`\n\n{fenced_value(record)}{note}\n\nKeep it current while you work: "
                   f"`set {instance.address} {part.name}.{name} <field>=<value>`.",
                   partial(memory.show, part, {(name,): record}))

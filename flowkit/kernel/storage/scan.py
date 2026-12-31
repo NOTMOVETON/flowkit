@@ -46,6 +46,14 @@ class Ignore:
         return any(pattern.fullmatch(path) for pattern in self._folders)
 
 
+def ignore_pattern(value: str) -> str:
+    """Require a glob that can match a path in an instance at all."""
+    if value.startswith("/") or {".", ".."} & set(value.split("/")):
+        raise KernelError("invalid_path", f"Write a glob relative to the instance folder, without ./ or ../, not "
+                          f"{value!r}.", path=value)
+    return value
+
+
 def _places(project: Project) -> Iterator[Path]:
     for instance in project.instances.values():
         yield from instance.places.values()

@@ -34,8 +34,8 @@ def check_extension(extension: Extension, core: Extension) -> None:
     inputs = {skill: skill_inputs(extension, skill, core) for skill in extension.manifest["skills"]}
     _check_skills(extension, core, inputs)
     for operation, node in extension.operations.items():
-        operation_contract(extension, operation, "inputs")
-        operation_contract(extension, operation, "outputs")
+        operation_contract(extension, operation, "inputs", core)
+        operation_contract(extension, operation, "outputs", core)
         extension.read(node["handler"])
     for node in extension.manifest["state"].values():
         contract = STATE_CONTRACTS[node["kind"]]

@@ -89,7 +89,10 @@ def test_a_pinned_edition_is_archived_and_deleted_with_its_last_pin(two, note):
     assert changed["dependents"] == [{"note": "b:p", "relation": "based_on", "pinned": 1},
                                      {"note": "b:q", "relation": "based_on", "pinned": 1}]
     old = two.ok("read", instance="b", ref="a:x@1")
-    assert old["archived"] is True and old["file"] == str(kept) and old["edition"] == 2
+    assert old["archived"] is True and old["file"] == str(kept)
+    assert (old["edition"], old["current_edition"]) == (1, 2)
+    current = two.ok("read", instance="b", ref="a:x")
+    assert current["edition"] == 2 and "current_edition" not in current
     assert two.ok("read", instance="b", ref="a:x@2")["file"] == str(two.root / "a/x.md")
     two.fails("read", "edition_unavailable", instance="b", ref="a:x@3")
     assert "deleted_editions" not in two.ok("unlink", instance="b", note="p", relation="based_on", targets=["a:x@1"])

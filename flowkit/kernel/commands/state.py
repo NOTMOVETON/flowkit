@@ -20,10 +20,10 @@ from ..state.kinds import read_item, read_part
 from ..state.memory import Memory
 from ..state.merge_files import merge_texts
 from ..state.parts import Part, find_part, parts_of
-from ..state.service import State, update
+from ..state.service import State, remove, update
 from ..state.work_rules import begin
 from ..storage.content import anchored
-from .base import Command, arguments, text
+from .base import Command, arguments, flag, text
 from .search import search_parts
 from .storage import open_storage
 
@@ -102,12 +102,15 @@ def _elsewhere(memory: Memory, works: list[tuple[Part, str]]) -> dict[str, list[
 
 def _set(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
+    if ("changes" in args) == args.get("remove", False):
+        raise KernelError("invalid_request", "Give either changes, such as <field>=<value>, or remove.")
     # Without a session nobody could tell which values were seen before they are replaced.
     memory = Memory(kernel.database, session_key(session))
     with project_lock(kernel.root):
         state = State(open_storage(kernel))
         part, record = find_part(state.storage.project.instance(args["instance"]), args["target"])
-        result = update(state, memory, part, record or None, args["changes"])
+        result = (update(state, memory, part, record or None, args["changes"]) if "changes" in args
+                  else remove(state, memory, part, record or None))
         works = state.read(part) if part.kind == "works" else {}
     if part.kind == "works":
         (memory.enter if record in works else memory.leave)(part, record)
@@ -181,10 +184,12 @@ COMMANDS: list[Command] = [
     Command("set", "Change fields of a work, a record or a document, all or none. Creates what does not exist.",
             arguments({"instance": _INSTANCE, "target": text("<part>.<record>, or <part> for a single document."),
                        "changes": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "="},
-                                   "description": "field=value (YAML), field+=item and field-=item for lists, field= "
-                                   "to clear. In a document a field may be a dotted path. status=done or cancelled "
-                                   "closes a work."}},
-                      ["instance", "target", "changes"]), _set, positional=("instance", "target", "changes")),
+                                   "description": "field=value, field+=item and field-=item for lists, field= to "
+                                   "clear. A value is plain text, taken as it is; only a quoted value, [list], "
+                                   "{mapping}, number, true, false or null is read as YAML. In a document a field may "
+                                   "be a dotted path. status=done or cancelled closes a work."},
+                       "remove": flag("Remove the whole record. Only for parts of the kind records.")},
+                      ["instance", "target"]), _set, positional=("instance", "target", "changes")),
     Command("reopen", "Move a closed work back from the archive.",
             arguments({"instance": _INSTANCE, "target": _WORK}, ["instance", "target"]), _reopen,
             positional=("instance", "target")),

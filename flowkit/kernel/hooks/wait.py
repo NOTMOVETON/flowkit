@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import time
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 from ..errors import KernelError
 from ..io.paths import contains, join
@@ -53,16 +53,19 @@ def _stamp(path: Path) -> _Stamp | None:
     return status.st_ino, status.st_size, status.st_mtime_ns, status.st_ctime_ns
 
 
-def wait_for_change(root: Path, notes: Sequence[Watched], deadline: float) -> Watched | None:
+def wait_for_change(root: Path, notes: Sequence[Watched], deadline: float,
+                    stop: Callable[[], None]) -> Watched | None:
     """Return the first note whose file has another text than registered, or ``None`` at the deadline.
 
     A file is read only after its times changed and then stayed the same for one poll, so that a
     save in several steps counts once and a file that is being replaced does not look deleted.
+    ``stop`` is called at every poll and raises when nobody waits any more.
     """
     unread = object()
     last: dict[Watched, object] = {note: unread for note in notes}
     read: dict[Watched, object] = dict(last)
     while True:
+        stop()
         for note in notes:
             stamp = _stamp(root / note.source)
             if stamp == last[note] and stamp != read[note]:

@@ -141,11 +141,23 @@ def test_the_order_of_works_is_a_change(lab):
     assert list(lab.yaml("first/state/works.yaml")["works"]) == ["two", "one"]
 
 
-def test_a_session_learns_that_an_operation_changed_a_field_it_saw(lab):
-    lab.ok("set", instance="first", target="progress", changes=["done=Mine"])
+def test_a_session_has_seen_what_its_own_operation_changed(lab):
+    def change(session, value):
+        return api.dispatch("set", {"instance": "first", "target": "progress", "changes": [f"done={value}"]},
+                            session=session, root=lab.root)
+    assert change("s2", "Mine")["ok"]
     lab.ok("call", **arguments("Theirs"))
-    error = lab.fails("set", "field_changed", instance="first", target="progress", changes=["done=Again"])
-    assert error["details"]["current"] == "Theirs"
+    refused = change("s2", "Again")["error"]
+    assert refused["code"] == "field_changed" and refused["details"]["current"] == "Theirs"
+    lab.ok("set", instance="first", target="progress", changes=["done=Again"])
+
+
+def test_what_an_operation_left_alone_stays_unseen(lab):
+    for name in ("one", "two"):
+        api.dispatch("set", {"instance": "first", "target": f"works.{name}", "changes": [f"title={name}"]},
+                     session="s2", root=lab.root)
+    assert lab.ok("call", **arguments("works"))["saved"] == ["works"]
+    lab.fails("set", "field_changed", instance="first", target="works.one", changes=["title=Other"])
 
 
 def test_requests_belong_to_their_session(lab, runs):

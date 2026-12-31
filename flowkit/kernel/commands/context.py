@@ -43,6 +43,7 @@ def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     fitted = whole(answer)
     if "budget" in args:
         fitted = fit(answer, args["budget"], args.get("budget_unit", "characters"), _repeat(args))
+    kernel.stop_if_cancelled()
     for observer in kernel.open_observers:
         observer(kernel, key, fitted.given.opened or Opened())
     for fragment in fitted.given.fragments:

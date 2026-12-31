@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from flowkit.adapters.common.host import run_hook
 from flowkit.adapters.hosts import HOSTS
@@ -44,7 +44,7 @@ class FakeKernel:
         self.pauses: list[float] = []
 
     def __call__(self, command: str, args: dict[str, Any], *, session: str | None = None,
-                 root: Path | None = None) -> dict[str, Any]:
+                 root: Path | None = None, cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
         self.calls.append((command, args, session))
         answer = self.answers.get(command)
         if answer is None:

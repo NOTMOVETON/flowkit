@@ -87,7 +87,7 @@ def test_caller_values_come_from_the_instance_that_calls(lab):
     text = lab.text("code.architecture.research", inputs={"question": "x"})
     assert f"code: {lab.root}/src" in text
     text = lab.text("research.investigate", **{"from": "code"}, inputs={"question": "x"})
-    ordered(text, f"code: {lab.root}/src", "mode: agent")
+    ordered(text, f"code: {lab.root}/src", "mode: human")
 
 
 def test_references_in_inputs_must_name_notes(bare, make_method):

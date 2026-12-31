@@ -25,8 +25,8 @@ An edit that breaks the form disables the instances of the extension, not the pr
 - `flowkit open <instance>.<skill> --inputs '...' --full` is all the agent gets. Without `--full` texts are left out that the session already has.
 - An executor in another session gets less. Create an assignment with another `--child-session` and open it with that `--session`: is everything there that the skill relies on?
 - One-off use: `flowkit open ext:<id>.<skill> --from <instance>`. System fields from `instance` are missing, settings have their defaults, there is no state. The skill should still make sense or say what it needs.
-- Local rules: put `rules`, a setting, an `add` and a `replace` into `instance.yaml` of the trial and open the skill again. If you cannot replace a part that a team would want to change, give it a name.
-- State: create, change and clear a record with `flowkit set`, and try a wrong value.
+- Local rules: put `rules`, a setting, an `add` and a `replace` into `instance.yaml` of the trial, run `flowkit rules <instance> --check` and open the skill again. If you cannot replace a part that a team would want to change, give it a name.
+- State: create, change and remove a record with `flowkit set`, and try a wrong value.
 - Notes: write a note of every type from its template, register it, link it with every relation.
 
 ## Release

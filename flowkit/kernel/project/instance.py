@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
-from typing import Any, Literal, Mapping
+from typing import Any, Callable, Iterator, Literal, Mapping, TypeVar
 
 from ..errors import KernelError
 from ..extensions.assemblies import parse_section, used_assemblies
@@ -24,6 +25,7 @@ _KEYS = ("format", "extension", "description", "project", "rules", "settings", "
          "skills", "types")
 _FACTS = ("code", "docs", "rules")
 _PLACES = ("state", "archive")
+T = TypeVar("T")
 
 
 @dataclass(frozen=True)
@@ -105,28 +107,68 @@ def _skill_rules(value: object, label: str) -> SkillRules:
              for alias, target in mapping(node.get("use"), f"{label} use").items()})
 
 
+class _Reader:
+    """Read parts of a file one by one and collect what is wrong with each."""
+
+    def __init__(self) -> None:
+        self.problems: list[KernelError] = []
+
+    def take(self, read: Callable[[], T], default: T) -> T:
+        """Return what ``read`` gives, or the default when that part is malformed."""
+        try:
+            return read()
+        except KernelError as exc:
+            self.problems.append(exc)
+            return default
+
+    def each(self, data: Mapping[str, Any], group: str, kind: str, read: Callable[[object, str], T]) -> dict[str, T]:
+        """Read the well formed entries of a mapping."""
+        entries = self.take(lambda: mapping(data.get(group), group), {})
+        found = [self.take(lambda: {name(key, kind): read(value, f"{group} {key}")}, {})
+                 for key, value in entries.items()]
+        return {key: value for entry in found for key, value in entry.items()}
+
+
+def read_instance(text: str, source: str = INSTANCE_FILE) -> tuple[InstanceConfig | None, list[KernelError]]:
+    """Read ``instance.yaml`` by itself, without its extension, and collect everything malformed in it.
+
+    The configuration holds what could be read; it is ``None`` when not even the extension is known.
+    """
+    reader = _Reader()
+    data = reader.take(lambda: yaml.load(text, source=source), None)
+    if data is None:
+        return None, reader.problems
+    if type(data.get("format")) is not int or data["format"] != FORMAT:
+        reader.problems.append(KernelError("invalid_instance", f"{source} must declare format: {FORMAT}.",
+                                           field="format"))
+    reader.take(lambda: fields(data, _KEYS, source, required=("extension",)), {})
+    extension = reader.take(lambda: name(data["extension"], "extension"), "") if "extension" in data else ""
+    if not extension:
+        return None, reader.problems
+    project = reader.take(lambda: fields(mapping(data.get("project"), "project"), _FACTS, "project"), {})
+    places = reader.take(lambda: fields(mapping(data.get("places"), "places"), _PLACES, "places"), {})
+    config = InstanceConfig(
+        extension=extension,
+        description=reader.take(lambda: string(data["description"], "description"), None)
+        if "description" in data else None,
+        project=reader.each({"project": project}, "project", "project", string),
+        rules=reader.take(lambda: parse_text_source(data["rules"], "rules"), None) if "rules" in data else None,
+        settings=reader.take(lambda: mapping(data.get("settings"), "settings"), {}),
+        visibility=reader.take(lambda: _visibility(data.get("extensions", "all")), Visibility()),
+        places={**{key: key for key in _PLACES}, **reader.each({"places": places}, "places", "place", string)},
+        state=reader.each(data, "state", "state part", boolean),
+        skills=reader.each(data, "skills", "skill", _skill_rules),
+        types=reader.each(data, "types", "type name", parse_note_type))
+    return config, reader.problems
+
+
 def parse_instance(text: str, source: str = INSTANCE_FILE) -> InstanceConfig:
     """Validate the text of ``instance.yaml`` by itself, without its extension."""
-    data = yaml.load(text, source=source)
-    if type(data.get("format")) is not int or data["format"] != FORMAT:
-        raise KernelError("invalid_instance", f"{source} must declare format: {FORMAT}.", field="format")
-    fields(data, _KEYS, source, required=("extension",))
-    project = fields(mapping(data.get("project"), "project"), _FACTS, "project")
-    places = fields(mapping(data.get("places"), "places"), _PLACES, "places")
-    return InstanceConfig(
-        extension=name(data["extension"], "extension"),
-        description=string(data["description"], "description") if "description" in data else None,
-        project={key: string(value, f"project {key}") for key, value in project.items()},
-        rules=parse_text_source(data["rules"], "rules") if "rules" in data else None,
-        settings=mapping(data.get("settings"), "settings"),
-        visibility=_visibility(data.get("extensions", "all")),
-        places={key: string(places.get(key, key), f"places {key}") for key in _PLACES},
-        state={name(key, "state part"): boolean(value, f"state {key}")
-               for key, value in mapping(data.get("state"), "state").items()},
-        skills={name(key, "skill"): _skill_rules(value, f"skills {key}")
-                for key, value in mapping(data.get("skills"), "skills").items()},
-        types={name(key, "type name"): parse_note_type(value, f"types {key}")
-               for key, value in mapping(data.get("types"), "types").items()})
+    config, problems = read_instance(text, source)
+    if problems:
+        raise problems[0]
+    assert config is not None
+    return config
 
 
 def read_instance_text(root: Path, path: str) -> str:
@@ -158,6 +200,14 @@ def set_setting(text: str, setting: str, value: Any) -> str:
     return yaml.edit(text, change, source=INSTANCE_FILE)
 
 
+def set_routes(text: str, routes: Mapping[tuple[str, str], str], source: str = INSTANCE_FILE) -> str:
+    """Give attached routes, named by skill and alias, other targets. Comments are kept."""
+    def change(data: dict[str, Any]) -> None:
+        for (skill, alias), target in routes.items():
+            data["skills"][skill]["use"][alias] = target
+    return yaml.edit(text, change, source=source)
+
+
 def resolve_places(config: InstanceConfig, path: str, locations: Locations) -> dict[str, Path]:
     """Return the state and archive folders. They may not exist yet."""
     folder = locations.root / path
@@ -170,39 +220,67 @@ def resolve_places(config: InstanceConfig, path: str, locations: Locations) -> d
     return places
 
 
+def resolve_facts(config: InstanceConfig, path: str, locations: Locations) -> tuple[dict[str, Path],
+                                                                                     list[KernelError]]:
+    """Return the usable facts of ``project`` as absolute paths, and why the others cannot be used."""
+    reader = _Reader()
+    found = {key: reader.take(partial(locations.existing, path, value, f"project {key}", directory=key != "rules"),
+                              None)
+             for key, value in config.project.items()}
+    return {key: place for key, place in found.items() if place is not None}, reader.problems
+
+
 def check_settings(config: InstanceConfig, extension: Extension, core: Extension) -> None:
     """Check that every setting is declared and matches the contract of each skill using it."""
+    for setting in config.settings:
+        _check_setting(config, setting, extension, core)
+
+
+def _check_setting(config: InstanceConfig, setting: str, extension: Extension, core: Extension) -> None:
     declared = declared_settings(extension, core)
-    for setting, value in config.settings.items():
-        if setting not in declared:
-            raise KernelError("unknown_setting", f"No skill of {extension.id} has the setting {setting!r}.",
-                              setting=setting, known=sorted(declared))
-        for schema, _ in declared[setting].values():
-            validate(schema, value, label=f"setting {setting}")
+    if setting not in declared:
+        raise KernelError("unknown_setting", f"No skill of {extension.id} has the setting {setting!r}.",
+                          setting=setting, known=sorted(declared))
+    for schema, _ in declared[setting].values():
+        validate(schema, config.settings[setting], label=f"setting {setting}")
 
 
 def check_instance(config: InstanceConfig, path: str, extension: Extension, core: Extension,
                    locations: Locations) -> None:
     """Check that the local rules of an instance fit its extension and that their files exist."""
+    for check in _checks(config, path, extension, core, locations):
+        check()
+
+
+def instance_problems(config: InstanceConfig, path: str, extension: Extension, core: Extension,
+                      locations: Locations) -> list[KernelError]:
+    """Return everything :func:`check_instance` refuses, not only the first."""
+    reader = _Reader()
+    for check in _checks(config, path, extension, core, locations):
+        reader.take(check, None)
+    return reader.problems
+
+
+def _checks(config: InstanceConfig, path: str, extension: Extension, core: Extension,
+            locations: Locations) -> Iterator[Callable[[], object]]:
+    """Give the single checks in order. Each one raises what is wrong and depends on no other."""
     manifest = extension.manifest
-    _known(config.state, manifest["state"], "state part", extension)
-    _known(config.skills, manifest["skills"], "skill", extension)
-    check_settings(config, extension, core)
+    yield partial(_known, config.state, manifest["state"], "state part", extension)
+    yield partial(_known, config.skills, manifest["skills"], "skill", extension)
+    for setting in config.settings:
+        yield partial(_check_setting, config, setting, extension, core)
     if config.rules is not None:
-        locations.read(path, config.rules, "rules")
+        yield partial(locations.read, path, config.rules, "rules")
     for skill, rules in config.skills.items():
-        _check_skill_rules(rules, skill, path, extension, core, locations)
-    owners = manifest["types"].keys() | core.manifest["types"].keys()
-    repeated = sorted(config.types.keys() & owners)
-    if repeated:
-        raise KernelError("invalid_instance", f"The extension or Core already defines types: {', '.join(repeated)}.",
-                          field="types", names=repeated)
+        if skill in manifest["skills"]:
+            yield from _skill_checks(rules, skill, path, extension, core, locations)
+    yield partial(_check_type_names, config, extension, core)
     for key, node in config.types.items():
         if "template" in node:
-            locations.existing(path, node["template"], f"types {key} template", directory=False)
+            yield partial(locations.existing, path, node["template"], f"types {key} template", directory=False)
         rule = node.get("on_change")
         if isinstance(rule, dict) and "operation" in rule:
-            _known((rule["operation"],), extension.operations, "operation", extension)
+            yield partial(_known, (rule["operation"],), extension.operations, "operation", extension)
 
 
 def _known(used: Any, declared: Mapping[str, Any], kind: str, extension: Extension) -> None:
@@ -212,23 +290,38 @@ def _known(used: Any, declared: Mapping[str, Any], kind: str, extension: Extensi
                           names=unknown, known=sorted(declared))
 
 
-def _check_skill_rules(rules: SkillRules, skill: str, path: str, extension: Extension, core: Extension,
-                       locations: Locations) -> None:
+def _check_type_names(config: InstanceConfig, extension: Extension, core: Extension) -> None:
+    repeated = sorted(config.types.keys() & (extension.manifest["types"].keys() | core.manifest["types"].keys()))
+    if repeated:
+        raise KernelError("invalid_instance", f"The extension or Core already defines types: {', '.join(repeated)}.",
+                          field="types", names=repeated)
+
+
+def _skill_checks(rules: SkillRules, skill: str, path: str, extension: Extension, core: Extension,
+                  locations: Locations) -> Iterator[Callable[[], object]]:
     label = f"skills {skill}"
-    declared = extension.manifest["skills"][skill]
     if rules.add is not None:
-        locations.read(path, rules.add, f"{label} add")
-    if rules.replace:
-        used = used_assemblies(extension, declared["instructions"], core, label)
-        for assembly, section in rules.replace.items():
-            if assembly not in used:
-                raise KernelError("invalid_replacement", f"Skill {skill} does not use an assembly {assembly!r}.",
-                                  field=f"{label} replace", assembly=assembly, used=sorted(used))
-            if "file" in section:
-                locations.read(path, TextSource(file=section["file"]), f"{label} replace {assembly}")
-            elif "assemble" in section:
-                used_assemblies(extension, section, core, f"{label} replace {assembly}")
-    repeated = sorted(rules.use.keys() & declared["use"].keys())
+        yield partial(locations.read, path, rules.add, f"{label} add")
+    for assembly in rules.replace:
+        yield partial(_check_replacement, rules, skill, assembly, path, extension, core, locations)
+    yield partial(_check_route_names, rules, skill, extension)
+
+
+def _check_replacement(rules: SkillRules, skill: str, assembly: str, path: str, extension: Extension, core: Extension,
+                       locations: Locations) -> None:
+    label, section = f"skills {skill} replace", rules.replace[assembly]
+    used = used_assemblies(extension, extension.manifest["skills"][skill]["instructions"], core, f"skills {skill}")
+    if assembly not in used:
+        raise KernelError("invalid_replacement", f"Skill {skill} does not use an assembly {assembly!r}.",
+                          field=label, assembly=assembly, used=sorted(used))
+    if "file" in section:
+        locations.read(path, TextSource(file=section["file"]), f"{label} {assembly}")
+    elif "assemble" in section:
+        used_assemblies(extension, section, core, f"{label} {assembly}")
+
+
+def _check_route_names(rules: SkillRules, skill: str, extension: Extension) -> None:
+    repeated = sorted(rules.use.keys() & extension.manifest["skills"][skill]["use"].keys())
     if repeated:
         raise KernelError("invalid_use", f"Skill {skill} already uses the names {', '.join(repeated)}.",
-                          field=f"{label} use", names=repeated)
+                          field=f"skills {skill} use", names=repeated)

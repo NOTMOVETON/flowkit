@@ -13,6 +13,7 @@ from ..extensions.store import fetch_and_install
 from ..io.files import project_lock
 from ..operations.upgrade import upgrade
 from ..project.connect import connect, disconnect
+from ..project.tree import Instance
 from ..storage.relink import count_references
 from .base import Command, arguments, text
 from .project import describe_extensions
@@ -64,22 +65,28 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
                               "extension": instance.extension.ref, "reconnected": done.reconnected}
     if instance.extension.origin == "working":
         result["working"] = True
-    skill = instance.extension.manifest.get("initialize")
-    rules = instance.config.skills.get(skill) if skill else None
-    if skill and not done.reconnected and (rules is None or rules.enabled):
-        result["initialize"] = f"{instance.address}.{skill}"
+    result.update(_initialize(instance))
     result.update(_moved(kernel, done.moved))
     if done.notices:
         result["notices"] = list(done.notices)
     return result
 
 
+def _initialize(instance: Instance) -> dict[str, str]:
+    """Name the skill for getting to know an instance: its own one, else that of Core."""
+    skill = instance.extension.manifest.get("initialize")
+    rules = instance.config.skills.get(skill) if skill else None
+    if skill and (rules is None or rules.enabled):
+        return {"initialize": f"{instance.address}.{skill}"}
+    return {"initialize": f"ext:{CORE_ID}.initialize", "initialize_from": instance.address}
+
+
 def _disconnect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
     with project_lock(kernel.root):
-        path, moved = disconnect(kernel.root, args["address"], kernel.store, kernel.approvals)
-    return {"address": args["address"], "path": path, "connected": False,
-            **_moved(kernel, moved)}
+        done = disconnect(kernel.root, args["address"], kernel.store, kernel.approvals)
+    return {"address": args["address"], "path": done.path, "connected": False,
+            **({"extension_removed": done.extension} if done.extension else {}), **_moved(kernel, done.moved)}
 
 
 def _moved(kernel: Kernel, addresses: dict[str, str]) -> dict[str, Any]:
@@ -153,7 +160,8 @@ COMMANDS: list[Command] = [
                 "folder": text("Instance folder relative to the project; created when missing."),
                 "name": text("Name in addresses; by default the last part of the folder."),
             }, ["extension", "folder"]), _connect, positional=("extension", "folder")),
-    Command("disconnect", "Remove an instance from the project. Its folder stays as it is.",
+    Command("disconnect", "Remove an instance from the project, and its extension when nothing else uses it. The "
+            "folder stays as it is.",
             arguments({"address": text("Instance address.")}, ["address"]), _disconnect, positional=("address",)),
     Command("install", "Install an extension for all projects of this user and approve its code.",
             arguments({"source": text("Folder, git+<url>[@ref][#folder] or bundled:<id>.")}, ["source"]), _install,

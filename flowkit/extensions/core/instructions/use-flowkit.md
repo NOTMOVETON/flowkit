@@ -18,6 +18,7 @@ Find your task among the headings. `<instance>` is an address such as `robotics.
 ## Keep notes
 
 - New file or your own edit: `flowkit register <instance> <path>... [--type <type>] [--about "<line>"]`. The answer names links without a meaning, broken links and notes that rely on this one. Give `--about` for one file at a time. `ignored_path` means that the file is no note here; `--force` registers one that only `ignore` in the map leaves out.
+- `flowkit ignore <instance> --add "build/**"` keeps files such as build output out of the map, `--remove` undoes it.
 - A file you moved without editing is followed by itself. If you also edited it, register the new path with `--moved-from <old path>`.
 - `flowkit check <instance>` finds `changed`, `new`, `missing` and `moved` files. A text changed outside the session is the owner's choice: `flowkit accept`, `flowkit revert` or leave it. Ask about a missing file too, then restore it with `revert` or drop it with `forget`.
 - `flowkit describe <instance> <note or folder>` changes `--about`, `--type`, `--id` and `--on-change`. A change rule is `notify`, `{hint: <text>}` or `{operation: <name>}`; `null` removes it.
@@ -29,14 +30,14 @@ Find your task among the headings. `<instance>` is an address such as `robotics.
 ## Works
 
 - Create: `flowkit set <instance> works.<name> title="<title>"`, with `question="..."`, `parent=<work>` or `after=[<work>]` as needed. A plain group is a work that others name as `parent`.
-- Order: a work in `after` must be done before this one can start; a cancelled one blocks until you remove it with `after-=<work>`. `flowkit move <instance> works.<name> before <other>` changes the queue among siblings. `urgent=true` puts a work ahead of the queue.
+- Order: a work in `after` must be closed before this one can start. A cancelled one does not block, but `cancelled_prerequisites` in the answer names it: check that the work still makes sense. `flowkit move <instance> works.<name> before <other>` changes the queue among siblings. `urgent=true` puts a work ahead of the queue.
 - Start: `flowkit open <instance>.<skill> --work <name>` shows the record and makes an open work active. Without a fitting skill, and to continue a paused work, use `status=active`.
 - Keep current, several fields at once if you like: `now="..."`, `open+="<small question>"`, `open-="<the same text>"`, `materials+=<ref>`, `<field>=` to clear. Give a big question a work of its own.
-- Finish: `status=done outcome='"<what came out>"'`, or `status=cancelled` after the owner agreed. Close the works below it first. The record moves to the archive with the editions of its materials, and the parent keeps the outcome in one line. `flowkit reopen <instance> works.<name>` brings it back.
+- Finish: `status=done outcome="<what came out>"`, or `status=cancelled` after the owner agreed. Close the works below it first. The record moves to the archive with the editions of its materials, and the parent keeps the outcome in one line. `flowkit reopen <instance> works.<name>` brings it back.
 - `flowkit state <instance> works.<name>` shows one work, closed ones too.
-- `field_changed` means that this field is not what you last saw: another session or an operation changed it. The error shows its value. Decide which one is right, or join both, and repeat the command.
+- `field_changed` means that this field is not what you last saw: somebody else changed it, or you never looked. The error shows its value. Decide which one is right, or join both, and repeat the command.
 
-Values are YAML, so text with `: ` or ` #` inside needs its own quotes: `now='"parser: two cases left"'`. Other parts of the state work the same way: `flowkit set <instance> <part>.<record> <field>=<value>`, and for a single document `flowkit set <instance> <part> <field>.<field>=<value>`.
+Values are plain text, kept as you write them. Only `[a, b]`, `{a: b}`, numbers, `true`, `false`, `null` and a value with quotes of its own are read as YAML; the text 42 is `now='"42"'`. Other parts of the state work the same way: `flowkit set <instance> <part>.<record> <field>=<value>`, and for a single document `flowkit set <instance> <part> <field>.<field>=<value>`. `flowkit set <instance> <part>.<record> --remove` deletes a record that is not a work.
 
 ## Call another method
 
@@ -59,13 +60,13 @@ It sees the brief, not your conversation. Where a contract asks for an object wi
 ## Settings and local rules
 
 - `flowkit settings <instance>` lists values and defaults, `flowkit settings <instance> <name> <value>` stores one.
-- Everything else is in `instance.yaml`: `description`, `project` facts, `rules` for all skills, `extensions` that are visible, `places`, `state` parts to switch off, own `types`, and for each skill under `skills` either `false` or `add`, `replace` and `use`. Agree on the change with the owner, edit the file, then run `flowkit status`.
-- After `flowkit connect <extension> <folder>` open the `initialize` skill it names, or `ext:core.initialize --from <instance>` when it names none.
+- Everything else is in `instance.yaml`: `description`, `project` facts, `rules` for all skills, `extensions` that are visible, `places`, `state` parts to switch off, own `types`, and for each skill under `skills` either `false` or `add`, `replace` and `use`. `flowkit rules <instance>` shows what is in effect and where it comes from. Agree on a change with the owner, edit the file, then run `flowkit rules <instance> --check`: it names what is wrong.
+- After `flowkit connect <extension> <folder>` open the address it gives in `initialize`, with `--from` when it gives `initialize_from`. `flowkit disconnect <instance>` keeps the folder.
 
 ## Something is broken
 
-- `flowkit status` names broken instances with the reason; the others keep working. Fix the named file, or restore it from git.
-- An instance got another address, because it was renamed or its folder moved: `flowkit relink <old> <new>` corrects all references. `flowkit problems` names the command.
+- `flowkit status` names broken instances with the reason; the others keep working. `flowkit rules <instance> --check` lists what is wrong in `instance.yaml`. Fix the named file, or restore it from git.
+- An instance got another address, because it was renamed or its folder moved: `flowkit relink <old> <new>` corrects all references, routes in `instance.yaml` included. `flowkit problems` names the command.
 - `project_not_approved` and `code_not_approved`: the message names the command for the owner. Continue with what does not need it.
 - `assignment_changed`: the skill or its rules changed. Create a new assignment.
 - `merge_conflict` after a git merge: set the named fields to the right values. `flowkit setup-git` lets git merge maps and state by fields.

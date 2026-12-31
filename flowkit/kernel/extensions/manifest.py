@@ -29,6 +29,8 @@ STATE_CONTRACTS: Mapping[str, str | None] = MappingProxyType(
 
 _KEYS = ("format", "id", "version", "description", "requires", "entry", "assemblies", "skills", "operations",
          "types", "relations", "layout", "state", "migrate", "initialize")
+# Contracts that other extensions may name as core.<name>.
+_CORE_KEYS = ("contracts",)
 _SKILL_KEYS = ("description", "inputs", "outputs", "instructions", "use", "operations", "delegation")
 _OPERATION_KEYS = ("description", "inputs", "outputs", "handler")
 _ROUTE_KEYS = ("target", "instructions", "required_inputs", "assemble")
@@ -226,7 +228,8 @@ def parse_manifest(data: dict[str, Any]) -> dict[str, Any]:
     declared = {key: value for key, value in data.items() if key != "process"}
     if type(declared.get("format")) is not int or declared["format"] != FORMAT:
         raise KernelError("invalid_manifest", f"extension.yaml must declare format: {FORMAT}.", field="format")
-    fields(declared, _KEYS, "extension.yaml", required=("format", "id", "version", "description", "skills"))
+    known = (*_KEYS, *_CORE_KEYS) if declared.get("id") == CORE_ID else _KEYS
+    fields(declared, known, "extension.yaml", required=("format", "id", "version", "description", "skills"))
     identifier = name(declared["id"], "extension id")
     manifest: dict[str, Any] = {
         "format": FORMAT, "id": identifier, "version": version(declared["version"], "extension version"),
@@ -257,6 +260,8 @@ def parse_manifest(data: dict[str, Any]) -> dict[str, Any]:
         for key, value in mapping(declared.get("relations"), "relations").items()}
     manifest["layout"] = _layout(declared.get("layout"))
     manifest["state"] = _state(declared.get("state"), identifier)
+    manifest["contracts"] = {name(key, "contract name"): string(value, f"contract {key}")
+                             for key, value in mapping(declared.get("contracts"), "contracts").items()}
     if "migrate" in declared:
         manifest["migrate"] = _member(declared["migrate"], "migrate", manifest, "operations")
     if "initialize" in declared:

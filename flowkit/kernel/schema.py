@@ -131,7 +131,7 @@ SYSTEM_SOURCES: Mapping[str, str] = MappingProxyType({
     "caller.project.code": "Folder with the code the caller works on.",
     "caller.project.docs": "Folder with the documentation the caller works on.",
     "project.root": "Root folder of the project.",
-    "call.mode": "human when a person opened the skill in a session, agent otherwise.",
+    "call.mode": "agent when the skill was opened through an assignment, human in a session of its own.",
 })
 _SHORT_KEYS = {"required", "properties", "system", "settings"}
 _RESULT_FIELDS = {

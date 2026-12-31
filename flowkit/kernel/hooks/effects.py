@@ -104,6 +104,11 @@ class HookObserver:
         return answer
 
 
+def repeats(effect: Mapping[str, Any]) -> bool:
+    """Tell whether every check gives an effect again until the edit is registered."""
+    return effect["action"] != "operation" or effect.get("problem", {}).get("code") in _BEFORE_START
+
+
 def _digests(storage: Storage, instance: Instance) -> dict[str, str]:
     """Return the digest of every file that is or could be a note."""
     content = storage.maps.of(instance)

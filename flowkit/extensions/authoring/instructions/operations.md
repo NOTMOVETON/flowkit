@@ -49,8 +49,8 @@ json.dump(answer, sys.stdout)
 - Input: `inputs` as resolved from the contract, `state` with every part of the instance, `system` with `instance`, `folder` and `root`. In a call through `ext:` there is no instance: `state` is empty, `instance` and `folder` are null.
 - Output: `result`, checked by the output contract, and `state` with the parts that change. A returned part replaces the stored one completely and is checked; leave out parts that stay as they are. The names `ok`, `saved` and `replayed` are taken.
 - The process runs with isolated Python, no environment variables, the extension folder as working directory, a time limit of 10 seconds unless `timeout` says up to 300, and 1 MiB of output. Rely on the standard library only. Modules next to the handler and in the extension folder can be imported.
-- Expected refusals belong in `result`, for example as a field `problem`. When the process fails, the caller learns only the exit code, not what was printed to standard error.
-- A field an operation changed is new to the session: its next `flowkit set` of that field is answered once with `field_changed`. Let operations finish what they start where they can.
+- Expected refusals belong in `result`, for example as a field `problem`. When the process fails, the caller gets the exit code and the last 4 KB of standard error, so print there what helps and nothing secret.
+- What an operation changed counts as seen by the session that called it, so return in `result` what the agent has to know about it. Other sessions get `field_changed` once when they set such a field.
 - The project is locked while an operation runs. Keep it short, and never call `flowkit` from it.
 - Effects outside the state, such as written files, are not undone when something fails later. Check first, write last, and let a repeated call with the same inputs do no harm.
 - List an operation under `operations` of a skill to show its contract there. It can be called without that too: `flowkit call <instance> next '{}' --request-id <key>`.

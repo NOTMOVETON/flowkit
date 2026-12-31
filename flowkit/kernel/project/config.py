@@ -153,11 +153,15 @@ def pin_version(text: str, pin: ExtensionPin) -> str:
     return yaml.edit(text, change, source=PROJECT_FILE)
 
 
-def remove_instance(text: str, path: str) -> str:
-    """Disconnect the instance at ``path``, keeping everything else."""
+def remove_instance(text: str, path: str, extension: str | None = None) -> str:
+    """Disconnect the instance at ``path`` and drop the declaration of ``extension``, keeping everything else."""
     def change(data: dict[str, Any]) -> None:
         index = next(i for i, value in enumerate(data["instances"]) if _entry(value).path == path)
         del data["instances"][index]
         if not data["instances"]:
             del data["instances"]
+        if extension is not None:
+            del data["extensions"][extension]
+            if not data["extensions"]:
+                del data["extensions"]
     return yaml.edit(text, change, source=PROJECT_FILE)

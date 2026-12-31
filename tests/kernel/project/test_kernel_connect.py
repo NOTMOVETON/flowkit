@@ -6,7 +6,7 @@ from flowkit.kernel.project.mapfile import render_map
 def test_connect_into_a_new_folder(sample):
     result = sample.ok("connect", human=False, extension="sample", folder="robotics")
     assert result == {"ok": True, "address": "robotics", "path": "robotics", "extension": "sample@1.0.0",
-                      "reconnected": False}
+                      "reconnected": False, "initialize": "ext:core.initialize", "initialize_from": "robotics"}
     assert sample.yaml("robotics/instance.yaml") == {"format": 1, "extension": "sample"}
     assert sample.read("robotics/map.yaml") == (
         "format: 1\nfolders:\n  reports:\n    about: Finished reports\n  sources:\n    about: Source records\n"
@@ -38,10 +38,11 @@ def test_disconnect_keeps_the_folder_and_reconnect_picks_it_up(sample):
     sample.ok("connect", extension="sample", folder="a")
     sample.write("a/instance.yaml", "format: 1\nextension: sample\nsettings: {depth: deep}  # ours\n")
     sample.write("a/map.yaml", "format: 1\nfolders: {}\nfiles: {}\n")
-    assert sample.ok("disconnect", address="a") == {"ok": True, "address": "a", "path": "a", "connected": False}
-    assert "instances" not in sample.yaml("flowkit.yaml") and (sample.root / "a/instance.yaml").is_file()
+    assert sample.ok("disconnect", address="a") == {"ok": True, "address": "a", "path": "a", "connected": False,
+                                                      "extension_removed": "sample"}
+    assert sample.yaml("flowkit.yaml") == {"format": 2} and (sample.root / "a/instance.yaml").is_file()
     result = sample.ok("connect", extension="sample", folder="a", name="b")
-    assert result["reconnected"] is True and result["address"] == "b"
+    assert result["reconnected"] is True and result["address"] == "b" and result["initialize_from"] == "b"
     assert "# ours" in sample.read("a/instance.yaml")
     assert sample.read("a/map.yaml") == "format: 1\nfolders: {}\nfiles: {}\n"
 
@@ -89,8 +90,36 @@ def test_notices_about_code_facts_and_initialize(project, make_extension):
     project.ok("install", source=str(make_extension(skills=skills, files={"contracts/init.yaml": contract})))
     project.ok("unapprove", extension="sample")
     result = project.ok("connect", extension="sample", folder="a")
-    assert result["initialize"] == "a.initialize"
+    assert result["initialize"] == "a.initialize" and "initialize_from" not in result
     assert {item["code"] for item in result["notices"]} == {"code_not_approved", "missing_fact"}
+    # An instance that switched the skill off gets that of Core.
+    project.ok("disconnect", address="a")
+    project.write("a/instance.yaml", "format: 1\nextension: sample\nskills: {initialize: false}\n")
+    assert project.ok("connect", extension="sample", folder="a")["initialize"] == "ext:core.initialize"
+
+
+def test_the_offered_skill_opens_with_the_given_fields(sample):
+    done = sample.ok("connect", extension="sample", folder="a")
+    opened = sample.call("open", address=done["initialize"], **{"from": done["initialize_from"]})
+    assert opened["ok"] and "caller: a" in opened["text"]
+
+
+def test_the_extension_leaves_with_its_last_user(sample, make_extension):
+    skills = {"do": {"description": "x", "instructions": "method", "use": {"check": {"target": "ext:sample.check"}}}}
+    sample.ok("install", source=str(make_extension("router", id="router", skills=skills, operations=None)))
+    for extension, folder in (("sample", "a"), ("sample", "b"), ("router", "c")):
+        sample.ok("connect", extension=extension, folder=folder)
+    assert "extension_removed" not in sample.ok("disconnect", address="a")
+    # A route of another extension needs the declaration as well.
+    assert "extension_removed" not in sample.ok("disconnect", address="b")
+    sample.write("c/instance.yaml", "broken: [")
+    assert "extension_removed" not in sample.ok("disconnect", address="c")
+    assert set(sample.yaml("flowkit.yaml")["extensions"]) == {"sample", "router"}
+    sample.ok("connect", extension="sample", folder="a")
+    sample.write("a/instance.yaml", "format: 1\nextension: sample\nrules: {file: none.md}\n")
+    assert sample.reason("a") == "missing_file"
+    assert sample.ok("disconnect", address="a")["extension_removed"] == "sample"
+    assert set(sample.yaml("flowkit.yaml")["extensions"]) == {"router"}
 
 
 def test_working_folder_inside_the_project(project, make_extension):

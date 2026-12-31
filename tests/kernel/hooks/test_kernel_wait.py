@@ -261,3 +261,55 @@ def test_the_watchlist_names_the_files_that_declare_rules(lab, note):
     assert [item["id"] for item in result["paths"]] == ["n"]
     assert result["declared_in"] == sorted(str(lab.root / name) for name in (
         "flowkit.yaml", "a/instance.yaml", "a/map.yaml", "b/instance.yaml", "b/map.yaml"))
+
+
+def cancel_when(ready):
+    """Run ``wait`` for the session s2 and give it up as soon as ``ready`` says so."""
+    def run(lab):
+        return api.dispatch("wait", {"instance": "a", "paths": ["n.md"], "timeout": 20}, session="s2", root=lab.root,
+                            cancelled=ready)
+    return run
+
+
+def test_a_cancelled_wait_ends_and_takes_nothing(lab, note):
+    note("n.md", rule="notify")
+    started = time.monotonic()
+    gone = threading.Event()
+    timer = later(gone.set, 0.3)
+    result = cancel_when(gone.is_set)(lab)
+    timer.join()
+    assert result["error"]["code"] == "cancelled" and time.monotonic() - started < 10
+    lab.write("a/n.md", "two\n")
+    assert cancel_when(lambda: True)(lab)["error"]["code"] == "cancelled"
+    assert lab.ok("read", instance="a", ref="n")["status"] == "changed"
+
+
+def test_an_edit_registered_by_a_cancelled_wait_is_told_again(lab, note):
+    note("n.md", rule="notify")
+    lab.write("a/n.md", "two\n")
+
+    def registered():
+        # The call is given up while the edit is being registered.
+        return lab.yaml("a/map.yaml")["files"]["n.md"]["edition"] == 2
+
+    assert cancel_when(registered)(lab)["error"]["code"] == "cancelled"
+    assert lab.yaml("a/map.yaml")["files"]["n.md"]["edition"] == 2
+    told = cancel_when(lambda: False)(lab)
+    assert told["ok"] and told["changed"] is True and "+two" in told["diff"]
+
+
+def test_a_cancelled_wait_leaves_what_others_registered_unseen(lab, note):
+    note("n.md", rule="notify")
+    api.dispatch("watchlist", {}, session="s2", root=lab.root)
+    lab.write("a/n.md", "two\n")
+    assert lab.ok("wait", instance="a", paths=["n.md"], timeout=20)["changed"] is True
+    assert cancel_when(lambda: True)(lab)["error"]["code"] == "cancelled"
+    assert "+two" in cancel_when(lambda: False)(lab)["diff"]
+
+
+def test_a_cancelled_open_takes_nothing_with_it(lab, note):
+    note("t.md", type="tracked")
+    lab.write("a/t.md", "two\n")
+    result = api.dispatch("open", {"address": "a"}, session="s2", root=lab.root, cancelled=lambda: True)
+    assert result["error"]["code"] == "cancelled"
+    assert "The operation `react` ran" in lab.ok("open", address="a")["text"]

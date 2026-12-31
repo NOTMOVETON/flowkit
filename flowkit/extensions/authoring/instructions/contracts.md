@@ -33,14 +33,14 @@ settings:
 | `settings` | the caller, else the instance, else the default here | yes |
 
 - System sources: `instance.address`, `instance.folder`, `instance.description`, `instance.project.code`, `instance.project.docs`, the same without `description` for `caller`, `project.root` and `call.mode`. Folders are absolute paths. A source without a value leaves the field out, for example `instance.*` in a call through `ext:`. Require such a field only if the skill is useless without it.
-- `call.mode` is `human` when the skill was opened directly in a session, and `agent` when it was opened through an assignment or with `--from`, even if a person takes part in the conversation.
+- `call.mode` is `agent` when the skill was opened through an assignment, so nobody can be asked. In a session of its own it is `human`, with or without `--from`.
 - A setting is for a choice that a team makes once. Its default must fit its schema. The value of an instance is set with `flowkit settings <instance> <name> <value>` and applies to every skill that declares the same name.
 
 ## Results
 
 - Declare what the caller goes on working with, not a report about the work.
 - Every result may also have `brief`, `assumptions` and `open_questions`. Do not declare them.
-- A skill without `inputs` takes the brief of Core: `task`, `context`, `scope`, `criteria`. One without `outputs` returns `result`.
+- A skill without `inputs` takes the brief of Core: `task`, `context`, `scope`, `criteria`. One without `outputs` returns `result`. To say so in the manifest, or to use them for an operation, write `core.brief` and `core.result` in place of a file.
 - A `frame` skill has the contract of the big skill as its `outputs`. Its `system` fields are left out there.
 - FlowKit checks a result only when it comes through `flowkit assignments.complete` or from an operation.
 

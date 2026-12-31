@@ -1,9 +1,11 @@
-"""Commands for user settings and for the settings of one instance."""
+"""Commands for user settings and for the settings and local rules of one instance."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ..context.routing import Extensions
+from ..context.rules import check_rules, describe_rules
 from ..errors import KernelError
 from ..extensions.contracts import declared_settings
 from ..io.files import project_lock, write_text
@@ -76,6 +78,18 @@ def _known(kernel: Kernel, instance: Instance, setting: str) -> None:
                           setting=setting, known=sorted(known))
 
 
+def _rules(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    kernel.require_approved()
+    project, address = kernel.project(), args["instance"]
+    result = {"instance": address, "file": str(kernel.root / project.path_of(address) / INSTANCE_FILE)}
+    if args.get("check", False):
+        problems, warnings = check_rules(project, address, kernel.store, kernel.approvals)
+        return {**result, "valid": not problems, "problems": [item.as_dict() for item in problems],
+                **({"warnings": [item.as_dict() for item in warnings]} if warnings else {})}
+    return {**result, **describe_rules(project, project.instance(address),
+                                       Extensions(project, kernel.store, kernel.approvals))}
+
+
 COMMANDS: list[Command] = [
     Command("config", "Show or change the settings of this user, for example search.external.",
             arguments({"key": text("Dotted key; without it all settings are shown."), "value": _VALUE,
@@ -85,4 +99,9 @@ COMMANDS: list[Command] = [
             arguments({"address": text("Instance address."), "name": text("Setting name."), "value": _VALUE,
                        "unset": flag("Return to the default of the extension.")}, ["address"]),
             _settings, positional=("address", "name", "value")),
+    Command("rules", "Show the configuration of an instance in effect and where each part comes from, or check "
+            "instance.yaml after editing it.",
+            arguments({"instance": text("Instance address."),
+                       "check": flag("Report everything that is wrong in instance.yaml, also of a broken instance.")},
+                      ["instance"]), _rules, positional=("instance",)),
 ]

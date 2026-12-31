@@ -3,7 +3,7 @@ import pytest
 from flowkit.kernel.errors import KernelError
 from flowkit.kernel.extensions.assemblies import used_assemblies
 from flowkit.kernel.extensions.checks import load_extension
-from flowkit.kernel.extensions.contracts import declared_settings
+from flowkit.kernel.extensions.contracts import declared_settings, operation_contract, skill_inputs, skill_outputs
 
 ONE = {"do": {"description": "x", "instructions": "method"}}
 
@@ -94,3 +94,39 @@ def test_placeholders_that_can_be_filled_are_accepted(make_extension, core):
                              "check": {"target": "check", "instructions": {"text": "{{task.task}}"}}}},
               "check": {"description": "x", "instructions": {"text": "{{task.task}} {{task.context.any}}"}}}
     load(make_extension(operations=None, skills=skills), core)
+
+
+SHARED = {"do": {"description": "x", "instructions": {"text": "On {{task.task}}"}, "inputs": "core.brief",
+                 "outputs": "core.result"}}
+OPERATION = {"op": {"description": "x", "inputs": "core.brief", "outputs": "core.result",
+                    "handler": "scripts/record.py"}}
+
+
+def test_contracts_of_core_are_named(make_extension, core):
+    extension = load(make_extension(skills=SHARED, operations=OPERATION), core)
+    assert skill_inputs(extension, "do", core).text == (core.root / "contracts/brief.yaml").read_text()
+    result = (core.root / "contracts/result.yaml").read_text()
+    assert skill_outputs(extension, "do", core).text == result
+    assert operation_contract(extension, "op", "outputs", core).text == result
+
+
+@pytest.mark.parametrize("changes", [
+    {"skills": {"do": {**SHARED["do"], "inputs": "core.place"}}},
+    {"operations": {"op": {**OPERATION["op"], "outputs": "core.place"}}, "skills": SHARED},
+])
+def test_only_shared_contracts_can_be_named(make_extension, core, changes):
+    with pytest.raises(KernelError) as caught:
+        load(make_extension(**{"operations": None, **changes}), core)
+    assert caught.value.code == "invalid_contract" and caught.value.details["known"] == ["core.brief", "core.result"]
+
+
+def test_a_file_may_still_be_called_core(make_extension, core):
+    skills = {"do": {**SHARED["do"], "inputs": "core.yaml"}}
+    load(make_extension(skills=skills, operations=None, files={"core.yaml": "required: [task]\n"
+                                                                            "properties: {task: What}\n"}), core)
+
+
+def test_an_extension_cannot_share_contracts(make_extension, core):
+    with pytest.raises(KernelError) as caught:
+        load(make_extension(contracts={"brief": "contracts/brief.yaml"}), core)
+    assert caught.value.code == "invalid_fields"

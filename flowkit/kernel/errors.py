@@ -136,6 +136,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     # Commands
     "unknown_command": "No command has this name.",
     "invalid_request": "Command arguments contradict each other.",
+    "cancelled": "The caller gave the call up before it was finished.",
     "not_implemented": "The command is declared but not available yet.",
 })
 

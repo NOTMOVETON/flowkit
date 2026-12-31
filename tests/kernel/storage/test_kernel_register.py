@@ -330,3 +330,21 @@ def test_large_files_have_no_copy(one, monkeypatch):
 
 def test_results_are_json(one, note):
     json.dumps(note(one, "a", "x.md"))
+
+
+def test_the_ignore_globs_are_edited_by_command(one):
+    one.write("a/build/out.md", "x")
+    one.write("a/keep.log", "x")
+    one.ok("register", instance="a", paths=["keep.log"])
+    assert one.ok("ignore", instance="a") == {"ok": True, "instance": "a", "ignore": []}
+    changed = one.ok("ignore", human=False, instance="a", add=["build/**", "*.log", "build/**"])
+    assert changed["ignore"] == ["build/**", "*.log"] and changed["still_registered"] == ["keep.log"]
+    assert "new" not in one.ok("check", instance="a")["instances"][0]
+    before = one.read("a/map.yaml")
+    assert before.startswith("format: 1\nignore:\n- build/**\n- '*.log'\n")
+    one.ok("ignore", instance="a", add=["*.log"], remove=["none"])
+    assert one.read("a/map.yaml") == before
+    assert one.ok("ignore", instance="a", remove=["build/**", "*.log"])["ignore"] == []
+    assert one.ok("check", instance="a")["instances"][0]["new"] == ["build/out.md"]
+    for pattern in ("/build/**", "./build/**", "../b/*"):
+        one.fails("ignore", "invalid_path", instance="a", add=[pattern])

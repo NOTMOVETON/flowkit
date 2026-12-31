@@ -5,13 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 from ..errors import KernelError
+from ..fields import is_name
 from ..io import yaml
 from ..schema import Contract, parse_contract, with_result_fields
-from .model import Extension
+from .model import CORE_ID, Extension
 
-# Core's files used when a skill does not declare its own inputs or outputs.
-CORE_BRIEF = "contracts/brief.yaml"
-CORE_RESULT = "contracts/result.yaml"
+# What a skill gets that does not declare its own inputs or outputs.
+CORE_BRIEF = f"{CORE_ID}.brief"
+CORE_RESULT = f"{CORE_ID}.result"
+_FILE_SUFFIXES = ("yaml", "yml")
 
 
 def load_contract(extension: Extension, relative: str) -> Contract:
@@ -32,10 +34,22 @@ def _closed(contract: Contract, extension: Extension, relative: str) -> Contract
     return contract
 
 
+def _declared_contract(extension: Extension, declared: str, core: Extension, label: str) -> Contract:
+    """Load a contract declared as a file of the extension or as ``core.<name>``."""
+    owner, _, shared = declared.partition(".")
+    if owner != CORE_ID or not is_name(shared) or shared in _FILE_SUFFIXES:
+        return _closed(load_contract(extension, declared), extension, declared)
+    known = core.manifest["contracts"]
+    if shared not in known:
+        raise KernelError("invalid_contract", f"{label} names {declared}, but Core shares only "
+                          f"{', '.join(f'{CORE_ID}.{item}' for item in known)}.", extension=extension.ref,
+                          contract=declared, known=[f"{CORE_ID}.{item}" for item in known])
+    return _closed(load_contract(core, known[shared]), core, known[shared])
+
+
 def _skill_contract(extension: Extension, skill: str, key: str, core: Extension, default: str) -> Contract:
-    declared = extension.manifest["skills"][skill].get(key)
-    owner, relative = (extension, declared) if declared else (core, default)
-    return _closed(load_contract(owner, relative), owner, relative)
+    declared = extension.manifest["skills"][skill].get(key, default)
+    return _declared_contract(extension, declared, core, f"skill {skill} {key}")
 
 
 def skill_inputs(extension: Extension, skill: str, core: Extension) -> Contract:
@@ -48,10 +62,9 @@ def skill_outputs(extension: Extension, skill: str, core: Extension) -> Contract
     return with_result_fields(_skill_contract(extension, skill, "outputs", core, CORE_RESULT))
 
 
-def operation_contract(extension: Extension, operation: str, key: str) -> Contract:
+def operation_contract(extension: Extension, operation: str, key: str, core: Extension) -> Contract:
     """The ``inputs`` or ``outputs`` contract of an operation."""
-    relative = extension.operations[operation][key]
-    return _closed(load_contract(extension, relative), extension, relative)
+    return _declared_contract(extension, extension.operations[operation][key], core, f"operation {operation} {key}")
 
 
 def declared_settings(extension: Extension, core: Extension) -> dict[str, dict[str, tuple[dict, Any]]]:

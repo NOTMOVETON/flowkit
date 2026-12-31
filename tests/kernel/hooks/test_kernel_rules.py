@@ -2,6 +2,8 @@
 
 import pytest
 
+from flowkit.kernel import api
+
 NOTIFY_DIFF = "--- registered/{0}\n+++ current/{0}\n@@ -1 +1 @@\n-one\n+two\n"
 
 
@@ -137,6 +139,29 @@ def test_entries_show_what_the_rules_gave(lab, note):
     assert "```diff\n--- registered/n.md" in text and "+two" in text
     assert "The operation `react` ran" in text and "edition: 1" in text
     assert "`react` ran" not in lab.ok("open", address="a")["text"]
+
+
+def test_a_result_that_did_not_fit_is_shown_the_next_time(lab, note):
+    note("t.md", type="tracked")
+    lab.write("a/t.md", "two\n")
+    size = api.text_size(lab.ok("open", address="b", full=True)["text"])
+    for args in ({}, {"address": "a"}):
+        cut = lab.ok("open", **args, budget=size // 2)
+        assert "`react` ran" not in cut["text"] and any("hooks" in item for item in cut["omitted"])
+    lab.fails("open", "context_overflow", address="a", limit_bytes=size // 2)
+    # It belongs to the instance, wherever that was moved to in the meantime, and to no other one.
+    assert "`react` ran" not in lab.ok("open", address="b")["text"]
+    lab.write("flowkit.yaml", lab.read("flowkit.yaml").replace("- a\n", "- {path: a, name: renamed}\n"))
+    text = lab.ok("open", address="renamed")["text"]
+    assert text.count("`react` ran") == 1 and "run: 2" in text and "`renamed:t`" in text
+    assert "`react` ran" not in lab.ok("open")["text"]
+
+
+def test_a_result_is_consumed_by_the_project_entry_as_well(lab, note):
+    note("t.md", type="tracked")
+    lab.write("a/t.md", "fail\n")
+    assert "The operation `react` failed" in lab.ok("open")["text"]
+    assert "`react` failed" not in lab.ok("open", address="a")["text"]
 
 
 def test_watchlist(lab, note):

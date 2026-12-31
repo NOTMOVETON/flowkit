@@ -17,6 +17,8 @@ from ..project.tree import Instance, Project
 from ..schema import json_text, validate
 from ..sessions.receipts import RECEIPTS, check_request_id, fingerprint, replayed, save_receipt
 from ..sessions.store import session_key
+from ..state.memory import Memory
+from ..state.ops import differences
 from ..state.parts import part_of, parts_of
 from ..state.service import State
 from ..storage.service import Storage
@@ -61,7 +63,7 @@ def propose(kernel: Kernel, project: Project, owner: Owner, operation: str, inpu
     """
     extension, instance = owner.extension, owner.instance
     declaration = authorize(kernel, owner, operation)
-    contract = operation_contract(extension, operation, "inputs")
+    contract = operation_contract(extension, operation, "inputs", project.core)
     brief = resolve_brief(contract, inputs, system=system_values(project.root, instance, caller, mode),
                           settings=instance.config.settings if instance else {}, label=f"{operation} inputs")
     require_notes(project, contract, brief.of("caller"), caller or instance)
@@ -73,7 +75,8 @@ def propose(kernel: Kernel, project: Project, owner: Owner, operation: str, inpu
     if RESERVED & result.keys():
         raise KernelError("invalid_proposal", f"The result of {operation} uses names of FlowKit: "
                           f"{', '.join(sorted(RESERVED & result.keys()))}.", operation=operation)
-    validate(operation_contract(extension, operation, "outputs").caller_schema, result, label=f"{operation} result")
+    validate(operation_contract(extension, operation, "outputs", project.core).caller_schema, result,
+             label=f"{operation} result")
     return Proposal(result, answer.get("state", {}))
 
 
@@ -114,7 +117,8 @@ def call_operation(kernel: Kernel, session: str | None, address: str, operation:
 
     ``address`` is an instance or ``ext:<extension>``; the latter has no state. ``caller`` is the
     instance the call comes from. The answer is the result of the operation with ``saved``, the
-    names of the state parts that changed, if there are any.
+    names of the state parts that changed, if there are any. What it changed counts as seen by the
+    session, but nothing else in these parts does.
     """
     namespace = f"operations:{session_key(session)}"
     check_request_id(request_id)
@@ -131,18 +135,22 @@ def call_operation(kernel: Kernel, session: str | None, address: str, operation:
         if prior is not None:
             return prior
         if owner.instance is None:
-            proposal = propose(kernel, project, owner, operation, inputs, state={}, caller=origin)
+            proposal = propose(kernel, project, owner, operation, inputs, state={}, caller=origin, mode="human")
             if proposal.state:
                 raise KernelError("invalid_proposal", "A single call without an instance has no state to change.",
                                   address=address, operation=operation)
             result, contents = proposal.result, {}
         else:
             result, contents = run_in_instance(kernel, state, owner.instance, operation, inputs, caller=origin,
-                                               mode="agent" if origin else "human")
+                                               mode="human")
+        before: Contents = {name: state.read(part_of(owner.instance, name)) for name in contents}
         reply = {**result, **({"saved": sorted(contents)} if contents else {})}
         # The receipt is committed last: a request that could not be saved may be repeated.
         with kernel.database.transaction(RECEIPTS) as db:
             save_receipt(db, namespace, request_id, effect, reply)
             if owner.instance is not None:
                 save_parts(state, owner.instance, contents)
+        memory = Memory(kernel.database, session)
+        for name, content in contents.items():
+            memory.show(part_of(owner.instance, name), differences(before[name], content))
     return reply

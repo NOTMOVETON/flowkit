@@ -72,6 +72,25 @@ def update(state: State, memory: Memory, part: Part, record: str | None, operati
     return {**_answer(memory, part, base, ops, "created" if before is None else "changed", written), **report}
 
 
+def remove(state: State, memory: Memory, part: Part, record: str | None) -> dict[str, Any]:
+    """Remove a whole record. One that is not as the session last saw it is shown first and stays."""
+    if part.kind != "records":
+        raise KernelError("invalid_request", "Only a record of a part of the kind records can be removed. Close a work "
+                          "with status=cancelled, and clear a field with <field>=.", part=part.name, kind=part.kind)
+    kind = KINDS[part.kind]
+    base = kind.record_path(part, record)
+    before = pick(state.read(part), base)
+    if before is None:
+        raise KernelError("unknown_record", f"{part.name} has no record {record!r}.", part=part.name, record=record)
+    if memory.differs(part, base, before):
+        memory.show(part, {base: before})
+        raise KernelError("field_changed", f"This session has not seen {part.name}.{record} as it is now. Look at it "
+                          "and repeat the command to remove it.", field=record, current=before)
+    report = kind.commit(state, part, Update(record, before, {}, frozenset(before)))
+    memory.show(part, {base: None})
+    return report
+
+
 def _answer(memory: Memory, part: Part, base: FieldPath, ops: Sequence[Op], status: str,
             entry: dict[str, Any]) -> dict[str, Any]:
     """Describe the outcome and remember that the session gets to see these fields."""

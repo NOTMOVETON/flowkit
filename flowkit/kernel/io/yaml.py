@@ -139,6 +139,11 @@ def load_value(text: str, *, source: str | None = None) -> Any:
         raise KernelError("invalid_yaml", "Invalid YAML: invalid Unicode escape.", source=source) from exc
 
 
+def is_literal(text: str) -> bool:
+    """Tell whether an unquoted text means ``true``, ``false``, ``null`` or a number."""
+    return text in {"true", "false", "null"} or _NUMBER.fullmatch(text) is not None
+
+
 def load(text: str, *, source: str | None = None) -> dict[str, Any]:
     """Read a YAML document that must be a mapping."""
     value = load_value(text, source=source)

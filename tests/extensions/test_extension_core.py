@@ -23,7 +23,7 @@ def test_the_entry_is_given_once(place):
 @pytest.mark.parametrize("skill, inputs, expected", [
     ("use-flowkit", {"task": "Find a note"}, ["# Use FlowKit", "## Find something", "## Works", "## Something is broken"]),
     ("frame", {"task": "Fix the parser"}, ["task: Fix the parser", "criteria:", "## The brief", "# Frame a task"]),
-    ("initialize", {}, ["# Get to know an instance", "`ignore`", "proposed_rules"]),
+    ("initialize", {}, ["# Get to know an instance", "flowkit ignore <instance> --add", "proposed_rules"]),
 ])
 def test_skills_open_with_and_without_an_instance(place, skill, inputs, expected):
     for address in (f"notes.{skill}", f"ext:core.{skill}"):

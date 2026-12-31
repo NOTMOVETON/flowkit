@@ -38,15 +38,20 @@ class Answer:
 
 @dataclass(frozen=True)
 class Agent:
-    """One agent, known by its session key, at work in one project."""
+    """One agent, known by its session key, at work in one project.
+
+    ``cancelled`` tells whether it has given up the call that is running.
+    """
 
     dispatch: Dispatch
     key: str | None
     root: Path | None
+    cancelled: Callable[[], bool] | None = None
 
     def run(self, command: str, args: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Run a command and return its result as it is."""
-        return self.dispatch(command, dict(args or {}), session=self.key, root=self.root)
+        return self.dispatch(command, dict(args or {}), session=self.key, root=self.root,
+                             cancelled=self.cancelled)
 
     def answer(self, command: str, args: Mapping[str, Any] | None = None) -> Answer:
         """Run a command whose result goes to the agent."""

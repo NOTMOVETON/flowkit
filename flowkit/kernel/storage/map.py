@@ -94,6 +94,10 @@ class InstanceMap:
         folders = {key: value for key, value in self.folders.items() if key != path}
         return InstanceMap(folders, self.files, self.ignore)
 
+    def with_ignore(self, patterns: Iterable[str]) -> InstanceMap:
+        """Replace the globs of files that are left out."""
+        return InstanceMap(self.folders, self.files, tuple(patterns))
+
     def as_dict(self) -> dict[str, Any]:
         """Return plain data that :func:`parse_map` accepts."""
         return {"format": FORMAT, "ignore": list(self.ignore),

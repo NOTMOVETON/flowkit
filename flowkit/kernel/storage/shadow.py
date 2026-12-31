@@ -7,6 +7,7 @@ another machine, or the address may have belonged to another instance.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Iterable
 
 from ..io.files import write_bytes
 from .content import Content, digest_of, read_content, remove_file
@@ -60,6 +61,19 @@ class Shadows:
         if data is not None:
             self.store(address, new_id, Content(digest_of(data), data))
         self.remove(address, entry.id)
+
+    def readdress(self, old: str, new: str, entries: Iterable[Entry]) -> int:
+        """Move the copies of these notes after their instance got another address. Return how many moved."""
+        moved = 0
+        for entry in entries:
+            data = self.read(old, entry)
+            if data is None:
+                continue
+            if self.read(new, entry) is None:
+                self.store(new, entry.id, Content(entry.digest, data))
+                moved += 1
+            self.remove(old, entry.id)
+        return moved
 
     def remove(self, address: str, note_id: str) -> None:
         """Forget the copy of a note."""

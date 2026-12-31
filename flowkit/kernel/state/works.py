@@ -14,7 +14,7 @@ from .ops import Op, same
 from .parts import Part, Update
 from .work_rules import (
     ACTIVE, CLOSED, DONE, FIELDS, FILLED, FORMAT, LISTS, LIVE, OPEN, Works, check_work, closed_error, live_work,
-    parse_works, require_free, works_file,
+    cancelled_prerequisites, parse_works, require_free, works_file,
 )
 
 if TYPE_CHECKING:
@@ -90,13 +90,16 @@ class WorksKind:
             if text not in before.get("materials", ()):
                 resolve(state.storage, part.instance, parse_ref(text))
         status, previous = record["status"], before.get("status", OPEN)
+        report: dict[str, Any] = {}
         if status != previous and (status == ACTIVE or (status == DONE and previous == OPEN)):
             require_free(changed, archive, name, record)
+            dropped = cancelled_prerequisites(changed, archive, record)
+            report = {"cancelled_prerequisites": dropped} if dropped else {}
         record["updated"] = state.today
         if status in CLOSED:
-            return close(state, part, changed, archive, name)
+            return {**close(state, part, changed, archive, name), **report}
         state.write(part, changed)
-        return {}
+        return report
 
 
 def _unpinned(text: str, part: Part) -> str:

@@ -170,3 +170,27 @@ def test_an_operation_replaces_a_part_after_validation(lab):
 def test_only_the_standard_works_can_be_included(project, make_extension, declared):
     result = project.call("install", source=str(make_extension(state={"works": declared})))
     assert result["error"]["code"] in ("invalid_manifest", "invalid_fields", "invalid_value")
+
+
+def test_a_record_is_removed_in_one_step(lab):
+    lab.set("queue.dds", "due=soon", "level=1")
+    lab.set("queue.net", "due=later")
+    target = {"instance": "a", "target": "queue.dds"}
+    # Another session has not seen it, so it gets to see what it is about to lose.
+    assert lab.fails("set", "field_changed", session="s2", remove=True, **target)["current"] == {
+        "due": "soon", "level": 1}
+    lab.set("queue.dds", "level=2")
+    assert lab.fails("set", "field_changed", session="s2", remove=True, **target)["current"]["level"] == 2
+    assert lab.ok("set", session="s2", remove=True, **target)["status"] == "removed"
+    assert lab.workspace.yaml("a/state/queue.yaml") == {"net": {"due": "later"}}
+    lab.fails("set", "unknown_record", remove=True, **target)
+
+
+def test_what_cannot_be_removed(lab):
+    lab.set("works.x", "title=X")
+    lab.set("plan", "goal=G")
+    for target in ("works.x", "plan"):
+        lab.fails("set", "invalid_request", instance="a", target=target, remove=True)
+    lab.fails("set", "invalid_request", instance="a", target="queue", remove=True)
+    lab.fails("set", "invalid_request", instance="a", target="queue.x", remove=True, changes=["due=1"])
+    lab.fails("set", "invalid_request", instance="a", target="queue.x")

@@ -139,7 +139,7 @@ approved external path (section 11).
 
 ```yaml
 format: 1
-ignore: ["build/**"]             # optional globs of files that are never reported as unregistered
+ignore: ["build/**"]             # optional globs of files that are never reported as unregistered; see 5.1
 folders:
   decisions: {about: Accepted decisions with their reasons}
   questions: {about: Open questions for the owner, on_change: notify}
@@ -221,6 +221,10 @@ Rules:
   extension's definitions are written `id.name` (only `core.*` and own names are allowed).
 - `on_change` on a type is the default for notes of that type (section 10).
 - Handlers are `.py` files inside the extension. `timeout` is 1–300 seconds, default 10.
+- `inputs` and `outputs` of a skill or an operation name a contract file of the extension or
+  `core.<name>`, a contract that Core shares: `core.brief` and `core.result`. Core lists them under
+  `contracts: {name: file}`, a key that no other manifest may have. An unknown name is
+  `invalid_contract`. `core.yaml` and `core.yml` are files.
 
 ### 3.6 Contracts (inputs and outputs)
 
@@ -243,8 +247,8 @@ settings:                  # assignment value, else instance setting, else this 
 - Short form expands to `type: object`, `additionalProperties: false`.
 - System sources: `instance.{address,folder,description}`, `instance.project.{code,docs}`,
   `caller.{address,folder}`, `caller.project.{code,docs}`, `project.root`, `call.mode`
-  (`human` when the skill is opened directly in a session, `agent` when opened through an
-  assignment or a one-off call from another skill). A source that has no value resolves to
+  (`agent` when the skill is opened through an assignment and for operations that a change rule
+  runs, `human` in a session of its own, with or without `from`). A source that has no value resolves to
   `null`; the field is then omitted. Passing a system field is error `system_input`.
 - Folder values are absolute paths.
 - A setting value is validated against the property schema wherever it comes from.
@@ -269,8 +273,14 @@ settings:                  # assignment value, else instance setting, else this 
 - `connect <extension> <folder> [--name]`: create the folder if missing, write `instance.yaml`,
   write `map.yaml` with the extension `layout`, create empty state parts, add the instance and
   (if absent) the extension to `flowkit.yaml`. Nothing existing is moved or overwritten; if
-  `instance.yaml` already exists the instance is reconnected as is.
-- `disconnect <address>`: remove the entry from `flowkit.yaml`; the folder stays.
+  `instance.yaml` already exists the instance is reconnected as is. The result always offers a
+  skill for getting to know the instance: `initialize` is the address to open, the instance's own
+  skill or, when its extension has none or the instance switched it off, `ext:core.initialize`. In
+  the second case `initialize_from` is the value for `from`.
+- `disconnect <address>`: remove the entry from `flowkit.yaml`; the folder stays. The extension
+  leaves `flowkit.yaml` too, reported as `extension_removed: <id>`, unless another instance belongs
+  to it or has a route to `ext:<id>.<skill>`. It also stays while the file of another instance
+  cannot be read, because that one might need it.
 - Both report which existing instances have another address now, `addresses_changed: {old: new}`,
   and how many stored references still use each old one, `stale_references: {old: count}`.
   `relink` (5.5) corrects them.
@@ -323,6 +333,10 @@ links fail with `ignored_path`. So does a new file that matches the `ignore` glo
 only this can be overridden, with `force`. `moved_from` names the former path of one file that
 was moved and edited, so that it keeps its id; a former path that was no note changes nothing.
 
+`ignore <address> [--add glob...] [--remove glob...]` shows and edits these globs. Adding a present
+glob or removing an absent one changes nothing. Registered notes stay in the map also when a glob
+matches them; `still_registered` names them.
+
 Each registration result reports: the entry, prose links without a map link (5.2), dependents
 to notify (10.3), and, after a move, notes whose prose still points to the old path.
 
@@ -347,7 +361,7 @@ to notify (10.3), and, after a move, notes whose prose still points to the old p
 ### 5.3 Reading
 
 `read <ref>` returns path, entry, status after a check and, for `@N` of an archived edition,
-the archived path. `map <address> [path-prefix] [--type] [--limit]` lists folders and entries.
+the archived path. With `@N`, `edition` is N and `current_edition` the one in the map. `map <address> [path-prefix] [--type] [--limit]` lists folders and entries.
 `types <address>` lists the note types and relations available in the instance with their
 descriptions (Core + extension + instance).
 
@@ -357,20 +371,23 @@ descriptions (Core + extension + instance).
 relation, notes with no links at all, missing and unregistered files, folders without a
 description, archived editions nobody pins, broken instances. Dangling references whose target
 address does not exist any more are also grouped: `lost_addresses: [{address, links, materials,
-relink}]`. `relink` is the command that corrects them. It is given only when exactly one other
-instance holds one of the notes at a plausible new address: the same last name, or else the
-same enclosing address.
+routes, relink}]`. `relink` is the command that corrects them. It is given only when exactly one
+other instance holds one of the notes, or has the skill of a route, at a plausible new address:
+the same last name, or else the same enclosing address.
 
 ### 5.5 Changed addresses
 
 The address of an instance follows from its folder, the instances around it and its `name`, so
 connecting, disconnecting and renaming can change it. `relink <old> <new>` rewrites the stored
-references to `old` in the whole project: links in every map and `materials` of live and closed
-works. Editions stay pinned. All files are prepared under the project lock before the first is
+references to `old` in the whole project: links in every map, `materials` of live and closed
+works, and the routes that instances attached with `skills.<skill>.use`. A route that leads to a
+skill as it is stays. The copies of registered texts in `.flowkit/shadow` move to the new address
+(`copies_moved`). Editions stay pinned. All files are prepared under the project lock before the first is
 written, and a failed write restores the others. It refuses while `old` is still an address,
 when `new` is none, and when a map cannot be read. The result is `{from, to, references,
 changed: [{instance, kind, file, references}]}`, with `unresolved` for references that still
-name no note and `not_checked` for broken instances, whose live state cannot be read.
+name no note and `not_checked` for broken instances, whose live state and routes cannot be read.
+`stale_references` of `connect` and `disconnect` counts routes too.
 
 ## 6. State
 
@@ -390,16 +407,20 @@ Files live in the instance's state place. An absent file means an empty part.
 ### 6.2 The update command
 
 `set <address> <part>[.<record>] <op>...` where an op is `field=value` (set scalar or whole
-value; value parsed as YAML), `field+=item` (append to a list if absent), `field-=item` (remove
-from a list), `field=` (clear). For `document` parts `field` is a dotted path. A record is
+value), `field+=item` (append to a list if absent), `field-=item` (remove from a list), `field=`
+(clear). A value is plain text and taken verbatim, for example `now=Comparing: two estimates`. It is
+read as YAML only when it is quoted as a whole, starts with `[` or `{`, or is a bare `true`, `false`,
+`null` or number. For `document` parts `field` is a dotted path. A record is
 created on first `set` (for works `title` is then required). One `set` is atomic under the
-project lock and changes only the named fields.
+project lock and changes only the named fields. `set <address> <part>.<record> --remove` removes a
+whole record of a `records` part, once the session has seen it as it is; works are closed instead.
 
 Conflicts: the kernel remembers, per session, the value of every field the session has been
 shown or has written. A scalar `=` on a field whose current value differs from what this
 session last saw (and is non-empty) fails with `field_changed {field, current}`; the error
 itself counts as showing the value, so repeating the command succeeds. `+=` and `-=` never
-conflict.
+conflict. Fields that an operation changed count as seen by the session that called it; the fields
+it left alone do not, and neither do they for other sessions.
 
 `state <address> [part[.record]]` shows parts. `reopen <address> works.<name>` and
 `move <address> works.<name> before|after <other>` are described below.
@@ -427,7 +448,9 @@ works:
 
 - Work names: `[^\W_][\w-]*`. The order of keys in the file is the soft queue among siblings;
   `move` changes it.
-- `status=active` fails with `blocked {by: [...]}` while any `after` work is not `done`.
+- `status=active` fails with `blocked {by: [...]}` while any `after` work is not closed. A cancelled
+  one does not block: the answer that starts the work, and the work shown by `open --work`, name it
+  with its outcome (`cancelled_prerequisites: [{work, outcome}]`) so that the agent can reconsider.
 - `status=done` requires a non-empty `outcome`. `done` and `cancelled` close the work:
   it is removed from `works.yaml` and appended to `<archive>/works.yaml` with `closed: <date>`
   and with `materials` pinned to current editions (`latency@3`, archiving those editions).
@@ -464,6 +487,10 @@ dropped it was not opened. A last line, which counts too, names what was left ou
 that gives it. The token acknowledges exactly the delivered sections. The result always lists
 the names of `delivered` and `omitted` sections. A budget too small even for that last line is
 `context_overflow`; both arguments together are `invalid_request`.
+
+What is told only once is used up only by an answer that contains it. The result of a hook operation
+that an entry set off is kept in the project database until a section with it was given out; a notice
+stays until it is acknowledged.
 
 ### 7.1 Project entry: `open` with no address
 
@@ -522,6 +549,8 @@ different project than the one bound to the parent session.
   root}}`. stdout: `{result, state?: {<part>: <new content>}}`. Returned parts replace the
   stored ones after validation; the call holds the project lock. `request_id` replay and
   receipts are kept. Callers no longer pass `expected_revision`.
+- `handler_failed` and `handler_timeout` carry the last 4 KB of standard error as `stderr`;
+  `stderr_cut` says how much there was when it is not all.
 - `call <address> <operation> [inputs] --request-id` checks code approval, validates inputs
   and outputs. One-off form: `call ext:<id> <operation>` (no state).
 - Assignments keep the engine rules (create, get, resume, complete, problem, correct,
@@ -633,6 +662,11 @@ missed reports are joined. A session follows changes from its first `open`, `wat
 `wait`; one that did none of these gets everything still kept. Reports are kept for a day, at
 most 200. What agents register themselves is not reported to other sessions this way.
 
+A caller may give a waiting call up: `dispatch` takes `cancelled`, a function without arguments that
+tells so. `wait` asks it at every poll, and `open` before it gives its answer out. The command then
+ends with the error `cancelled` and marks nothing as seen; an edit that was registered just before is
+reported to this session as well the next time.
+
 ### 10.3 Dependents
 
 When a note's edition grows, every note that links to it gets a notice in its own instance
@@ -660,15 +694,23 @@ a name, a JSON schema for arguments, an audience (`agent` or `human`) and a func
 | project | `status` | `init`, `allow`, `revoke`, `allow-path`, `revoke-path`, `sync` |
 | extensions | `extensions`, `validate`, `connect`, `disconnect` | `install`, `uninstall`, `approve`, `unapprove`, `upgrade` |
 | context | `open`, `brief`, `reset`, `ack` | |
-| storage | `check`, `register`, `accept`, `revert`, `describe`, `forget`, `read`, `map`, `types`, `link`, `unlink`, `links`, `relink`, `problems` | |
+| storage | `check`, `register`, `accept`, `revert`, `describe`, `forget`, `read`, `map`, `types`, `link`, `unlink`, `links`, `relink`, `ignore`, `problems` | |
 | state | `state`, `set`, `reopen`, `move`, `merge-file`, `setup-git` | |
 | work | `call`, `assignments.{create,get,resume,complete,problem,correct,attachment}` | |
 | search | `search`, `index` (status/rebuild) | |
 | hooks | `wait`, `watchlist`, `changed`, `notices` | |
-| config | `settings` (show/set instance settings) | `config` |
+| config | `settings` (show/set instance settings), `rules` | `config` |
 
 Every agent command takes the session key from the wrapper. Human commands may also be run by
 an agent's shell but refuse to work without an interactive terminal.
+
+`rules <address>` shows the configuration of an instance in effect: description, visible extensions,
+places, settings, state parts, skills with additions, replacements and routes, own types, local rules
+and project facts. Each has `from`: `instance.yaml`, `extension` or `default`. `rules <address>
+--check` reads `instance.yaml` as it is on disk, also of a broken instance, and returns `valid`,
+`problems` with everything that is wrong (fields, names, files, settings, routes, and placeholders
+once the rest is right) and `warnings` for project facts that cannot be used. Agents edit the file
+directly, after the owner agreed; there is no command for single fields.
 
 On the command line the key comes from `--session`, else from `FLOWKIT_SESSION`, else from the
 terminal: all commands of one terminal session share a key made of the process id and start time
@@ -677,7 +719,8 @@ and `open` then says so. Agents that work at the same time therefore need keys o
 
 The MCP server runs every tool call in a thread, so a waiting call holds up nobody. An `open` is
 acknowledged after its answer was written. Where the host limits the time of a call, `wait` ends
-before that and its description tells the agent to call it again.
+before that and its description tells the agent to call it again. `notifications/cancelled` reaches
+the running command as `cancelled` (10.2), and its answer is dropped.
 
 ## 13. Code layout
 
@@ -690,7 +733,8 @@ flowkit/kernel/
   project/             config.py (flowkit.yaml), instance.py, tree.py (addresses, visibility), connect.py
   storage/             map.py, register.py, links.py, archive.py, problems.py, relink.py
   state/               kinds.py, works.py, records.py, document.py, merge.py
-  context/             parts.py, bindings.py, routing.py, render.py, document.py, fitting.py, inputs.py, entry.py
+  context/             parts.py, bindings.py, routing.py, render.py, document.py, fitting.py, inputs.py, entry.py,
+                       rules.py (local rules in effect and their check)
   sessions/            store.py, delivery.py, assignments.py, attachments.py, notices.py
   operations/          handler.py, call.py
   search/              api.py, chunk.py, lexical.py, semantic.py, embedders.py, graph.py

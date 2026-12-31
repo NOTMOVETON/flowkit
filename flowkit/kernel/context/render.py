@@ -132,8 +132,8 @@ class _Builder:
         """Show the contracts of an operation; its code stays out of the answer."""
         extension = owner.extension
         self.document.add(name, f"{title}\n\n{extension.operations[name]['description']}")
-        self.contracts(operation_contract(extension, name, "inputs"), operation_contract(extension, name, "outputs"),
-                       level="###", result_fields=False)
+        inputs, outputs = (operation_contract(extension, name, key, self.project.core) for key in ("inputs", "outputs"))
+        self.contracts(inputs, outputs, level="###", result_fields=False)
 
 
 def _codes(names: Any) -> str:
@@ -156,13 +156,12 @@ def _check_work(kernel: Kernel, target: ResolvedSkill, work: str | None) -> None
 def open_context(kernel: Kernel, project: Project, session: str, address: str | None = None, *,
                  inputs: Mapping[str, Any] | None = None, caller: str | None = None, work: str | None = None,
                  cwd: Path | None = None, received: Mapping[str, str] | None = None, limit_bytes: int | None = None,
-                 mode: Mode | None = None, instructions: str | None = None) -> Context:
+                 mode: Mode = "human", instructions: str | None = None) -> Context:
     """Open the project, an instance or a skill.
 
     ``caller`` is the address of the instance that asks for the skill. ``received`` holds the
     slots the session is known to have; what was asked for is given in any case. An assignment
-    that its own session executes gives its ``instructions`` and the ``mode`` ``agent``; otherwise
-    the mode follows from who calls.
+    that its own session executes gives its ``instructions`` and the ``mode`` ``agent``.
     """
     builder = _Builder(kernel, project, session, cwd=cwd, received=received or {}, limit_bytes=limit_bytes)
     if address is None or not _is_skill(project, address):
@@ -173,8 +172,7 @@ def open_context(kernel: Kernel, project: Project, session: str, address: str | 
 
     target = builder.router.resolve(address, project.instance(caller) if caller else None)
     _check_work(kernel, target, work)
-    one_off = target.instance is None and target.caller is not None
-    brief = resolve_inputs(project, target, inputs, mode=mode or ("agent" if caller or one_off else "human"))
+    brief = resolve_inputs(project, target, inputs, mode=mode)
     builder.entries(target.instance, requested=False)
     builder.skill(target, brief, additions=route_additions(target, builder.sources), include_rules=False,
                   assignment=instructions, work=work)

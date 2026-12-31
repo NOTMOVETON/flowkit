@@ -15,6 +15,11 @@ assemblies:
   frame: {file: instructions/frame.md}
   initialize: {file: instructions/initialize.md}
 
+# Other extensions name these contracts as core.<name>. A skill without own contracts gets both.
+contracts:
+  brief: contracts/brief.yaml
+  result: contracts/result.yaml
+
 skills:
   use-flowkit:
     description: "The manual of FlowKit by task: find, keep notes, works, other methods, assignments, settings, repairs"

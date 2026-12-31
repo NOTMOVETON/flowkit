@@ -63,10 +63,7 @@ def test_the_operation_works_through_the_queue(reading):
     assert (first["name"], first["item"]["status"], first["saved"]) == ("paxos", "reading", ["queue"])
     again = take(reading, "2")
     assert again["name"] == "paxos" and "saved" not in again
-    # The session has not seen what the operation wrote, so the first attempt shows it.
-    done = {"instance": "reading", "target": "queue.paxos", "changes": ["status=read"]}
-    assert reading.fails("set", **done) == "field_changed"
-    reading.ok("set", **done)
+    reading.ok("set", instance="reading", target="queue.paxos", changes=["status=read"])
     assert take(reading, "3")["name"] == "raft"
 
 

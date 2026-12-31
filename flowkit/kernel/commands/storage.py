@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from functools import partial
 from typing import TYPE_CHECKING, Any, Iterator
 
 from ..context.document import one_line
 from ..context.providers import Scope, Section
 from ..errors import KernelError
+from ..hooks.effects import repeats
+from ..hooks.log import HookLog
 from ..hooks.texts import effect_line, effect_text
 from ..io.files import project_lock
 from ..io.paths import contains, join, relative_path
@@ -22,6 +25,7 @@ from ..storage.problems import problems
 from ..storage.prose_index import ProseIndex
 from ..storage.refs import Ref, parse_ref
 from ..storage.relink import relink
+from ..storage.scan import Ignore, ignore_pattern
 from ..storage.service import Storage
 from .base import Command, arguments, flag, text
 from .project import describe_instances
@@ -121,9 +125,18 @@ def _attention(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
         yield Section("files", "## Files that need attention\n\n`check <instance>` names them. Register your own "
                       "edits and new files; ask the owner about other changes and missing files.\n\n"
                       + "\n".join(lines))
-    effects = [effect for effect in found_by_hooks.get("effects", []) if "action" in effect]
-    if effects:
-        yield Section("hooks", _hook_results(effects, scope.instance is not None))
+    log, folders = HookLog(kernel.database), {scope.project.instances[item].path: item for item in entered}
+    effects = []
+    for effect in found_by_hooks.get("effects", []):
+        if "action" in effect and repeats(effect):
+            effects.append(effect)
+        elif "action" in effect:
+            log.keep(scope.project.instances[effect["instance"]].path, effect)
+    # A size limit may leave the section out, so a result stays until an answer has really shown it.
+    kept = log.kept(folders)
+    if kept or effects:
+        yield Section("hooks", _hook_results([*kept.values(), *effects], scope.instance is not None),
+                      partial(log.shown, list(kept)))
 
 
 def _hook_results(effects: list[dict[str, Any]], complete: bool) -> str:
@@ -207,6 +220,8 @@ def _read(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
         target = note_links.resolve(storage, acting, ref)
         result.update(ref=str(ref.seen_from(acting.address)), instance=owner.address, path=path, status=status,
                       **report.entry_view(target.entry))
+        if ref.edition:
+            result.update(edition=ref.edition, current_edition=target.entry.edition)
         if target.archived is not None:
             result.update(archived=True, file=str(target.archived))
         elif ref.edition and status in ("changed", "missing"):
@@ -230,6 +245,21 @@ def _map(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str,
     more = {"not_shown": len(entries) - len(shown)} if len(entries) > len(shown) else {}
     return {"instance": instance.address, "folder": join(instance.path, prefix), "folders": folders, "files": files,
             **more}
+
+
+def _ignore(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    result: dict[str, Any] = {"instance": args["instance"]}
+    with changing(kernel, result) as storage:
+        instance = storage.project.instance(args["instance"])
+        content = storage.maps.of(instance)
+        added = [ignore_pattern(item) for item in args.get("add", ())]
+        patterns = [item for item in dict.fromkeys((*content.ignore, *added)) if item not in args.get("remove", ())]
+        if patterns != list(content.ignore):
+            storage.maps.save(instance, content.with_ignore(patterns))
+        rules = Ignore(patterns)
+        kept = [path for path in sorted(content.files) if rules.file(path)]
+        result.update(ignore=patterns, **({"still_registered": kept} if kept else {}))
+    return result
 
 
 def _types(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -347,6 +377,12 @@ COMMANDS: list[Command] = [
                        "limit": {"type": "integer", "minimum": 1, "maximum": _MAX_LIMIT,
                                  "description": f"At most this many files; {_DEFAULT_LIMIT} by default."}},
                       ["instance"]), _map, positional=("instance", "folder")),
+    Command("ignore", "Show or change the globs of files that the map leaves out, such as build/** or *.log.",
+            arguments({"instance": _INSTANCE,
+                       "add": _texts("Globs to add, relative to the instance folder. * stays in one folder, ** crosses "
+                                     "folders, and a glob without / matches in every folder."),
+                       "remove": _texts("Globs to remove, as they are listed.")}, ["instance"]), _ignore,
+            positional=("instance",)),
     Command("types", "List the note types and relations available in an instance.",
             arguments({"instance": _INSTANCE}, ["instance"]), _types, positional=("instance",)),
     Command("link", "Link a note of your instance to other notes of the project.",

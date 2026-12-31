@@ -6,6 +6,7 @@ import time
 from typing import TYPE_CHECKING, Any, Callable, ContextManager, Iterator, Sequence
 
 from ..context.providers import Opened, Scope, Section
+from ..errors import KernelError
 from ..hooks.changelog import ChangeLog
 from ..hooks.effects import HookObserver
 from ..hooks.rules import declarations, watchlist
@@ -103,12 +104,13 @@ def _wait(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
             notes = [watch(storage, instance, note) for note in args["paths"]]
         if session is not None:
             log.begin(session_key(session))
+        kernel.stop_if_cancelled()
         # What was registered since the last call must not be missed between two calls.
         for note in notes:
             missed = log.take(session, instance.path, note.path, note.id)
             if missed:
                 return {**_together(missed), "timed_out": False}
-    while (found := wait_for_change(kernel.root, notes, deadline)) is not None:
+    while (found := wait_for_change(kernel.root, notes, deadline, kernel.stop_if_cancelled)) is not None:
         answer = _look(kernel, session, instance.path, found)
         if answer["changed"]:
             return {**answer, "timed_out": False}
@@ -118,6 +120,7 @@ def _wait(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
 
 def _look(kernel: Kernel, session: str | None, folder: str, note: Watched) -> dict[str, Any]:
     """Take a change that was noticed into the map as far as its rule allows."""
+    kernel.stop_if_cancelled()
     with _reporting(kernel):
         return _report(kernel, session, folder, note.path,
                        lambda storage: observe(storage, storage.project.instance(note.instance), note.id, note))
@@ -125,11 +128,20 @@ def _look(kernel: Kernel, session: str | None, folder: str, note: Watched) -> di
 
 def _report(kernel: Kernel, session: str | None, folder: str, path: str,
             look: Callable[[Storage], Observed]) -> dict[str, Any]:
-    """Tell a session about a file: what others registered that it has not seen, and what is new."""
+    """Tell a session about a file: what others registered that it has not seen, and what is new.
+
+    A cancelled call leaves an edit that it has just registered in the log for every session, its own included.
+    """
     log, published = ChangeLog(kernel.database), {}
     with changing(kernel, published) as storage:
         seen = look(storage)
     answer = _answer(seen.result, published.get("effects", []))
+    try:
+        kernel.stop_if_cancelled()
+    except KernelError:
+        if seen.taken:
+            log.add(None, folder, path, answer["id"], answer)
+        raise
     missed = log.take(session, folder, path, answer["id"])
     if seen.taken:
         log.add(session, folder, path, answer["id"], answer)

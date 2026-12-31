@@ -50,14 +50,22 @@ def parse_op(text: str, *, nested: bool) -> Op:
 
 
 def _value(text: str, field: str) -> Any:
+    """Read a value: text as it was written, unless it clearly is something else in YAML."""
+    bare = text.strip()
+    if not bare:
+        return None
+    quoted = len(bare) > 1 and bare[0] == bare[-1] and bare[0] in "'\""
+    if not quoted and bare[0] not in "[{" and not yaml.is_literal(bare):
+        return text
     try:
-        value = yaml.load_value(text)
+        value = yaml.load_value(bare)
     except KernelError as exc:
-        raise KernelError("invalid_yaml", f"The value of {field} is not YAML. Put text with special characters in "
-                          f"quotes. {exc.message}", field=field) from exc
-    if isinstance(value, str) and text.lstrip()[:1] not in ("'", '"', "|", ">", "!", "&"):
-        # Unquoted text stays as it was written: YAML would cut it at " #" and join its lines.
-        return text.strip()
+        raise KernelError("invalid_yaml", f"The value of {field} begins like a list, a mapping or quoted text but is "
+                          f"not valid YAML. If it is plain text, put all of it in quotes. {exc.message}",
+                          field=field) from exc
+    if quoted and not isinstance(value, str):
+        raise KernelError("invalid_yaml", f"The value of {field} is not one quoted text. Put all of it in quotes.",
+                          field=field)
     return value
 
 
@@ -74,6 +82,14 @@ def same(left: Any, right: Any) -> bool:
 def is_empty(value: Any) -> bool:
     """Tell whether a field holds nothing that could be lost."""
     return value is None or (isinstance(value, (str, list, dict)) and not value)
+
+
+def differences(before: Any, after: Any, path: FieldPath = ()) -> dict[FieldPath, Any]:
+    """Return the smallest fields in which two contents differ with their new values, ``None`` for removed ones."""
+    if isinstance(before, dict) and isinstance(after, dict) and before and after:
+        return {place: value for name in dict.fromkeys((*before, *after))
+                for place, value in differences(before.get(name), after.get(name), (*path, name)).items()}
+    return {} if same(before, after) else {path: after}
 
 
 def pick(value: Any, path: Iterable[str]) -> Any:

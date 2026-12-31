@@ -23,7 +23,7 @@ _ADDED: Mapping[str, Any] = MappingProxyType({
 # Hints for hosts that ask a person before some calls. Commands in neither list replace or remove
 # something, run extension code or use the network, and carry no hint.
 READ_ONLY = frozenset({
-    "status", "extensions", "validate", "brief", "read", "map", "types", "links", "problems", "state",
+    "status", "extensions", "validate", "brief", "read", "map", "types", "links", "problems", "state", "rules",
     "assignments.get", "assignments.resume", "assignments.attachment", "search",
 })
 ADDITIVE = frozenset({

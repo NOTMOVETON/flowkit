@@ -127,3 +127,64 @@ def test_problems_follows_a_renamed_instance(two, note):
     two.write("flowkit.yaml", yaml.safe_dump(config))
     [found] = two.ok("problems", instance="a")["instances"]
     assert found["lost_addresses"] == [{"address": "b", "links": 1, "relink": "relink b better"}]
+
+
+ROUTES = """\
+format: 1
+extension: sample
+skills:  # ours
+  investigate:
+    use:
+      second: wiki.arm.check  # the arm
+      deep: wiki.arm.investigate.check
+      near: notes.check
+      once: ext:sample.check
+"""
+
+
+def test_routes_follow_the_address(moved):
+    moved.write("notes/instance.yaml", ROUTES)
+    [found] = moved.ok("problems", instance="notes")["instances"]
+    assert found["lost_addresses"] == [
+        {"address": "wiki.arm", "links": 2, "materials": 2, "routes": 2, "relink": "relink wiki.arm arm"}]
+    result = moved.ok("relink", old="wiki.arm", new="arm")
+    assert result["references"] == 6
+    assert {"instance": "notes", "kind": "routes", "file": str(moved.root / "notes/instance.yaml"),
+            "references": 2} in result["changed"]
+    # The comment behind the shorter target keeps its column.
+    assert moved.read("notes/instance.yaml") == ROUTES.replace("wiki.arm.check  #", "arm.check       #").replace(
+        "wiki.arm.", "arm.")
+    assert "Not available" not in moved.ok("open", address="notes.investigate")["text"]
+    assert "lost_addresses" not in moved.ok("problems", instance="notes")["instances"][0]
+    # Connecting the outer folder again counts the routes as stale references too.
+    again = moved.ok("connect", extension="sample", folder="wiki")
+    assert again["stale_references"] == {"arm": 6}
+
+
+def test_a_route_alone_is_enough_to_find_the_address(two):
+    two.write("a/instance.yaml", "format: 1\nextension: sample\n"
+              "skills: {investigate: {use: {x: old.b.investigate.check, y: nowhere.none}}}\n")
+    assert two.ok("problems", instance="a")["instances"][0]["lost_addresses"] == [
+        {"address": "nowhere", "routes": 1}, {"address": "old.b", "routes": 1, "relink": "relink old.b b"}]
+
+
+def test_routes_that_work_or_cannot_be_read_are_left_alone(two):
+    two.write("a/instance.yaml", "format: 1\nextension: sample\nskills: {check: {use: {x: b.investigate.check}}}\n")
+    before = two.read("a/instance.yaml")
+    # b.investigate reads like an address, but the route leads to a skill.
+    assert two.ok("relink", old="b.investigate", new="b")["references"] == 0
+    assert two.read("a/instance.yaml") == before
+    two.write("a/instance.yaml", "format: 1\nextension: sample\nrules: {file: none.md}\n"
+              "skills: {check: {use: {x: gone.check}}}\n")
+    result = two.ok("relink", old="gone", new="b")
+    assert result["not_checked"] == ["a"] and result["references"] == 0
+
+
+def test_the_copy_of_a_registered_text_moves_along(moved):
+    file = moved.write("wiki/arm/motor.md", "Edited meanwhile\n")
+    assert moved.call("revert", instance="arm", notes=["motor"])["ok"] is False
+    result = moved.ok("relink", old="wiki.arm", new="arm")
+    assert result["copies_moved"] == 2
+    assert not (moved.root / ".flowkit/shadow/wiki.arm").exists()
+    moved.ok("revert", instance="arm", notes=["motor"])
+    assert file.read_text() == "Text of motor.md\n"

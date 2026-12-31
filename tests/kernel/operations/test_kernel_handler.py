@@ -34,7 +34,19 @@ def test_a_broken_protocol_is_refused(run, done, code):
     error = refused(run, HANDLER, {"inputs": {"done": done}, "state": {}}, 0.4 if done == "timeout" else 10)
     assert error.code == code
     if done == "exit":
-        assert error.details == {"exit_code": 2}
+        assert error.details == {"exit_code": 2, "stderr": "internal diagnostic"}
+    if done == "noisy":
+        assert error.details["stderr"] == "x" * 4096 and error.details["stderr_cut"].startswith("The last 4096 of ")
+
+
+def test_a_failure_shows_the_end_of_what_was_printed(run):
+    code = "import sys\nprint('старт ' * 2000, file=sys.stderr, flush=True)\nraise RuntimeError('no source')\n"
+    details = refused(run, code, {}).details
+    assert details["stderr"].endswith("RuntimeError: no source") and len(details["stderr"].encode()) <= 4100
+    assert details["exit_code"] == 1 and "stderr_cut" in details
+    late = "import sys, time\nprint('waiting', file=sys.stderr, flush=True)\ntime.sleep(5)\n"
+    assert refused(run, late, {}, 1).details == {"stderr": "waiting"}
+    assert refused(run, "raise SystemExit(3)", {}).details == {"exit_code": 3}
 
 
 def test_an_answer_keeps_what_it_was_given(run):

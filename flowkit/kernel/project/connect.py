@@ -33,6 +33,15 @@ class Connected:
     notices: tuple[dict[str, str], ...]
 
 
+@dataclass(frozen=True)
+class Disconnected:
+    """The outcome of disconnecting. ``extension`` names the declaration that nobody needed any more."""
+
+    path: str
+    moved: dict[str, str]
+    extension: str | None = None
+
+
 def _choose_pin(reference: str, root: Path, config: ProjectConfig, store: ExtensionStore,
                 approvals: Approvals) -> ExtensionPin:
     """Decide which extension files are meant; a choice already made by the project wins."""
@@ -143,18 +152,35 @@ def _checked(after: Project, before: Project, path: str) -> Instance:
     return next(item for item in after.instances.values() if item.path == path)
 
 
-def disconnect(root: Path, address: str, store: ExtensionStore, approvals: Approvals) -> tuple[str, dict[str, str]]:
+def disconnect(root: Path, address: str, store: ExtensionStore, approvals: Approvals) -> Disconnected:
     """Remove an instance from ``flowkit.yaml``; its folder stays. The caller holds the lock.
 
-    Return the folder and the changed addresses of the instances that lay inside it.
+    Its extension leaves the file too unless another instance still needs the declaration.
     """
     text = read_config_text(root)
     before = load_project(root, store, approvals, config=parse_config(text))
     path = before.path_of(address)
-    updated = remove_instance(text, path)
+    own = before.broken[address].extension_id if address in before.broken else before.instance(address).extension.id
+    unused = own if own in before.config.extensions and not _needed(own, before, address) else None
+    updated = remove_instance(text, path, unused)
     after = load_project(root, store, approvals, config=parse_config(updated))
     write_text(root, PROJECT_FILE, updated)
-    return path, moved_addresses(before, after)
+    return Disconnected(path, moved_addresses(before, after), unused)
+
+
+def _needed(extension: str, project: Project, leaving: str) -> bool:
+    """Tell whether another instance belongs to an extension or has a route to it.
+
+    An instance file that cannot be read might need any extension.
+    """
+    prefix = f"ext:{extension}."
+    others = [item for address, item in project.instances.items() if address != leaving]
+    targets = [target for item in others for rules in item.config.skills.values() for target in rules.use.values()]
+    targets += [route["target"] for item in others for skill in item.extension.manifest["skills"].values()
+                for route in skill["use"].values()]
+    broken = [item.extension_id for address, item in project.broken.items() if address != leaving]
+    return (extension in {item.extension.id for item in others} or extension in broken or None in broken
+            or any(target.startswith(prefix) for target in targets))
 
 
 def moved_addresses(before: Project, after: Project) -> dict[str, str]:

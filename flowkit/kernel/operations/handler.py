@@ -16,6 +16,7 @@ from ..errors import KernelError
 from ..schema import json_text
 
 MAX_OUTPUT_BYTES = 1024 * 1024
+SHOWN_DIAGNOSTICS_BYTES = 4096
 
 # Isolated Python leaves out the folder of the script. Only the two approved places for imports are
 # added, after the interpreter's own libraries.
@@ -48,11 +49,30 @@ def _finite_number(text: str) -> float:
     return value
 
 
+class _Diagnostics:
+    """What a handler wrote to standard error. Only the end is kept: a traceback has its cause there."""
+
+    def __init__(self) -> None:
+        self.size = 0
+        self._tail = b""
+
+    def add(self, chunk: bytes) -> None:
+        """Take the next piece of the output."""
+        self.size += len(chunk)
+        self._tail = (self._tail + chunk)[-SHOWN_DIAGNOSTICS_BYTES:]
+
+    def details(self) -> dict[str, object]:
+        """Return the fields that tell the caller about it, none when nothing was written."""
+        shown = self._tail.decode("utf-8", errors="replace").strip()
+        cut = {"stderr_cut": f"The last {len(self._tail)} of {self.size} bytes."} if self.size > len(self._tail) else {}
+        return {"stderr": shown, **cut} if shown else {}
+
+
 def _exchange(process: subprocess.Popen, payload: bytes, timeout: float) -> bytes:
     """Read both pipes while writing the input, and apply the limits before keeping the output."""
     deadline = time.monotonic() + timeout
     output = bytearray()
-    diagnostics_size = 0
+    diagnostics = _Diagnostics()
     offset = 0
     with selectors.DefaultSelector() as selector:
         for stream, event in ((process.stdin, selectors.EVENT_WRITE),
@@ -63,7 +83,7 @@ def _exchange(process: subprocess.Popen, payload: bytes, timeout: float) -> byte
         while selector.get_map():
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise KernelError("handler_timeout", f"The operation did not finish within {timeout:g} seconds.")
+                raise _timeout(timeout, diagnostics)
             for key, event in selector.select(remaining):
                 stream = key.fileobj
                 if event == selectors.EVENT_WRITE:
@@ -89,16 +109,23 @@ def _exchange(process: subprocess.Popen, payload: bytes, timeout: float) -> byte
                         raise KernelError("invalid_proposal", "The answer of the operation is larger than 1 MiB.")
                     output.extend(chunk)
                 else:
-                    diagnostics_size += len(chunk)
-                    if diagnostics_size > MAX_OUTPUT_BYTES:
-                        raise KernelError("handler_failed", "The operation wrote more than 1 MiB of diagnostics.")
+                    diagnostics.add(chunk)
+                    if diagnostics.size > MAX_OUTPUT_BYTES:
+                        raise KernelError("handler_failed", "The operation wrote more than 1 MiB of diagnostics.",
+                                          **diagnostics.details())
     try:
         code = process.wait(timeout=max(0, deadline - time.monotonic()))
     except subprocess.TimeoutExpired as exc:
-        raise KernelError("handler_timeout", f"The operation did not finish within {timeout:g} seconds.") from exc
+        raise _timeout(timeout, diagnostics) from exc
     if code != 0:
-        raise KernelError("handler_failed", f"The operation ended with the exit code {code}.", exit_code=code)
+        raise KernelError("handler_failed", f"The operation ended with the exit code {code}.", exit_code=code,
+                          **diagnostics.details())
     return bytes(output)
+
+
+def _timeout(seconds: float, diagnostics: _Diagnostics) -> KernelError:
+    return KernelError("handler_timeout", f"The operation did not finish within {seconds:g} seconds.",
+                       **diagnostics.details())
 
 
 def run_handler(path: Path, root: Path, request: dict, timeout: float) -> dict:

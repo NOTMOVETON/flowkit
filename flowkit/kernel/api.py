@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import cached_property
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 from .commands import config, context, extensions, hooks, project, search, state, storage, work
 from .commands.base import Command
@@ -50,11 +50,12 @@ class Kernel:
     """Everything one command needs, built from a project root and the folders of a user."""
 
     def __init__(self, root: Path | None, user: UserPaths, *, bundled: Path = BUNDLED,
-                 sources: Sources | None = None) -> None:
+                 sources: Sources | None = None, cancelled: Callable[[], bool] | None = None) -> None:
         self._root = root
         self.user = user
         self.bundled = bundled
         self.sources = sources or default_sources(bundled)
+        self._cancelled = cancelled
         self.approvals = Approvals(user.approvals)
         self.config = UserConfig(user.config_file)
         # Extension points. An area joins in from the optional ``setup(kernel)`` function of its
@@ -80,6 +81,11 @@ class Kernel:
         if self._root is None:
             raise KernelError("project_not_found", "No FlowKit project here. Choose its root or run flowkit init.")
         return self._root
+
+    def stop_if_cancelled(self) -> None:
+        """End a command whose caller will not hear its answer, before anything is noted as told to them."""
+        if self._cancelled is not None and self._cancelled():
+            raise KernelError("cancelled", "The call was cancelled. What it would have told comes with the next one.")
 
     @cached_property
     def core(self) -> Extension:
@@ -125,11 +131,12 @@ def _project_root(command: Command, root: Path | None) -> Path | None:
 
 
 def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, human: bool = False,
-             root: Path | None = None) -> dict[str, Any]:
+             root: Path | None = None, cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
     """Run a command and return ``{ok: true, ...}`` or ``{ok: false, error: ...}``.
 
     Without ``root`` the project is looked for from the current folder upwards. ``human`` may be
-    true only when a person runs the command in an interactive terminal.
+    true only when a person runs the command in an interactive terminal. ``cancelled`` tells whether
+    the caller has given the call up; commands that wait or tell something only once ask it.
     """
     try:
         spec = _TABLE.get(command)
@@ -139,7 +146,7 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
             raise KernelError("human_required", f"Only a person can run {command}, in an interactive terminal.",
                               command=command)
         validate(spec.arguments, args, label=command)
-        kernel = Kernel(_project_root(spec, root), UserPaths.from_environment())
+        kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled)
         result = {"ok": True, **spec.run(kernel, session, args)}
         json_text(result)
         return result
