@@ -859,8 +859,12 @@ Around an edit with a file tool of the host, wrappers call `note-status`. Before
 changed outside stops the edit once with the difference and the choices, because both hosts pass other
 texts on only after the edit. After it, they register the file when it is a `candidate`.
 
-Every agent command takes the session key from the wrapper. Human commands may also be run by
-an agent's shell but refuse to work without an interactive terminal.
+Every agent command takes the session key from the wrapper. A wrapper that can put it into a tool call
+itself (`Host.fills_session_key`; Claude Code, through `PreToolUse`) names no key in the text a session or
+a subagent gets at its start; otherwise (Codex, not checked live) that text gives the key and the agent
+passes it as `_session`. The tools accept `_session` either way. Without the hook the MCP server uses the
+key of the session that started it. Human commands may also be run by an agent's shell but refuse to work
+without an interactive terminal.
 
 `rules <address>` shows the configuration of an instance in effect: description, visible extensions, places,
 settings, state parts, skills with additions, replacements and routes, own types, local rules and project
@@ -871,7 +875,9 @@ placeholders once the rest is right) and `warnings` for project facts that canno
 file directly, after the owner agreed; there is no command for single fields.
 
 On the command line `--root`, `--session` and `--json` may stand anywhere before `--`. The key comes from
-`--session`, else from `FLOWKIT_SESSION`, else from the terminal: all commands of one terminal session share a
+`--session`, else from `FLOWKIT_SESSION`, else from the agent session that runs the shell (Claude Code:
+`CLAUDE_CODE_SESSION_ID`, the key of the main agent; the shell of a subagent has the same variable, so a
+subagent there passes `--session`), else from the terminal: all commands of one terminal session share a
 key made of the process id and start time of its first process. Commands without a controlling terminal share
 one key per user and project, and `open` then says so. Agents that work at the same time therefore need keys
 of their own.

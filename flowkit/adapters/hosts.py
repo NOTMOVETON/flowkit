@@ -16,6 +16,10 @@ what its environment offers:
 ``call_key(meta)``, ``process_key(environ)``
     The session key of an MCP call: from the call itself, else from the environment of the server.
     Both build it with ``agent_key``, so that a hook and a call of one agent have the same key.
+    A shell command without ``--session`` and ``FLOWKIT_SESSION`` asks ``process_key`` too.
+``fills_session_key``
+    Set it when ``hook`` puts the key into every tool call. Then no text names a key; else the texts of
+    ``session_entry`` and ``worker_entry`` give it to the agent, which passes it on.
 ``process_folder(environ)``
     The folder an MCP server was started for, or ``None`` when it says nothing about the project.
 ``call_seconds``, ``tool_meta``

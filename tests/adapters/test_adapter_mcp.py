@@ -83,6 +83,8 @@ def test_schemas_come_from_the_table():
     schema = tools["flowkit_register"]["inputSchema"]
     assert set(schema["properties"]) == {*table["register"].arguments["properties"], "project_root", "_session"}
     assert schema["required"] == ["instance", "paths"] and "_session" not in table["register"].arguments["properties"]
+    about = schema["properties"]["_session"]["description"]
+    assert about.startswith("Filled in by the FlowKit plugin.") and "never make one up" in about
     assert tools["flowkit_open"]["_meta"]["anthropic/alwaysLoad"] is True
     assert not any("_meta" in tool for tool in describe_tools(HOSTS["codex"]))
     json.dumps(list(tools.values()))

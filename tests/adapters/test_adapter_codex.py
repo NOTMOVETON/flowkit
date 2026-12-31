@@ -26,6 +26,7 @@ def test_a_session_starts_with_the_project_entry(space, services):
     text = context(answer)
     assert (errors, code) == ("", 0) and set(answer["hookSpecificOutput"]) == {"hookEventName", "additionalContext"}
     assert "- `notes`" in text and "`codex:thr_main`" in text and "`codex:<agent id>`" in text
+    assert "every call takes it as `_session`, the command line as `--session`" in text
     assert services.bindings.find("codex:thr_main").root == space.root
 
 
@@ -48,7 +49,8 @@ def test_an_unapproved_project_gives_one_line(space, services):
 def test_a_subagent_is_known_by_its_thread(space, services):
     hook("codex", services, start(space.root))
     payload = event("SubagentStart", space.root, turn_id="t", agent_id="thr_child", agent_type="worker")
-    assert "`codex:thr_child`" in context(hook("codex", services, payload)[0])
+    text = context(hook("codex", services, payload)[0])
+    assert "`codex:thr_child`; every call takes it as `_session`" in text
     assert services.bindings.find("codex:thr_child").root == space.root
     del payload["agent_id"]
     assert hook("codex", services, payload)[2] == 1

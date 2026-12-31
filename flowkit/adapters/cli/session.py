@@ -5,16 +5,24 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-RULE = ("Without a key the commands of one terminal window share one, and all commands without a terminal share "
-        "another one per user and project.")
+from .. import hosts
+
+RULE = ("Without a key, the shell of a Claude Code session uses the key of that session, as its tools do. Elsewhere "
+        "the commands of one terminal window share one, and all commands without a terminal share another one per "
+        "user and project.")
 
 
 def default_key() -> str:
-    """Return the key of the terminal the command runs in, else the one that commands without a terminal share.
+    """Return the key of the agent session the command runs in, else of its terminal, else the shared one.
 
-    The first process of the terminal session, normally its shell, tells windows apart. Its start time
-    is part of the key because process ids are used again.
+    An agent environment may name its session in the variables of its shell. The first process of the
+    terminal session, normally its shell, tells windows apart. Its start time is part of the key because
+    process ids are used again.
     """
+    for host in hosts.HOSTS.values():
+        key = host.process_key(os.environ)
+        if key:
+            return key
     if not _has_terminal():
         return f"user:{os.getuid()}"
     leader = os.getsid(0)

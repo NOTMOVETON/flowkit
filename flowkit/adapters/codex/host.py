@@ -55,7 +55,7 @@ def _key(identifier: object) -> str:
 
 
 def _seat(payload: Mapping[str, Any], thread: object) -> Seat:
-    return Seat(_key(thread), folder_field(payload), f"{CodexHost.name}:<agent id>")
+    return Seat(_key(thread), folder_field(payload), f"{CodexHost.name}:<agent id>", CodexHost.fills_session_key)
 
 
 def _session_start(payload: Mapping[str, Any], services: Services) -> Reply:

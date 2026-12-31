@@ -7,7 +7,8 @@ import sys
 
 import pytest
 
-from adapter_support import REPOSITORY
+from adapter_support import REPOSITORY, hook
+from flowkit.adapters.claude.host import TOOL_PREFIX
 from flowkit.adapters.cli import consent, main, session
 from flowkit.adapters.cli.parser import COMMAND, build_parser, common_first
 from flowkit.kernel import api
@@ -128,6 +129,20 @@ def test_the_session_comes_from_the_environment(run, monkeypatch):
     assert "# Working with FlowKit" in run("open", session="given")[1]
     code, _, errors = run("open", session="not valid")
     assert code == 1 and "invalid_session" in errors
+
+
+def test_the_shell_of_a_claude_session_has_the_key_of_its_tools(run, space, services, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s9")
+    call = {"session_id": "s9", "cwd": str(space.root), "hook_event_name": "PreToolUse",
+            "tool_name": f"{TOOL_PREFIX}flowkit_open", "tool_input": {}}
+    key = hook("claude", services, call)[0]["hookSpecificOutput"]["updatedInput"]["_session"]
+    code, first, errors = run("open", session=None)
+    assert code == 0 and "# Working with FlowKit" in first and errors == ""
+    assert "# Working with FlowKit" not in run("open", "notes", session=key)[1]
+    # A key that was given wins over the one of the environment.
+    assert "# Working with FlowKit" in run("open", session="given")[1]
+    monkeypatch.setenv("FLOWKIT_SESSION", "from-environment")
+    assert "# Working with FlowKit" in run("open", session=None)[1]
 
 
 def test_without_a_key_commands_outside_a_terminal_share_one(run, monkeypatch):
@@ -302,7 +317,7 @@ def test_hook_and_program_entry(space):
                               capture_output=True, text=True, timeout=30)
     payload = {"session_id": "s", "cwd": str(space.root), "hook_event_name": "SessionStart", "source": "startup"}
     done = program("hook", "claude", text=json.dumps(payload))
-    assert done.returncode == 0 and "claude:s" in json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert done.returncode == 0 and "`flowkit_<command>`" in json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
     assert program("hook", "codex", text="nonsense").returncode == 1
     assert program("hook", "unknown").returncode == 2
     assert program("--version").stdout.startswith("FlowKit ")

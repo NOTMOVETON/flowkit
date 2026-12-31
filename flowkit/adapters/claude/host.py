@@ -30,6 +30,8 @@ class ClaudeHost(Host):
     """Claude Code: keys come from hook payloads, edits from file tools, wake-ups from ``FileChanged``."""
 
     name = "claude"
+    # ``PreToolUse`` sets it, in the main agent and in subagents.
+    fills_session_key = True
     # Claude Code gives up on a silent stdio call after 30 minutes.
     call_seconds = 1800
     tool_meta = MappingProxyType({
@@ -45,7 +47,10 @@ class ClaudeHost(Host):
         return handler(payload, services) if handler else Reply()
 
     def process_key(self, environ: Mapping[str, str]) -> str | None:
-        """The session that started the server; it is right until ``/clear`` and for the main agent only."""
+        """The session that started the process. It names the main agent, also in the shell of a subagent.
+
+        A server keeps the variable it was started with, so there it is right until ``/clear`` only.
+        """
         return agent_key(self.name, environ.get("CLAUDE_CODE_SESSION_ID"))
 
     def process_folder(self, environ: Mapping[str, str]) -> Path | None:
@@ -63,7 +68,7 @@ def _key(payload: Mapping[str, Any]) -> str:
 
 
 def _seat(payload: Mapping[str, Any]) -> Seat:
-    return Seat(_key(payload), folder_field(payload), f"{ClaudeHost.name}:{payload['session_id']}:<agent id>")
+    return Seat(_key(payload), folder_field(payload), fills_key=ClaudeHost.fills_session_key)
 
 
 def _session_start(payload: Mapping[str, Any], services: Services) -> Reply:

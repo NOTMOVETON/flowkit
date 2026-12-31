@@ -27,7 +27,8 @@ def test_a_session_starts_with_the_project_entry(space, services):
     assert code == 0 and errors == ""
     assert answer["hookSpecificOutput"]["hookEventName"] == "SessionStart"
     assert text.startswith("# Working with FlowKit") and "- `notes`" in text
-    assert "`claude:abc123`" in text and "`claude:abc123:<agent id>`" in text
+    assert "tools named `flowkit_<command>`" in text and "`flowkit_assignments_create` with `delegate`" in text
+    assert "claude:abc123" not in text and "`_session`" not in text and "session key" not in text
     assert services.bindings.find("claude:abc123") == Binding(space.root, str(space.root / "notes"))
 
 
@@ -65,7 +66,7 @@ def test_a_long_entry_keeps_whole_sections(space, services):
     text = context(hook("claude", services, start(space.root))[0])
     assert len(text) <= 10_000
     assert "# Project" in text and "Rule 0" not in text and "- `notes`" not in text
-    assert "Left out because of the size limit: " in text and "`claude:abc123`" in text
+    assert "Left out because of the size limit: " in text and "tools named `flowkit_<command>`" in text
     # A later call repeats only what was left out.
     later = services.dispatch("open", {"address": "notes"}, session="claude:abc123", root=space.root)["text"]
     assert "Rule 39" in later and "# Working with FlowKit" not in later
@@ -76,7 +77,7 @@ def test_no_entry_exceeds_what_the_host_passes_on(space, services, size):
     space.write("flowkit.yaml", (space.root / "flowkit.yaml").read_text() + "instructions: {file: rules.md}\n")
     space.write("rules.md", "## Rules\n\n" + "x" * size)
     text = context(hook("claude", services, start(space.root))[0])
-    assert len(text) <= 9_800 and "`claude:abc123`" in text and ("x" * size in text or "Left out" in text)
+    assert len(text) <= 9_800 and "tools named" in text and ("x" * size in text or "Left out" in text)
 
 
 def test_an_unapproved_project_gives_one_line(space, services):
@@ -109,11 +110,12 @@ def test_a_session_keeps_its_project(space, services, tmp_path):
     assert hook("claude", services, written(other, file)) == (None, "", 0)
 
 
-def test_a_subagent_gets_its_own_key_and_the_project_of_its_parent(space, services, tmp_path):
+def test_a_subagent_gets_the_project_of_its_parent_and_no_key(space, services, tmp_path):
     hook("claude", services, start(space.root))
     answer, _, _ = hook("claude", services, event("SubagentStart", tmp_path, agent_id="agent-1", agent_type="Explore"))
     text = context(answer)
-    assert "`claude:abc123:agent-1`" in text and "assignment" in text and "# Project" not in text
+    assert "its own identity, separate from its parent" in text and "`assignment`" in text and "# Project" not in text
+    assert "claude:abc123" not in text and "`_session`" not in text and "session key" not in text
     assert services.bindings.find("claude:abc123:agent-1").root == space.root
 
 

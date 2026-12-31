@@ -38,6 +38,8 @@ class Host:
     call_seconds: int | None = None
     # Extra ``_meta`` of a tool, by command name.
     tool_meta: Mapping[str, Mapping[str, Any]] = MappingProxyType({})
+    # Whether the wrapper puts the session key into every tool call itself, so that its agents never see one.
+    fills_session_key: bool = False
 
     def hook(self, event: str, payload: Mapping[str, Any], services: Services) -> Reply:
         """Answer a hook event. Events the wrapper does not use get an empty reply."""
@@ -48,7 +50,7 @@ class Host:
         return None
 
     def process_key(self, environ: Mapping[str, str]) -> str | None:
-        """Return the session key of the conversation that started the MCP server."""
+        """Return the session key of the conversation that started this process, an MCP server or a shell."""
         return None
 
     def process_folder(self, environ: Mapping[str, str]) -> Path | None:

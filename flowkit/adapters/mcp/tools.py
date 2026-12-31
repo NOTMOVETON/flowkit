@@ -17,8 +17,8 @@ _SPARE_SECONDS = 10
 _ADDED: Mapping[str, Any] = MappingProxyType({
     PROJECT_ARGUMENT: {"type": "string", "description": "Absolute path of the FlowKit project. Needed only when the "
                        "session was not started inside it."},
-    SESSION_ARGUMENT: {"type": "string", "description": "FlowKit session key of the calling agent. Pass the one this "
-                       "agent got at its start in every call; leave it out when there was none."},
+    SESSION_ARGUMENT: {"type": "string", "description": "Filled in by the FlowKit plugin. Pass it only if FlowKit "
+                       "gave this agent a key when it started; never make one up."},
 })
 # Hints for hosts that ask a person before some calls. Commands in neither list replace or remove
 # something, run extension code or use the network, and carry no hint.

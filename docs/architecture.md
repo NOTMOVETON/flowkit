@@ -80,6 +80,7 @@ The protocols behind them are named in [section 13](design/kernel-spec.md#13-cod
 | `hook` | Answers an event: the entry at the start, registration after an edit, watched files |
 | `call_key`, `process_key` | Session key of a tool call, from the call or from the environment of the server |
 | `process_folder` | The folder the server was started for |
+| `fills_session_key` | The wrapper puts the key into every tool call, so no text names one; without it the entry tells the agent its key |
 | `call_seconds`, `tool_meta` | How long one call may take; extra data of tools |
 
 A hook and a tool call of the same agent must get the same key. What every environment needs belongs into `adapters/common`. The plugin itself, with its manifest and hooks, goes into `plugins/<name>`.

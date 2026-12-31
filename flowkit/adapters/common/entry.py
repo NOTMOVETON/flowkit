@@ -17,11 +17,16 @@ _LOST_HISTORY = frozenset({"resume", "clear", "compact"})
 
 @dataclass(frozen=True)
 class Seat:
-    """One agent as its host describes it: its key, its folder and how the keys of its subagents look."""
+    """One agent as its host describes it: its key and its folder.
+
+    Unless the host fills the key into the calls itself (``fills_key``), the agent is told its key and, with
+    ``worker_key``, how the keys of its subagents look.
+    """
 
     key: str
     folder: Path
-    worker_key: str
+    worker_key: str = ""
+    fills_key: bool = False
 
 
 @dataclass(frozen=True)
@@ -33,9 +38,13 @@ class Message:
 
 
 def _identity(seat: Seat) -> str:
-    return (f"FlowKit commands are available as tools named `flowkit_<command>`. The FlowKit session key of this agent "
-            f"is `{seat.key}`; every call takes it as `_session`, the command line as `--session`. Every subagent has "
-            f"its own key, `{seat.worker_key}`; `flowkit_assignments_create` with `delegate` hands it work.")
+    tools = "FlowKit commands are available as tools named `flowkit_<command>`."
+    if seat.fills_key:
+        return (f"{tools} Use them instead of the command line: they carry the identity of this agent. "
+                "`flowkit_assignments_create` with `delegate` hands work to a subagent.")
+    return (f"{tools} The FlowKit session key of this agent is `{seat.key}`; every call takes it as `_session`, the "
+            f"command line as `--session`. Every subagent has its own key, `{seat.worker_key}`; "
+            "`flowkit_assignments_create` with `delegate` hands it work.")
 
 
 def session_entry(services: Services, seat: Seat, source: str, budget: Budget) -> Message:
@@ -63,9 +72,11 @@ def worker_entry(services: Services, seat: Seat, parent: str) -> Message:
     if root is None or not is_approved(services.dispatch, root):
         return Message()
     services.bindings.save(seat.key, Binding(root, str(seat.folder)))
+    own = ("This subagent works under its own identity, separate from its parent; use the tools, not the command "
+           "line." if seat.fills_key else
+           f"This subagent has a FlowKit session key of its own, `{seat.key}`; every call takes it as `_session`. The "
+           "key of the parent agent belongs to the parent only.")
     return Message(
-        f"FlowKit serves the project {root}. Its commands are available as tools named `flowkit_<command>`. This "
-        f"subagent has a FlowKit session key of its own, `{seat.key}`; every call takes it as `_session`. The key of "
-        "the parent agent belongs to the parent only. An assignment given with the task is opened with `flowkit_open` "
-        "and its id in `assignment`, and finished with `flowkit_assignments_complete`. A skill address given with the "
-        "task is opened with `flowkit_open`.")
+        f"FlowKit serves the project {root}. Its commands are available as tools named `flowkit_<command>`. {own} "
+        "An assignment given with the task is opened with `flowkit_open` and its id in `assignment`, and finished with "
+        "`flowkit_assignments_complete`. A skill address given with the task is opened with `flowkit_open`.")

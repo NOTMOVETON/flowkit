@@ -24,12 +24,14 @@ FlowKit remembers for each session which texts it has already received, which no
 
 | Situation | Key |
 |---|---|
-| Claude Code or Codex with the plugin | Made from the session of the environment, one more for each subagent |
+| Claude Code with the plugin | Made from the session, one more for each subagent. The plugin puts it into every tool call; the agent never sees it |
+| Codex with the plugin | Made from the thread, one more for each subagent. The agent is told it at its start and passes it |
 | `--session <key>`, or the variable `FLOWKIT_SESSION` | The key you give |
+| The shell of a Claude Code session, nothing given | That of the session, as for its tools (`CLAUDE_CODE_SESSION_ID`) |
 | A terminal, nothing given | One for the terminal window |
 | No terminal, nothing given | One shared by all such commands of your user in this project. `open` warns about it |
 
-Agents without a plugin that work at the same time have to pass keys of their own. A new conversation under an old key begins with `flowkit reset`.
+The shell of a Claude Code subagent carries the variable of the whole session, so a subagent that uses the shell passes `--session` of its own. Agents without a plugin that work at the same time have to pass keys of their own. A new conversation under an old key begins with `flowkit reset`.
 
 ## Commands of the command line only
 
