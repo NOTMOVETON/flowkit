@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 dependencies = ["PyYAML>=6.0,<7", "jsonschema>=4.23,<5", "referencing>=0.36,<1", "ruamel.yaml>=0.18,<0.20", "snowballstemmer>=2.2,<4"]
 
 [project.optional-dependencies]
-semantic = ["fastembed>=0.9,<1", "numpy>=1.26,<3"]
+semantic = ["numpy>=1.26,<3", "onnxruntime>=1.23,<2", "tokenizers>=0.21,<1"]
 
 [project.urls]
 Repository = "https://github.com/NOTMOVETON/flowkit"

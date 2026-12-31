@@ -20,13 +20,13 @@ from .api import Chunk, Document, IndexedDocument, Key
 FOLDER = ".flowkit/index"
 _DATABASE = "index.sqlite3"
 _LOCK = f"{FOLDER}/lock"
-_FORMAT = "1"
+_FORMAT = "2"
 _TABLES = (
     "CREATE TABLE documents (id INTEGER PRIMARY KEY, source TEXT NOT NULL, address TEXT NOT NULL, name TEXT NOT NULL, "
     "path TEXT NOT NULL, type TEXT NOT NULL, folder TEXT NOT NULL, title TEXT NOT NULL, about TEXT, edition INTEGER, "
     "searchable INTEGER NOT NULL, version TEXT NOT NULL, UNIQUE (source, address, name))",
     "CREATE TABLE chunks (id INTEGER PRIMARY KEY AUTOINCREMENT, document INTEGER NOT NULL REFERENCES documents, "
-    "heading TEXT NOT NULL, context TEXT NOT NULL, text TEXT NOT NULL, digest TEXT NOT NULL)",
+    "heading TEXT NOT NULL, context TEXT NOT NULL, text TEXT NOT NULL, about TEXT NOT NULL, digest TEXT NOT NULL)",
     "CREATE INDEX chunks_by_document ON chunks (document)",
     "CREATE INDEX chunks_by_digest ON chunks (digest)",
 )
@@ -90,9 +90,9 @@ class Catalogue:
             "version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (key.source, key.address, key.id, document.path, document.type, document.folder, document.title,
              document.about, document.edition, document.text is not None, document.version)).lastrowid
-        insert = "INSERT INTO chunks (document, heading, context, text, digest) VALUES (?, ?, ?, ?, ?)"
+        insert = "INSERT INTO chunks (document, heading, context, text, about, digest) VALUES (?, ?, ?, ?, ?, ?)"
         stored = {self.db.execute(insert, (number, chunk.heading, chunk.context, chunk.text,
-                                           chunk.digest)).lastrowid: chunk for chunk in chunks}
+                                           chunk.about, chunk.digest)).lastrowid: chunk for chunk in chunks}
         return IndexedDocument(number, document, stored)  # type: ignore[arg-type]
 
     def delete(self, number: int) -> None:
@@ -112,10 +112,10 @@ class Catalogue:
         """Return what the index knows about a document."""
         return dict(self.db.execute("SELECT * FROM documents WHERE id = ?", (number,)).fetchone())
 
-    def chunk(self, number: int) -> Chunk:
-        """Return a chunk by its number."""
-        row = self.db.execute("SELECT heading, context, text FROM chunks WHERE id = ?", (number,)).fetchone()
-        return Chunk(row["heading"], row["context"], row["text"])
+    def chunk(self, number: int) -> Chunk | None:
+        """Return a chunk by its number; ``None`` when its note was changed or removed meanwhile."""
+        row = self.db.execute("SELECT heading, context, text, about FROM chunks WHERE id = ?", (number,)).fetchone()
+        return Chunk(row["heading"], row["context"], row["text"], row["about"]) if row else None
 
     def first_chunk(self, key: Key) -> Chunk | None:
         """Return the beginning of a document, if it is in the index and has text."""

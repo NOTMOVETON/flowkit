@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 import time
 from typing import Any, Callable, Mapping
@@ -25,9 +26,12 @@ class Services:
     pause: Callable[[float], None] = time.sleep
 
     @classmethod
-    def of_user(cls) -> Services:
-        """The real kernel and the folders of the current user."""
-        return cls(api.dispatch, Bindings(api.UserPaths.from_environment().data / "sessions"))
+    def of_user(cls, kept: api.Kept | None = None) -> Services:
+        """The real kernel and the folders of the current user.
+
+        A process that serves many calls passes ``kept``, so that they share what is costly to load.
+        """
+        return cls(partial(api.dispatch, kept=kept), Bindings(api.UserPaths.from_environment().data / "sessions"))
 
 
 @dataclass(frozen=True)

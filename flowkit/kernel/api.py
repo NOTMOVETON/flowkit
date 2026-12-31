@@ -25,6 +25,7 @@ from .extensions.model import CORE_ID, Extension
 from .extensions.sources import Sources, default_sources
 from .extensions.state_parts import Forms
 from .extensions.store import ExtensionStore
+from .io.kept import Kept
 from .io.paths import PROJECT_FILE, UserPaths, discover
 from .io.store import Store
 from .io.yaml import dump, load_value
@@ -43,8 +44,8 @@ from .state.service import State
 from .storage.api import Observer, ReferenceSource, RenameObserver, Rewriter, StorageFactory, StorageService
 from .storage.service import Storage
 
-__all__ = ["BUNDLED", "COMMANDS", "Command", "Kernel", "KernelError", "Services", "Setup", "UserPaths", "discover",
-           "dispatch", "dump", "load_value", "text_size"]
+__all__ = ["BUNDLED", "COMMANDS", "Command", "Kept", "Kernel", "KernelError", "Services", "Setup", "UserPaths",
+           "discover", "dispatch", "dump", "load_value", "text_size"]
 
 BUNDLED = Path(__file__).resolve().parents[1] / "extensions"
 AREAS = (project, extensions, context, storage, state, work, search, following, hooks, config, secrets, programs)
@@ -83,6 +84,8 @@ def default_services() -> Services:
 Setup = Callable[["Kernel"], None]
 # Sees the state of an instance right before and after a change of it.
 StateGuard = Callable[[StateService, Instance], ContextManager[None]]
+# Told how many of all parts a long command has done and, if known, how many seconds are left.
+Progress = Callable[[int, int, "float | None"], None]
 
 
 class Kernel:
@@ -95,7 +98,8 @@ class Kernel:
     def __init__(self, root: Path | None, user: UserPaths, *, bundled: Path = BUNDLED,
                  sources: Sources | None = None, cancelled: Callable[[], bool] | None = None,
                  confirm: Callable[[str], bool] | None = None, enter: Callable[[str], str] | None = None,
-                 setup: Setup | None = None, session: str | None = None) -> None:
+                 progress: Progress | None = None, kept: Kept | None = None, setup: Setup | None = None,
+                 session: str | None = None) -> None:
         self._root = root
         self.user = user
         self.bundled = bundled
@@ -103,6 +107,9 @@ class Kernel:
         self._cancelled = cancelled
         self._confirm = confirm
         self._enter = enter
+        self._progress = progress
+        # What the process keeps between commands. Without an owner nothing outlives this one.
+        self.kept = kept or Kept()
         # The session whose work the changes of this command are; nobody's when it only notices an edit.
         self.author = session
         self.approvals = Approvals(user.approvals, (user.config, user.data, user.cache))
@@ -158,6 +165,12 @@ class Kernel:
         if self._cancelled is not None and self._cancelled():
             raise KernelError("cancelled", "The call was cancelled. What it would have told comes with the next one.")
 
+    def progress(self, done: int, total: int, seconds: float | None) -> None:
+        """Tell the caller how far a long command is, and stop it if nobody waits for it any more."""
+        self.stop_if_cancelled()
+        if self._progress is not None:
+            self._progress(done, total, seconds)
+
     def confirm(self, text: str) -> None:
         """Show a person what is about to happen and stop unless they agree."""
         if self._confirm is not None and not self._confirm(text):
@@ -201,7 +214,7 @@ class Kernel:
         return self.services.storage(
             project or self.project(), observers=[item for item in self.change_observers if item is not without],
             rename_observers=self.rename_observers, reference_sources=self.reference_sources,
-            reference_rewriters=self.reference_rewriters)
+            reference_rewriters=self.reference_rewriters, kept=self.kept)
 
     def open_state(self, storage: StorageService) -> StateService:
         """Open the state of the project whose notes these are."""
@@ -221,7 +234,8 @@ class Kernel:
         """What search is built from now; outside a project only the settings of the user count."""
         project = load_config(self.root).search if self.has_project else {}
         settings = merge_search(self.config.load().get("search", {}), project)
-        return SearchContext(settings, self.search_parts, self.user.models, os.environ, self.secrets.value)
+        return SearchContext(settings, self.search_parts, self.user.models, os.environ, self.secrets.value, self.kept,
+                             self.progress)
 
     def require_approved(self) -> None:
         """Refuse to give project content to an agent before a person approved the project."""
@@ -255,14 +269,16 @@ def _needs_a_person(command: Command, args: Mapping[str, Any]) -> KernelError:
 def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, human: bool = False,
              root: Path | None = None, cancelled: Callable[[], bool] | None = None,
              confirm: Callable[[str], bool] | None = None, enter: Callable[[str], str] | None = None,
-             setup: Setup | None = None) -> dict[str, Any]:
+             progress: Progress | None = None, kept: Kept | None = None, setup: Setup | None = None) -> dict[str, Any]:
     """Run a command and return ``{ok: true, ...}`` or ``{ok: false, error: ...}``.
 
     Without ``root`` the project is looked for from the current folder upwards. ``human`` may be
     true only when a person runs the command in an interactive terminal; ``confirm`` then shows them a
     text that says exactly what will be allowed or changed, and returns whether they agree. Without it
     the caller has taken care of that. ``enter`` shows them a prompt and returns what they type without
-    showing it. ``cancelled`` tells whether the caller has given the call up; commands that wait or tell something only once ask it.
+    showing it. ``cancelled`` tells whether the caller has given the call up; commands that take long, wait or tell
+    something only once ask it. ``progress`` hears how far a long command is. A process that runs many commands owns
+    one :class:`Kept` and passes it as ``kept`` every time, so that a loaded model serves all of them.
     ``setup`` may replace or add parts of the kernel before the command runs.
     """
     try:
@@ -275,7 +291,8 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
         try:
             validate(spec.arguments, args, label=command)
             kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
-                            confirm=confirm, enter=enter, setup=setup, session=session)
+                            confirm=confirm, enter=enter, progress=progress, kept=kept, setup=setup,
+                            session=session)
             allowed = not refused or (spec.standing is not None and spec.standing(kernel, args))
         except KernelError as exc:
             if refused:

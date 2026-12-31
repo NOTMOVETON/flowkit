@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..io.paths import join
-from ..storage.api import Ref, StorageService
-from .api import Hit, Key, Request
-from .fragments import fragment
+from ..storage.api import StorageService
+from .api import Hit, Key, Request, Waiting
+from .careful import reorder
+from .describe import Describer
 from .fusion import Fused, fuse
 from .graph import expand, neighbours, notes_in
 from .index import SearchIndex
-from .normalize import Normalizer
 from .notes import NOTES
 from .scope import Scope, reachable
 
@@ -26,20 +25,26 @@ def search(index: SearchIndex, storage: StorageService, request: Request, scope:
     index.refresh(storage, sources)
     documents = index.catalogue.select({source.name for source in sources}, scope.addresses, scope.types,
                                        scope.folders)
-    rankings, waiting = _retrieve(index, request, documents)
-    found: dict[Key, Fused] = {}
-    for item in fuse(rankings):
-        row = index.catalogue.document(item.document)
-        found[Key(row["source"], row["address"], row["name"])] = item
-    ways = _follow(storage, list(found), request)
-    describe = _Describer(index, storage, request)
+    rankings = _retrieve(index, request, documents)
+    items, careful = fuse(rankings), {}
+    if request.careful:
+        items, careful = reorder(index, request.text, items)
+    with index.catalogue.reading():
+        found: dict[Key, Fused] = {}
+        for item in items:
+            if index.catalogue.chunk(item.chunk):  # Else the note was registered again since it was found.
+                row = index.catalogue.document(item.document)
+                found[Key(row["source"], row["address"], row["name"])] = item
+        ways = _follow(storage, list(found), request)
+        shown = list(ways.items())[:request.limit]
+        describe = Describer(index, storage, request, list(found), [key for key, _ in shown])
+        results = [describe.note(key, way, found.get(key)) for key, way in shown]
     result: dict[str, Any] = {
         **({"instance": request.acting.address} if request.acting else {}), "searched": sorted(scope.addresses),
-        "results": [describe.note(key, way, found.get(key)) for key, way in list(ways.items())[:request.limit]],
-        "truncated": len(ways) > request.limit, "methods": list(rankings)}
+        "results": results, "truncated": len(ways) > request.limit, "methods": list(index.retrievers), **careful}
     if index.unavailable:
         result["unavailable"] = index.problems()
-    result.update(unfinished(waiting))
+    result.update(unfinished(index.waiting(documents)))
     unreadable = [{"instance": address, "code": error.code, "message": error.message}
                   for address, error in storage.maps.errors.items() if address in scope.addresses]
     if unreadable:
@@ -47,26 +52,35 @@ def search(index: SearchIndex, storage: StorageService, request: Request, scope:
     return result
 
 
-def unfinished(chunks: int) -> dict[str, Any]:
+def unfinished(left: Waiting) -> dict[str, Any]:
     """Tell how many chunks search by meaning does not know yet, if any, and what finishes the job."""
-    return {"waiting": {"chunks": chunks, "message": "Search by meaning does not know these parts of notes yet; search "
-                        "by words does. Finish with: flowkit index sync"}} if chunks else {}
+    if not left.chunks:
+        return {}
+    lasts = "" if left.seconds is None else f", which takes {duration(left.seconds)}"
+    return {"waiting": {"chunks": left.chunks, "message": "Search by meaning does not know these parts of notes yet; "
+                        f"search by words does. Finish with: flowkit index sync{lasts}"}}
 
 
-def _retrieve(index: SearchIndex, request: Request, documents: set[int]) -> tuple[dict[str, list[Hit]], int]:
-    """Ask every retriever that works; one that fails is reported and left out."""
-    rankings, waiting = {}, 0
+def duration(seconds: float) -> str:
+    """Write an estimated time for a reader."""
+    minutes = round(seconds / 60)
+    return "less than a minute" if minutes < 1 else f"about {minutes} minute{'s' if minutes > 1 else ''}"
+
+
+def _retrieve(index: SearchIndex, request: Request, documents: set[int]) -> list[dict[str, list[Hit]]]:
+    """Ask every retriever that works for every formulation; one that fails is reported and left out."""
+    rankings: list[dict[str, list[Hit]]] = [{} for _ in request.queries]
     # One more than the limit shows whether something was left out.
     top = max(_TOP, request.limit + 1)
     for name in list(index.retrievers):
-        left = index.catch_up(name, documents, _CATCH_UP_SECONDS)
-        if left is None:
+        if not index.catch_up(name, documents, _CATCH_UP_SECONDS):
             continue
-        hits = index.query(name, request.text, documents, top)
-        if hits is not None:
-            rankings[name] = hits
-            waiting += left
-    return rankings, waiting
+        answers = [index.query(name, query, documents, top) if name in index.retrievers else None
+                   for query in request.queries]
+        if name in index.retrievers:
+            for ranking, hits in zip(rankings, answers):
+                ranking[name] = hits or []
+    return rankings
 
 
 def _follow(storage: StorageService, found: list[Key], request: Request) -> dict[Key, tuple[Key, ...]]:
@@ -79,44 +93,3 @@ def _follow(storage: StorageService, found: list[Key], request: Request) -> dict
         depth and found) else {}
     return expand(found, {Key(NOTES, *note): [Key(NOTES, *other) for other in others]
                           for note, others in linked.items()}, depth)
-
-
-class _Describer:
-    """Turns found notes into the form of the answer."""
-
-    def __init__(self, index: SearchIndex, storage: StorageService, request: Request) -> None:
-        self._catalogue = index.catalogue
-        self._storage = storage
-        self._acting = request.acting.address if request.acting else ""
-        self._normalizer = Normalizer()
-        self._terms = frozenset(self._normalizer.query_terms(request.text))
-
-    def note(self, key: Key, way: tuple[Key, ...], direct: Fused | None) -> dict[str, Any]:
-        """Describe one result. ``via`` names the notes between the direct hit, included, and this one."""
-        place = {"distance": len(way), "via": [self._ref(step) for step in way]}
-        if direct is None:
-            return {**self._linked(key), "found_by": ["link"], **place}
-        row = self._catalogue.document(direct.document)
-        chunk = self._catalogue.chunk(direct.chunk)
-        return {**self._about(key, row["edition"], row["path"], row["type"]),
-                "fragment": self._fragment(chunk.text) or row["about"] or row["title"], "heading": chunk.heading,
-                "found_by": list(direct.found_by), **place}
-
-    def _linked(self, key: Key) -> dict[str, Any]:
-        """Describe a note from its map: it may be a file without text."""
-        content = self._storage.maps.all()[key.address]
-        path = content.paths[key.id]
-        entry = content.files[path]
-        chunk = self._catalogue.first_chunk(key)
-        text = entry.about or (self._fragment(chunk.text) if chunk else "")
-        full = join(self._storage.project.instance(key.address).path, path)
-        return {**self._about(key, entry.edition, full, entry.type), "fragment": text, "heading": ""}
-
-    def _about(self, key: Key, edition: int | None, path: str, note_type: str) -> dict[str, Any]:
-        return {"ref": self._ref(key), "edition": edition, "path": path, "type": note_type}
-
-    def _ref(self, key: Key) -> str:
-        return str(Ref(key.id, key.address).seen_from(self._acting))
-
-    def _fragment(self, text: str) -> str:
-        return fragment(text, self._terms, self._normalizer)

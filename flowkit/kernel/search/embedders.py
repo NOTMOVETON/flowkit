@@ -4,17 +4,17 @@ from __future__ import annotations
 
 from http.client import HTTPException
 import json
-from pathlib import Path
 import shlex
-from typing import Any, Sequence
+from types import MappingProxyType
+from typing import Any, Callable, Mapping, Sequence
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from ..errors import KernelError
 from .api import Embedder, SearchContext
+from .inference import Inference, LocalModelRunner, local_runner
 from .models import LocalModel, choose_model
-from .optional import require_packages
 
 FETCH_COMMAND = "flowkit fetch-model"
 _TIMEOUT = 60
@@ -22,44 +22,34 @@ _MAX_ANSWER = 64 * 1024 * 1024
 
 
 class LocalOnnxEmbedder:
-    """Runs a downloaded model with ``fastembed``. Nothing here uses the network."""
+    """Runs a downloaded model on this machine."""
 
-    def __init__(self, model: LocalModel, folder: Path) -> None:
+    def __init__(self, model: LocalModel, runner: LocalModelRunner) -> None:
         self.id = model.id
         self.dim: int | None = model.dim
         self.max_tokens = model.max_tokens
+        self.pace: float | None = model.pace
         self._model = model
-        self._folder = folder
-        self._engine: Any = None
+        self._runner = runner
 
     def embed_documents(self, texts: Sequence[str]) -> Sequence[Sequence[float]]:
         """Embed texts to be found."""
-        return self._embed([self._model.document_prefix + text for text in texts])
+        return [self._embed(self._model.document_prefix + text) for text in texts]
 
     def embed_query(self, text: str) -> Sequence[float]:
         """Embed a question."""
-        return self._embed([self._model.query_prefix + text])[0]
+        return self._embed(self._model.query_prefix + text)
 
-    def _embed(self, texts: list[str]) -> list[Any]:
-        try:
-            if self._engine is None:
-                self._engine = self._load()
-            # One text at a time: with int8 weights the others in a batch would change its vector.
-            return list(self._engine.embed(texts, batch_size=1))
-        except Exception as exc:  # The library passes on errors of several others, without a common type.
-            raise KernelError("embedding_failed", f"The local search model failed: {exc}",
-                              model=self._model.name) from exc
+    def _embed(self, text: str) -> Sequence[float]:
+        return self._runner.use(lambda model: _POOLING[self._model.pooling](model, text))
 
-    def _load(self) -> Any:
-        from fastembed import TextEmbedding
-        from fastembed.common.model_description import ModelSource, PoolingType
 
-        if self.id not in {item["model"] for item in TextEmbedding.list_supported_models()}:
-            TextEmbedding.add_custom_model(
-                model=self.id, pooling=PoolingType.MEAN, normalization=True, dim=self._model.dim,
-                sources=ModelSource(url=self._model.url), model_file=self._model.weights)
-        return TextEmbedding(self.id, specific_model_path=str(self._folder), local_files_only=True,
-                             providers=["CPUExecutionProvider"])
+# One text runs alone, without padding, so its tokens all count the same.
+_POOLING: Mapping[str, Callable[[Inference, str], Any]] = MappingProxyType({
+    "mean": lambda model, text: model.run(text).mean(axis=0),
+    "first": lambda model, text: model.run(text)[0],
+    "ready": lambda model, text: model.run(text, output="sentence_embedding"),
+})
 
 
 class _NoRedirects(HTTPRedirectHandler):
@@ -78,6 +68,7 @@ class HttpEmbedder:
         self.id = f"http:{url}:{model}"
         self.dim: int | None = None
         self.max_tokens = max_tokens
+        self.pace: float | None = None
         self._url = url
         self._name = model
         self._key = key
@@ -122,12 +113,7 @@ class HttpEmbedder:
 def local_embedder(context: SearchContext) -> Embedder:
     """Build the embedder for ``search.semantic: local``."""
     model = choose_model(context.parts.models, context.config.model)
-    require_packages("fastembed")
-    if not model.is_fetched(context.models_folder):
-        raise KernelError("model_not_fetched", f"The search model {model.name} is not on this machine. A "
-                          f"person can download it with: {FETCH_COMMAND}",
-                          model=model.name, enable=FETCH_COMMAND)
-    return LocalOnnxEmbedder(model, model.folder(context.models_folder))
+    return LocalOnnxEmbedder(model, local_runner(context, model, FETCH_COMMAND, "embedding_failed"))
 
 
 def http_embedder(context: SearchContext) -> Embedder:

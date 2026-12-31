@@ -128,7 +128,7 @@ def test_other_rules_of_splitting_start_a_new_index(one, note, parts):
 
 def test_files_without_text_are_counted_but_not_found(one):
     one.write("a/data.bin", "motor \0")
-    one.write("a/huge.txt", "motor " * 200_000)
+    one.write("a/huge.txt", "motor " * 800_000)
     (one.root / "a/latin.txt").write_bytes("motor é".encode("latin-1"))
     one.ok("register", instance="a", paths=["data.bin", "huge.txt", "latin.txt"])
     shown = status(one)

@@ -14,6 +14,7 @@ from typing import Any
 from ..errors import KernelError
 from ..io.content import read_content, unified_diff
 from ..io.git import ignored_by_git
+from ..io.kept import Kept
 from ..io.paths import contains, join
 from ..project.tree import Instance, Project
 from . import archive, check, crossing, definitions, describe, links, problems, register, relink, report, scan, transfer
@@ -39,9 +40,10 @@ class Storage:
     def __init__(self, project: Project, *, observers: Sequence[Observer] = (),
                  rename_observers: Sequence[RenameObserver] = (),
                  reference_sources: Sequence[ReferenceSource] = (),
-                 reference_rewriters: Sequence[Rewriter] = ()) -> None:
+                 reference_rewriters: Sequence[Rewriter] = (), kept: Kept | None = None) -> None:
         self.project = project
-        self.maps = ProjectMaps(project)
+        self.kept = kept or Kept()
+        self.maps = ProjectMaps(project, self.kept)
         self.digests = Digests(project.root)
         self.shadows = Shadows(project.root, self.digests)
         self.reference_sources = tuple(reference_sources)
@@ -85,7 +87,8 @@ class Storage:
     def reread(self) -> Storage:
         """Return the storage as it is on disk now, after its files were written directly."""
         return Storage(self.project, rename_observers=self._rename_observers,
-                       reference_sources=self.reference_sources, reference_rewriters=self.reference_rewriters)
+                       reference_sources=self.reference_sources, reference_rewriters=self.reference_rewriters,
+                       kept=self.kept)
 
     # References and links.
 

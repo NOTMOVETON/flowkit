@@ -13,6 +13,8 @@ from .schema import validate
 
 _TEXT = {"type": "string", "pattern": r"\S"}
 _SEMANTIC = {"enum": ["off", "local", "http"]}
+# More threads finish a changed note hardly sooner and cost three times the processor time.
+_THREADS = 4
 USER_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "properties": {
         "search": {"type": "object", "additionalProperties": False, "properties": {
@@ -21,11 +23,12 @@ USER_SCHEMA: dict[str, Any] = {
             "http": {"type": "object", "additionalProperties": False, "properties": {
                 "url": _TEXT, "model": _TEXT, "key_env": _TEXT, "key_secret": _TEXT, "key": _TEXT}},
             "external": {"type": "boolean"},
+            "threads": {"type": "integer", "minimum": 1, "maximum": 256},
         }},
     },
 }
 # A project can narrow the choice or forbid a remote service. It can neither enable one nor
-# choose where note texts and the user's key are sent.
+# choose where note texts and the user's key are sent, nor how much of this machine is used.
 PROJECT_SEARCH_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "properties": {
         "semantic": _SEMANTIC, "model": _TEXT, "external": {"const": False}},
@@ -34,12 +37,13 @@ PROJECT_SEARCH_SCHEMA: dict[str, Any] = {
 
 @dataclass(frozen=True)
 class SearchConfig:
-    """How to search one project. ``http`` always comes from the user, never from the project."""
+    """How to search one project. ``http`` and ``threads`` always come from the user, never from the project."""
 
     semantic: str = "local"
     model: str | None = None
     http: Mapping[str, Any] = field(default_factory=dict)
     external: bool = False
+    threads: int = _THREADS
 
 
 def merge_search(user: Mapping[str, Any], project: Mapping[str, Any]) -> SearchConfig:
@@ -50,7 +54,8 @@ def merge_search(user: Mapping[str, Any], project: Mapping[str, Any]) -> SearchC
     """
     chosen = {**user, **{key: project[key] for key in ("semantic", "model") if key in project}}
     allowed = user.get("external") is True and project.get("external") is not False
-    return SearchConfig(chosen.get("semantic", "local"), chosen.get("model"), user.get("http", {}), allowed)
+    return SearchConfig(chosen.get("semantic", "local"), chosen.get("model"), user.get("http", {}), allowed,
+                        user.get("threads", _THREADS))
 
 
 class UserConfig:

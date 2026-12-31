@@ -12,7 +12,7 @@ from ..errors import KernelError
 from ..fields import fields, mapping, name, on_change, sequence, string
 from ..io.paths import SECRETS_FOLDER, contains, relative_path
 from ..project.mapfile import FORMAT, render_map
-from .refs import NOTE_ID, parse_ref
+from .refs import NOTE_ID, Ref, parse_ref
 
 DEFAULT_TYPE = "note"
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
@@ -66,6 +66,12 @@ class InstanceMap:
     def paths(self) -> Mapping[str, str]:
         """Paths of files by note id."""
         return {entry.id: path for path, entry in self.files.items()}
+
+    @cached_property
+    def links(self) -> tuple[tuple[str, str, Ref], ...]:
+        """All links as the path of the source, the relation and the target as it is written."""
+        return tuple((path, relation, parse_ref(text)) for path, entry in self.files.items()
+                     for relation, targets in entry.links.items() for text in targets)
 
     def locate(self, note: str) -> str:
         """Return the path of a note given by its path or, if no file has that path, by its id."""

@@ -477,7 +477,8 @@ search:
 | Field | Value | Meaning |
 |---|---|---|
 | `search.semantic` | `local` (default), `http`, `off` | How to search by meaning |
-| `search.model` | name | Another local model |
+| `search.model` | preset | Which [local model](../install.md#semantic-search): `embeddinggemma-2` (default), `embeddinggemma-2-full`, `multilingual-e5-small` |
+| `search.threads` | 1 to 256, default 4 | Threads of the processor for local models |
 | `search.http.url`, `search.http.model` | text | Address and model of an external service |
 | `search.http.key_env` | text | Name of the environment variable with the key. It comes first |
 | `search.http.key_secret` | name | Name of the [secret](../using.md#secrets) with the key, looked for in your own folder and then in the project |

@@ -74,7 +74,7 @@ The table describes what the plugins are built for. They have been tested agains
 
 Search by words needs nothing more. Search by meaning finds notes that use other words, and is off until its parts are there.
 
-**On your machine.** Install the packages, then download the model, `intfloat/multilingual-e5-small`. Together they take about 320 MB. The download works only in your terminal and asks first, because FlowKit runs the files of the model on your computer.
+**On your machine.** Install the packages, then download the model: 232 MB, without an account. The download works only in your terminal and asks first, because FlowKit runs the files of the model on your computer.
 
 ```sh
 ~/flowkit/scripts/install.sh --force --semantic
@@ -82,15 +82,31 @@ flowkit fetch-model
 flowkit index sync
 ```
 
-`flowkit index sync` computes the vectors of all notes and shows how many there are; several hundred notes take from seconds to minutes. A search does a part of this by itself, for about two seconds, and until all is done it says how many chunks are `waiting`: those are found by words only.
+`flowkit index sync` computes the vectors of all notes and shows how far it is. It uses the processor for a while: about a quarter of a second for each part of a note, so 100 short notes take a minute or two and 1,500 notes with 20,000 parts took 80 minutes. With 8 threads it is about a quarter shorter. Ctrl+C stops it, and the next run goes on from there. Meanwhile you can search: a search does a part of this by itself, for about two seconds, and says how many chunks are `waiting`; those are found by words only. Later only changed notes are computed again.
 
 `flowkit search` and `flowkit index` name what is still missing under `unavailable` or `methods`, together with the command that helps. For the packages this is one that adds them to an installed program; run it as it is printed:
 
 ```
-  enable: uv pip install --python <python of flowkit> 'fastembed>=0.9,<1' 'numpy>=1.26,<3'
+  enable: uv pip install --python <python of flowkit> 'numpy>=1.26,<3' 'onnxruntime>=1.23,<2' 'tokenizers>=0.21,<1'
 ```
 
 After the download nothing uses the network. In a project of a FlowKit checkout the same packages are the extra `semantic`.
+
+The model is a preset. Choose another with `flowkit config search.model <preset>`, then run `flowkit fetch-model` and `flowkit index sync` again; the answer says how long the new vectors will take.
+
+| Preset | Choose it for | Download | Memory | Licence |
+|---|---|---|---|---|
+| `embeddinggemma-2` (default) | Notes in Russian and English | 232 MB | about 0.4 GB | Apache-2.0 |
+| `embeddinggemma-2-full` | Notes in other languages too. Takes 1.4 times as long | 346 MB | about 0.55 GB | Apache-2.0 |
+| `multilingual-e5-small` | An old computer: about ten times as fast, but finds clearly less. It was the default before | 136 MB | about 0.5 GB | MIT |
+
+The models are EmbeddingGemma-2 by Google and multilingual-e5-small by Microsoft, converted for the processor by others; the [specification](design/kernel-spec.md#931-default-stack) names the exact files. A model uses four threads of the processor; `flowkit config search.threads 2` leaves more for other programs. In a session of an agent it stays in memory while it is used and is released after ten idle minutes.
+
+**Careful search.** `flowkit search ... --careful` lets a second model read the best 20 hits and order them again, which takes seconds. It is a download of its own, 156 MB, Apache-2.0:
+
+```sh
+flowkit fetch-model --reranker
+```
 
 **With an external service.** Any service with an OpenAI-compatible `/embeddings` address works. The texts of your notes and your search queries are sent to it, so this takes your decision in a terminal:
 
@@ -116,7 +132,7 @@ claude plugin update flowkit@flowkit
 codex plugin marketplace upgrade flowkit-local
 ```
 
-Take the line for your environment, start a new session, and in Codex review the hooks again. If you use semantic search on your machine, add `--semantic` to the second line; the model stays. Extensions are upgraded [per project](using.md#extensions).
+Take the line for your environment, start a new session, and in Codex review the hooks again. If you use semantic search on your machine, add `--semantic` to the second line. The model stays; when a new version prefers another one, `flowkit status` or a search says so once, with the commands to switch or to stay. Extensions are upgraded [per project](using.md#extensions).
 
 ## Uninstalling
 

@@ -22,6 +22,9 @@ def test_sections_become_chunks_with_their_headings():
 def test_the_context_names_the_title_and_what_the_note_is_about():
     chunks = split(f"## One\n{LONG}\n## Two\n{LONG}", about="In short")
     assert [chunk.context for chunk in chunks] == ["Title > One\nIn short", "Title > Two"]
+    assert [chunk.about for chunk in chunks] == ["", "In short"]
+    assert [chunk.content for chunk in chunks] == [f"Title > {part}\nIn short\n\n{LONG.strip()}"
+                                                   for part in ("One", "Two")]
 
 
 def test_tiny_sections_are_joined():

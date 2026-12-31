@@ -13,6 +13,7 @@ from adapter_support import REPOSITORY, hook
 from flowkit.adapters.claude.host import TOOL_PREFIX
 from flowkit.adapters.cli import consent, main, session
 from flowkit.adapters.cli.parser import COMMAND, build_parser, common_first
+from flowkit.adapters.cli.progress import show_progress
 from flowkit.kernel import api
 
 
@@ -380,6 +381,22 @@ def test_search_needs_a_query(run, capsys):
         run("search", "--limit", "5")
     assert "the following arguments are required: QUERY" in capsys.readouterr().err
     assert "[INSTANCE] QUERY" in run("help", "search")[1]
+
+
+def test_other_formulations_are_given_one_by_one_or_together():
+    parser, _ = build_parser()
+    for words in (["--also", "one", "--also", "two"], ["--also", "one", "two"]):
+        found = vars(parser.parse_args(["search", "a", "question", *words]))
+        assert (found["query"], found["also"]) == ("question", ["one", "two"])
+
+
+def test_progress_is_shown_on_one_line(capsys):
+    show_progress(4, 40, 300.0)
+    show_progress(20, 40, 12.4)
+    show_progress(40, 40, 0.0)
+    lines = capsys.readouterr().err
+    assert lines.count("\n") == 1 == lines.count("40 of 40 parts of notes.")
+    assert "4 of 40 parts of notes, about 5 min left. Ctrl+C stops it" in lines and "about 12 s left" in lines
 
 
 def test_the_whole_project_is_searched_without_an_instance(run, space):

@@ -16,6 +16,7 @@ from ..project.tree import Instance
 from ..schema import json_text
 from .base import Command, arguments, flag, text
 from .consent import ask
+from .search_models import pending
 
 if TYPE_CHECKING:
     from ..api import Kernel
@@ -39,12 +40,15 @@ def _masked(value: Any, path: str = "") -> Any:
 
 
 def _config(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    changed: dict[str, Any] = {}
     if _changes(args, "key"):
         _ask(kernel, args["key"], args.get("value"))
         kernel.config.set(args["key"], args.get("value"))
+        if args["key"].partition(".")[0] == "search":
+            changed = pending(kernel)
     if "key" not in args:
         return {"file": str(kernel.config.path), "config": _masked(kernel.config.load())}
-    return {"key": args["key"], "value": _masked(kernel.config.get(args["key"]), args["key"])}
+    return {"key": args["key"], "value": _masked(kernel.config.get(args["key"]), args["key"]), **changed}
 
 
 def _ask(kernel: Kernel, key: str, value: Any) -> None:

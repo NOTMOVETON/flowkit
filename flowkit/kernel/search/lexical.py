@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any, Collection, Mapping, Sequence
 
-from .api import Hit, IndexedDocument, Retriever, SearchContext
+from .api import Hit, IndexedDocument, Retriever, SearchContext, Waiting
 from .catalogue import Catalogue
-from .normalize import Normalizer
+from .normalize import Normalizer, shared_normalizer
 
 _TABLE = ("CREATE VIRTUAL TABLE IF NOT EXISTS lexical "
           "USING fts5(context, body, tokenize = 'unicode61 remove_diacritics 0')")
@@ -25,9 +25,10 @@ class LexicalRetriever:
 
     name = "lexical"
 
-    def __init__(self, catalogue: Catalogue) -> None:
+    def __init__(self, catalogue: Catalogue, normalizer: Normalizer) -> None:
+        self._catalogue = catalogue
         self._db = catalogue.db
-        self._normalizer = Normalizer()
+        self._normalizer = normalizer
         self._db.execute(_TABLE)
 
     def update(self, document: IndexedDocument) -> None:
@@ -41,15 +42,22 @@ class LexicalRetriever:
         self._db.execute("DELETE FROM lexical WHERE rowid IN (SELECT id FROM chunks WHERE document = ?)",
                          (document_id,))
 
-    def catch_up(self, documents: Collection[int] | None, seconds: float | None) -> int:
+    def catch_up(self, documents: Collection[int] | None, seconds: float | None) -> None:
         """Nothing is ever delayed."""
-        return 0
+
+    def waiting(self, documents: Collection[int] | None) -> Waiting:
+        """Nothing is ever delayed."""
+        return Waiting()
 
     def query(self, text: str, documents: Collection[int], limit: int) -> list[Hit]:
         """Return documents with any word of the query, ranked by their best chunk."""
         terms = self._normalizer.query_terms(text)
         if not terms:
             return []
+        with self._catalogue.reading():
+            return self._query(text, terms, documents, limit)
+
+    def _query(self, text: str, terms: Sequence[str], documents: Collection[int], limit: int) -> list[Hit]:
         rows = self._db.execute(
             f"SELECT chunks.id AS chunk, document, {_RANK} AS rank FROM lexical "
             "JOIN chunks ON chunks.id = lexical.rowid WHERE lexical MATCH ? ORDER BY rank, chunk",
@@ -93,4 +101,4 @@ def _quoted(term: str) -> str:
 
 def lexical_retriever(catalogue: Catalogue, context: SearchContext) -> Retriever:
     """Build the retriever for the registry."""
-    return LexicalRetriever(catalogue)
+    return LexicalRetriever(catalogue, shared_normalizer(context))

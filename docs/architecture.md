@@ -50,7 +50,7 @@ The command line, the MCP tools and the [command reference](reference/commands.m
 
 To add a command, put it into `COMMANDS` of the module of its area in `flowkit/kernel/commands`, write tests through `dispatch`, and run `scripts/gen_command_reference.py`. A new area is one more module there, named in `AREAS` of `api.py`.
 
-A `Kernel` lives for one command. There is no state at module level and no process that stays, so several agents can work at the same time. What has to last is in files, written under a lock of the project, and in the SQLite database of `.flowkit/`.
+A `Kernel` lives for one command. There is no state at module level, so several agents can work at the same time. A process that serves many commands, such as the MCP server, may own a `Kept` and pass it to `dispatch(..., kept=)`: the kernel leaves loaded models, parsed maps and vectors there for the next command. What has to last is in files, written under a lock of the project, and in the SQLite database of `.flowkit/`.
 
 ## Extension points
 
@@ -62,7 +62,7 @@ Each `Kernel` has its own registries. A commands module fills them in its option
 | `kernel.state_kinds` | Kinds of state parts |
 | `kernel.sources` | Kinds of extension sources |
 | `kernel.service_managers` | Service managers that can keep a program running |
-| `kernel.search_parts` | Document sources, retrievers, embedders, local models, the chunker |
+| `kernel.search_parts` | Document sources, retrievers, embedders, local models, the chunker, the reranker |
 | `kernel.providers` | Sections of what `open` prints |
 | `kernel.open_observers` | Called when an answer of `open` is ready |
 | `kernel.change_observers` | Called once for each command with all changes of notes it registered |
@@ -88,9 +88,13 @@ The protocols behind them are named in [section 13](design/kernel-spec.md#13-cod
 
 A hook and a tool call of the same agent must get the same key. What every environment needs belongs into `adapters/common`. The plugin itself, with its manifest and hooks, goes into `plugins/<name>`.
 
-**An embedder.** Put a function into `kernel.search_parts.embedders`. It takes a `SearchContext` and returns an object with `id`, `dim`, `max_tokens`, `embed_documents(texts)` and `embed_query(text)`. The name of the entry is the value of `search.semantic`; a new name also has to be allowed in `flowkit/kernel/config.py`. The `id` has to change with everything that influences the vectors. An embedder that sends texts away must refuse to work unless `context.config.external` is true.
+**An embedder.** Put a function into `kernel.search_parts.embedders`. It takes a `SearchContext` and returns an object with `id`, `dim`, `max_tokens`, `pace`, `embed_documents(texts)` and `embed_query(text)`. `pace` is a guess in seconds for one chunk, or `None`. The name of the entry is the value of `search.semantic`; a new name also has to be allowed in `flowkit/kernel/config.py`. The `id` has to change with everything that influences the vectors. An embedder that sends texts away must refuse to work unless `context.config.external` is true.
 
-**A search method.** A retriever has `update`, `remove`, `catch_up`, `query` and `status` and is registered in `kernel.search_parts.retrievers`. The results of all retrievers are merged by rank. A hit has a `coverage`, the share of the query that the document answers; a hit that covers little counts little, so report it if the method matches single words. One that cannot be used is named in the answer and the others go on.
+**A local model.** Add a `LocalModel` to `PRESETS` in `flowkit/kernel/search/models.py`: where its files are, their SHA-256, the licence, prefixes, pooling and the token limit. It has to be an ONNX file with a `tokenizer.json`, and anybody must be able to download it. Its key is the value of `search.model`.
+
+**A reranker** for careful search. Set `kernel.search_parts.reranker` to a function that takes a `SearchContext` and returns an object with `id` and `scores(query, texts)`.
+
+**A search method.** A retriever has `update`, `remove`, `waiting`, `catch_up`, `query` and `status` and is registered in `kernel.search_parts.retrievers`. The results of all retrievers are merged by rank. A hit has a `coverage`, the share of the query that the document answers; a hit that covers little counts little, so report it if the method matches single words. One that cannot be used is named in the answer and the others go on.
 
 **The whole search**, storage or state. Set `kernel.services.search` to a function that opens your service. The protocol is `SearchService` in `flowkit/kernel/search/api.py`; storage and state have theirs in the same way. A replacement has to keep the [file formats](reference/formats.md), because git and the hooks read these files too.
 

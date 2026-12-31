@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Collection, Iterable, Iterator, Mapping, Protocol, Sequence
 
 from ..errors import KernelError
+from ..io.kept import Kept
 from ..project.tree import Instance, Project
 from .map import Entry, Folder, InstanceMap, parse_map
 from .model import (
@@ -197,11 +198,12 @@ class StorageFactory(Protocol):
 
     ``observers`` learn of changes when they are published, and ``rename_observers`` at once of notes
     that got another address or id. ``reference_sources`` name references to notes that others keep,
-    and ``reference_rewriters`` correct them.
+    and ``reference_rewriters`` correct them. In ``kept`` the storage may leave what it can use again in the next
+    command of the same process.
     """
 
     def __call__(self, project: Project, *, observers: Sequence[Observer] = (),
                  rename_observers: Sequence[RenameObserver] = (),
                  reference_sources: Sequence[ReferenceSource] = (),
-                 reference_rewriters: Sequence[Rewriter] = ()) -> StorageService:
+                 reference_rewriters: Sequence[Rewriter] = (), kept: Kept | None = None) -> StorageService:
         """Open the storage. This must be cheap: a command may do it several times."""

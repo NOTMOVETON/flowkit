@@ -14,10 +14,14 @@ from ..common.host import Host, run_hook
 from ..mcp import serve
 from .consent import agreed, at_terminal, entered
 from .parser import COMMAND, build_parser, common_first
+from .progress import show_progress
 from .render import render
 from .session import default_key, is_shared
 
 __all__ = ["main", "render"]
+
+# A server lets go of a loaded search model after this time without a search: each open session has one of its own.
+_IDLE_SECONDS = 600
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -51,14 +55,15 @@ def _serve(host: Host) -> int:
     """Run the MCP server. Whatever else the process prints must not mix with its messages."""
     stdout, sys.stdout = sys.stdout, sys.stderr
     try:
-        return serve(host, Services.of_user(), os.environ, sys.stdin, stdout)
+        return serve(host, Services.of_user(api.Kept(_IDLE_SECONDS)), os.environ, sys.stdin, stdout)
     finally:
         sys.stdout = stdout
 
 
 def _dispatch(command: str, args: dict[str, Any], **where: Any) -> dict[str, Any]:
     """Run a kernel command; whoever types into a terminal and reads the answer there counts as a person."""
-    return api.dispatch(command, args, human=at_terminal(), confirm=agreed, enter=entered, **where)
+    return api.dispatch(command, args, human=at_terminal(), confirm=agreed, enter=entered,
+                        progress=show_progress if sys.stderr.isatty() else None, **where)
 
 
 def _run(command: str, args: Mapping[str, Any], agent: Agent, *, machine: bool) -> int:

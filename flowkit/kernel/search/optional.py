@@ -1,4 +1,4 @@
-"""Packages that only semantic search needs."""
+"""Packages that only search with local models or vectors needs."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sys
 from ..errors import KernelError
 
 # The same as the extra ``semantic`` in ``pyproject.toml``.
-PACKAGES = ("fastembed>=0.9,<1", "numpy>=1.26,<3")
+PACKAGES = ("numpy>=1.26,<3", "onnxruntime>=1.23,<2", "tokenizers>=0.21,<1")
 
 
 def require_packages(*names: str) -> None:

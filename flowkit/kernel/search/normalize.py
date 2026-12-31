@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+from threading import Lock
 from typing import Iterator
 import unicodedata
 
 from snowballstemmer import stemmer
+
+from .api import SearchContext
 
 _WORD = re.compile(r"(?:[^\W_][\u0300-\u036f]*)+")
 _MARKS = re.compile(r"[\u0300-\u036f]")
@@ -43,12 +46,16 @@ class Token:
 
 
 class Normalizer:
-    """Lower case, ``ё`` as ``е``, Snowball stems: Russian for Cyrillic words, English for Latin ones."""
+    """Lower case, ``ё`` as ``е``, Snowball stems: Russian for Cyrillic words, English for Latin ones.
+
+    It remembers the stems it has found, and threads may share it.
+    """
 
     def __init__(self) -> None:
         self._russian = stemmer("russian")
         self._english = stemmer("english")
         self._stems: dict[str, str] = {}
+        self._lock = Lock()  # A stemmer works on one word at a time.
 
     def tokens(self, text: str) -> Iterator[Token]:
         """Go through the words of a text."""
@@ -86,12 +93,18 @@ class Normalizer:
     def _stem(self, word: str) -> str:
         if word not in self._stems:
             plain = _plain(word)
-            if _CYRILLIC.fullmatch(plain):
-                plain = self._russian.stemWord(plain)
-            elif _LATIN.fullmatch(plain):
-                plain = self._english.stemWord(plain)
+            with self._lock:
+                if _CYRILLIC.fullmatch(plain):
+                    plain = self._russian.stemWord(plain)
+                elif _LATIN.fullmatch(plain):
+                    plain = self._english.stemWord(plain)
             self._stems[word] = plain
         return self._stems[word]
+
+
+def shared_normalizer(context: SearchContext) -> Normalizer:
+    """Return the normalizer of this process, whose stems serve every search."""
+    return context.kept.get("normalizer", Normalizer)
 
 
 def _plain(word: str) -> str:

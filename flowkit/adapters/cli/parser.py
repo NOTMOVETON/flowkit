@@ -138,7 +138,7 @@ def _add_arguments(parser: _Verb, command: api.Command) -> None:
         if kind == "boolean":
             options["action"] = "store_true"
         elif kind == "array":
-            options["nargs"] = "+"
+            options.update(nargs="+", action="extend")
         parser.add_argument(_flag(name), dest=name, required=name in required, **options)
 
 

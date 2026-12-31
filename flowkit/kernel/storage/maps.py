@@ -9,6 +9,7 @@ from ..errors import KernelError
 from ..io import yaml
 from ..io.content import digest_of
 from ..io.files import read_bytes, read_text, write_text
+from ..io.kept import Kept
 from ..io.paths import join
 from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance, Project
@@ -22,11 +23,13 @@ class ProjectMaps:
     """Maps as they were when first asked for. Build a new object inside the project lock to write.
 
     The cache holds the parsed content of every map next to the digest of the file it came from,
-    so that questions about the whole project do not read all YAML again.
+    so that questions about the whole project do not read all YAML again. A long-lived process also keeps the maps
+    themselves in ``kept``, as long as their files have the same digests.
     """
 
-    def __init__(self, project: Project) -> None:
+    def __init__(self, project: Project, kept: Kept) -> None:
         self.project = project
+        self._latest: dict[str, tuple[str, InstanceMap]] = kept.get(("maps", str(project.root)), dict)
         self._maps: dict[str, InstanceMap] = {}
         self._errors: dict[str, KernelError] | None = None
 
@@ -66,6 +69,8 @@ class ProjectMaps:
     def _load_all(self) -> dict[str, KernelError]:
         if self._errors is None:
             self._errors = {}
+            if self._load_latest():
+                return self._errors
             before = self._read_cache()
             cache = {}
             for path, address in self.project.addresses.items():
@@ -80,6 +85,23 @@ class ProjectMaps:
                 self._write_cache(cache)
         return self._errors
 
+    def _load_latest(self) -> bool:
+        """Take all maps from this process if none of their files has changed."""
+        found = {}
+        for path, address in self.project.addresses.items():
+            digest, content = self._latest.get(path, ("", InstanceMap()))
+            try:
+                if digest_of(read_bytes(self.project.root, join(path, MAP_FILE))) != digest:
+                    return False
+            except KernelError as exc:
+                if exc.code != "missing_file" or address not in self.project.instances:
+                    return False
+                content = InstanceMap()
+            found[address] = content
+        for address, content in found.items():
+            self._maps.setdefault(address, content)
+        return True
+
     def _cached(self, path: str, address: str, known: Any) -> dict[str, Any]:
         """Load one map unless it is loaded already and return its cache record."""
         source = join(path, MAP_FILE)
@@ -87,7 +109,7 @@ class ProjectMaps:
         digest = digest_of(data)
         if isinstance(known, dict) and known.get("digest") == digest and isinstance(known.get("map"), dict):
             try:
-                self._maps.setdefault(address, parse_map(known["map"], source))
+                self._remember(path, address, digest, parse_map(known["map"], source))
                 return known
             except KernelError:
                 pass  # A damaged cache record is replaced below.
@@ -96,8 +118,12 @@ class ProjectMaps:
         except UnicodeError as exc:
             raise KernelError("invalid_utf8", f"Expected UTF-8 text: {source}", path=source) from exc
         content = parse_map(yaml.load(text, source=source), source)
-        self._maps.setdefault(address, content)
+        self._remember(path, address, digest, content)
         return {"digest": digest, "map": content.as_dict()}
+
+    def _remember(self, path: str, address: str, digest: str, content: InstanceMap) -> None:
+        self._maps.setdefault(address, content)
+        self._latest[path] = digest, content
 
     def _read_cache(self) -> dict[str, Any]:
         try:

@@ -1,6 +1,7 @@
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
+import re
 from threading import Thread
 
 import pytest
@@ -8,8 +9,8 @@ import pytest
 from flowkit.kernel import api
 from flowkit.kernel.config import SearchConfig, merge_search
 from flowkit.kernel.errors import KernelError
-from flowkit.kernel.search.embedders import HttpEmbedder
-from flowkit.kernel.search.models import DEFAULT_MODEL, LocalModel
+from flowkit.kernel.search.embedders import HttpEmbedder, local_embedder
+from flowkit.kernel.search.models import DEFAULT_MODEL, FORMER_DEFAULT, PRESETS, RERANKER, LocalModel, ModelFiles, choose_model
 
 
 class Service(HTTPServer):
@@ -168,7 +169,8 @@ def test_the_key_can_be_a_secret(remote, note, service, monkeypatch, tmp_path):
 def test_a_project_can_choose_and_forbid_but_not_allow():
     http = {"url": "https://example.org", "model": "m"}
     user = {"semantic": "http", "external": True, "http": http, "model": "mine"}
-    assert merge_search({}, {}) == SearchConfig("local", None, {}, False)
+    assert merge_search({}, {}) == SearchConfig("local", None, {}, False, 4)
+    assert merge_search({"threads": 2}, {"threads": 9}).threads == 2
     assert merge_search(user, {}) == SearchConfig("http", "mine", http, True)
     assert merge_search(user, {"semantic": "local", "model": "theirs"}) == SearchConfig("local", "theirs", http, True)
     assert merge_search(user, {"external": False}).external is False
@@ -176,12 +178,12 @@ def test_a_project_can_choose_and_forbid_but_not_allow():
 
 
 def test_the_local_model_must_be_installed_and_fetched(one, note, without, user):
-    without("fastembed")
+    without("onnxruntime")
     assert reason(one) == "semantic_not_installed"
     without()
     result = one.ok("search", instance="a", query="x")["unavailable"][0]
     assert (result["code"], result["enable"]) == ("model_not_fetched", "flowkit fetch-model")
-    assert DEFAULT_MODEL in result["message"] and not user.models.exists()
+    assert PRESETS[DEFAULT_MODEL].name in result["message"] and not user.models.exists()
     one.write("flowkit.yaml", one.read("flowkit.yaml") + "search: {model: other}\n")
     assert reason(one) == "unknown_model"
     one.fails("fetch-model", "unknown_model")
@@ -192,8 +194,9 @@ def tiny(parts, service) -> LocalModel:
     """A model whose files come from the local server."""
     files = {"config.json": b"{}", "onnx/model.onnx": b"weights"}
     service.files = {f"/{name}": body for name, body in files.items()}
-    model = LocalModel(DEFAULT_MODEL, "0123456789abcdef", service.url + "/",
-                       {name: sha256(body).hexdigest() for name, body in files.items()}, "onnx/model.onnx", 3, 512)
+    model = LocalModel("maker/tiny", "0123456789abcdef", service.url + "/", "MIT", 1,
+                       {name: sha256(body).hexdigest() for name, body in files.items()}, "onnx/model.onnx", 512, 3,
+                       "mean", 0.1)
     parts.models[DEFAULT_MODEL] = model
     return model
 
@@ -223,3 +226,102 @@ def test_a_model_is_fetched_outside_a_project_too(tiny, tmp_path, monkeypatch):
     done = api.dispatch("fetch-model", {}, human=True, confirm=lambda text: shown.append(text) or True)
     assert done["fetched"] is True and tiny.url in shown[0] and done["folder"] in shown[0]
     assert api.dispatch("fetch-model", {}, human=True, confirm=lambda text: False)["fetched"] is False
+
+
+def test_the_reranker_is_fetched_only_when_asked_for(one, parts, service):
+    service.files = {"/tokenizer.json": b"{}", "/model.onnx": b"weights"}
+    parts.reranker_model = ModelFiles("maker/judge", "0123456789abcdef", service.url + "/", "MIT", 1, {
+        name[1:]: sha256(body).hexdigest() for name, body in service.files.items()}, "model.onnx", 512)
+    done = one.ok("fetch-model", reranker=True)
+    assert (done["model"], done["fetched"]) == ("maker/judge", True)
+    assert {request["path"] for request in service.requests} == set(service.files)
+
+
+def test_the_presets_can_be_fetched_by_anybody_and_are_pinned():
+    for model in (*PRESETS.values(), RERANKER):
+        assert model.licence in ("Apache-2.0", "MIT") and re.fullmatch("[0-9a-f]{40}", model.revision)
+        assert model.url.startswith("https://") and model.revision in model.url
+        assert {"tokenizer.json", model.weights} <= set(model.files)
+        assert all(re.fullmatch("[0-9a-f]{64}", digest) for digest in model.files.values())
+    assert len({model.id for model in PRESETS.values()}) == len(PRESETS)
+
+
+def test_a_model_is_chosen_by_its_preset_or_its_own_name():
+    former = PRESETS[FORMER_DEFAULT]
+    assert choose_model(PRESETS, None) is PRESETS[DEFAULT_MODEL]
+    assert choose_model(PRESETS, FORMER_DEFAULT) is former is choose_model(PRESETS, "intfloat/multilingual-e5-small")
+    with pytest.raises(KernelError) as error:
+        choose_model(PRESETS, "other")
+    assert error.value.details["known"] == sorted(PRESETS)
+
+
+@pytest.fixture
+def downloaded(user):
+    """Pretend that the files of a model were downloaded."""
+    def add(model) -> None:
+        for name in model.files:
+            (model.folder(user.models) / name).parent.mkdir(parents=True, exist_ok=True)
+            (model.folder(user.models) / name).touch()
+    return add
+
+
+@pytest.mark.parametrize("command, args", [("status", {}), ("search", {"query": "x"})])
+def test_a_new_default_is_announced_once(one, without, downloaded, command, args):
+    without()
+    assert "search_hint" not in one.ok(command, **args), "Nobody has used a model here"
+    downloaded(PRESETS[FORMER_DEFAULT])
+    hint = one.ok(command, **args)["search_hint"]
+    assert "flowkit fetch-model" in hint and "flowkit index sync" in hint
+    assert f"flowkit config search.model {FORMER_DEFAULT}" in hint
+    assert "search_hint" not in one.ok("status") and "search_hint" not in one.ok("search", query="x")
+
+
+def test_nothing_is_announced_to_those_who_chose_or_have_the_new_model(one, without, downloaded):
+    without()
+    downloaded(PRESETS[FORMER_DEFAULT])
+    one.ok("config", key="search.model", value=FORMER_DEFAULT)
+    assert "search_hint" not in one.ok("status")
+    one.ok("config", key="search.model", unset=True)
+    downloaded(PRESETS[DEFAULT_MODEL])
+    assert "search_hint" not in one.ok("status")
+
+
+def test_changing_the_model_tells_what_is_needed(one, note, without, parts, embedder):
+    note(one, "a", "n.md", "latency")
+    one.ok("index", action="sync")
+    other = type(embedder)("fake-2")
+    parts.embedders["local"] = lambda context: other if context.config.model == "other" else embedder
+    changed = one.ok("config", key="search.model", value="other")
+    assert changed["waiting"]["chunks"] == 1 and "flowkit index sync" in changed["waiting"]["message"]
+    assert "waiting" not in one.ok("config", key="search.model", unset=True)
+    del parts.embedders["local"]
+    parts.embedders["local"] = local_embedder
+    without()
+    [missing] = one.ok("config", key="search.model", value=DEFAULT_MODEL)["unavailable"]
+    assert (missing["method"], missing["enable"]) == ("semantic", "flowkit fetch-model")
+    assert "unavailable" not in one.ok("config", key="search.semantic", value="off")
+
+
+@pytest.mark.parametrize("value", [0, 257, "many"])
+def test_threads_are_a_sensible_number(one, value):
+    one.fails("config", "schema_validation", key="search.threads", value=value)
+
+
+def test_a_look_without_a_session_does_not_use_up_the_announcement(one, without, downloaded):
+    """Hooks look at the status only to learn whether the project is approved."""
+    without()
+    downloaded(PRESETS[FORMER_DEFAULT])
+    assert "search_hint" not in api.dispatch("status", {}, root=one.root)
+    assert "search_hint" in one.ok("status")
+
+
+def test_unusable_user_settings_do_not_break_the_status(one, user):
+    user.config_file.parent.mkdir(parents=True, exist_ok=True)
+    user.config_file.write_text("search: {nonsense: 1}\n")
+    assert one.ok("status")["approved"]
+
+
+def test_a_stored_setting_is_no_failure_when_the_project_is_broken(one, user):
+    one.write("flowkit.yaml", one.read("flowkit.yaml") + "\nbogus: 1\n")
+    result = one.ok("config", key="search.threads", value=2)
+    assert result["value"] == 2 and result["unavailable"][0]["method"] == "index"

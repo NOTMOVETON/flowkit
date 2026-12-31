@@ -4,16 +4,16 @@
 
 ## Enter and choose
 
-- `flowkit open [<instance>[.<skill>]]` gives the texts for the project, an instance or a skill. Entries you already have are left out; `--full` repeats them. After you lost earlier messages run `flowkit reset` first. `--budget <characters>` limits the size.
+- `flowkit open [<instance>[.<skill>]]` gives the texts for the project, an instance or a skill. Texts you already have are left out; `--full` repeats them. After losing earlier messages run `flowkit reset` first. `--budget <characters>` limits the size.
 - `flowkit brief <address>` shows what a skill or operation takes and returns, without starting it.
 
-Lists come in pages: `counts` or `total` says that there is more, `--offset` gives it.
+Lists come in pages: `counts` or `total` says there is more, `--offset` gives it.
 
 ## Find something
 
-- `flowkit search <instance> "<words>"` searches one instance, `flowkit search "<words>"` all. `--tree <address>` adds the instances inside its folder, `--project` takes all that are visible. `--type` and `--folder` narrow it; repeat without them when nothing fits.
-- `--depth 1` adds notes one link away, `--archive` adds closed works.
-- `flowkit map <instance> [<folder>]` lists folders and notes, `flowkit links <instance> <ref>` shows what a note links to and what links to it.
+- `flowkit search [<instance>] "<question>" --also "<other words>" "..."`: the question as asked and 2–3 rewordings, the first in the exact terms of an expert, in Russian and English where terms differ. Without an instance it searches all; `--tree <address>` adds the instances inside its folder, `--project` takes all that are visible, `--archive` adds closed works. `--type`, `--folder` narrow it.
+- A good hit without the answer: read the notes in its `links`. Nothing fits: drop the filters, then add `--careful`, which takes seconds.
+- `flowkit map <instance> [<folder>]` lists folders and notes, `flowkit links <instance> <ref>` all links of a note.
 - `flowkit read <instance> <ref>` gives the file of a note and tells whether it changed since it was registered. A `<ref>` is `[<address>:]<id>[@<edition>]`.
 
 ## Keep notes
@@ -22,11 +22,11 @@ Lists come in pages: `counts` or `total` says that there is more, `--offset` giv
 - `flowkit ignore <instance> --add "build/**"` keeps files out of the map, `--remove` undoes it.
 - A file you moved without editing is followed by itself, into another instance too. If you also edited it, register the new path with `--moved-from <old path>`, or `<old address>:<id>` from another instance.
 - `flowkit check <instance>` finds `changed`, `new`, `missing` and `moved` files.
-- `changed_outside` or `outside: true`: somebody changed the text before you. Show the owner the difference and ask: `flowkit accept` (`--moved-from` if it moved since), `flowkit revert` (drops your edits too) or leave it. Ask about a missing file too: `revert` restores it, `forget` drops the note.
-- `flowkit describe <instance> <note or folder>` changes `--about`, `--type`, `--id` and `--on-change`. A change rule is `notify`, `{hint: <text>}` or `{operation: <name>}`, the last two also with `urgent: true`; `null` removes it.
+- `changed_outside` or `outside: true`: somebody changed the text before you. Show the owner the difference, ask: `flowkit accept` (`--moved-from` if it moved since), `flowkit revert` (drops your edits too) or leave it. Ask about a missing file too: `revert` restores it, `forget` drops the note.
+- `flowkit describe <instance> <note or folder>` changes `--about`, `--type`, `--id`, `--on-change`. A change rule is `notify`, `{hint: <text>}` or `{operation: <name>}`, the last two also with `urgent: true`; `null` removes it.
 - `flowkit link <instance> <note> <relation> <target>...` and `flowkit unlink` with the same arguments. `flowkit types <instance>` explains types and relations.
 - `<target>@<edition>` pins a link: FlowKit keeps that text while something points to it. Pin the current edition when you rely on it.
-- When a note changes, notes that link to it get a notice. `flowkit notices <instance>` lists them, `--ack` when checked.
+- When a note changes, those that link to it get a notice. `flowkit notices <instance>` lists them, `--ack` when checked.
 - `flowkit problems <instance>` lists lost links, unregistered files, unmet needs for secrets and what lacks a link or description.
 
 ## Works
@@ -35,16 +35,16 @@ Lists come in pages: `counts` or `total` says that there is more, `--offset` giv
 - Order: a work in `after` must be closed before this one can start. A cancelled one does not block; `cancelled_prerequisites` names it. `flowkit move <instance> works.<name> before <other>` changes the queue among siblings. `urgent=true` puts a work ahead of the queue.
 - Start: `flowkit open <instance>.<skill> --work <name>` shows the record and makes an open work active. Without a fitting skill, and to continue a paused work, use `status=active`.
 - Keep current, several fields at once: `now="..."`, `open+="<small question>"`, `open-="<the same text>"`, `materials+=<ref>`, `<field>=` to clear. Give a big question a work of its own.
-- Finish: `status=done outcome="<what came out>"`, or `status=cancelled` if the owner agreed. Close works below it first. The record moves to the archive, and the parent keeps the outcome in one line. `flowkit reopen <instance> works.<name>` brings it back.
+- Finish: `status=done outcome="<what came out>"`, or `status=cancelled` if the owner agreed. Close works below it first. The record moves to the archive, the parent keeps the outcome in one line. `flowkit reopen <instance> works.<name>` brings it back.
 - `flowkit state <instance> works.<name>` shows one work, closed ones too.
-- `field_changed` means that this field is not what you last saw: somebody else changed it, or you never looked. The error shows its value.
+- `field_changed`: the field is not what you last saw, or you never looked. The error shows its value.
 
 Values are plain text, kept as you write them. Only `[a, b]`, `{a: b}`, numbers, `true`, `false`, `null` and a value with quotes of its own are read as YAML; the text 42 is `now='"42"'`. Other parts of the state work the same way: `flowkit set <instance> <part>.<record> <field>=<value>`, and for a single document `flowkit set <instance> <part> <field>.<field>=<value>`. `flowkit set <instance> <part>.<record> --remove` deletes a record that is not a work.
 
 ## Call another method
 
 - A skill may show routes under `use.<name>`. Open the address given there; the called skill then gets what this skill adds.
-- An extension without an instance: `flowkit open ext:<extension>.<skill>`, with `--from <instance>` when it is about that one. It has no folder and no state, so keep its result yourself. `flowkit extensions` lists what is installed.
+- An extension without an instance: `flowkit open ext:<extension>.<skill>`, with `--from <instance>` when it is about that one. Keep its result yourself. `flowkit extensions` lists what is installed.
 - Extension code runs only through `flowkit call <instance> <operation> '<inputs>' --request-id <key>`. Use a new key for each request and the same one when an answer was lost. After `state_changed` repeat it: others changed the same field meanwhile.
 
 ## Use a secret
@@ -59,7 +59,7 @@ Values are plain text, kept as you write them. Only `[a, b]`, `{a: b}`, numbers,
 2. The subagent runs `flowkit open --assignment <id>` with a `--session` key of its own and so becomes the executor, works, and sends `flowkit assignments.complete <id> --outputs '<result>' --request-id <key>`. If the brief is unusable, it sends `flowkit assignments.problem` and you answer with `flowkit assignments.correct`.
 3. Read the result with `flowkit assignments.get <id>` and judge its content; FlowKit checked only its form. `assignments.problem` sends it back.
 
-It sees the brief, not your conversation. Where a contract asks for an object with the single field `file` or `path`, give a path from the project root: `file` is copied now, `path` is read later. The subagent reads it with `flowkit assignments.attachment <id> /<field>`. `flowkit assignments.resume` lists your assignments after an interruption.
+It sees the brief, not your conversation. Where a contract asks for an object with the single field `file` or `path`, give a path from the project root: `file` is copied now, `path` is read later. The subagent reads it with `flowkit assignments.attachment <id> /<field>`. `flowkit assignments.resume` lists your open assignments.
 
 ## Hear of changes
 
@@ -77,8 +77,8 @@ It sees the brief, not your conversation. Where a contract asks for an object wi
 ## Something is broken
 
 - `flowkit status` names broken instances with the reason.
-- An instance was renamed or moved: `flowkit relink <old> <new>` corrects all references.
-- `human_required`, `project_not_approved`, `code_not_approved`: the message names the command for the owner. Continue with what does not need it.
+- An instance was renamed or moved: `flowkit relink <old> <new>` corrects references.
+- `human_required`, `project_not_approved`, `code_not_approved`: the message names the command for the owner. Go on with what does not need it.
 - `assignment_changed`: the skill or its rules changed. Create a new assignment.
-- `merge_conflict` after a git merge: set the named fields to the right values.
-- Search misses a note: `flowkit index sync`, then `flowkit index rebuild`.
+- `merge_conflict` after a git merge: set the named fields right.
+- Search misses a note: `flowkit index sync`.

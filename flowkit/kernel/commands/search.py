@@ -8,6 +8,7 @@ from ..search.api import Request, choose_model, fetch
 from ..storage.api import Change
 from .base import Command, arguments, flag, text
 from .consent import ask
+from .search_models import model_hint, pending
 from .storage import open_storage
 
 if TYPE_CHECKING:
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
 _MAX_DEPTH = 8
 _MAX_LIMIT = 100
 _DEFAULT_LIMIT = 20
+_MAX_ALSO = 5
 
 
 def setup(kernel: Kernel) -> None:
@@ -30,10 +32,12 @@ def setup(kernel: Kernel) -> None:
 def _search(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     storage = open_storage(kernel)
     acting = storage.project.instance(args["instance"]) if "instance" in args else None
-    return kernel.search.search(storage, Request(
-        args["query"], acting, within=args.get("in"), tree=args.get("tree"), whole=args.get("project", False),
-        types=tuple(args.get("type", ())), folders=tuple(args.get("folder", ())), depth=args.get("depth", 0),
-        limit=args.get("limit", _DEFAULT_LIMIT), archive=args.get("archive", False)))
+    result = kernel.search.search(storage, Request(
+        args["query"], acting, also=tuple(args.get("also", ())), within=args.get("in"), tree=args.get("tree"),
+        whole=args.get("project", False), types=tuple(args.get("type", ())), folders=tuple(args.get("folder", ())),
+        depth=args.get("depth", 0), limit=args.get("limit", _DEFAULT_LIMIT), archive=args.get("archive", False),
+        careful=args.get("careful", False)))
+    return {**result, **model_hint(kernel)}
 
 
 def _index(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -46,13 +50,16 @@ def _index(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
 
 
 def _fetch_model(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    context = kernel.search_context()
-    model = choose_model(context.parts.models, context.config.model)
+    context, reranker = kernel.search_context(), args.get("reranker", False)
+    model = context.parts.reranker_model if reranker else choose_model(context.parts.models, context.config.model)
     folder = model.folder(context.models_folder)
     if not model.is_fetched(context.models_folder):
-        ask(kernel, "Download the search model. Search by meaning runs its files on this computer",
-            {"model": model.name, "from": model.url, "folder": folder})
-    return {"model": model.name, "fetched": fetch(model, context.models_folder), "folder": str(folder)}
+        purpose = "Careful search" if reranker else "Search by meaning"
+        ask(kernel, f"Download the search model. {purpose} runs its files on this computer",
+            {"model": model.name, "licence": model.licence, "size": f"{model.megabytes} MB", "from": model.url,
+             "folder": folder})
+    return {"model": model.name, "fetched": fetch(model, context.models_folder), "folder": str(folder),
+            **({} if reranker else pending(kernel))}
 
 
 def _several(description: str) -> dict[str, Any]:
@@ -60,11 +67,17 @@ def _several(description: str) -> dict[str, Any]:
 
 
 COMMANDS: tuple[Command, ...] = (
-    Command("search", "Find notes by words and, when it is switched on, by meaning.",
+    Command("search", "Find notes by words and, when it is switched on, by meaning. Give the question as query and two "
+            "or three other formulations in also. The first hits show the notes they are linked with; when the answer "
+            "is not in a good hit itself, read those.",
             arguments({
                 "instance": text("Address of the instance you work in; by default only its notes are searched. Without "
                                  "it every instance of the project is searched."),
-                "query": text("What to find, in your own words."),
+                "query": text("What to find: the question as it was asked."),
+                "also": {**_several("The same question in other words, two or three times: first in the exact terms an "
+                                    "expert would use, in Russian and in English where the terms differ. A note that "
+                                    "several of them find rises. This finds far more than the question alone."),
+                         "maxItems": _MAX_ALSO},
                 "in": text("Search in the instance with this address instead."),
                 "tree": text("Search in the instance with this address and all instances inside its folder."),
                 "project": flag("Search in all instances that are visible from yours."),
@@ -76,6 +89,9 @@ COMMANDS: tuple[Command, ...] = (
                 "limit": {"type": "integer", "minimum": 1, "maximum": _MAX_LIMIT,
                           "description": f"At most this many results; {_DEFAULT_LIMIT} by default."},
                 "archive": flag("Search closed works too."),
+                "careful": flag("Let a second model read the best hits and reorder them. Takes a few seconds of all "
+                                "allowed threads, so use it when an ordinary search with several formulations did "
+                                "not bring the right note to the top."),
             }, ["query"]), _search, positional=("instance", "query")),
     Command("index", "Show the state of the search index, update or rebuild it, with the vectors for search by "
             "meaning.",
@@ -86,6 +102,7 @@ COMMANDS: tuple[Command, ...] = (
                                    "description": "Stop computing vectors for search by meaning after this time; "
                                    "another sync goes on. Without it everything is computed."}}),
             _index, positional=("action",)),
-    Command("fetch-model", "Download the model for search by meaning on this computer.", arguments({}), _fetch_model,
-            "human", "optional"),
+    Command("fetch-model", "Download the model for search by meaning on this computer.",
+            arguments({"reranker": flag("Download the model of careful search instead.")}), _fetch_model, "human",
+            "optional"),
 )

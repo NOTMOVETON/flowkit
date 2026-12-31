@@ -33,7 +33,7 @@ def prepared(sample, make_extension, tmp_path, monkeypatch):
     sample.ok("set-secret", name="api-key", from_file=str(tmp_path / "key"))
     sample.ok("allow-secret", instance="k", need="api-key")
     # A model without files is complete once its folder is there, so nothing is downloaded.
-    model = LocalModel("tiny", "0123456789abcdef", "https://example.org/", {}, "", 3, 512)
+    model = LocalModel("tiny", "0123456789abcdef", "https://example.org/", "MIT", 5, {}, "", 512, 3, "mean", 0.1)
     monkeypatch.setattr(LocalModel, "is_fetched", lambda self, models: self.folder(models).is_dir())
     monkeypatch.setattr(api, "default_parts", lambda: replace(default_parts(), models={DEFAULT_MODEL: model}))
     root = str(sample.root)
@@ -48,7 +48,7 @@ def prepared(sample, make_extension, tmp_path, monkeypatch):
         "approve": ({"path": str(second)}, [f"folder: {second}", operation]),
         "unapprove": ({"extension": "sample@1.0.0"}, ["sample@1.0.0"]),
         "upgrade": ({"extension": "sample"}, ["from: sample@1.0.0", "extension: sample@1.1.0", "digest: "]),
-        "fetch-model": ({}, ["Download the search model", model.name, model.url]),
+        "fetch-model": ({}, ["Download the search model", model.name, model.url, "licence: MIT", "5 MB"]),
         "set-secret": ({"name": "other", "from_file": str(tmp_path / "key")},
                        ["Store a secret", "secret: other", "project, for this project", str(tmp_path / "key")]),
         "allow-secret": ({"instance": "k", "need": "api-key"},

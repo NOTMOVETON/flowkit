@@ -826,7 +826,7 @@ For agents and people.
 
 ### `search`
 
-Find notes by words and, when it is switched on, by meaning.
+Find notes by words and, when it is switched on, by meaning. Give the question as query and two or three other formulations in also. The first hits show the notes they are linked with; when the answer is not in a good hit itself, read those.
 
 ```
 flowkit search [<instance>] <query>
@@ -837,7 +837,8 @@ For agents and people.
 | Argument | Value | Meaning |
 |---|---|---|
 | `<instance>` | text | Address of the instance you work in; by default only its notes are searched. Without it every instance of the project is searched. |
-| `<query>`, required | text | What to find, in your own words. |
+| `<query>`, required | text | What to find: the question as it was asked. |
+| `--also` | one or more texts | The same question in other words, two or three times: first in the exact terms an expert would use, in Russian and in English where the terms differ. A note that several of them find rises. This finds far more than the question alone. |
 | `--in` | text | Search in the instance with this address instead. |
 | `--tree` | text | Search in the instance with this address and all instances inside its folder. |
 | `--project` | switch | Search in all instances that are visible from yours. |
@@ -846,6 +847,7 @@ For agents and people.
 | `--depth` | number, 0 to 8 | Also return notes that are at most this many links away, wherever the links lead; 0 by default. |
 | `--limit` | number, 1 to 100 | At most this many results; 20 by default. |
 | `--archive` | switch | Search closed works too. |
+| `--careful` | switch | Let a second model read the best hits and reorder them. Takes a few seconds of all allowed threads, so use it when an ordinary search with several formulations did not bring the right note to the top. |
 
 ### `index`
 
@@ -871,6 +873,10 @@ flowkit fetch-model
 ```
 
 For a person in a terminal.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `--reranker` | switch | Download the model of careful search instead. |
 
 ## What a session hears of
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
+from dataclasses import dataclass
 from typing import Collection, Hashable, Iterable, Mapping, Sequence, TypeVar
 
 from ..storage.api import StorageService
@@ -29,6 +30,31 @@ def neighbours(storage: StorageService, notes: Collection[Note]) -> dict[Note, l
             linked[source].add(target)
             linked[target].add(source)
     return {note: sorted(others) for note, others in linked.items()}
+
+
+@dataclass(frozen=True)
+class Tie:
+    """A link of a note: its relation, the note at the other end, and whether it leads there."""
+
+    relation: str
+    other: Note
+    outgoing: bool
+
+
+def ties(storage: StorageService, notes: Collection[Note], visible: Collection[Note]) -> dict[Note, list[Tie]]:
+    """Return the links of some notes to and from visible ones, as the maps list them."""
+    found: dict[Note, dict[Tie, None]] = {note: {} for note in notes}
+    for address, content in storage.maps.all().items():
+        for path, relation, ref in content.links:
+            source, target = (address, content.files[path].id), (ref.address or address, ref.id)
+            if (source not in found and target not in found) or source == target:
+                continue
+            if source in visible and target in visible:
+                if source in found:
+                    found[source][Tie(relation, target, True)] = None
+                if target in found:
+                    found[target][Tie(relation, source, False)] = None
+    return {note: list(items) for note, items in found.items()}
 
 
 def expand(found: Iterable[Node], linked: Mapping[Node, Sequence[Node]], depth: int) -> dict[Node, tuple[Node, ...]]:

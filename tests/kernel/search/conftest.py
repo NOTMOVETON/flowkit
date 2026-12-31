@@ -17,6 +17,7 @@ class FakeEmbedder:
     """Counts words of a few concepts, so that a paraphrase gets the same vector."""
 
     max_tokens = 512
+    pace = None
 
     def __init__(self, identifier: str = "fake-1", concepts=CONCEPTS) -> None:
         self.id = identifier
@@ -52,6 +53,28 @@ def embedder(parts) -> FakeEmbedder:
     """Semantic search with the fake embedder."""
     fake = FakeEmbedder()
     parts.embedders["local"] = lambda context: fake
+    return fake
+
+
+class FakeReranker:
+    """Prefers the texts with a given word and remembers what it read."""
+
+    id = "fake-reranker"
+
+    def __init__(self, wanted: str) -> None:
+        self.wanted = wanted
+        self.read: list[tuple[str, list[str]]] = []
+
+    def scores(self, query, texts):
+        self.read.append((query, list(texts)))
+        return [float(self.wanted in text) for text in texts]
+
+
+@pytest.fixture
+def reranker(parts) -> FakeReranker:
+    """Careful search with the fake reranker, which likes the word ``gold``."""
+    fake = FakeReranker("gold")
+    parts.reranker = lambda context: fake
     return fake
 
 

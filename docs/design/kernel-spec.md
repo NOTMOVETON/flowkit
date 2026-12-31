@@ -774,66 +774,119 @@ service manager. The unit holds `PATH` and `FLOWKIT_HOME` at most and no secret.
 
 ### 9.1 Command
 
-`search [instance] <query> [--in address|--tree address|--project] [--type t...] [--folder f...]
-[--depth 0..8] [--limit 1..100] [--archive]`. Default scope is the acting instance.
+`search [instance] <query> [--also q]... [--careful] [--in address|--tree address|--project] [--type t...]
+[--folder f...] [--depth 0..8] [--limit 1..100] [--archive]`. Default scope is the acting instance.
 Without an acting instance it is the whole project, nothing is hidden and every `ref` has an address. On the
 command line a single word is the query. Results:
-`{ref, edition, path, fragment, heading, found_by: [lexical|semantic|link], distance, via}`,
-sorted by distance then score. The scope limits direct hits and respects visibility; links found with
-`--depth` lead to every instance visible from the acting one. `--archive` adds closed works.
+`{ref, edition, path, type, fragment, heading, found_by: [lexical|semantic|link], formulations, distance, via,
+links, more_links}`, sorted by distance then score. The scope limits direct hits and respects visibility; links found
+with `--depth` lead to every instance visible from the acting one. `--archive` adds closed works.
+
+- `also` has up to five other formulations of the question. `formulations` numbers those that found the note, as
+  they were given; the query is 1. It is there only when several different ones were given. The fragment is chosen by the formulation that found it best.
+- `links` are the notes that a hit links to and that link to it: `{relation, to|from, about}`. Only the first five
+  hits have them, at most six each: first those the question finds too, by their place in the whole ranking, last
+  those that are results themselves, which come without `about`. An `about` is cut at 120 characters. `more_links`
+  counts the rest. Notes in instances that are not visible are neither shown nor counted.
+- `careful: {reranker, read, seconds}` tells what a careful search has read and how long that took.
 
 ### 9.2 Pipeline
 
-1. Direct hits from every enabled retriever (lexical always; semantic when configured),
-   fused by reciprocal rank, weighted by the share of the query a hit covers.
-2. Expansion along map links in both directions up to `--depth`, across instance borders and
-   beyond the scope, through visible instances only, shortest path kept (engine graph rules).
-3. Filters by type and folder apply to direct hits; linked results are reported with their type.
+1. Direct hits from every enabled retriever (lexical always; semantic when configured) for every formulation, fused
+   by reciprocal rank, weighted by the share of the query a hit covers. All formulations count the same, so a note
+   that several of them find rises.
+2. With `--careful` the reranker reads the first 20 hits, each as the chunk that was found, together with the query.
+   Its order and the fused one are joined by reciprocal rank with the constant 10. The hits below stay where they are.
+   Without its model the order stays, and `unavailable` names the method `careful` with the command that helps.
+3. Expansion along map links in both directions up to `--depth`, across instance borders and
+   beyond the scope, through visible instances only, shortest path kept (engine graph rules). By default 0: linked
+   notes stand after all direct hits, and what the links of the best hits lead to is shown with these anyway.
+4. Filters by type and folder apply to direct hits; linked results are reported with their type.
 
 ### 9.3 Modules
 
-`flowkit/kernel/search/api.py` holds the protocols `Retriever`, `Embedder`, `Chunker` and `DocumentSource`.
-Implementations are selected by configuration and registered by name (section 13.3); replacing one
+`flowkit/kernel/search/api.py` holds the protocols `Retriever`, `Embedder`, `Reranker`, `Chunker` and
+`DocumentSource`. Implementations are selected by configuration and registered by name (section 13.3); replacing one
 does not touch the others. The index lives in `.flowkit/index/`, is updated on registration,
-and is fully rebuilt by `index rebuild` or automatically when the configured embedder changes.
+and is fully rebuilt by `index rebuild`; when the configured embedder changes, all vectors are computed again.
 
 ### 9.3.1 Default stack
 
-Chosen after a comparison of local options (LightRAG was rejected: it needs an LLM call per
-chunk to build its own graph, which duplicates the explicit link graph of the map, requires
-Python ≥ 3.11 and is heavy even with extraction switched off).
+The choices below were measured with this command on a wiki of 1,488 notes in Russian and English and 75 questions of
+five kinds; the table and what was rejected are in [the decisions](decisions.md#поиск-что-показали-замеры). In short, as
+nDCG@10: words 0.591, with the vectors of the default model 0.676, with three more formulations 0.807. Differences
+of 0.01–0.02 mean nothing with 75 questions.
+
+- Adding the scores of all formulations was as good as joining their rankings (0.773 and 0.752) and is one formula.
+- The `about` in the vector of every chunk gave 0.665 instead of 0.635. Using the title field of the model's own format
+  gave 0.643, leaving out front matter changed nothing.
+- `--careful` gave 0.712 instead of 0.676 for one formulation and 0.814 instead of 0.807 for four.
+
+All but the last were compared outside the command, on at most 12 chunks of a note, so these numbers are lower than
+those of the command.
 
 - Lexical (always on, no extra dependency): SQLite FTS5 with the `unicode61` tokenizer over
   normalised text: lower case, `ё→е`, Snowball stemming (`snowballstemmer`; Russian for
   Cyrillic tokens, English for Latin ones). Queries are normalised the same way.
-- Semantic (optional extra `flowkit[semantic]`): `fastembed` (ONNX, no PyTorch) with
-  `intfloat/multilingual-e5-small` (384 dimensions, `query: `/`passage: ` prefixes, mean
-  pooling, L2 normalisation). Vectors are a float32 matrix stored next to the SQLite chunk
-  table and searched by brute-force cosine with NumPy. The model is downloaded only by the
+- Semantic (optional extra `flowkit[semantic]`: `onnxruntime`, `tokenizers`, `numpy`; no PyTorch). A model is a preset
+  of `search.model`, an entry in `flowkit/kernel/search/models.py` with its source, revision, SHA-256 of every file,
+  licence, prefixes, pooling, dimensions and token limit. All of them can be downloaded without an account.
+
+  | Preset | Files from | Licence | Download | Vector |
+  |---|---|---|---|---|
+  | `embeddinggemma-2` (default) | `ichorid/embeddinggemma-2-mini-ru-en-nl-ONNX` | Apache-2.0 | 232 MB | 768 |
+  | `embeddinggemma-2-full` | `onnx-community/embeddinggemma-2-ONNX` | Apache-2.0 | 346 MB | 768 |
+  | `multilingual-e5-small`, the former default | `Xenova/multilingual-e5-small` | MIT | 136 MB | 384 |
+
+  The default is Google's EmbeddingGemma-2 with 8-bit weights, cut by a third party to its text part and to the tokens
+  of Russian, English and Dutch. Compared with the export by onnx-community, all its token rows and the last 158 MB of
+  weights are identical; about 9 MB between them were not matched one by one. Texts in other languages work, but their rare words fall into small pieces;
+  the full preset is for them, at 1.4 times the time and 150 MB more memory.
+- One text runs at a time, on `search.threads` threads, 4 by default. Vectors are a float32 matrix stored next to the
+  SQLite chunk table and searched by brute-force cosine with NumPy. A model is downloaded only by the
   explicit human command `fetch-model`, because the model
   is a file that is run; normal runs never touch the network.
+- Reranker for `--careful`: `sshalimov04/ru-reranker-edge-150m` (Apache-2.0, 156 MB, Russian and English), downloaded
+  by `fetch-model --reranker`.
 - Remote: `HttpEmbedder` for any OpenAI-compatible `/embeddings` endpoint (OpenRouter
   confirmed). Opt-in only, never a fallback.
-- Fusion: a hit at rank r adds `coverage³ / (5 + r)`; top 50 from each retriever; type and folder filters
+- Fusion: a hit at rank r adds `coverage³ / (5 + r)`, summed over retrievers and formulations; top 50 from each
+  retriever for each formulation; type and folder filters
   applied before ranking. `coverage` is reported by the retriever. Lexical: the largest share of the query
   words, without Russian and English stop words, that one chunk of the document has. So one common word of
   several weighs almost nothing beside the best match by meaning, and still is a result. A document with a rare
   name gets 1.1 whatever else was asked: a word with a digit among letters, `_`, a capital inside a sentence, Latin
   letters in a Cyrillic query, or a long number, that at most 3 documents or 2% have. Semantic: 1.
-- Chunking: by heading; at most about 400 model tokens; the note title and heading path are
-  prefixed to each chunk; tiny sections are merged; long ones split at paragraphs with a small
-  overlap; code blocks are kept whole unless oversized.
+- Chunking: by heading; at most about 400 model tokens; the note title, the heading path and the `about` of the note
+  are prefixed to each chunk for its vector, so a new `about` computes the vectors of the note again. Search by words
+  has the `about` in the first chunk only, where it counts once; tiny sections are merged; long ones split at paragraphs with a small
+  overlap; code blocks are kept whole unless oversized. Files above 4 MiB are not searched.
 - Incremental: vectors are keyed by hash(embedder id, chunk text); orphans are deleted;
   embedding is resumable; lexical search works immediately while embedding catches up. Registration
   computes no vectors. `index sync` computes all missing ones, or stops soon after `--seconds`; the answer has
-  `embedded_chunks`, `embedded_now` and, when some are left, `waiting` with their number. A search spends about 2
-  seconds on them, finds the rest by words and reports `waiting` as well.
+  `embedded_chunks`, `embedded_now` and, when some are left, `waiting` with their number and the time they take: by
+  the pace of this machine so far, else by that of the preset. In a terminal it shows its progress. Every batch is
+  stored at once, so a run that was stopped goes on where it was. A search spends about 2
+  seconds on them, finds the rest by words and reports `waiting` as well. So do `index status`, `fetch-model` and
+  `config` after a change of a `search` setting.
 - Without the optional dependency or the model, search returns lexical results and says so,
   with the command that enables semantic search. The one for the model is for a person, and the message
   says so.
+- When the default model changes, a machine that has only the former one goes on by words. `status` or `search`,
+  whichever comes first, says so once in `search_hint`, with the commands to switch and the one to stay.
 
 `Embedder` protocol: `id` (backend + model + revision + prefixes; a change triggers a rebuild),
-`dim`, `max_tokens`, `embed_documents(texts)`, `embed_query(text)`.
+`dim`, `max_tokens`, `pace`, `embed_documents(texts)`, `embed_query(text)`. `Reranker` protocol: `id`,
+`scores(query, texts)`.
+
+### 9.3.2 What a process keeps
+
+A command builds everything it needs and leaves nothing behind. Loading a model takes about half a second, and a search
+in a fresh process one second instead of 0.1, so a process that serves many commands owns one `Kept` (`flowkit/kernel/io/kept.py`) and passes it to every `dispatch(...,
+kept=...)`. The kernel puts there what is costly to make: loaded models, the parsed maps, stems and vectors. Maps and
+vectors are used again only while the digests of the files and the state of the index are the same. The MCP server is
+such an owner. What nobody used for 10 minutes is let go, so that open sessions do not hold a model each. Without an
+owner `Kept` lives as long as its command. There is no module-level state.
 
 ### 9.4 Configuration
 
@@ -842,7 +895,8 @@ User `config.yaml`, overridable by the project file:
 ```yaml
 search:
   semantic: local            # off | local | http
-  model: <default model>     # for local
+  model: embeddinggemma-2    # preset for local
+  threads: 4                 # of the processor for local models; only in the user configuration
   http: {url: https://openrouter.ai/api/v1/embeddings, model: ..., key_env: OPENROUTER_API_KEY, key_secret: openrouter-api-key}
   external: false            # must be true (set by a human) before `http` is used
 ```
@@ -990,7 +1044,7 @@ a name, a JSON schema for arguments, an audience (`agent`, `human` or `tool`) an
 | storage | `check`, `register`, `accept`, `revert`, `describe`, `forget`, `read`, `map`, `types`, `link`, `unlink`, `links`, `relink`, `ignore`, `problems` | |
 | state | `state`, `set`, `reopen`, `move`, `setup-git` | |
 | work | `call`, `assignments.{create,get,resume,complete,problem,correct,attachment}` | |
-| search | `search`, `index` (status/sync/rebuild) | `fetch-model` |
+| search | `search`, `index` (status/sync/rebuild) | `fetch-model [--reranker]` |
 | following | `follow`, `unfollow`, `watchlist`, `changed` | |
 | hooks | `wait`, `notices` | |
 | config | `settings` (show/set instance settings), `rules` | `config` |
@@ -1044,7 +1098,8 @@ limits the time of a call, `wait` ends before that and its description tells the
 flowkit/kernel/
   errors.py            KernelError(code, message, details) and the list of codes
   io/                  yaml.py, files.py (safe paths, atomic write, project and task locks), content.py (texts and
-                       digests, several files at once), paths.py, git.py, store.py (the machine-local database)
+                       digests, several files at once), paths.py, git.py, store.py (the machine-local database),
+                       kept.py (what a long-lived process keeps between commands)
   fields.py            names, versions and fields of YAML descriptions
   schema.py            JSON Schema validation, short contract form
   config.py            settings of the user
@@ -1058,7 +1113,8 @@ flowkit/kernel/
   state/               api.py (public), service.py (default service), kinds.py (built-in kinds); inside: works.py,
                        records.py, document.py, changing.py, closing.py, memory.py, merge.py, git.py ...
   search/              api.py (public), service.py (default service), defaults.py (built-in parts); inside:
-                       pipeline.py, index.py, chunk.py, lexical.py, semantic.py, embedders.py, graph.py ...
+                       pipeline.py, index.py, chunk.py, lexical.py, semantic.py, embedders.py, fusion.py, graph.py,
+                       describe.py (the answer), careful.py (reranker), models.py (presets), inference.py (runs them) ...
   context/             providers.py (entry sections), parts.py, bindings.py, routing.py, render.py, document.py,
                        fitting.py, inputs.py, entry.py, rules.py (local rules in effect and their check)
   sessions/            delivery.py, assignments.py, attachments.py, receipts.py, notices.py, outside.py
@@ -1069,7 +1125,7 @@ flowkit/kernel/
                        news.py (whom it concerns), signals.py, feed.py (what one session hears), texts.py
   commands/            project.py, extensions.py, context.py, storage.py, state.py, work.py, search.py,
                        following.py, hooks.py, config.py, secrets.py, programs.py; helpers: consent.py (what a person is asked), limits.py (pages), folders.py
-                       (registering folders), merging.py (merge-file), closed_works.py (closed works as documents
+                       (registering folders), merging.py (merge-file), search_models.py (what is told of models), closed_works.py (closed works as documents
                        for search)
   api.py               Kernel (composition root), Services, COMMANDS table, dispatch
 flowkit/adapters/
@@ -1129,7 +1185,7 @@ section 3: a hook, git and the text index read the files of notes themselves.
 |---|---|---|
 | kind of state part | `Kind` in `state/api.py` | `kernel.state_kinds[name]`; manifests may then use the kind |
 | kind of extension source | `SourceKind` in `extensions/sources.py` | `kernel.sources.register(kind)`; asked before the present ones |
-| document source, retriever, chunker, embedder, local model | `search/api.py` | `kernel.search_parts` |
+| document source, retriever, chunker, embedder, local model, reranker | `search/api.py` | `kernel.search_parts` |
 | entry sections, reader of state for texts | `context/providers.py` | `kernel.providers` |
 | service manager | `ServiceManager` in `programs/services.py` | `kernel.service_managers`; the first one available is used |
 | agent environment | `Host`, described in `flowkit/adapters/hosts.py` | `HOSTS` in the same module |

@@ -63,7 +63,7 @@ class HeadingChunker:
         self.max_tokens = max_tokens
         self.min_tokens = min_tokens
         self.overlap_tokens = overlap_tokens
-        self.id = f"headings-1/{max_tokens}/{min_tokens}/{overlap_tokens}"
+        self.id = f"headings-2/{max_tokens}/{min_tokens}/{overlap_tokens}"
 
     def split(self, document: Document) -> list[Chunk]:
         """Split a document; one without content gives a single chunk with its title."""
@@ -184,7 +184,10 @@ def _common(group: Sequence[_Section]) -> tuple[str, ...]:
 
 def _chunk(document: Document, headings: tuple[str, ...], text: str, *, first_chunk: bool) -> Chunk:
     context = [document.title, *(headings[1:] if headings[:1] == (document.title,) else headings)]
-    about = [document.about] if first_chunk and document.about and document.about != document.title else []
+    about = document.about if document.about and document.about != document.title else ""
     blank = _BLANK_START.match(text)
     body = text[blank.end() if blank else 0:].rstrip()
-    return Chunk(" > ".join(headings), "\n".join([" > ".join(context), *about]), body)
+    path = " > ".join(context)
+    if first_chunk and about:
+        return Chunk(" > ".join(headings), f"{path}\n{about}", body)
+    return Chunk(" > ".join(headings), path, body, about)

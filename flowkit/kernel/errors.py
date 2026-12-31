@@ -121,6 +121,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     "external_not_allowed": "Note texts may not be sent to an external service.",
     "embedding_not_configured": "The settings of the embedding service are incomplete.",
     "embedding_failed": "Texts could not be turned into vectors.",
+    "reranking_failed": "The found texts could not be compared with the question.",
     # State
     "unknown_part": "The extension declares no such state part.",
     "part_disabled": "The instance has switched the state part off.",

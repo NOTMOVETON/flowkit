@@ -420,3 +420,20 @@ def test_waiting_returns_the_edit_of_the_owner(client, space):
     file.write_text("two\n")
     text, failed = server.call("flowkit_wait", instance="notes", paths=["plan"], timeout=20)
     assert not failed and "-one" in text and "+two" in text
+
+
+def test_a_server_keeps_what_its_calls_can_share(monkeypatch):
+    """The command line gives one store to all calls of a server, and none to a single command."""
+    from flowkit.adapters.cli import main
+    used = []
+
+    def dispatch(command, args, *, kept=None, **where):
+        used.append(kept)
+        return {"ok": True, "searched": []}
+    monkeypatch.setattr(api, "dispatch", dispatch)
+    calls = [{"jsonrpc": "2.0", "id": number, "method": "tools/call",
+              "params": {"name": "flowkit_extensions", "arguments": {}}} for number in (1, 2)]
+    monkeypatch.setattr("sys.stdin", io.StringIO("".join(json.dumps(call) + "\n" for call in calls)))
+    monkeypatch.setattr("sys.stdout", io.StringIO())
+    assert main(["mcp"]) == 0
+    assert len(used) >= 2 and isinstance(used[0], api.Kept) and all(item is used[0] for item in used)

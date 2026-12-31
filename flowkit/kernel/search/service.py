@@ -64,7 +64,8 @@ class Search:
         """Describe the index and how much of it is outdated."""
         with open_index(self._root, self._context) as index:
             found = index.outdated(storage, list(self._context.parts.sources.values()))
-            return {"outdated": len(found.changed) + len(found.removed), **_described(index)}
+            return {"outdated": len(found.changed) + len(found.removed), **_described(index),
+                    **unfinished(index.waiting(None))}
 
     def update(self, storage: StorageService, *, rebuild: bool = False, seconds: float | None = None) -> dict[str, Any]:
         """Index everything now, with ``rebuild`` from nothing, and describe the result.
@@ -76,8 +77,9 @@ class Search:
             discard(self._root)
         with open_index(self._root, context) as index:
             updated = index.refresh(storage, list(context.parts.sources.values()))
-            waiting = sum(index.catch_up(name, None, seconds) or 0 for name in list(index.retrievers))
-            return {**updated, **_described(index), **unfinished(waiting)}
+            for name in list(index.retrievers):
+                index.catch_up(name, None, seconds)
+            return {**updated, **_described(index), **unfinished(index.waiting(None))}
 
 
 def _described(index: SearchIndex) -> dict[str, Any]:

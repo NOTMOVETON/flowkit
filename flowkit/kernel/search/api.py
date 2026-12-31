@@ -8,23 +8,25 @@ the other parts do not change.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Collection, Mapping, Protocol, Sequence
 
 from ..config import SearchConfig
+from ..io.kept import Kept
 from ..project.tree import Instance
 from ..storage.api import Change, StorageService
 
-from .models import LocalModel, choose_model, fetch
+from .models import FORMER_DEFAULT, LocalModel, ModelFiles, choose_model, fetch
 
 if TYPE_CHECKING:
     from .catalogue import Catalogue
 
-__all__ = ["Chunk", "Chunker", "Document", "DocumentSource", "Embedder", "EmbedderFactory", "Hit", "IndexedDocument",
-           "Key", "LocalModel", "Request", "Retriever", "RetrieverFactory", "SearchContext", "SearchFactory",
-           "SearchParts", "SearchService", "choose_model", "fetch"]
+__all__ = ["FORMER_DEFAULT", "Chunk", "Chunker", "Document", "DocumentSource", "Embedder", "EmbedderFactory", "Hit",
+           "IndexedDocument", "Key", "LocalModel", "ModelFiles", "Request", "Reranker", "RerankerFactory", "Retriever",
+           "RetrieverFactory", "SearchContext", "SearchFactory", "SearchParts", "SearchService", "Waiting",
+           "choose_model", "fetch"]
 
 
 @dataclass(frozen=True)
@@ -61,17 +63,20 @@ class Chunk:
     """A part of a document that is found as a whole.
 
     ``text`` is an exact piece of the document. ``context`` tells what the piece belongs to: the
-    title, the headings above it and, for the first chunk, what the document is about.
+    title, the headings above it and, for the first chunk, what the document is about. The other chunks have that in
+    ``about``: it belongs to the meaning of each, but its words are found once for a document.
     """
 
     heading: str
     context: str
     text: str
+    about: str = ""
 
     @property
     def content(self) -> str:
         """The text to turn into a vector."""
-        return f"{self.context}\n\n{self.text}".strip()
+        about = f"\n{self.about}" if self.about else ""
+        return f"{self.context}{about}\n\n{self.text}".strip()
 
     @property
     def digest(self) -> str:
@@ -100,6 +105,14 @@ class Hit:
     chunk: int
     score: float
     coverage: float = 1.0
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """Delayed work: how many chunks a retriever does not know yet and, if it can tell, the seconds that takes."""
+
+    chunks: int = 0
+    seconds: float | None = None
 
 
 class DocumentSource(Protocol):
@@ -131,18 +144,29 @@ class Embedder(Protocol):
     """Turns texts into vectors.
 
     ``id`` covers everything that influences the vectors: backend, model, revision and prefixes.
-    ``dim`` is ``None`` until it is known. Texts longer than ``max_tokens`` are cut by the caller.
+    ``dim`` is ``None`` until it is known. Texts longer than ``max_tokens`` are cut by the caller. ``pace`` is the
+    number of seconds one text takes, or ``None`` when nobody can tell beforehand.
     """
 
     id: str
     dim: int | None
     max_tokens: int
+    pace: float | None
 
     def embed_documents(self, texts: Sequence[str]) -> Sequence[Sequence[float]]:
         """Return one vector for each text to be found."""
 
     def embed_query(self, text: str) -> Sequence[float]:
         """Return the vector of a question."""
+
+
+class Reranker(Protocol):
+    """Reads the query together with each text, which is slow and more exact than comparing vectors."""
+
+    id: str
+
+    def scores(self, query: str, texts: Sequence[str]) -> Sequence[float]:
+        """Return one number for each text: the larger, the better it answers the query."""
 
 
 class Retriever(Protocol):
@@ -161,11 +185,11 @@ class Retriever(Protocol):
     def remove(self, document_id: int) -> None:
         """Forget a document whose chunks are still in the catalogue."""
 
-    def catch_up(self, documents: Collection[int] | None, seconds: float | None) -> int:
-        """Do delayed work and return how many chunks still wait.
+    def catch_up(self, documents: Collection[int] | None, seconds: float | None) -> None:
+        """Do delayed work for the given documents, or for all of them and tidy up. Stop soon after ``seconds``."""
 
-        Work on the given documents, or on all of them and tidy up. Stop soon after ``seconds``.
-        """
+    def waiting(self, documents: Collection[int] | None) -> Waiting:
+        """Tell how much delayed work is left for the given documents, or for all of them."""
 
     def query(self, text: str, documents: Collection[int], limit: int) -> list[Hit]:
         """Return at most ``limit`` of the given documents, the best first."""
@@ -176,31 +200,44 @@ class Retriever(Protocol):
 
 @dataclass(frozen=True)
 class SearchContext:
-    """What the parts are built from. ``models_folder`` holds downloaded models of the user, and ``secret``
-    returns the text of a secret by its name, or ``None`` when it is missing."""
+    """What the parts are built from.
+
+    ``models_folder`` holds downloaded models of the user, and ``secret`` returns the text of a secret by its name, or
+    ``None`` when it is missing. Whatever is costly to make and worth keeping between the commands of one process
+    belongs into ``kept``. ``progress`` is told how many of all chunks a long update has done and, if known, how many
+    seconds are left; it may end the work by raising a ``KernelError``.
+    """
 
     config: SearchConfig
     parts: SearchParts
     models_folder: Path
     environ: Mapping[str, str]
     secret: Callable[[str], str | None] = lambda name: None
+    kept: Kept = field(default_factory=Kept)
+    progress: Callable[[int, int, float | None], None] = lambda done, total, seconds: None
 
 
 # A factory raises ``KernelError`` when the part cannot be used now. Search then goes on without it
 # and shows the message together with ``details["enable"]``, the command that helps.
 RetrieverFactory = Callable[["Catalogue", SearchContext], Retriever]
 EmbedderFactory = Callable[[SearchContext], Embedder]
+RerankerFactory = Callable[[SearchContext], Reranker]
 
 
 @dataclass
 class SearchParts:
-    """The registry of one kernel. ``embedders`` are chosen by ``search.semantic``, ``models`` by ``search.model``."""
+    """The registry of one kernel. ``embedders`` are chosen by ``search.semantic``, ``models`` by ``search.model``.
+
+    ``reranker`` is used only for a search that asks for it; ``reranker_model`` is what it needs on this machine.
+    """
 
     sources: dict[str, DocumentSource]
     retrievers: dict[str, RetrieverFactory]
     embedders: dict[str, EmbedderFactory]
     models: dict[str, LocalModel]
     chunker: Chunker
+    reranker: RerankerFactory
+    reranker_model: ModelFiles
 
 
 @dataclass(frozen=True)
@@ -212,10 +249,14 @@ class Request:
     ``whole`` means every visible instance. Without an acting instance every instance is searched and
     nothing is hidden, because visibility restricts what an instance sees. Types, folders and this
     choice narrow only direct hits; ``depth`` tells how many links to follow from them.
+
+    ``also`` holds other formulations of the question; a note that several of them find rises. ``careful`` lets
+    the reranker reorder the best hits.
     """
 
     text: str
     acting: Instance | None
+    also: tuple[str, ...] = ()
     within: str | None = None
     tree: str | None = None
     whole: bool = False
@@ -224,6 +265,12 @@ class Request:
     depth: int = 0
     limit: int = 20
     archive: bool = False
+    careful: bool = False
+
+    @property
+    def queries(self) -> tuple[str, ...]:
+        """All different formulations, the question itself first."""
+        return tuple(dict.fromkeys((self.text, *self.also)))
 
 
 class SearchService(Protocol):

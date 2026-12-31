@@ -17,7 +17,8 @@ from .api import Document, Key
 from .markdown import SUFFIXES, first_heading
 
 NOTES = "notes"
-_MAX_BYTES = 1024 * 1024
+# Larger files are data rather than notes. A long book of notes in Russian passes one megabyte.
+_MAX_BYTES = 4 * 1024 * 1024
 
 
 class NotesSource:
@@ -74,7 +75,7 @@ def _document(instance: Instance, path: str, entry: Entry, version: str, text: s
 
 
 def _version(path: str, entry: Entry) -> str:
-    known = json.dumps([path, entry.type, entry.about, entry.edition, entry.digest], ensure_ascii=False)
+    known = json.dumps([path, entry.type, entry.about, entry.edition, entry.digest, _MAX_BYTES], ensure_ascii=False)
     return hashlib.sha256(known.encode("utf-8")).hexdigest()
 
 

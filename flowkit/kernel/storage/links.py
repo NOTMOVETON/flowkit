@@ -54,11 +54,9 @@ def resolve(storage: Storage, acting: Instance, ref: Ref) -> Target:
 def edges(storage: Storage) -> Iterator[Edge]:
     """Go through every link in all maps of the project."""
     for address, content in storage.maps.all().items():
-        for path, entry in content.files.items():
-            for relation, targets in entry.links.items():
-                for text in targets:
-                    ref = parse_ref(text)
-                    yield Edge(address, path, entry, relation, replace(ref, address=ref.address or address))
+        for path, relation, ref in content.links:
+            yield Edge(address, path, content.files[path], relation,
+                       ref if ref.address else Ref(ref.id, address, ref.edition))
 
 
 def incoming(storage: Storage, address: str, note_id: str) -> list[Edge]:

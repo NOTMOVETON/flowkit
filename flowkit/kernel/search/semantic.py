@@ -6,13 +6,16 @@ from time import monotonic
 from typing import Any, Collection
 
 from ..errors import KernelError
-from .api import Embedder, Hit, IndexedDocument, Retriever, SearchContext
+from .api import Embedder, Hit, IndexedDocument, Retriever, SearchContext, Waiting
 from .catalogue import Catalogue
 from .chunk import clip
 from .optional import require_packages
 from .vectors import VectorStore
 
-_BATCH = 16
+# The first batch is small because a local model takes a while for each text. A service is quicker, and its batches grow.
+_FIRST_BATCH = 4
+_LARGEST_BATCH = 64
+_QUICK_SECONDS = 0.5
 # Every document has some similarity to every query. Among more documents than ``_JUDGED`` only
 # those count as found that are closer to the best one than to the average.
 _JUDGED = 10
@@ -24,10 +27,11 @@ class SemanticRetriever:
 
     name = "semantic"
 
-    def __init__(self, catalogue: Catalogue, embedder: Embedder) -> None:
+    def __init__(self, catalogue: Catalogue, embedder: Embedder, context: SearchContext) -> None:
         self._catalogue = catalogue
         self._embedder = embedder
-        self._vectors = VectorStore(catalogue, embedder.id)
+        self._vectors = VectorStore(catalogue, embedder.id, context.kept)
+        self._progress = context.progress
         self._embedded = 0
 
     def update(self, document: IndexedDocument) -> None:
@@ -36,22 +40,40 @@ class SemanticRetriever:
     def remove(self, document_id: int) -> None:
         """Vectors stay for a while: the same text may come back, for example with another git branch."""
 
-    def catch_up(self, documents: Collection[int] | None, seconds: float | None) -> int:
+    def catch_up(self, documents: Collection[int] | None, seconds: float | None) -> None:
         """Compute missing vectors. Each batch is stored at once, so an interrupted run loses little."""
-        started = monotonic()
+        started = begun = monotonic()
         missing = self._vectors.missing(documents)
-        waiting = list(missing)
-        while waiting:
-            batch, waiting = waiting[:_BATCH], waiting[_BATCH:]
-            texts = [clip(self._catalogue.chunk(missing[digest]).content, self._embedder.max_tokens)
-                     for digest in batch]
-            self._vectors.add(batch, self._embedder.embed_documents(texts))
-            self._embedded += len(batch)
-            if seconds is not None and monotonic() - started >= seconds:
+        digests, done, size = list(missing), 0, _FIRST_BATCH
+        while done < len(digests):
+            batch = digests[done:done + size]
+            # A note may be registered again while this runs; its new chunks wait for the next run.
+            chunks = {digest: chunk for digest in batch if (chunk := self._catalogue.chunk(missing[digest]))}
+            texts = [clip(chunk.content, self._embedder.max_tokens) for chunk in chunks.values()]
+            vectors = self._embedder.embed_documents(texts) if texts else []
+            took, begun = monotonic() - begun, monotonic()
+            if texts:
+                # The first batch also loads the model, so it says nothing about the pace.
+                self._vectors.add(list(chunks), vectors, took if done else None)
+            done += len(batch)
+            self._embedded += len(texts)
+            size = min(size * 2, _LARGEST_BATCH) if took < _QUICK_SECONDS else size
+            if documents is None:
+                self._progress(done, len(digests), self._seconds(len(digests) - done))
+            if seconds is not None and begun - started >= seconds:
                 break
-        if documents is None and not waiting:
+        if documents is None and done == len(digests):
             self._vectors.prune()
-        return len(waiting)
+
+    def waiting(self, documents: Collection[int] | None) -> Waiting:
+        """Count the chunks without a vector."""
+        chunks = len(self._vectors.missing(documents))
+        return Waiting(chunks, self._seconds(chunks))
+
+    def _seconds(self, chunks: int) -> float | None:
+        """Estimate how long chunks take: by what this machine needed so far, else by what the embedder says."""
+        pace = self._vectors.pace() or self._embedder.pace
+        return None if pace is None else chunks * pace
 
     def query(self, text: str, documents: Collection[int], limit: int) -> list[Hit]:
         """Return the closest documents."""
@@ -83,4 +105,4 @@ def semantic_retriever(catalogue: Catalogue, context: SearchContext) -> Retrieve
         raise KernelError("semantic_off", "Semantic search is switched off in the settings.",
                           enable="flowkit config search.semantic local")
     require_packages("numpy")
-    return SemanticRetriever(catalogue, context.parts.embedders[kind](context))
+    return SemanticRetriever(catalogue, context.parts.embedders[kind](context), context)

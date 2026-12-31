@@ -21,6 +21,7 @@ from ..storage.api import StorageService
 from .base import Command, arguments, flag, text
 from .consent import ask
 from .limits import cut_inside
+from .search_models import model_hint
 from .secrets import secret_problems
 
 if TYPE_CHECKING:
@@ -101,8 +102,10 @@ def _status(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     notices = sum(Notices(kernel.database).counts(project).values())
     secrets = [{"instance": item.address, **problem} for item in project.instances.values()
                for problem in secret_problems(kernel, item)]
+    # Without a session a wrapper only looks whether the project is approved, and nobody would see the hint.
+    hint = model_hint(kernel) if session is not None else {}
     return {"root": str(kernel.root), "approved": True, **_overview(kernel, storage),
-            **(cut_inside({"secrets": secrets}) if secrets else {}), **_hints(kernel, storage),
+            **(cut_inside({"secrets": secrets}) if secrets else {}), **_hints(kernel, storage), **hint,
             "counts": {"instances": len(project.instances), "broken": len(project.broken), "notices": notices}}
 
 

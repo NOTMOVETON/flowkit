@@ -9,7 +9,7 @@ from typing import Any, Collection, ContextManager, Iterable, Iterator
 
 from ..errors import KernelError
 from ..storage.api import StorageService
-from .api import Document, DocumentSource, Hit, Key, Retriever, SearchContext
+from .api import Document, DocumentSource, Hit, Key, Retriever, SearchContext, Waiting
 from .catalogue import Catalogue, open_catalogue
 
 
@@ -92,13 +92,22 @@ class SearchIndex:
                 updated += 1
         return {"updated": updated, "removed": len(found.removed) + removed}
 
-    def catch_up(self, name: str, documents: Collection[int] | None, seconds: float | None) -> int | None:
-        """Let a retriever do delayed work. A failure makes it unavailable and gives ``None``."""
+    def catch_up(self, name: str, documents: Collection[int] | None, seconds: float | None) -> bool:
+        """Let a retriever do delayed work. A failure makes it unavailable and gives ``False``."""
         try:
-            return self.retrievers[name].catch_up(documents, seconds)
+            self.retrievers[name].catch_up(documents, seconds)
         except KernelError as exc:
+            if exc.code == "cancelled":
+                raise
             self._give_up(name, exc)
-            return None
+            return False
+        return True
+
+    def waiting(self, documents: Collection[int] | None) -> Waiting:
+        """Add up the delayed work of all retrievers that work."""
+        left = [item for item in (retriever.waiting(documents) for retriever in self.retrievers.values()) if item.chunks]
+        known = [item.seconds for item in left if item.seconds is not None]
+        return Waiting(sum(item.chunks for item in left), sum(known) if known and len(known) == len(left) else None)
 
     def query(self, name: str, text: str, documents: Collection[int], limit: int) -> list[Hit] | None:
         """Ask a retriever. A failure makes it unavailable and gives ``None``."""

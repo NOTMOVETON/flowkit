@@ -13,15 +13,15 @@ from pathlib import Path
 import pytest
 import yaml
 
-from flowkit.kernel.search.models import E5_SMALL
+from flowkit.kernel.search.models import GEMMA
 
 MODELS = os.environ.get("FLOWKIT_TEST_MODELS")
 CASES = yaml.safe_load((Path(__file__).parent / "search_quality.yaml").read_text(encoding="utf-8"))
 # How many queries of each kind must have the right note first and among the first three.
-EXPECTED = {"paraphrase": (6, 8), "term": (10, 10), "mixed": (10, 10), "control": (16, 20)}
+EXPECTED = {"paraphrase": (8, 10), "term": (10, 10), "mixed": (10, 10), "control": (17, 20)}
 
 pytestmark = pytest.mark.skipif(
-    MODELS is None or not E5_SMALL.is_fetched(Path(MODELS)) or find_spec("fastembed") is None,
+    MODELS is None or not GEMMA.is_fetched(Path(MODELS)) or find_spec("onnxruntime") is None,
     reason="needs the search model in FLOWKIT_TEST_MODELS and the extra semantic")
 
 

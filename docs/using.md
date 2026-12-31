@@ -76,7 +76,7 @@ Five things need a person. Such a command works only in an interactive terminal,
 | a [secret](#secrets) for code | `allow-secret <instance> <need>` | The code of this instance may use one key or file | `revoke-secret <instance> <need>` |
 | an external service | `config search.external true` | Texts of your notes may be sent to the embedding service you configured | `config search.external false` |
 
-`set-secret`, `config`, `sync`, `upgrade`, `uninstall` and `fetch-model`, which downloads the model for [search by meaning](install.md#semantic-search), work only in your terminal too. So do `run`, `service-enable` and `service-disable`, but these ask nothing: starting a program by hand is your consent.
+`set-secret`, `config`, `sync`, `upgrade`, `uninstall` and `fetch-model`, which downloads the models for [search by meaning](install.md#semantic-search), work only in your terminal too. So do `run`, `service-enable` and `service-disable`, but these ask nothing: starting a program by hand is your consent.
 
 An approval holds for one user on one machine and is never stored in the project. Code approval belongs to the exact files that were installed. A working folder is approved once, and later changes in it run without another question.
 
@@ -548,6 +548,14 @@ flowkit search robotics.arm "задержки сообщений" --project
 ```
 
 Search by words always works, for Russian and English word forms. Search by meaning is [an optional part](install.md#semantic-search). Matches in words count more the more of your query they cover; a rare name or identifier always counts fully. With an instance only its notes are searched, without one, as in `flowkit search "задержки сообщений"`, those of the whole project. `--tree robotics` adds the instances inside it, `--project` takes all that the instance may see, `--type` and `--folder` narrow it, `--depth 1` adds notes one link away, `--archive` adds closed works.
+
+One question may be asked in several ways at once. Notes that several of them find rise, and `formulations` tells which ones found a note. This helps more than anything else when you do not remember the words of a note, so agents are told to do it always:
+
+```sh
+flowkit search robotics.arm "почему рука дёргается" --also "джиттер управления" "control loop jitter"
+```
+
+The first five results show their `links`: which notes they rest on or are used by, and what each is about. The answer is often there. `--careful` reads the best results once more with [a model of its own](install.md#semantic-search), which takes seconds.
 
 ## React to changes and answer in a file
 
