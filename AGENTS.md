@@ -1,30 +1,55 @@
-# Working in FlowKit
+# Working in this repository
 
-## Product intent
+FlowKit is a local program that gives agents methods (extensions), and keeps the notes, works and rules of a project (instances). This file is for agents that change FlowKit itself.
 
-FlowKit gives an agent the instructions, assignment, contracts, project context, and available next operations through its commands. Make this information accessible through FlowKit. Keep ordinary agent responses readable and place diagnostic run records behind an explicit request.
+## Where to look
 
-FlowKit is a local CLI for multiple projects and parallel agent processes on one machine. Agents coordinate execution through their own environments. FlowKit assembles explicitly selected instructions, manages project state, and records its own calls under explicit session keys. Use Markdown for human-facing text and YAML for structured descriptions and state. Maintain the base `core.note` type and the six core relations with their established meanings. Let extensions supply domain contracts, ontologies, styles, and workflows through declared configuration.
+- [docs/index.md](docs/index.md) lists the documents by reader. [docs/concepts.md](docs/concepts.md) has the vocabulary: use its words, one word for one thing.
+- [docs/design/kernel-spec.md](docs/design/kernel-spec.md) is the exact behaviour of the kernel. [docs/design/decisions.md](docs/design/decisions.md) has the decisions of the owner, in Russian. When code and specification disagree, find out which is wrong; do not adapt one silently.
+- [docs/architecture.md](docs/architecture.md) explains the layers and how to add a part.
 
-## Project entry
+| Folder | Content |
+|---|---|
+| `flowkit/kernel/` | The kernel. `api.py` is its only door |
+| `flowkit/adapters/` | Command line, MCP server and hooks. They import `flowkit.kernel.api` and nothing else of the kernel |
+| `flowkit/extensions/` | The bundled extensions `core` and `authoring` |
+| `plugins/claude`, `plugins/codex` | The plugins |
+| `examples/extensions/` | Example extensions, used by tests and documents |
+| `tests/kernel`, `tests/adapters`, `tests/extensions`, `tests/docs` | Tests |
 
-Run the installed `flowkit` from `PATH`. From the FlowKit workspace root, open the project with `flowkit session open flowkit-dev --context`. From another directory, use `flowkit --workspace <path-to-workspace> session open flowkit-dev --context` and pass `--workspace <path-to-workspace>` before subsequent subcommands.
+**Being retired.** `flowkit/runtime`, `flowkit/engine`, `flowkit/codex`, `flowkit/cli.py`, `plugins/flowkit`, `process/`, `archive/`, the other folders under `examples/`, the root files `install.sh` and `instance.yaml`, and `scripts/install-codex.sh` belong to the old generation. Do not extend them, copy from them or describe them.
 
-## Product documentation
+## The home folder of the user is off limits
 
-Maintain the product canon in [FlowKit](process/knowledge/concepts/flowkit.md) and [Agent responses](process/knowledge/contracts/semantic/agent-responses.md), with exact material versions and relations indexed by [process/map.yaml](process/map.yaml). Structure concepts, contracts, and architecture from general to specific. Give each knowledge note one question and link it to relevant notes. Keep research and rationale in separate, related materials. For behavior changes, update the affected scenario, response contract, implementation status, technical reference, and static input example together. Keep README as the entry into this graph. Publish revised knowledge through the `flowkit-dev` instance, preserving its ID and using the source version as `based_on`. Keep current work and verification evidence in the process work records.
+Scripts, tests and trials must never write to the real user home. Set a temporary home in every shell call before any FlowKit code runs:
 
-## Collaboration
+```sh
+export FLOWKIT_HOME=$(mktemp -d)
+uv run --project . --locked pytest tests/kernel tests/adapters tests/extensions tests/docs
+```
 
-For the current redesign, finish, publish, and check the complete documentation and specification before implementing the new runtime or extension packages. Preserve unfinished implementation drafts without including them in documentation commits. Documentation authors may work in parallel on separate topics; code work resumes only after this documentation stage is complete.
+Try things in a scratch project outside the repository. Run the current code with `uv run --project . python -m flowkit.adapters.cli`; the installed `flowkit` may be another version. Commands that only a person can run need a terminal; tests call `flowkit.kernel.api.dispatch(..., human=True)` instead. Never use that to approve something in a real project.
 
-The root agent orchestrates the work, integrates the results, and verifies delivery. Use only `gpt-6.2-sol` with `medium` or lower reasoning effort for delegated documentation, implementation, and verification. The user explicitly limited all current subagent work to this model and effort. A higher effort or a different model requires a new user instruction. Keep file ownership clear between agents.
+## Code
 
-## Completing changes
+- Python 3.10 or later, type hints, a docstring on every public function, no dead code.
+- Small modules with one job. A new part joins through a registry or `setup(kernel)`, not by editing its neighbours.
+- Every command has tests through `flowkit.kernel.api.dispatch` in a temporary project. Pure logic has unit tests. No test uses the network.
+- Error codes are stable and listed in `flowkit/kernel/errors.py`. A message says what to do next.
+- Texts for agents are part of the product: short, exact, without repetition.
 
-1. Implement the requested change and update its relevant documentation and static input example.
-2. Run the checks appropriate to the change and fix failures.
-3. Commit the verified changes as `Dmitriy <moveton40@gmail.com>` using Conventional Commits with a past-tense description, such as `feat: added instruction lookup` or `fix: preserved worker context`.
-4. Push the commit to the current branch's upstream during the same task. Verify the remote contains the commit. If the push fails, diagnose and retry within the existing authorization, then report the concrete blocker if it persists.
+## Documents
 
-The user's instructions authorize commits and pushes for this work. Keep temporary local experiments out of commits. Leave unrelated user-owned files, including untracked files, untouched.
+A change of behaviour changes the specification, the guide and the tests in the same commit.
+
+- After changing a command run `uv run --project . python scripts/gen_command_reference.py`.
+- Marked examples in the documents are run by `tests/docs`; the marks are explained in `tests/docs/test_docs_examples.py`. Copy real output, never invent it.
+- Each fact has one home. Link to it from elsewhere.
+
+## Commits
+
+- Author `Dmitriy <moveton40@gmail.com>`, Conventional Commits in the past tense: `feat: added search by folder`, `fix: kept links after a move`.
+- Commit verified changes, push them to the upstream of the current branch and check that the remote has them. Report what blocks a push.
+- Leave files you did not create or were not asked to change untouched, untracked ones too. Keep local experiments out of commits.
+
+Which models and how much effort delegated work may use is set by the owner for each session.
