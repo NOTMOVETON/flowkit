@@ -11,6 +11,7 @@ from .commands import config, context, extensions, hooks, project, search, state
 from .commands.base import Command
 from .config import UserConfig
 from .context.entry import default_providers
+from .context.fitting import text_size
 from .context.providers import OpenObserver
 from .errors import KernelError
 from .extensions.approvals import Approvals
@@ -23,8 +24,10 @@ from .io.yaml import dump, load_value
 from .project.tree import Project, load_project
 from .schema import json_text, validate
 from .sessions.store import Store
+from .storage.relink import Rewriter
 
-__all__ = ["BUNDLED", "COMMANDS", "Command", "Kernel", "KernelError", "discover", "dispatch", "dump", "load_value"]
+__all__ = ["BUNDLED", "COMMANDS", "Command", "Kernel", "KernelError", "UserPaths", "discover", "dispatch", "dump",
+           "load_value", "text_size"]
 
 BUNDLED = Path(__file__).resolve().parents[1] / "extensions"
 AREAS = (project, extensions, context, storage, state, work, search, hooks, config)
@@ -59,6 +62,7 @@ class Kernel:
         self.providers = default_providers()
         self.change_observers: list[Any] = []
         self.reference_sources: list[Any] = []
+        self.reference_rewriters: list[Rewriter] = []
         self.open_observers: list[OpenObserver] = []
         for area in AREAS:
             setup = getattr(area, "setup", None)

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ..common.agent import Services
-from ..common.budget import Budget, fit_lines, utf8_bytes
+from ..common.budget import Budget, fit_lines
 from ..common.edits import edits_in_patch
 from ..common.entry import Message, Seat, session_entry, worker_entry
 from ..common.host import Host, Reply, context_reply
@@ -19,8 +19,8 @@ from ..common.sessions import agent_key
 
 # Codex estimates four bytes per token. The plugin raises the limit of the entry to 4,000 tokens; every
 # other text has the default of about 2,500.
-_ENTRY_BUDGET = Budget(15_000, utf8_bytes)
-_BUDGET = Budget(9_000, utf8_bytes)
+_ENTRY_BUDGET = Budget(15_000, "bytes")
+_BUDGET = Budget(9_000, "bytes")
 _CUT = "The message was cut here."
 
 

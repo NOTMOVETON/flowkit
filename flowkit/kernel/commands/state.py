@@ -15,7 +15,7 @@ from ..search.works import ClosedWorks
 from ..sessions.store import session_key
 from ..state.closing import move, read_archive, reopen
 from ..state.git import setup_git
-from ..state.held import held_refs
+from ..state.held import held_refs, rewrite_refs
 from ..state.kinds import read_item, read_part
 from ..state.memory import Memory
 from ..state.merge_files import merge_texts
@@ -39,6 +39,7 @@ def setup(kernel: Kernel) -> None:
     kernel.providers.register("state", works_sections, order=WORKS_ORDER, handles_work=True)
     kernel.providers.register_state_reader(_read_for_text)
     kernel.reference_sources.append(held_refs)
+    kernel.reference_rewriters.append(rewrite_refs)
     kernel.open_observers.append(_begin_work)
     search_parts(kernel).sources.setdefault(ClosedWorks.name, ClosedWorks())
 

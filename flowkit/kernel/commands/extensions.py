@@ -13,8 +13,10 @@ from ..extensions.store import fetch_and_install
 from ..io.files import project_lock
 from ..operations.upgrade import upgrade
 from ..project.connect import connect, disconnect
+from ..storage.relink import count_references
 from .base import Command, arguments, text
 from .project import describe_extensions
+from .storage import open_storage
 
 if TYPE_CHECKING:
     from ..api import Kernel
@@ -66,8 +68,7 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     rules = instance.config.skills.get(skill) if skill else None
     if skill and not done.reconnected and (rules is None or rules.enabled):
         result["initialize"] = f"{instance.address}.{skill}"
-    if done.moved:
-        result["addresses_changed"] = done.moved
+    result.update(_moved(kernel, done.moved))
     if done.notices:
         result["notices"] = list(done.notices)
     return result
@@ -78,7 +79,14 @@ def _disconnect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> di
     with project_lock(kernel.root):
         path, moved = disconnect(kernel.root, args["address"], kernel.store, kernel.approvals)
     return {"address": args["address"], "path": path, "connected": False,
-            **({"addresses_changed": moved} if moved else {})}
+            **_moved(kernel, moved)}
+
+
+def _moved(kernel: Kernel, addresses: dict[str, str]) -> dict[str, Any]:
+    """Report instances that have another address now and the references that ``relink`` has to correct."""
+    if not addresses:
+        return {}
+    return {"addresses_changed": addresses, "stale_references": count_references(open_storage(kernel), addresses)}
 
 
 def _install(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:

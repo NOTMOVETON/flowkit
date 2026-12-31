@@ -6,7 +6,10 @@ from pathlib import PurePosixPath
 from typing import Any, Mapping
 
 from ..extensions.model import Extension
-from ..project.tree import Instance
+from ..io.paths import PROJECT_FILE
+from ..project.instance import INSTANCE_FILE
+from ..project.mapfile import MAP_FILE
+from ..project.tree import Instance, Project
 from ..storage.map import InstanceMap
 from ..storage.service import Storage
 
@@ -35,3 +38,9 @@ def watchlist(storage: Storage) -> list[dict[str, Any]]:
             for address, instance in storage.project.instances.items() if address not in errors
             for path, entry in maps[address].files.items()
             if (rule := effective_rule(storage.project.core, instance, maps[address], path)) is not None]
+
+
+def declarations(project: Project) -> list[str]:
+    """List the files of a project whose change can change the result of :func:`watchlist`."""
+    own = [instance.folder / name for instance in project.instances.values() for name in (INSTANCE_FILE, MAP_FILE)]
+    return sorted(map(str, (project.root / PROJECT_FILE, *own)))

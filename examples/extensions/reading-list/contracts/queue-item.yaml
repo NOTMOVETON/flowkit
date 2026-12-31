@@ -1,0 +1,9 @@
+# One item of the queue.
+required: [title, status]
+properties:
+  title: {type: string, pattern: '\S', description: Title of the text}
+  link: {type: string, pattern: '\S', description: Address or path of the text}
+  why: {type: string, pattern: '\S', description: The question it should answer}
+  priority: {type: string, enum: [high, normal, low], description: normal when absent}
+  status: {type: string, enum: [waiting, reading, read]}
+  summary: {type: string, pattern: '\S', description: Id of the summary note}

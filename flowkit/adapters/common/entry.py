@@ -8,13 +8,11 @@ from typing import Callable
 
 from .agent import Agent, Services
 from .bindings import Binding
-from .budget import Budget, fit_sections, section_ends
+from .budget import Budget
 from .projects import approval_request, is_approved, session_root
 
 # After these events the host may have dropped texts that the session received before.
 _LOST_HISTORY = frozenset({"resume", "clear", "compact"})
-_REST = ("The rest of the project entry did not fit here. The tool `flowkit_open` without an address gives all of it "
-         "(on the command line: `flowkit open`).")
 
 
 @dataclass(frozen=True)
@@ -41,7 +39,7 @@ def _identity(seat: Seat) -> str:
 
 
 def session_entry(services: Services, seat: Seat, source: str, budget: Budget) -> Message:
-    """Give a starting session the entry of its project, cut to whole sections when it is too long."""
+    """Give a starting session the entry of its project, as many whole sections as the host passes on."""
     root = session_root(services, seat.key, seat.folder)
     if root is None:
         return Message()
@@ -51,18 +49,12 @@ def session_entry(services: Services, seat: Seat, source: str, budget: Budget) -
     agent = Agent(services.dispatch, seat.key, root)
     if source in _LOST_HISTORY:
         agent.run("reset")
-    wanted = {"cwd": str(seat.folder)}
-    answer = agent.answer("open", wanted)
-    identity = _identity(seat)
+    identity = f"\n{_identity(seat)}\n"
+    answer = agent.answer("open", {"cwd": str(seat.folder), "budget": budget.without(identity),
+                                   "budget_unit": budget.unit})
     if not answer.result["ok"]:
-        return Message(f"FlowKit could not open the project {root}: {answer.result['error']['message']}\n\n{identity}")
-    text = answer.result["text"]
-    whole = f"{text.rstrip()}\n\n{identity}\n"
-    if budget.holds(whole):
-        return Message(whole, answer.confirm)
-    ends = section_ends(lambda limit: agent.run("open", {**wanted, "limit_bytes": limit}))
-    # Not confirmed: the kernel would take the missing sections for delivered and never repeat them.
-    return Message(fit_sections(text, ends, budget, f"{_REST}\n\n{identity}\n"))
+        return Message(f"FlowKit could not open the project {root}: {answer.result['error']['message']}\n{identity}")
+    return Message(answer.result["text"] + identity, answer.confirm)
 
 
 def worker_entry(services: Services, seat: Seat, parent: str) -> Message:

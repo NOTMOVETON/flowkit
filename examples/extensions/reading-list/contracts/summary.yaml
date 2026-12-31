@@ -1,0 +1,7 @@
+# What reading gave.
+required: [summary, answer]
+properties:
+  summary: {type: string, pattern: '\S', description: Id of the summary note}
+  answer: The answer to the question, or the main point, in one to three sentences
+  trust: How far the source can be trusted for this, and why
+  read_next: Sources worth reading after this one

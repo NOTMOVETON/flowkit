@@ -1,0 +1,7 @@
+# The instance to get to know.
+properties:
+  purpose: What the owner wants to use the instance for
+
+system:
+  instance: instance.address   # opened as a skill of the instance itself
+  caller: caller.address       # opened as ext:core.initialize --from <instance>

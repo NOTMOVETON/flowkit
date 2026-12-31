@@ -7,9 +7,10 @@ import difflib
 import hashlib
 import os
 from pathlib import Path
+from typing import Mapping
 
 from ..errors import KernelError
-from ..io.files import checked_path, read_bytes
+from ..io.files import checked_path, read_bytes, write_bytes
 
 _CHUNK = 1024 * 1024
 
@@ -69,6 +70,24 @@ def remove_file(root: Path, path: str) -> None:
     target.unlink(missing_ok=True)
     if not any(target.parent.iterdir()):
         target.parent.rmdir()
+
+
+def replace_files(root: Path, contents: Mapping[Path, bytes]) -> None:
+    """Write several files, given by absolute path, in order. After a failure put back what was written."""
+    before = {path: read_bytes(*anchored(root, path)) if os.path.lexists(path) else None for path in contents}
+    begun = []
+    try:
+        for path, data in contents.items():
+            begun.append(path)
+            write_bytes(*anchored(root, path), data)
+    except BaseException:
+        for path in begun:
+            old = before[path]
+            if old is None:
+                remove_file(*anchored(root, path))
+            else:
+                write_bytes(*anchored(root, path), old)
+        raise
 
 
 def unified_diff(before: bytes, after: bytes, path: str) -> str | None:

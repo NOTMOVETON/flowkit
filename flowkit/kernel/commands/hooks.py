@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING, Any, Iterator
+from typing import TYPE_CHECKING, Any, Callable, ContextManager, Iterator, Sequence
 
-from ..context.providers import Scope, Section
+from ..context.providers import Opened, Scope, Section
+from ..hooks.changelog import ChangeLog
 from ..hooks.effects import HookObserver
-from ..hooks.rules import watchlist
+from ..hooks.rules import declarations, watchlist
 from ..hooks.texts import change_text
-from ..hooks.wait import Watched, nothing, observe, place_of, wait_for_change, watch
+from ..hooks.wait import Observed, Watched, nothing, observe, place_of, wait_for_change, watch
+from ..io.files import lock
 from ..sessions.notices import Notices
-from ..storage.service import Change
+from ..sessions.store import session_key
+from ..storage.service import Change, Storage
 from .base import Command, arguments, flag, text
 from .storage import ATTENTION_ORDER, changing, open_storage
 
@@ -22,15 +25,22 @@ NOTICES_ORDER = ATTENTION_ORDER + 10
 _DEFAULT_SECONDS = 600
 _MAX_SECONDS = 3600
 _MAX_SHOWN = 10
+_LOCK = ".flowkit/changes.lock"
 
 
 def setup(kernel: Kernel) -> None:
-    """Join the kernel: every registered change makes notices and fires hooks, and entries show the notices."""
+    """Join the kernel: every registered change makes notices and fires hooks, entries show the notices,
+    and a session follows changes since it opened something."""
     def notify_dependents(change: Change) -> None:
         Notices(kernel.database).add(change)
 
     kernel.change_observers += [notify_dependents, HookObserver(kernel)]
     kernel.providers.register("notices", _notices_sections, order=NOTICES_ORDER)
+    kernel.open_observers.append(_follow)
+
+
+def _follow(kernel: Kernel, session: str, opened: Opened) -> None:
+    ChangeLog(kernel.database).begin(session)
 
 
 def _notices_sections(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
@@ -54,47 +64,91 @@ def _notices_sections(kernel: Kernel, session: str, scope: Scope) -> Iterator[Se
 
 
 def _watchlist(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    return {"paths": watchlist(open_storage(kernel))}
+    storage = open_storage(kernel)
+    if session is not None:
+        ChangeLog(kernel.database).begin(session_key(session))
+    return {"paths": watchlist(storage), "declared_in": declarations(storage.project)}
+
+
+def _reporting(kernel: Kernel) -> ContextManager[None]:
+    """Let one command at a time notice, register and log a change.
+
+    Taken before the project lock. Otherwise a second session could find an edit registered whose
+    report is not in the log yet, because the hooks of the first session are still running.
+    """
+    return lock(kernel.root, _LOCK)
 
 
 def _changed(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    with changing(kernel, result) as storage:
-        place = place_of(storage.project, args["path"])
+    with _reporting(kernel):
+        project = open_storage(kernel).project
+        place = place_of(project, args["path"])
         if place is None:
-            seen = nothing()
-        else:
-            instance, path = place
+            return _answer(nothing(), [])
+        instance, path = place
+
+        def look(storage: Storage) -> Observed:
             entry = storage.maps.of(instance).files.get(path)
-            seen = observe(storage, instance, entry.id) if entry else nothing(instance.address, path)
-    return _answer(seen, result)
-
-
-def _answer(seen: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
-    result = {**seen, "effects": published.get("effects", [])}
-    return {**result, "text": change_text(result)}
+            return observe(storage, instance, entry.id) if entry else Observed(nothing(instance.address, path))
+        return _report(kernel, session, instance.path, path, look)
 
 
 def _wait(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     seconds = args.get("timeout", _DEFAULT_SECONDS)
     deadline = time.monotonic() + seconds
-    with changing(kernel, {}) as storage:
-        instance = storage.project.instance(args["instance"])
-        notes = [watch(storage, instance, note) for note in args["paths"]]
+    log = ChangeLog(kernel.database)
+    with _reporting(kernel):
+        with changing(kernel, {}) as storage:
+            instance = storage.project.instance(args["instance"])
+            notes = [watch(storage, instance, note) for note in args["paths"]]
+        if session is not None:
+            log.begin(session_key(session))
+        # What was registered since the last call must not be missed between two calls.
+        for note in notes:
+            missed = log.take(session, instance.path, note.path, note.id)
+            if missed:
+                return {**_together(missed), "timed_out": False}
     while (found := wait_for_change(kernel.root, notes, deadline)) is not None:
-        answer = _look(kernel, found)
+        answer = _look(kernel, session, instance.path, found)
         if answer["changed"]:
             return {**answer, "timed_out": False}
     return {**nothing(args["instance"]), "effects": [], "timed_out": True,
             "text": f"None of these files changed within {seconds:g} seconds."}
 
 
-def _look(kernel: Kernel, note: Watched) -> dict[str, Any]:
+def _look(kernel: Kernel, session: str | None, folder: str, note: Watched) -> dict[str, Any]:
     """Take a change that was noticed into the map as far as its rule allows."""
-    result: dict[str, Any] = {}
-    with changing(kernel, result) as storage:
-        seen = observe(storage, storage.project.instance(note.instance), note.id, note)
-    return _answer(seen, result)
+    with _reporting(kernel):
+        return _report(kernel, session, folder, note.path,
+                       lambda storage: observe(storage, storage.project.instance(note.instance), note.id, note))
+
+
+def _report(kernel: Kernel, session: str | None, folder: str, path: str,
+            look: Callable[[Storage], Observed]) -> dict[str, Any]:
+    """Tell a session about a file: what others registered that it has not seen, and what is new."""
+    log, published = ChangeLog(kernel.database), {}
+    with changing(kernel, published) as storage:
+        seen = look(storage)
+    answer = _answer(seen.result, published.get("effects", []))
+    missed = log.take(session, folder, path, answer["id"])
+    if seen.taken:
+        log.add(session, folder, path, answer["id"], answer)
+    # Without a change of its own the last look only confirms what the log tells in more detail.
+    confirms = not seen.taken and (answer["registered"] or not answer["changed"])
+    return _together(missed if missed and confirms else [*missed, answer])
+
+
+def _answer(seen: dict[str, Any], effects: list[dict[str, Any]]) -> dict[str, Any]:
+    result = {**seen, "effects": effects}
+    return {**result, "text": change_text(result)}
+
+
+def _together(reports: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Join reports about one file; the fields of the last one say how it is now."""
+    diffs = [report["diff"] for report in reports if report["diff"]]
+    return {**reports[-1], "effects": [effect for report in reports for effect in report["effects"]],
+            "diff": "".join(diffs) or reports[-1]["diff"],
+            "text": "\n\n".join(report["text"] for report in reports if report["text"])}
 
 
 def _notices(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -107,15 +161,18 @@ def _notices(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
 
 
 COMMANDS: list[Command] = [
-    Command("wait", "Wait until somebody changes one of the notes, and get the difference.",
+    Command("wait", "Wait until somebody changes one of the notes, and get the difference. Every session that "
+            "waits for a note or watches it is told about an edit once.",
             arguments({
                 "instance": text("Address of the instance with the notes."),
                 "paths": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": r"\S"},
                           "description": "Registered notes: paths in the instance, or ids."},
                 "timeout": {"type": "number", "exclusiveMinimum": 0, "maximum": _MAX_SECONDS,
+                            "default": _DEFAULT_SECONDS,
                             "description": f"Seconds to wait; {_DEFAULT_SECONDS} by default."},
             }, ["instance", "paths"]), _wait, positional=("instance", "paths")),
-    Command("watchlist", "List the files that have a change rule. Wrappers watch them while a session is open.",
+    Command("watchlist", "List the files that have a change rule and the files that declare such rules. Wrappers "
+            "watch them while a session is open.",
             arguments({}), _watchlist),
     Command("changed", "Tell that a file was saved: get the difference and what its change rule does.",
             arguments({"path": text("The file, absolute or relative to the project.")}, ["path"]), _changed,

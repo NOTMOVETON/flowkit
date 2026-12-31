@@ -1,0 +1,5 @@
+required: [id, description]
+properties:
+  id: {type: string, pattern: "^[a-z][a-z0-9_-]*$", description: Id of the new extension}
+  description: {type: string, pattern: '\S', description: What the method is for, in one line}
+  folder: {type: string, pattern: '\S', description: "New folder, relative to the project; extensions/<id> by default"}

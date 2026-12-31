@@ -1,0 +1,55 @@
+format: 2
+id: authoring
+version: 1.0.0
+description: Make FlowKit extensions out of a practice, existing instructions or a third-party skill
+requires: {core: ">=1.0"}
+entry: overview
+
+assemblies:
+  overview: {file: instructions/overview.md}
+  design: {file: instructions/design.md}         # how to cut a practice into skills
+  create: {file: instructions/create.md}
+  port: {file: instructions/port.md}
+  try_out: {file: instructions/try-out.md}       # validate, run in working mode, report
+
+skills:
+  create:
+    description: Turn a practice into an extension that is checked and tried out
+    inputs: contracts/practice.yaml
+    outputs: contracts/extension.yaml
+    instructions: [create, design, try_out]
+    operations: [start]
+    delegation: {context: [core.flowkit, core.behaviour]}
+  port:
+    description: Turn existing instructions or a third-party skill folder with scripts into an extension
+    inputs: contracts/source.yaml
+    outputs: contracts/ported.yaml
+    instructions: [port, design, try_out]
+    operations: [start]
+    delegation: {context: [core.flowkit, core.behaviour]}
+  manifest:
+    description: "Reference: extension.yaml, instructions and named parts, routes, types, relations, layout"
+    inputs: contracts/question.yaml
+    instructions: instructions/manifest.md
+  contracts:
+    description: "Reference: inputs and results, fields filled by FlowKit, settings, notes and files as inputs"
+    inputs: contracts/question.yaml
+    instructions: instructions/contracts.md
+  operations:
+    description: "Reference: state parts, works, operations with Python code, migrate, change rules"
+    inputs: contracts/question.yaml
+    instructions: instructions/operations.md
+  testing:
+    description: "Reference: validate, working mode, what to try, local rules, release and upgrade"
+    inputs: contracts/question.yaml
+    instructions: instructions/testing.md
+
+operations:
+  start:
+    description: Create a new extension folder from the smallest valid extension
+    inputs: contracts/start.yaml
+    outputs: contracts/started.yaml
+    handler: operations/start.py
+
+state:
+  works: core.works

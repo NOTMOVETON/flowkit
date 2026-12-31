@@ -13,6 +13,7 @@ from ..common.sessions import SESSION_ARGUMENT
 
 PROJECT_ARGUMENT = "project_root"
 _PREFIX = "flowkit_"
+_SPARE_SECONDS = 10
 _ADDED: Mapping[str, Any] = MappingProxyType({
     PROJECT_ARGUMENT: {"type": "string", "description": "Absolute path of the FlowKit project. Needed only when the "
                        "session was not started inside it."},
@@ -23,11 +24,11 @@ _ADDED: Mapping[str, Any] = MappingProxyType({
 # something, run extension code or use the network, and carry no hint.
 READ_ONLY = frozenset({
     "status", "extensions", "validate", "brief", "read", "map", "types", "links", "problems", "state",
-    "assignments.get", "assignments.resume", "assignments.attachment", "search", "watchlist",
+    "assignments.get", "assignments.resume", "assignments.attachment", "search",
 })
 ADDITIVE = frozenset({
     "open", "reset", "ack", "check", "register", "link", "assignments.create", "assignments.complete",
-    "assignments.problem",
+    "assignments.problem", "watchlist",
 })
 
 
@@ -35,6 +36,11 @@ def agent_tools() -> Mapping[str, api.Command]:
     """Return the commands an agent may run by tool name. Commands for a person are never offered."""
     return MappingProxyType({_PREFIX + command.name.replace(".", "_").replace("-", "_"): command
                              for command in api.COMMANDS if command.audience == "agent"})
+
+
+def longest_wait(host: Host) -> int | None:
+    """Return how long ``wait`` may take, in seconds, so that it answers before the host gives up."""
+    return None if host.call_seconds is None else host.call_seconds - _SPARE_SECONDS
 
 
 def describe_tools(host: Host) -> list[dict[str, Any]]:
@@ -45,7 +51,10 @@ def describe_tools(host: Host) -> list[dict[str, Any]]:
 def _describe(name: str, command: api.Command, host: Host) -> dict[str, Any]:
     schema = copy.deepcopy(command.arguments)
     schema["properties"].update(copy.deepcopy(dict(_ADDED)))
-    tool: dict[str, Any] = {"name": name, "description": command.description, "inputSchema": schema}
+    about, longest = command.description, longest_wait(host)
+    if command.name == "wait" and longest is not None:
+        about += f" One call waits for at most {longest} seconds here. When the time ran out, call the tool again."
+    tool: dict[str, Any] = {"name": name, "description": about, "inputSchema": schema}
     if command.name in READ_ONLY | ADDITIVE:
         tool["annotations"] = {"readOnlyHint": command.name in READ_ONLY, "destructiveHint": False,
                                "openWorldHint": False}

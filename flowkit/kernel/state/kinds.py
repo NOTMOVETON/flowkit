@@ -41,9 +41,14 @@ def read_part(root: Path, part: Part) -> dict[str, Any]:
                           reason=exc.as_dict()) from exc
 
 
+def part_text(part: Part, content: dict[str, Any]) -> str:
+    """Return the text of the file of a part with this content."""
+    return yaml.dump(KINDS[part.kind].dump(part, content))
+
+
 def write_part(root: Path, part: Part, content: dict[str, Any]) -> None:
     """Write the content of a part. The caller holds the project lock since before reading it."""
-    write_text(*anchored(root, part.file), yaml.dump(KINDS[part.kind].dump(part, content)))
+    write_text(*anchored(root, part.file), part_text(part, content))
 
 
 def read_item(root: Path, part: Part, rest: str) -> Any:

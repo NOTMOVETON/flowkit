@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterator
+from typing import TYPE_CHECKING, Any, Iterator, Sequence
 
 from ..errors import KernelError
 from ..project.tree import Instance
@@ -70,9 +71,8 @@ def _project(kernel: Kernel, memory: Memory, scope: Scope) -> Iterator[Section]:
     if len(found) > len(shown):
         lines.append(f"- {len(found) - len(shown)} more; `state <instance>` shows them")
     if lines or unreadable:
-        yield Section("active", "## Active works\n\n" + "\n".join([*lines, *unreadable]))
-        for part, name, record in shown:
-            _remember(memory, part, name, record)
+        yield Section("active", "## Active works\n\n" + "\n".join([*lines, *unreadable]),
+                      partial(_remember, memory, shown))
 
 
 def _instance(kernel: Kernel, memory: Memory, instance: Instance) -> Iterator[Section]:
@@ -89,9 +89,8 @@ def _instance(kernel: Kernel, memory: Memory, instance: Instance) -> Iterator[Se
         lines = [f"{'  ' * depth}- {_line(part, name, works[name], elsewhere, status=True)}" for name, depth in shown]
         more = f"\n- {len(works) - len(shown)} more" if len(works) > len(shown) else ""
         yield Section(part.name, f"## Works\n\nIn the order of the queue; `state {instance.address} "
-                      f"{part.name}.<name>` shows one completely.\n\n" + "\n".join(lines) + more)
-        for name, _ in shown:
-            _remember(memory, part, name, works[name])
+                      f"{part.name}.<name>` shows one completely.\n\n" + "\n".join(lines) + more,
+                      partial(_remember, memory, [(part, name, works[name]) for name, _ in shown]))
 
 
 def _tree(works: Works) -> Iterator[tuple[str, int]]:
@@ -119,11 +118,12 @@ def _line(part: Part, name: str, record: dict[str, Any], elsewhere: set[tuple[st
     return text + (f" — {_ELSEWHERE}" if (part.instance.path, name) in elsewhere else "")
 
 
-def _remember(memory: Memory, part: Part, name: str, record: dict[str, Any]) -> None:
-    """Note the fields that a list gave completely. Called once the section was accepted into the answer."""
-    given = {(name, key): record[key] for key in ("title", "now")
-             if key in record and one_line(record[key]) == record[key]}
-    memory.show(part, {**given, (name, "status"): record["status"]})
+def _remember(memory: Memory, listed: Sequence[tuple[Part, str, dict[str, Any]]]) -> None:
+    """Note the fields that a list gave completely."""
+    for part, name, record in listed:
+        given = {(name, key): record[key] for key in ("title", "now")
+                 if key in record and one_line(record[key]) == record[key]}
+        memory.show(part, {**given, (name, "status"): record["status"]})
 
 
 def _record(kernel: Kernel, memory: Memory, instance: Instance, name: str, skill: str) -> Iterator[Section]:
@@ -132,5 +132,5 @@ def _record(kernel: Kernel, memory: Memory, instance: Instance, name: str, skill
     record = begin(read_part(kernel.root, part), read_archive(kernel.root, instance.places["archive"]), name, skill)
     note = f"\n\nThis work is {_ELSEWHERE}." if (instance.path, name) in memory.elsewhere() else ""
     yield Section("record", f"## Work `{name}`\n\n{fenced_value(record)}{note}\n\nKeep it current while you work: "
-                  f"`set {instance.address} {part.name}.{name} <field>=<value>`.")
-    memory.show(part, {(name,): record})
+                  f"`set {instance.address} {part.name}.{name} <field>=<value>`.",
+                  partial(memory.show, part, {(name,): record}))

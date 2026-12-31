@@ -1,4 +1,4 @@
-"""The note references that works keep, for the storage area."""
+"""The note references that works keep, for the storage area: listing and correcting them."""
 
 from __future__ import annotations
 
@@ -7,30 +7,59 @@ from pathlib import Path
 from typing import Iterator
 
 from ..errors import KernelError
+from ..io import yaml
 from ..project.instance import load_instance
 from ..project.tree import Project
 from ..storage.refs import parse_ref
+from ..storage.relink import Readdress, Rewritten
 from ..storage.service import HeldRef
-from .closing import read_archive
-from .kinds import read_part
-from .parts import parts_of
-from .work_rules import Works
+from .closing import ARCHIVE_FILE, read_archive
+from .kinds import part_text, read_part
+from .parts import Part, parts_of
+from .work_rules import Works, works_file
 
 
 def held_refs(project: Project) -> Iterator[HeldRef]:
-    """List the materials of all works, live and closed; closed ones pin editions.
+    """List the materials of all works, live and closed; closed ones pin editions."""
+    for part in _live(project):
+        yield from _materials(part.instance.address, "work", read_part(project.root, part))
+    for address, place in _archives(project):
+        yield from _materials(address, "closed work", read_archive(project.root, place))
 
-    Works of a part that is switched off count too, because their files remain.
-    """
+
+def rewrite_refs(project: Project, change: Readdress) -> Iterator[Rewritten]:
+    """Correct the materials of all works, live and closed, after an address changed."""
+    for part in _live(project):
+        works, count = _corrected(read_part(project.root, part), change, part.instance.address)
+        if count:
+            yield Rewritten(part.instance.address, "works", part.file, part_text(part, works), count)
+    for address, place in _archives(project):
+        works, count = _corrected(read_archive(project.root, place), change, address)
+        if count:
+            yield Rewritten(address, "closed works", place / ARCHIVE_FILE, yaml.dump(works_file(works)), count)
+
+
+def _live(project: Project) -> Iterator[Part]:
+    """List the parts with live works, also those switched off, because their files remain."""
     for instance in project.instances.values():
-        for part in parts_of(instance, disabled=True).values():
-            if part.kind == "works":
-                yield from _materials(instance.address, "work", read_part(project.root, part))
-        yield from _materials(instance.address, "closed work",
-                              read_archive(project.root, instance.places["archive"]))
+        yield from (part for part in parts_of(instance, disabled=True).values() if part.kind == "works")
+
+
+def _archives(project: Project) -> Iterator[tuple[str, Path]]:
+    """List the archive folder of every instance, working or broken, by address."""
+    for instance in project.instances.values():
+        yield instance.address, instance.places["archive"]
     for broken in project.broken.values():
-        yield from _materials(broken.address, "closed work",
-                              read_archive(project.root, _archive_place(project.root, broken.path)))
+        yield broken.address, _archive_place(project.root, broken.path)
+
+
+def _corrected(works: Works, change: Readdress, address: str) -> tuple[Works, int]:
+    result, total = dict(works), 0
+    for name, record in works.items():
+        materials, count = change.rewrite(record.get("materials", ()), address)
+        if count:
+            result[name], total = {**record, "materials": materials}, total + count
+    return result, total
 
 
 def _materials(address: str, kind: str, works: Works) -> Iterator[HeldRef]:

@@ -15,10 +15,7 @@ from ..common.host import Host
 from ..common.projects import find_root, is_approved
 from ..common.render import error_text, result_text
 from ..common.sessions import SESSION_ARGUMENT, valid_key
-from .tools import PROJECT_ARGUMENT, agent_tools
-
-_SPARE_SECONDS = 10
-_DEFAULT_WAIT = 600
+from .tools import PROJECT_ARGUMENT, agent_tools, longest_wait
 
 
 class InvalidParams(ValueError):
@@ -101,14 +98,13 @@ class Caller:
 
     def _completed(self, command: api.Command, key: str, args: dict[str, Any]) -> dict[str, Any]:
         """Fill in what the wrapper knows better than the agent."""
-        properties = command.arguments["properties"]
         if command.name == "open" and "cwd" not in args:
             binding = self._services.bindings.find(key)
             if binding and binding.cwd:
                 args["cwd"] = binding.cwd
-        if command.name == "wait" and "timeout" in properties and self._host.call_seconds is not None:
-            longest = self._host.call_seconds - _SPARE_SECONDS
-            wanted = args.get("timeout", _DEFAULT_WAIT)
+        longest = longest_wait(self._host)
+        if command.name == "wait" and longest is not None:
+            wanted = args.get("timeout", command.arguments["properties"]["timeout"]["default"])
             if isinstance(wanted, (int, float)) and wanted > longest:
                 args["timeout"] = longest  # The answer says that time ran out, and the agent waits again.
         return args

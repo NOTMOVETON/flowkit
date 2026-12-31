@@ -1,7 +1,72 @@
 # Use FlowKit
 
-1. Run `flowkit status` to see the instances of the project and what each of them is for.
-2. Choose the instance whose description fits the task, or say that none does.
-3. Answer with the commands that lead to the result and explain what each of them changes.
+Find your task among the headings. `<instance>` is an address such as `robotics.arm`, `<note>` a path in the instance or an id. `flowkit help <command>` lists all arguments.
 
-Commands marked for a person need an interactive terminal. Ask the owner to run them.
+## Enter and choose
+
+- `flowkit open`, `flowkit open <instance>` and `flowkit open <instance>.<skill>` give the texts for the project, an instance and a skill. What you ask for is always given completely; the entries that lead to it are left out once you have them, and `--full` repeats those too. After you lost earlier messages run `flowkit reset` first. `--budget <characters>` gives whole sections up to that size and names the rest.
+- `flowkit brief <address>` shows what a skill or operation takes and returns, without starting it. A skill opened without `--inputs` names the fields that are still missing.
+- Another result is another skill. The same result in another situation is the same skill with another `context`.
+
+## Find something
+
+- `flowkit search <instance> "<words>"` searches one instance. `--tree <address>` adds the instances inside its folder, `--project` takes all that are visible. Narrow it with `--type` and `--folder`, but repeat without them when nothing fits: the note may have another type.
+- `--depth 1` adds notes one link away, `--archive` adds closed works. The answer names search methods that are switched off and how to enable them.
+- `flowkit map <instance> [<folder>]` lists folders and notes, `flowkit links <instance> <ref>` shows what a note links to and what links to it.
+- `flowkit read <instance> <ref>` gives the file of a note and tells whether it changed since it was registered. Read the text from that file. A `<ref>` is `[<address>:]<id>[@<edition>]`.
+
+## Keep notes
+
+- New file or your own edit: `flowkit register <instance> <path>... [--type <type>] [--about "<line>"]`. The answer names links without a meaning, broken links and notes that rely on this one. Give `--about` for one file at a time. `ignored_path` means that the file is no note here; `--force` registers one that only `ignore` in the map leaves out.
+- A file you moved without editing is followed by itself. If you also edited it, register the new path with `--moved-from <old path>`.
+- `flowkit check <instance>` finds `changed`, `new`, `missing` and `moved` files. A text changed outside the session is the owner's choice: `flowkit accept`, `flowkit revert` or leave it. Ask about a missing file too, then restore it with `revert` or drop it with `forget`.
+- `flowkit describe <instance> <note or folder>` changes `--about`, `--type`, `--id` and `--on-change`. A change rule is `notify`, `{hint: <text>}` or `{operation: <name>}`; `null` removes it.
+- `flowkit link <instance> <note> <relation> <target>...` and `flowkit unlink` with the same arguments. `flowkit types <instance>` explains types and relations.
+- `<target>@<edition>` pins a link: FlowKit keeps that text in the archive while something points to it. Pin the current edition when you rely on it; the text of an older one is no longer available unless it was pinned.
+- When a note changes, notes that link to it get a notice. `flowkit notices <instance>` lists them; check these notes, then run it with `--ack`.
+- `flowkit problems <instance>` lists lost links, notes without links, unregistered files and folders without a description.
+
+## Works
+
+- Create: `flowkit set <instance> works.<name> title="<title>"`, with `question="..."`, `parent=<work>` or `after=[<work>]` as needed. A plain group is a work that others name as `parent`.
+- Order: a work in `after` must be done before this one can start; a cancelled one blocks until you remove it with `after-=<work>`. `flowkit move <instance> works.<name> before <other>` changes the queue among siblings. `urgent=true` puts a work ahead of the queue.
+- Start: `flowkit open <instance>.<skill> --work <name>` shows the record and makes an open work active. Without a fitting skill, and to continue a paused work, use `status=active`.
+- Keep current, several fields at once if you like: `now="..."`, `open+="<small question>"`, `open-="<the same text>"`, `materials+=<ref>`, `<field>=` to clear. Give a big question a work of its own.
+- Finish: `status=done outcome='"<what came out>"'`, or `status=cancelled` after the owner agreed. Close the works below it first. The record moves to the archive with the editions of its materials, and the parent keeps the outcome in one line. `flowkit reopen <instance> works.<name>` brings it back.
+- `flowkit state <instance> works.<name>` shows one work, closed ones too.
+- `field_changed` means that this field is not what you last saw: another session or an operation changed it. The error shows its value. Decide which one is right, or join both, and repeat the command.
+
+Values are YAML, so text with `: ` or ` #` inside needs its own quotes: `now='"parser: two cases left"'`. Other parts of the state work the same way: `flowkit set <instance> <part>.<record> <field>=<value>`, and for a single document `flowkit set <instance> <part> <field>.<field>=<value>`.
+
+## Call another method
+
+- A skill may show routes under `use.<name>`. Open the address given there; the called skill then gets what this skill adds.
+- An extension without an instance: `flowkit open ext:<extension>.<skill> --from <instance>`. It has no folder and no state, so keep its result yourself. The entry of an instance lists what can be called.
+- Extension code runs only through `flowkit call <instance> <operation> '<inputs>' --request-id <key>`. Use a new key for each request and the same one to repeat a request whose answer was lost.
+
+## Hand work to a subagent
+
+1. `flowkit assignments.create <address> --inputs '<brief>' --child-session <key of the subagent> --request-id <key>`, with `--work`, `--instructions` or `--from` as needed. Tell the subagent the id and its session key.
+2. The subagent runs `flowkit open --assignment <id>` with its own key in `--session`, works, and sends `flowkit assignments.complete <id> --outputs '<result>' --request-id <key>`. If the brief is unusable, it sends `flowkit assignments.problem` and you answer with `flowkit assignments.correct`.
+3. Read the result with `flowkit assignments.get <id>` and judge its content; FlowKit checked only its form. `assignments.problem` sends it back.
+
+It sees the brief, not your conversation. Where a contract asks for an object with the single field `file` or `path`, give a path from the project root: `file` is copied now, `path` is read later. The subagent reads it with `flowkit assignments.attachment <id> /<field>`. `flowkit assignments.resume` lists your assignments after an interruption.
+
+## Wait for the owner
+
+`flowkit wait <instance> <note>... --timeout <seconds>` returns when one of these notes is saved, with the difference. Use it when the owner answers in a file. A change of a note with a change rule is registered by itself; otherwise treat it as the owner's edit.
+
+## Settings and local rules
+
+- `flowkit settings <instance>` lists values and defaults, `flowkit settings <instance> <name> <value>` stores one.
+- Everything else is in `instance.yaml`: `description`, `project` facts, `rules` for all skills, `extensions` that are visible, `places`, `state` parts to switch off, own `types`, and for each skill under `skills` either `false` or `add`, `replace` and `use`. Agree on the change with the owner, edit the file, then run `flowkit status`.
+- After `flowkit connect <extension> <folder>` open the `initialize` skill it names, or `ext:core.initialize --from <instance>` when it names none.
+
+## Something is broken
+
+- `flowkit status` names broken instances with the reason; the others keep working. Fix the named file, or restore it from git.
+- An instance got another address, because it was renamed or its folder moved: `flowkit relink <old> <new>` corrects all references. `flowkit problems` names the command.
+- `project_not_approved` and `code_not_approved`: the message names the command for the owner. Continue with what does not need it.
+- `assignment_changed`: the skill or its rules changed. Create a new assignment.
+- `merge_conflict` after a git merge: set the named fields to the right values. `flowkit setup-git` lets git merge maps and state by fields.
+- Search misses a note you know: `flowkit index sync`, then `flowkit index rebuild`.

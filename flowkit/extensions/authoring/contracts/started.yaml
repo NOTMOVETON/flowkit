@@ -1,0 +1,6 @@
+required: [created, folder]
+properties:
+  created: {type: boolean, description: Whether the folder was written}
+  folder: {type: string, description: "The new folder, relative to the project"}
+  files: {type: array, items: {type: string}, description: Files in it}
+  problem: {type: string, description: Why nothing was written}

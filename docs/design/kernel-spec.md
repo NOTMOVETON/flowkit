@@ -271,6 +271,9 @@ settings:                  # assignment value, else instance setting, else this 
   (if absent) the extension to `flowkit.yaml`. Nothing existing is moved or overwritten; if
   `instance.yaml` already exists the instance is reconnected as is.
 - `disconnect <address>`: remove the entry from `flowkit.yaml`; the folder stays.
+- Both report which existing instances have another address now, `addresses_changed: {old: new}`,
+  and how many stored references still use each old one, `stale_references: {old: count}`.
+  `relink` (5.5) corrects them.
 - `upgrade <extension> [--to version]`: for every instance of the extension run the `migrate`
   operation of the new version (inputs `{from, to}`); if any migration fails nothing is
   switched. Report which assemblies replaced by instances changed between the two versions.
@@ -314,6 +317,12 @@ outside the session. `revert <path>` restores the shadow copy (error `no_shadow`
 added to `folders` on first description. `forget <path>` removes the entry (deleting the file
 itself is the agent's ordinary file operation, after asking the owner).
 
+`register` never takes a file that is no note: `instance.yaml`, `map.yaml`, anything in the
+state and archive places or in a nested instance, dot-files (`.git`, `.flowkit`) and symbolic
+links fail with `ignored_path`. So does a new file that matches the `ignore` globs of the map;
+only this can be overridden, with `force`. `moved_from` names the former path of one file that
+was moved and edited, so that it keeps its id; a former path that was no note changes nothing.
+
 Each registration result reports: the entry, prose links without a map link (5.2), dependents
 to notify (10.3), and, after a move, notes whose prose still points to the old path.
 
@@ -346,7 +355,22 @@ descriptions (Core + extension + instance).
 
 `problems [address|--all]` lists: dangling links, broken prose links, prose links without
 relation, notes with no links at all, missing and unregistered files, folders without a
-description, archived editions nobody pins, broken instances.
+description, archived editions nobody pins, broken instances. Dangling references whose target
+address does not exist any more are also grouped: `lost_addresses: [{address, links, materials,
+relink}]`. `relink` is the command that corrects them. It is given only when exactly one other
+instance holds one of the notes at a plausible new address: the same last name, or else the
+same enclosing address.
+
+### 5.5 Changed addresses
+
+The address of an instance follows from its folder, the instances around it and its `name`, so
+connecting, disconnecting and renaming can change it. `relink <old> <new>` rewrites the stored
+references to `old` in the whole project: links in every map and `materials` of live and closed
+works. Editions stay pinned. All files are prepared under the project lock before the first is
+written, and a failed write restores the others. It refuses while `old` is still an address,
+when `new` is none, and when a map cannot be read. The result is `{from, to, references,
+changed: [{instance, kind, file, references}]}`, with `unresolved` for references that still
+name no note and `not_checked` for broken instances, whose live state cannot be read.
 
 ## 6. State
 
@@ -431,6 +455,15 @@ local git merge-driver configuration.
 Engine semantics are preserved unless stated: section kinds, assembly lookup and limits,
 placeholders `{{task.x}}`, routes through `use`, two-phase delivery with acknowledgement,
 per-session deduplication of slotted parts, `full`, `reset`, `context_overflow` (never truncate).
+
+Two arguments of `open` limit an answer. `limit_bytes` is all or nothing: a longer answer is
+refused with `context_overflow`. `budget` (in characters, counted as UTF-16 units, or with
+`budget_unit: bytes` in UTF-8 bytes) gives as many whole sections as fit, in the order below,
+and drops the rest from the end. A skill or an assignment counts as one section; when it is
+dropped it was not opened. A last line, which counts too, names what was left out and the call
+that gives it. The token acknowledges exactly the delivered sections. The result always lists
+the names of `delivered` and `omitted` sections. A budget too small even for that last line is
+`context_overflow`; both arguments together are `invalid_request`.
 
 ### 7.1 Project entry: `open` with no address
 
@@ -584,12 +617,21 @@ timeout passes (default 600, max 3600), then returns the changed path, a unified
 the shadow copy and the hook result. Wrappers that can watch files ask the kernel for
 `watchlist` (all paths with an effective `on_change`) and call `changed <path>` on an event.
 
-Shapes: `watchlist` → `{paths: [{path, instance, id, on_change}]}` with absolute paths.
-`changed {path}` (absolute or root-relative) → `{changed, instance, id, edition, diff, effects,
-text}` where `text` is the message for the agent. `wait {instance, paths, timeout}` returns the
+Shapes: `watchlist` → `{paths: [{path, instance, id, on_change}], declared_in: [path]}` with
+absolute paths; `declared_in` are the files whose change can change the list.
+`changed {path}` (absolute or root-relative) → `{changed, watched, instance, id, edition, diff,
+effects, text}` where `text` is the message for the agent and `watched` tells whether the file
+has a rule. `wait {instance, paths, timeout}` returns the
 same shape plus `timed_out`. A change found by `wait` or `changed` in a file that has an
 effective `on_change` rule is registered automatically (the owner's edit of a watched file is
 expected input).
+
+Such an edit is registered once and reported once to every session. The first `wait` or
+`changed` that notices it registers it, fires its hooks and keeps the report in the project
+database; the same report then goes to each other session that asks about the file. Several
+missed reports are joined. A session follows changes from its first `open`, `watchlist` or
+`wait`; one that did none of these gets everything still kept. Reports are kept for a day, at
+most 200. What agents register themselves is not reported to other sessions this way.
 
 ### 10.3 Dependents
 
@@ -618,7 +660,7 @@ a name, a JSON schema for arguments, an audience (`agent` or `human`) and a func
 | project | `status` | `init`, `allow`, `revoke`, `allow-path`, `revoke-path`, `sync` |
 | extensions | `extensions`, `validate`, `connect`, `disconnect` | `install`, `uninstall`, `approve`, `unapprove`, `upgrade` |
 | context | `open`, `brief`, `reset`, `ack` | |
-| storage | `check`, `register`, `accept`, `revert`, `describe`, `forget`, `read`, `map`, `types`, `link`, `unlink`, `links`, `problems` | |
+| storage | `check`, `register`, `accept`, `revert`, `describe`, `forget`, `read`, `map`, `types`, `link`, `unlink`, `links`, `relink`, `problems` | |
 | state | `state`, `set`, `reopen`, `move`, `merge-file`, `setup-git` | |
 | work | `call`, `assignments.{create,get,resume,complete,problem,correct,attachment}` | |
 | search | `search`, `index` (status/rebuild) | |
@@ -627,6 +669,15 @@ a name, a JSON schema for arguments, an audience (`agent` or `human`) and a func
 
 Every agent command takes the session key from the wrapper. Human commands may also be run by
 an agent's shell but refuse to work without an interactive terminal.
+
+On the command line the key comes from `--session`, else from `FLOWKIT_SESSION`, else from the
+terminal: all commands of one terminal session share a key made of the process id and start time
+of its first process. Commands without a controlling terminal share one key per user and project,
+and `open` then says so. Agents that work at the same time therefore need keys of their own.
+
+The MCP server runs every tool call in a thread, so a waiting call holds up nobody. An `open` is
+acknowledged after its answer was written. Where the host limits the time of a call, `wait` ends
+before that and its description tells the agent to call it again.
 
 ## 13. Code layout
 
@@ -637,17 +688,19 @@ flowkit/kernel/
   schema.py            JSON Schema validation, short contract form
   extensions/          manifest.py, store.py, sources.py, approvals.py
   project/             config.py (flowkit.yaml), instance.py, tree.py (addresses, visibility), connect.py
-  storage/             map.py, register.py, links.py, archive.py, problems.py
+  storage/             map.py, register.py, links.py, archive.py, problems.py, relink.py
   state/               kinds.py, works.py, records.py, document.py, merge.py
-  context/             parts.py, bindings.py, routing.py, render.py, document.py, inputs.py, entry.py
+  context/             parts.py, bindings.py, routing.py, render.py, document.py, fitting.py, inputs.py, entry.py
   sessions/            store.py, delivery.py, assignments.py, attachments.py, notices.py
   operations/          handler.py, call.py
   search/              api.py, chunk.py, lexical.py, semantic.py, embedders.py, graph.py
-  hooks/               rules.py, wait.py
+  hooks/               rules.py, wait.py, changelog.py
   commands/            project.py, extensions.py, context.py, storage.py, state.py, work.py, search.py, hooks.py, config.py
   api.py               Kernel (composition root), COMMANDS table, dispatch
 flowkit/adapters/
   cli/                 CLI built from COMMANDS
+  hosts.py             the known hosts and the protocol a new one implements
+  common/              everything the wrappers share
   mcp/                 MCP stdio server built from COMMANDS (shared by all plugins)
   codex/               hooks, plugin resources
   claude/              hooks, plugin resources
@@ -667,7 +720,8 @@ Modularity rules:
 - An area plugs into the others only through the kernel's extension points, from the optional
   `setup(kernel)` function of its commands module: `kernel.providers` (entry sections, state
   reader), `kernel.change_observers` (called for every registered change),
-  `kernel.reference_sources` (who else pins note editions).
+  `kernel.open_observers` (called for every `open`), `kernel.reference_sources` (who else keeps
+  references to notes and pins editions), `kernel.reference_rewriters` (corrects them in `relink`).
 
 ## 14. Quality bar
 

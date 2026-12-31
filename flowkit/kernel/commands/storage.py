@@ -21,6 +21,7 @@ from ..storage.map import Folder
 from ..storage.problems import problems
 from ..storage.prose_index import ProseIndex
 from ..storage.refs import Ref, parse_ref
+from ..storage.relink import relink
 from ..storage.service import Storage
 from .base import Command, arguments, flag, text
 from .project import describe_instances
@@ -138,12 +139,13 @@ def _hook_results(effects: list[dict[str, Any]], complete: bool) -> str:
 
 def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     values = _only(args, "id", "type", "about")
-    if len(args["paths"]) > 1 and values.keys() - {"type"}:
-        raise KernelError("invalid_request", "Give id and about to one file at a time.")
+    if len(args["paths"]) > 1 and ("moved_from" in args or values.keys() - {"type"}):
+        raise KernelError("invalid_request", "Give id, about and moved_from to one file at a time.")
     result: dict[str, Any] = {"instance": args["instance"]}
     with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
-        done = registration.register(storage, instance, args["paths"], values)
+        done = registration.register(storage, instance, args["paths"], values, force=args.get("force", False),
+                                     moved_from=args.get("moved_from"))
         result["notes"] = report.registrations(storage, done)
     return result
 
@@ -271,6 +273,13 @@ def _links(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
     return {"instance": acting.address, **note_links.links_of(storage, acting, parse_ref(args["ref"]))}
 
 
+def _relink(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    with changing(kernel, result) as storage:
+        result.update(relink(storage, args["old"], args["new"], kernel.reference_rewriters))
+    return result
+
+
 def _problems(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     if args.get("all") and "instance" in args:
         raise KernelError("invalid_request", "Name one instance or ask for all of them.")
@@ -311,7 +320,10 @@ COMMANDS: list[Command] = [
             arguments({"instance": _INSTANCE}), _check, positional=("instance",)),
     Command("register", "Register your new or edited files in the map.",
             arguments({"instance": _INSTANCE, "paths": _texts("Files, relative to the instance folder."), "id": _ID,
-                       "type": _TYPE, "about": _ABOUT}, ["instance", "paths"]),
+                       "type": _TYPE, "about": _ABOUT,
+                       "moved_from": text("Former path of the file in the instance, when it was moved and edited."),
+                       "force": flag("Register files that the ignore globs of the map leave out.")},
+                      ["instance", "paths"]),
             _register, positional=("instance", "paths")),
     Command("accept", "Register edits made outside the session, after the owner agreed.",
             arguments({"instance": _INSTANCE, "notes": _NOTES}, ["instance", "notes"]), _accept,
@@ -348,6 +360,11 @@ COMMANDS: list[Command] = [
     Command("links", "Show what a note links to and what links to it.",
             arguments({"instance": _INSTANCE, "ref": _REF}, ["instance", "ref"]), _links,
             positional=("instance", "ref")),
+    Command("relink", "Correct every stored reference in the project after the address of an instance changed. "
+            "connect, disconnect and problems tell when this is needed.",
+            arguments({"old": text("Address that the references still use."),
+                       "new": text("Address the same instance has now.")}, ["old", "new"]), _relink,
+            positional=("old", "new")),
     Command("problems", "List lost links and files, missing descriptions and broken instances.",
             arguments({"instance": _INSTANCE, "all": flag("Look at every instance; the default without an instance.")}),
             _problems, positional=("instance",)),

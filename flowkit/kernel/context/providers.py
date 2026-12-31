@@ -25,11 +25,13 @@ class Section:
     """One part of an answer.
 
     ``slot`` names the part within its provider and scope. A session does not get the same text
-    of a slot twice unless it asks for it. Sections of a skill are always given.
+    of a slot twice unless it asks for it. Sections of a skill are always given. ``shown`` is called
+    only when the section is really given out, which a size limit may prevent.
     """
 
     slot: str
     text: str
+    shown: Callable[[], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -115,4 +117,5 @@ class Providers:
         for item in self._registrations:
             for section in item.provider(kernel, session, scope):
                 name = f"{owner}:{item.name}:{section.slot}"
-                document.add(name, section.text, slot="" if scope.skill else name, repeat=scope.requested)
+                document.add(name, section.text, slot="" if scope.skill else name, repeat=scope.requested,
+                             shown=section.shown)

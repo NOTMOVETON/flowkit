@@ -11,6 +11,7 @@ from threading import Event, Thread
 import pytest
 
 from adapter_support import REPOSITORY, hook
+from flowkit.adapters.common.agent import Services
 from flowkit.adapters.common.host import Host
 from flowkit.adapters.hosts import HOSTS
 from flowkit.adapters.mcp import serve
@@ -247,6 +248,88 @@ def test_waiting_ends_before_the_host_gives_up(space, fake, host, given, sent):
     _exchange(HOSTS[host], prepared, _call(1, "flowkit_wait", project_root=str(space.root),
                                              instance="notes", paths=["a.md"], **given))
     assert kernel.named("wait") == [{"instance": "notes", "paths": ["a.md"], **({"timeout": sent} if sent else {})}]
+
+
+@pytest.mark.parametrize(("host", "longest"), [("codex", 50), ("claude", 1790), (None, None)])
+def test_the_description_of_wait_names_the_limit_of_the_host(host, longest):
+    tools = {tool["name"]: tool for tool in describe_tools(HOSTS.get(host, Host()))}
+    about = tools["flowkit_wait"]["description"]
+    assert ("call the tool again" in about) == bool(longest) and (not longest or f"at most {longest} seconds" in about)
+
+
+def test_other_calls_are_answered_while_one_waits(client, space):
+    file = space.write("notes/plan.md", "one\n")
+    space.ok("register", instance="notes", paths=["plan.md"])
+    server = client(cwd=space.root)
+    server.send(_call(100, "flowkit_wait", instance="notes", paths=["plan"], timeout=30, _session="waiting"))
+    for _ in range(3):
+        text, failed = server.call("flowkit_open", address="notes", _session="working")  # answered first
+        assert not failed
+    assert "# Working with FlowKit" not in text
+    file.write_text("two\n")
+    reply = json.loads(server.process.stdout.readline())
+    assert reply["id"] == 100 and "+two" in reply["result"]["content"][0]["text"]
+
+
+HUMAN = [command.name for command in api.COMMANDS if command.audience == "human"]
+
+
+@pytest.mark.parametrize("host", [None, *HOSTS])
+def test_no_command_for_a_person_is_a_tool(space, services, monkeypatch, host):
+    """Neither under any spelling of its name nor when the server happens to run in a terminal."""
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True, raising=False)
+    asked = []
+
+    def dispatch(command, args, **options):
+        asked.append((command, options))
+        return services.dispatch(command, args, **options)
+    names = [spelling for name in HUMAN for spelling in (
+        "flowkit_" + name.replace(".", "_").replace("-", "_"), f"flowkit_{name}", name)]
+    replies = _exchange(HOSTS.get(host, Host()), Services(dispatch, services.bindings),
+                        *(_call(number, name, project_root=str(space.root)) for number, name in enumerate(names)),
+                        _call("external", "flowkit_config", key="search.external", value=True,
+                              project_root=str(space.root)))
+    assert len(replies) == len(names) + 1 and {reply["error"]["code"] for reply in replies} == {-32602}
+    assert asked == [] and {"config", "allow", "approve", "install", "allow-path"} <= set(HUMAN)
+
+
+def test_the_kernel_itself_refuses_agents(space):
+    for command in api.COMMANDS:
+        if command.audience == "human":
+            args = {"key": "search.external", "value": True} if command.name == "config" else {}
+            refused = api.dispatch(command.name, args, session="k", root=space.root)
+            assert refused["error"]["code"] in ("human_required", "schema_validation"), command.name
+    assert api.dispatch("config", {"key": "search.external", "value": True}, session="k", root=space.root)[
+        "error"]["code"] == "human_required"
+
+
+@pytest.mark.parametrize("host", list(HOSTS))
+def test_hooks_run_agent_commands_only(space, services, monkeypatch, host):
+    """Every event, also one named like a command, with arguments that ask for more."""
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True, raising=False)
+    asked = []
+
+    def dispatch(command, args, **options):
+        asked.append((command, set(options)))
+        return services.dispatch(command, args, **options)
+    file = space.write("notes/plan.md", "one\n")
+    config = (space.root / "flowkit.yaml").read_bytes()
+    prepared = Services(dispatch, services.bindings, pause=lambda seconds: None)
+    events = ["SessionStart", "SubagentStart", "PreToolUse", "PostToolUse", "FileChanged", "wake", "Stop", *HUMAN]
+    for event in events:
+        payload = {"session_id": "s", "agent_id": "w", "cwd": str(space.root), "hook_event_name": event,
+                   "source": "startup", "file_path": str(file), "human": True,
+                   "tool_name": "apply_patch" if host == "codex" else "mcp__plugin_flowkit_flowkit__flowkit_config",
+                   "tool_input": {"file_path": str(file), "key": "search.external", "value": True, "human": True,
+                                  "command": "*** Begin Patch\n*** Update File: notes/plan.md\n*** End Patch\n"}}
+        assert hook(host, prepared, payload)[2] == 0
+        assert hook(host, prepared, payload, event)[2] in (0, 2)
+    agent = {command.name for command in api.COMMANDS if command.audience == "agent"}
+    assert {"status", "open", "register"} <= {name for name, _ in asked} <= agent
+    assert not any("human" in options for _, options in asked)
+    assert (space.root / "flowkit.yaml").read_bytes() == config
 
 
 def test_waiting_returns_the_edit_of_the_owner(client, space):

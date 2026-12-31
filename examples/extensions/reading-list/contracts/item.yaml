@@ -1,0 +1,5 @@
+required: [found]
+properties:
+  found: {type: boolean, description: Whether there is something to read}
+  name: {type: string, description: Name of the item in the queue}
+  item: {type: object, description: The item as it is now}

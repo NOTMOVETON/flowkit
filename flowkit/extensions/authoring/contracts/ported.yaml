@@ -1,0 +1,10 @@
+# The extension made from a source, and what became of every part of the source.
+required: [extension, folder, skills, mapping, checks]
+properties:
+  extension: {type: string, pattern: '^[a-z][a-z0-9_-]*@\d+\.\d+\.\d+$', description: id@version}
+  folder: Folder of the extension
+  skills: Each skill with the result it gives
+  mapping: Where each part of the source went
+  left_out: What was not brought over, and why
+  checks: What was run and what was observed, including failures
+  for_the_owner: Commands and decisions that only a person can take, such as approving code

@@ -1,0 +1,9 @@
+format: 2
+id: minimal
+version: 1.0.0
+description: Name things so that a newcomer understands them
+
+skills:
+  name:
+    description: Suggest a name for a thing, with the reason and the names that were rejected
+    instructions: instructions/name.md

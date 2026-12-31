@@ -11,7 +11,7 @@ from typing import Any, Mapping, Sequence
 
 from ..errors import KernelError
 from ..io.files import write_bytes
-from ..io.paths import join
+from ..io.paths import join, relative_path
 from ..project.tree import Instance
 from . import archive
 from .check import Check, compare
@@ -19,7 +19,7 @@ from .content import Content, read_content
 from .describe import apply_fields, check_rename
 from .links import change_of
 from .map import Entry, InstanceMap, default_id
-from .scan import note_path
+from .scan import note_path, require_not_ignored
 from .service import Change, Event, Storage
 
 
@@ -41,12 +41,15 @@ def _current(storage: Storage, instance: Instance, path: str) -> Content:
 
 
 def _lost_entry(storage: Storage, instance: Instance, content: InstanceMap, found: Content,
-                wanted_id: str | None) -> str | None:
+                wanted_id: str | None, moved_from: str | None) -> str | None:
     """Return the old path of a file that moved to a path being registered.
 
-    The file is recognized by its content, or by its id when the agent names it.
+    The file is recognized by its content, or by its old path or id when the caller names one.
     """
-    if wanted_id is not None:
+    former = relative_path(moved_from, "former path") if moved_from is not None else None
+    if former is not None and former in content.files:
+        same = [former]
+    elif wanted_id is not None:
         same = [content.paths[wanted_id]] if wanted_id in content.paths else []
     else:
         same = [path for path, entry in content.files.items() if entry.digest == found.digest]
@@ -67,18 +70,21 @@ class _Step:
 
 
 def register(storage: Storage, instance: Instance, paths: Sequence[str], values: Mapping[str, Any], *,
-             accept: bool = False) -> list[Registered]:
+             accept: bool = False, force: bool = False, moved_from: str | None = None) -> list[Registered]:
     """Register new files and edits, all or none. ``accept`` takes only notes that are in the map.
 
     ``values`` may set ``id``, ``type`` and ``about``. An ``id`` of a note whose file is gone tells
-    that the file was moved and edited.
+    that the file was moved and edited, and so does ``moved_from``, its former path; a former path
+    that was no note changes nothing. ``force`` takes new files that the map ignores.
     """
     content = storage.maps.of(instance)
     steps: dict[str, _Step] = {}
     for given in paths:
         path = content.locate(given) if accept else note_path(storage.project, instance, given)
         if path not in steps:
-            steps[path] = _plan(storage, instance, content, path, values, accept)
+            if not force and path not in content.files:
+                require_not_ignored(path, content.ignore)
+            steps[path] = _plan(storage, instance, content, path, values, accept, moved_from)
             content = content.with_file(path, steps[path].entry, moved_from=steps[path].previous_path)
     if any(step.event for step in steps.values()):
         storage.maps.save(instance, content)
@@ -94,9 +100,10 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
 
 
 def _plan(storage: Storage, instance: Instance, content: InstanceMap, path: str, values: Mapping[str, Any],
-          accept: bool) -> _Step:
+          accept: bool, moved_from: str | None) -> _Step:
     found = _current(storage, instance, path)
-    old = path if path in content.files else _lost_entry(storage, instance, content, found, values.get("id"))
+    old = path if path in content.files else _lost_entry(storage, instance, content, found, values.get("id"),
+                                                                  moved_from)
     if old is None:
         entry = apply_fields(storage, instance, content, Entry(default_id(path, content.paths), found.digest), values)
         # An id used before may still have pinned editions; their numbers are never used again.

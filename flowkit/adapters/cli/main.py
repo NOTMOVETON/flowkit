@@ -15,6 +15,7 @@ from ..mcp import serve
 from .approvals import approval_text
 from .parser import COMMAND, build_parser
 from .render import render
+from .session import default_key, is_shared
 
 __all__ = ["main", "render"]
 
@@ -37,6 +38,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return run_hook(HOSTS[options["host"]], options["event"], Services.of_user(), sys.stdin, sys.stdout,
                             sys.stderr)
         root, session, machine = (options.pop(key) for key in ("root", "session", "json"))
+        session = session if session is not None else os.environ.get("FLOWKIT_SESSION") or default_key()
         return _run(command, options, Agent(_dispatch, session, root), machine=machine)
     except KeyboardInterrupt:
         return 130
@@ -70,9 +72,9 @@ def _run(command: str, args: Mapping[str, Any], agent: Agent, *, machine: bool) 
         return 1
     if answer.confirm is not None:
         answer.confirm()
-    if not result["ok"] and result["error"]["code"] == "invalid_session" and agent.key is None:
-        print("Give --session KEY or set FLOWKIT_SESSION. Any text without spaces will do; keep it for the whole "
-              "conversation.", file=sys.stderr)
+    if command == "open" and result["ok"] and is_shared(agent.key):
+        print("flowkit: no --session was given, so texts that any conversation received under the shared key "
+              f"{agent.key} are left out. Pass --session KEY, or --full to get everything.", file=sys.stderr)
     return 0 if result["ok"] else 1
 
 

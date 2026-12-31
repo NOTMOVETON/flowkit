@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 import re
-from typing import TYPE_CHECKING, Any, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Mapping
 
 from ..errors import KernelError
 from ..io import yaml
@@ -15,16 +15,38 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class Context:
-    """A complete answer.
+class Fragment:
+    """One text of an answer. Only a fragment with a ``slot`` is remembered as delivered.
 
-    ``delivered`` maps remembered slots to digests of their texts. ``opened`` names the skill the
-    answer gives, if it gives one.
+    ``shown`` is called when the answer with the fragment is given out.
     """
 
+    source: str
     text: str
-    delivered: dict[str, str]
+    slot: str = ""
+    shown: Callable[[], None] | None = None
+
+
+@dataclass(frozen=True)
+class Context:
+    """A complete answer. ``opened`` names the skill the answer gives, if it gives one."""
+
+    fragments: tuple[Fragment, ...]
     opened: Opened | None = None
+
+    @property
+    def text(self) -> str:
+        """The answer as one text that ends with one line break."""
+        return "\n\n".join(item.text for item in self.fragments) + ("\n" if self.fragments else "")
+
+    @property
+    def delivered(self) -> dict[str, str]:
+        """The remembered slots with digests of their texts."""
+        return {item.slot: _digest(item.text) for item in self.fragments if item.slot}
+
+
+def _digest(text: str) -> str:
+    return sha256(text.encode("utf-8")).hexdigest()
 
 
 class Document:
@@ -33,12 +55,13 @@ class Document:
     def __init__(self, received: Mapping[str, str], limit_bytes: int | None = None) -> None:
         self._received = received
         self._limit = limit_bytes
-        self._delivered: dict[str, str] = {}
-        self._chunks: list[str] = []
+        self._fragments: list[Fragment] = []
+        self._slots: set[str] = set()
         self._size = 0
         self.opened: Opened | None = None
 
-    def add(self, source: str, text: str, *, slot: str = "", repeat: bool = False) -> None:
+    def add(self, source: str, text: str, *, slot: str = "", repeat: bool = False,
+            shown: Callable[[], None] | None = None) -> None:
         """Append a fragment. ``repeat`` gives a slot again although the session has its text.
 
         An answer over the limit is refused as a whole, naming the ``source`` that did not fit.
@@ -47,20 +70,19 @@ class Document:
         if not text.strip():
             return
         if slot:
-            digest = sha256(text.encode("utf-8")).hexdigest()
-            if slot in self._delivered or (not repeat and self._received.get(slot) == digest):
+            if slot in self._slots or (not repeat and self._received.get(slot) == _digest(text)):
                 return
-            self._delivered[slot] = digest
+            self._slots.add(slot)
         # Fragments are separated by an empty line and the answer ends with one line break.
-        self._size += len(text.encode("utf-8")) + (2 if self._chunks else 1)
+        self._size += len(text.encode("utf-8")) + (2 if self._fragments else 1)
         if self._limit is not None and self._size > self._limit:
             raise KernelError("context_overflow", f"The answer exceeds {self._limit} bytes at {source}.",
                               source=source, required_bytes=self._size, limit_bytes=self._limit)
-        self._chunks.append(text)
+        self._fragments.append(Fragment(source, text, slot, shown))
 
     def finish(self) -> Context:
         """Return the collected answer."""
-        return Context("\n\n".join(self._chunks) + ("\n" if self._chunks else ""), self._delivered, self.opened)
+        return Context(tuple(self._fragments), self.opened)
 
 
 def fenced(text: str, language: str) -> str:

@@ -8,14 +8,8 @@ from typing import Any
 from .agent import Agent, Services
 from .projects import is_approved, session_root
 
-_PROJECT_FILE, _MAP_FILE = "flowkit.yaml", "map.yaml"
 # Editors often save in several steps, and a hook that registers the agent's own edit needs a moment.
 _SETTLE_SECONDS = 1.5
-
-
-def is_declaration(path: Path) -> bool:
-    """Tell whether a change of this file can change what has to be watched."""
-    return path.name in (_PROJECT_FILE, _MAP_FILE)
 
 
 def watched_agent(services: Services, key: str, folder: Path) -> Agent | None:
@@ -24,23 +18,18 @@ def watched_agent(services: Services, key: str, folder: Path) -> Agent | None:
     return Agent(services.dispatch, key, root) if root and is_approved(services.dispatch, root) else None
 
 
-def _watched(agent: Agent) -> list[str] | None:
+def watch_paths(agent: Agent, changed: Path | None = None) -> list[str] | None:
+    """List the files to watch: those with a change rule and those that declare such rules.
+
+    ``None`` when they are unknown, or when the list cannot be another one because of ``changed``.
+    """
     result = agent.run("watchlist")
-    return [item["path"] for item in result["paths"]] if result["ok"] else None
-
-
-def watch_paths(agent: Agent) -> list[str] | None:
-    """List the files with a change rule and the files that declare such rules; ``None`` if unknown."""
-    watched, overview = _watched(agent), agent.run("status")
-    if watched is None or not overview["ok"] or agent.root is None:
+    if not result["ok"] or (changed is not None and str(changed) not in result["declared_in"]):
         return None
-    maps = [agent.root / item["path"] / _MAP_FILE for item in overview["instances"]]
-    return sorted({*watched, str(agent.root / _PROJECT_FILE), *map(str, maps)})
+    return sorted({*(item["path"] for item in result["paths"]), *result["declared_in"]})
 
 
-def change_result(services: Services, agent: Agent, path: Path) -> dict[str, Any] | None:
-    """Report a saved file to the kernel; ``None`` when the file has no change rule."""
-    if str(path) not in (_watched(agent) or ()):
-        return None
+def change_result(services: Services, agent: Agent, path: Path) -> dict[str, Any]:
+    """Report a saved file to the kernel once the editor has finished with it."""
     services.pause(_SETTLE_SECONDS)
     return agent.run("changed", {"path": str(path)})

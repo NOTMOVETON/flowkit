@@ -1,0 +1,12 @@
+# The instructions to bring over.
+required: [source]
+properties:
+  source: Path of the file or folder to port, or the instructions themselves
+  context: Where the source comes from, who uses it and for what
+  scope: What to bring over and what to leave out
+  changes: What the extension should do differently from the source
+  id: {type: string, pattern: "^[a-z][a-z0-9_-]*$", description: Extension id if it is already chosen}
+  folder: {type: string, pattern: '\S', description: "Folder for the extension, relative to the project; extensions/<id> by default"}
+
+system:
+  mode: call.mode

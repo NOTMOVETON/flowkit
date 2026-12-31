@@ -10,18 +10,18 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 from ..common.agent import Services
-from ..common.budget import Budget, fit_lines, utf16_units
+from ..common.budget import Budget, fit_lines
 from ..common.edits import edited_file
 from ..common.entry import Message, Seat, session_entry, worker_entry
 from ..common.host import Host, Reply, context_reply
 from ..common.payload import InvalidPayload, folder_field, text_field
 from ..common.registration import register_edits
 from ..common.sessions import SESSION_ARGUMENT, agent_key
-from ..common.watching import change_result, is_declaration, watch_paths, watched_agent
+from ..common.watching import change_result, watch_paths, watched_agent
 
 TOOL_PREFIX = "mcp__plugin_flowkit_flowkit__"
 # Claude Code replaces hook texts above 10,000 characters with a short preview.
-_BUDGET = Budget(9_800, utf16_units)
+_BUDGET = Budget(9_800)
 _CUT = "The message was cut here."
 _LONG_RESULT = 400_000
 
@@ -103,20 +103,21 @@ def _after_edit(payload: Mapping[str, Any], services: Services) -> Reply:
 
 
 def _refresh_watching(payload: Mapping[str, Any], services: Services) -> Reply:
-    """Answer in time with a new watch list when a map or the project file changed."""
-    if not is_declaration(Path(text_field(payload, "file_path"))):
-        return Reply()
+    """Answer in time with a new watch list when a file that declares change rules was saved."""
+    path = Path(text_field(payload, "file_path"))
     agent = watched_agent(services, _key(payload), folder_field(payload))
-    return context_reply("FileChanged", Message(), watchPaths=watch_paths(agent) if agent else None)
+    return context_reply("FileChanged", Message(), watchPaths=watch_paths(agent, path) if agent else None)
 
 
 def _wake(payload: Mapping[str, Any], services: Services) -> Reply:
     """Wake the agent when the owner saved a watched file. The text of this handler reaches the model."""
     path = Path(text_field(payload, "file_path"))
     agent = watched_agent(services, _key(payload), folder_field(payload))
-    result = change_result(services, agent, path) if agent else None
-    if result is None:
+    if agent is None:
         return Reply()
+    result = change_result(services, agent, path)
     if not result["ok"]:
         raise RuntimeError(result["error"]["message"])
-    return Reply(wake=fit_lines(result["text"], _BUDGET, _CUT) if result["changed"] and result["text"] else "")
+    # Only the files of the watch list may wake: a changed declaration is watched for the list alone.
+    news = result["text"] if result["watched"] and result["changed"] else ""
+    return Reply(wake=fit_lines(news, _BUDGET, _CUT))

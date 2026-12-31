@@ -2,7 +2,7 @@
 required: [task]
 properties:
   task: What must be done or found out
-  context: The situation by sections, with history when it matters
+  context: The situation, what we see, what we expect, what was tried; history when it matters
   scope: What is included and what must stay untouched
   criteria: How to tell that the result is good enough
 

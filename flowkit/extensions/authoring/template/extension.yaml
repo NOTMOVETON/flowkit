@@ -1,0 +1,9 @@
+format: 2
+id: my-extension
+version: 0.1.0
+description: What the method is for
+
+skills:
+  main:
+    description: Which result this skill gives, so that an agent can choose it
+    instructions: instructions/main.md

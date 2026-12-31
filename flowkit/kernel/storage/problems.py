@@ -11,6 +11,7 @@ from .check import compare
 from .links import edges, resolve
 from .prose_index import ProseIndex
 from .refs import Ref, parse_ref
+from .relink import lost_addresses
 from .service import Storage
 
 
@@ -21,6 +22,7 @@ def problems(storage: Storage, instance: Instance, index: ProseIndex) -> dict[st
     prose = {note.entry.id: index.report(instance, note.path) for note in index.notes
              if note.address == instance.address}
     found: dict[str, list[Any]] = {
+        "lost_addresses": lost_addresses(storage, instance),
         "dangling_links": _dangling(storage, instance),
         "broken_prose": _by_note(prose, "broken_prose"),
         "unlinked_prose": _by_note(prose, "unlinked_prose"),

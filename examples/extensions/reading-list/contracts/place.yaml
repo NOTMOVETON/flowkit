@@ -1,0 +1,7 @@
+# The new reading list.
+properties:
+  purpose: What the owner reads for
+  list: Where the things to read are listed now, as a path or as text
+
+system:
+  instance: instance.address

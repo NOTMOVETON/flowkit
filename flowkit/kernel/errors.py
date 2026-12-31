@@ -83,6 +83,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     # Notes and maps
     "invalid_map": "map.yaml breaks the format rules.",
     "not_registered": "The map has no such note.",
+    "ignored_path": "A file is never a note of the instance, or its map ignores it.",
     "id_taken": "Another note already has the id.",
     "id_in_use": "An id cannot change while links or other records use it.",
     "no_shadow": "There is no local copy of the registered text.",

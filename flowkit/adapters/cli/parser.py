@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 from typing import Any
 
@@ -11,17 +10,21 @@ from flowkit import __version__
 from flowkit.kernel import api
 
 from ..hosts import HOSTS
+from .session import RULE
 
 COMMAND = "_command"
 _DESCRIPTION = "Give agents instructions, state and storage."
-_EPILOG = "`flowkit help COMMAND` shows the arguments of a command. An agent starts with `flowkit open`."
+_EPILOG = ("`flowkit help COMMAND` shows the arguments of a command. An agent starts with `flowkit open`. FlowKit "
+           "remembers per session key which texts a conversation has received. The key comes from --session, else from "
+           f"FLOWKIT_SESSION. {RULE} Agents that work at the same time need keys of their own. A new conversation "
+           "under an old key begins with `flowkit reset`.")
 
 
 def build_parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParser]]:
     """Create the parser and return it with the parsers of the single commands by name."""
     parser = argparse.ArgumentParser(prog="flowkit", description=_DESCRIPTION, epilog=_EPILOG)
     parser.add_argument("--version", action="version", version=f"FlowKit {__version__}")
-    _add_common(parser, root=None, session=os.environ.get("FLOWKIT_SESSION"), json=False)
+    _add_common(parser, root=None, session=None, json=False)
     verbs = parser.add_subparsers(dest=COMMAND, required=True, metavar="COMMAND")
     single: dict[str, argparse.ArgumentParser] = {}
     for command in api.COMMANDS:
@@ -39,7 +42,8 @@ def _add_common(parser: argparse.ArgumentParser, *, root: Any, session: Any, jso
     group.add_argument("--root", type=Path, default=root,
                        help="Project root. By default the nearest folder with flowkit.yaml.")
     group.add_argument("--session", default=session,
-                       help="Key of the agent conversation, the same for all its commands. By default FLOWKIT_SESSION.")
+                       help="Key of the agent conversation, the same for all its commands. By default FLOWKIT_SESSION, "
+                       "else a key of this terminal.")
     group.add_argument("--json", action="store_true", default=json, help="Print one JSON object.")
 
 

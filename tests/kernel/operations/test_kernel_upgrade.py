@@ -1,11 +1,9 @@
 """The command ``upgrade``: migrations, the switch, and what a person should compare afterwards."""
 
-from pathlib import Path
-
 import pytest
 from kernel_operations import FILES, MANIFEST
 
-from flowkit.kernel.io import files
+from flowkit.kernel.storage import content
 
 MIGRATE = """\
 import json, sys
@@ -104,14 +102,14 @@ def test_local_rules_that_do_not_fit_stop_the_switch(old, make_extension):
 def test_a_failed_write_puts_the_state_back(old, make_extension, monkeypatch):
     old.ok("install", source=str(make_extension("next", **next_version())))
     before = snapshot(old)
-    real = files.write_bytes
+    real = content.write_bytes
 
     def write(root, path, data, **options):
         if path == "flowkit.yaml":
             raise OSError(28, "No space left on device")
         real(root, path, data, **options)
 
-    monkeypatch.setattr(files, "write_bytes", write)
+    monkeypatch.setattr(content, "write_bytes", write)
     old.fails("upgrade", "file_error", extension="sample")
     assert snapshot(old) == before
 

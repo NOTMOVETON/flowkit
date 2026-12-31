@@ -1,0 +1,12 @@
+# What the new extension is made from.
+required: [practice]
+properties:
+  practice: The practice to make reusable and the results it gives
+  context: Where it is used now, what goes well, what goes wrong, what was tried
+  examples: Real requests and good results, as text, notes or paths
+  scope: What the extension covers and what it leaves to others
+  id: {type: string, pattern: "^[a-z][a-z0-9_-]*$", description: Extension id if it is already chosen}
+  folder: {type: string, pattern: '\S', description: "Folder for the extension, relative to the project; extensions/<id> by default"}
+
+system:
+  mode: call.mode

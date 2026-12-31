@@ -191,9 +191,10 @@ class Assignments:
             answer = open_context(self._kernel, self._project, self._session, record["address"], mode="agent",
                                   received=received, **fixed)
         document = Document({}, limit_bytes)
-        document.add(record["address"], answer.text)
+        for item in answer.fragments:
+            document.add(item.source, item.text, slot=item.slot, shown=item.shown)
         document.add("assignment", _progress(record))
-        return Context(document.finish().text, answer.delivered, answer.opened)
+        return Context(document.finish().fragments, answer.opened)
 
     @property
     def _namespace(self) -> str:

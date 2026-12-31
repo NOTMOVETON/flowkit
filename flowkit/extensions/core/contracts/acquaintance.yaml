@@ -1,0 +1,9 @@
+# What was found and recorded in a new instance.
+required: [instance, described]
+properties:
+  instance: Address of the instance
+  described: Folders described and notes registered, with their number and types
+  facts: What was written into instance.yaml
+  ignored: Files left out of the map, and why
+  proposed_rules: Local rules for the owner to decide on, as lines for instance.yaml
+  undecided: What was left open, and what is needed to settle it

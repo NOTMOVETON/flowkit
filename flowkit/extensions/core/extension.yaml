@@ -2,26 +2,48 @@ format: 2
 id: core
 version: 1.0.0
 description: Standard texts and definitions available in every FlowKit project
-entry: flowkit
+entry: [flowkit, behaviour]
 
+# Other extensions include these texts as core.<name>.
 assemblies:
-  flowkit: {file: instructions/flowkit.md}
+  flowkit: {file: instructions/flowkit.md}           # how to work with FlowKit
+  behaviour: {file: instructions/behaviour.md}       # what an agent decides by itself
+  brief_form: {file: instructions/brief-form.md}     # what a brief looks like
+  judge_brief: {file: instructions/framing.md}       # when to frame first, go on or return the brief
+  framing: {assemble: [brief_form, judge_brief]}     # both
+  write_note: {file: instructions/write-note.md}     # how to write and register a note
+  frame: {file: instructions/frame.md}
+  initialize: {file: instructions/initialize.md}
 
 skills:
   use-flowkit:
-    description: Explain how to work with FlowKit in this project
+    description: "The manual of FlowKit by task: find, keep notes, works, other methods, assignments, settings, repairs"
     instructions: instructions/use-flowkit.md
+  frame:
+    description: Turn a short request into a full brief without starting the job
+    outputs: contracts/brief.yaml
+    instructions: [brief_form, frame]
+    delegation: {context: [flowkit, behaviour]}
+  initialize:
+    description: Get to know a newly connected instance and describe what its folder already holds
+    inputs: contracts/place.yaml
+    outputs: contracts/acquaintance.yaml
+    instructions: [initialize]
+    delegation: {context: [flowkit, behaviour]}
 
 types:
-  note: {description: "A note on one question, linked to the notes it relies on"}
+  note:
+    description: The answer to one question, linked to the notes it relies on
+    when: Something is worth keeping and no other type of the instance fits it better
+    template: templates/note.md
 
 relations:
-  based_on: {description: "The source used the target as evidence, a decision, or earlier content."}
-  part_of: {description: "The source is a component of the whole named by the target."}
-  requires: {description: "The target is needed to understand, apply, or complete the source."}
-  refines: {description: "The source clarifies a statement in the target without changing its meaning."}
-  illustrates: {description: "The source is a concrete example of the target’s idea, pattern, or behavior."}
-  about: {description: "The target is a main subject of the source."}
+  based_on: {description: "The source uses the target as evidence, as a decision or as earlier content. From the conclusion to its ground."}
+  part_of: {description: "The source is a component of the whole that the target describes. From the part to the whole."}
+  requires: {description: "The source cannot be understood, applied or completed without the target. From the dependent to what it needs."}
+  refines: {description: "The source makes a statement of the target more precise without changing its meaning. From the detail to the general."}
+  illustrates: {description: "The source is a concrete example of the idea, pattern or behaviour in the target. From the example to the idea."}
+  about: {description: "The target is a main subject of the source. From the text to its subject."}
 
 state:
   works: {kind: works}

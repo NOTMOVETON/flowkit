@@ -11,7 +11,7 @@ from typing import Any, Sequence
 from ..errors import KernelError
 from ..io.paths import contains, join
 from ..project.tree import Instance, Project
-from ..storage.content import read_content, unified_diff
+from ..storage.content import Content, read_content, unified_diff
 from ..storage.register import note_status, register
 from ..storage.service import Storage
 from .rules import effective_rule
@@ -22,10 +22,14 @@ _Stamp = tuple[int, int, int, int]
 
 @dataclass(frozen=True)
 class Watched:
-    """A note as it was registered when the waiting began. ``source`` is its file in the project."""
+    """A note as it was registered when the waiting began.
+
+    ``path`` is its file in the instance and ``source`` the same file in the project.
+    """
 
     instance: str
     id: str
+    path: str
     source: str
     digest: str
     before: bytes | None
@@ -37,7 +41,8 @@ def watch(storage: Storage, instance: Instance, note: str) -> Watched:
     path = content.locate(note)
     entry, source = content.files[path], join(instance.path, path)
     storage.shadows.refresh(instance.address, entry, source)
-    return Watched(instance.address, entry.id, source, entry.digest, storage.shadows.read(instance.address, entry))
+    before = storage.shadows.read(instance.address, entry)
+    return Watched(instance.address, entry.id, path, source, entry.digest, before)
 
 
 def _stamp(path: Path) -> _Stamp | None:
@@ -91,14 +96,22 @@ def place_of(project: Project, given: str) -> tuple[Instance, str] | None:
 def nothing(instance: str | None = None, path: str | None = None) -> dict[str, Any]:
     """The result for a file that did not change or is not a registered note."""
     return {"changed": False, "instance": instance, "path": path, "id": None, "edition": None, "diff": None,
-            "registered": False}
+            "registered": False, "watched": False}
 
 
-def observe(storage: Storage, instance: Instance, note: str, known: Watched | None = None) -> dict[str, Any]:
+@dataclass(frozen=True)
+class Observed:
+    """What was found out about a note. ``taken`` tells that the change entered the map just now."""
+
+    result: dict[str, Any]
+    taken: bool = False
+
+
+def observe(storage: Storage, instance: Instance, note: str, known: Watched | None = None) -> Observed:
     """Compare a note, given by its id, with its registered text. The caller holds the project lock.
 
     An edit is registered when the note has a rule: the owner is expected to edit such files.
-    ``known`` reveals an edit that somebody else has registered since the waiting began.
+    ``known`` reveals a change that somebody else has registered since the waiting began.
     """
     content = storage.maps.of(instance)
     if note not in content.paths:
@@ -106,25 +119,32 @@ def observe(storage: Storage, instance: Instance, note: str, known: Watched | No
                           note=note)
     path = content.paths[note]
     entry, source = content.files[path], join(instance.path, path)
-    seen = {**nothing(instance.address, path), "id": note, "edition": entry.edition}
+    watched = effective_rule(storage.project.core, instance, content, path) is not None
+    seen = {**nothing(instance.address, path), "id": note, "edition": entry.edition, "watched": watched}
     found = read_content(storage.root, source)
     if found is None:
         path, status = note_status(storage, instance, note)
         if status == "moved":
-            return {**seen, "changed": True, "path": path, "previous_path": seen["path"], "diff": "",
-                    "registered": True}
-        return {**seen, "changed": True, "missing": True}
+            return Observed({**seen, "changed": True, "path": path, "previous_path": seen["path"], "diff": "",
+                             "registered": True}, taken=True)
+        return Observed({**seen, "changed": True, "missing": True})
     if found.digest == entry.digest:
-        if known is None or known.digest == found.digest:
-            return {**seen, "diff": "", "registered": True}
-        texts = known.before is not None and found.data is not None
-        return {**seen, "changed": True, "registered": True,
-                "diff": unified_diff(known.before, found.data, path) if texts else None}
+        return Observed({**seen, "diff": "", "registered": True, **_since(known, path, found)})
     seen.update(changed=True, diff=storage.diff(instance, path))
-    if effective_rule(storage.project.core, instance, content, path) is None:
-        return seen
+    if not watched:
+        return Observed(seen)
     [done] = register(storage, instance, [path], {}, accept=True)
     seen.update(registered=True, edition=done.entry.edition)
     if done.change is not None and done.change.dependents:
         seen["dependents"] = [item.seen_from(instance.address) for item in done.change.dependents]
-    return seen
+    return Observed(seen, taken=True)
+
+
+def _since(known: Watched | None, path: str, found: Content) -> dict[str, Any]:
+    """Tell what others have registered since the waiting began: another text, or else another place."""
+    if known is not None and known.digest != found.digest:
+        texts = known.before is not None and found.data is not None
+        return {"changed": True, "diff": unified_diff(known.before, found.data, path) if texts else None}
+    if known is not None and known.path != path:
+        return {"changed": True, "previous_path": known.path}
+    return {}

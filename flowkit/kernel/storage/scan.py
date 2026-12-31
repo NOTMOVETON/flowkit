@@ -100,13 +100,22 @@ def _writable(path: str) -> bool:
 def note_path(project: Project, instance: Instance, value: str) -> str:
     """Normalize a path given for a note and refuse files that never are notes of the instance."""
     path = relative_path(value, "note path")
+    if path == ".":
+        raise KernelError("invalid_path", "Name a file or folder inside the instance.", path=path)
     target = instance.folder / path
     for folder, address in sorted(_nested(project, instance).items(), key=lambda item: -len(item[0].parts)):
         if target.is_relative_to(folder):
-            raise KernelError("invalid_path", f"{path} belongs to the instance {address}.", path=path, owner=address)
-    if (target == instance.folder or target in _own_files(project, instance)
+            raise KernelError("ignored_path", f"{path} belongs to the instance {address}.", path=path, owner=address)
+    if (target in _own_files(project, instance) or target.is_symlink()
             or any(part.startswith(".") for part in path.split("/"))
             or any(target.is_relative_to(place) for place in _places(project))):
-        raise KernelError("invalid_path", f"{path} is not a note: it is a hidden file or belongs to FlowKit itself.",
+        raise KernelError("ignored_path", f"{path} is not a note: it is hidden, a link or belongs to FlowKit itself.",
                           path=path)
     return path
+
+
+def require_not_ignored(path: str, patterns: Iterable[str]) -> None:
+    """Refuse a new note that the ``ignore`` globs of its map leave out."""
+    if Ignore(patterns).file(path):
+        raise KernelError("ignored_path", f"The map ignores {path}. Use force to register it all the same.", path=path,
+                          ignore=list(patterns))

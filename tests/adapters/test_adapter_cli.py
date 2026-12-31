@@ -1,12 +1,13 @@
 import json
 import os
+import pty
 import subprocess
 import sys
 
 import pytest
 
 from adapter_support import REPOSITORY
-from flowkit.adapters.cli import main
+from flowkit.adapters.cli import main, session
 from flowkit.adapters.cli.parser import COMMAND, build_parser
 from flowkit.kernel import api
 
@@ -75,10 +76,51 @@ def test_open_is_acknowledged_after_printing(run):
 
 
 def test_the_session_comes_from_the_environment(run, monkeypatch):
-    code, out, errors = run("open", session=None)
-    assert code == 1 and out == "" and "invalid_session" in errors and "FLOWKIT_SESSION" in errors
     monkeypatch.setenv("FLOWKIT_SESSION", "from-environment")
-    assert run("open", session=None)[0] == 0
+    assert "# Working with FlowKit" in run("open", session=None)[1]
+    assert "# Working with FlowKit" not in run("open", "notes", session="from-environment")[1]
+    assert "# Working with FlowKit" in run("open", session="given")[1]
+    code, _, errors = run("open", session="not valid")
+    assert code == 1 and "invalid_session" in errors
+
+
+def test_without_a_key_commands_outside_a_terminal_share_one(run, monkeypatch):
+    monkeypatch.setattr(session, "_has_terminal", lambda: False)
+    monkeypatch.setenv("FLOWKIT_SESSION", "")
+    code, first, errors = run("open", session=None)
+    assert code == 0 and "# Working with FlowKit" in first and "Pass --session KEY" in errors
+    assert "# Working with FlowKit" not in run("open", "notes", session=None)[1]
+    assert run("open", session="own")[2] == ""
+    monkeypatch.setattr(session, "_has_terminal", lambda: True)
+    code, first, errors = run("open", session=None)  # a terminal is another conversation
+    assert code == 0 and "# Working with FlowKit" in first and errors == ""
+
+
+def test_a_key_belongs_to_one_terminal():
+    """Two commands of one terminal have the same key, those of another terminal another one."""
+    show = "from flowkit.adapters.cli.session import default_key as key; print(key(), flush=True)"
+    script = f"{sys.executable} -c '{show}' </dev/null; {sys.executable} -c '{show}' | cat"
+    environ = {**os.environ, "PYTHONPATH": str(REPOSITORY)}
+
+    def in_terminal():
+        process, terminal = pty.fork()
+        if process == 0:
+            os.execve("/bin/sh", ["sh", "-c", script], environ)
+        data = b""
+        try:
+            while chunk := os.read(terminal, 1000):
+                data += chunk
+        except OSError:  # Linux reports the end of a terminal this way.
+            pass
+        os.close(terminal)
+        assert os.waitpid(process, 0)[1] == 0
+        return data.decode().split()
+    first, second = in_terminal(), in_terminal()
+    assert len(first) == len(second) == 2 and len({*first, *second}) == 2 and first[0] == first[1]
+    assert all(key.startswith("terminal:") for key in first)
+    alone = subprocess.run([sys.executable, "-c", show], env=environ, capture_output=True, text=True, timeout=30,
+                           start_new_session=True)
+    assert alone.stdout.strip() == f"user:{os.getuid()}"
 
 
 def test_errors(run):
@@ -104,6 +146,36 @@ def test_only_a_person_in_a_terminal_approves(run, space, monkeypatch, tmp_path)
         assert (code, out) == (1, "") and "human_required" in errors
 
 
+HUMAN = [command for command in api.COMMANDS if command.audience == "human"]
+
+
+@pytest.mark.parametrize("command", HUMAN, ids=lambda command: command.name)
+@pytest.mark.parametrize("terminal", [None, "input", "output"])
+def test_no_command_for_a_person_runs_without_a_terminal(run, space, monkeypatch, command, terminal):
+    if terminal:
+        monkeypatch.setattr(getattr(sys, "stdin" if terminal == "input" else "stdout"), "isatty", lambda: True,
+                            raising=False)
+    properties = command.arguments["properties"]
+    argv = [command.name]
+    for name in [*command.positional, *(set(command.arguments["required"]) - set(command.positional))]:
+        argv += [_sample(properties[name])] if name in command.positional else [
+            "--" + name.replace("_", "-"), _sample(properties[name])]
+    before = _snapshot(space.root)
+    code, out, errors = run(*argv)
+    assert (code, out) == (1, "") and "human_required" in errors and _snapshot(space.root) == before
+
+
+def test_external_search_is_switched_on_by_a_person_only(run):
+    assert "config" in {command.name for command in HUMAN}
+    code, out, errors = run("config", "search.external", "true")
+    assert (code, out) == (1, "") and "human_required" in errors
+    assert not api.UserPaths.from_environment().config_file.exists()
+
+
+def _snapshot(folder):
+    return {path: path.read_bytes() for path in folder.rglob("*") if path.is_file() and ".flowkit" not in path.parts}
+
+
 def test_approved_code_is_listed(run, monkeypatch, tmp_path):
     sit_at_terminal(monkeypatch)
     folder = tmp_path / "sample"
@@ -125,6 +197,7 @@ def test_help(run):
     code, out, _ = run("help")
     assert code == 0 and all(f"    {name} " in out for name in ("open", "register", "mcp", "hook"))
     out = run("help", "register")[1]
+    assert "FLOWKIT_SESSION" in run("help")[1] and "one terminal window share one" in " ".join(run("help")[1].split())
     assert "usage: flowkit register" in out and "Register your new or edited files in the map." in out
     with pytest.raises(SystemExit):
         run("help", "nothing")

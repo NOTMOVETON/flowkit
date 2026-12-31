@@ -6,7 +6,7 @@ import time
 import pytest
 
 from flowkit.adapters.common.bindings import Binding, Bindings
-from flowkit.adapters.common.budget import Budget, fit_lines, fit_sections, section_ends, utf8_bytes, utf16_units
+from flowkit.adapters.common.budget import Budget, fit_lines
 from flowkit.adapters.common.edits import Edit, edited_file, edits_in_patch
 from flowkit.adapters.common.payload import InvalidPayload, read_object
 from flowkit.adapters.common.projects import find_root, is_approved, session_root
@@ -83,52 +83,16 @@ def test_approval_is_known_even_for_a_broken_project(space, services):
     assert not is_approved(services.dispatch, space.root.parent)
 
 
-def _overflowing(chunks):
-    """Refuse an answer the way the kernel does."""
-    def attempt(limit):
-        size = 0
-        for index, chunk in enumerate(chunks):
-            size += len(chunk.encode()) + (2 if index else 1)
-            if size > limit:
-                return {"ok": False, "error": {"code": "context_overflow", "details": {"required_bytes": size}}}
-        return {"ok": True, "text": "\n\n".join(chunks) + "\n"}
-    return attempt
-
-
-@pytest.mark.parametrize("limit", range(0, 90, 3))
-def test_a_cut_never_divides_a_section(limit):
-    chunks = ["# Как работать", "## Rules\n\ntext\n\n## A heading of the rules\n\nmore", "## Last"]
-    text = "\n\n".join(chunks) + "\n"
-    budget = Budget(limit, utf16_units)
-    fitted = fit_sections(text, section_ends(_overflowing(chunks)), budget, "END")
-    whole = ["\n\n".join([*chunks[:count], "END"]) for count in range(len(chunks) + 1)]
-    assert fitted == max((item for item in whole if budget.holds(item)), key=len, default="END")
-
-
-def test_section_ends_stop_at_other_answers():
-    assert list(section_ends(lambda limit: {"ok": False, "error": {"code": "invalid_project"}})) == []
-    same = {"ok": False, "error": {"code": "context_overflow", "details": {"required_bytes": 5}}}
-    assert list(section_ends(lambda limit: same)) == [5]
-
-
-def test_the_ends_of_a_real_entry(space, services):
-    def attempt(limit):
-        return services.dispatch("open", {"limit_bytes": limit}, session="k", root=space.root)
-    data = space.ok("open")["text"].encode()
-    ends = list(section_ends(attempt))
-    assert ends[-1] == len(data) and len(ends) >= 3
-    assert all(data[end - 1:end + 1] == b"\n\n" for end in ends[:-1])
-
-
 def test_long_messages_are_cut_between_lines():
-    budget = Budget(12, utf8_bytes)
+    budget = Budget(12, "bytes")
     assert fit_lines("short", budget, "END") == "short"
     assert fit_lines("one\ntwo\nthree\nfour", budget, "END") == "one\ntwo\nEND"
     assert fit_lines("a line that is far too long", budget, "END") == "END"
 
 
-def test_measures():
-    assert utf16_units("я🙂") == 3 and utf8_bytes("я🙂") == 6
+def test_budgets_count_like_the_hosts():
+    assert Budget(3).holds("я🙂") and not Budget(2).holds("я🙂")
+    assert Budget(6, "bytes").holds("я🙂") and Budget(10, "bytes").without("я🙂") == 4
 
 
 def test_files_of_a_patch(tmp_path):

@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import os
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable
 
 from ..context.parts import Owner
@@ -12,15 +10,14 @@ from ..errors import KernelError
 from ..extensions.assemblies import section_leaves
 from ..extensions.model import Extension
 from ..fields import version, version_key
-from ..io.files import read_bytes, write_bytes, write_text
 from ..io.paths import PROJECT_FILE
 from ..project.config import ExtensionPin, parse_config, pin_version, read_config_text
 from ..project.connect import portable_source
 from ..project.tree import Instance, Project, load_project
 from ..schema import json_text
-from ..state.kinds import KINDS, read_part, write_part
+from ..state.kinds import KINDS, part_text, read_part
 from ..state.parts import Part, parts_of
-from ..storage.content import anchored, remove_file
+from ..storage.content import replace_files
 from .call import propose
 
 if TYPE_CHECKING:
@@ -60,7 +57,10 @@ def upgrade(kernel: Kernel, identifier: str, to: str | None = None) -> dict[str,
     before = load_project(kernel.root, kernel.store, kernel.approvals, config=config)
     after = load_project(kernel.root, kernel.store, kernel.approvals, config=parse_config(updated))
     moves = _plan(kernel, before, after, identifier, pin.version, target)
-    _write(kernel.root, [part for move in moves for part in move.parts], updated)
+    # The state comes first and then the switch itself.
+    replace_files(kernel.root, {**{part.file: part_text(part, content).encode("utf-8")
+                                   for move in moves for part, content in move.parts},
+                                kernel.root / PROJECT_FILE: updated.encode("utf-8")})
     return {**answer, "status": "upgraded",
             "instances": [{"instance": move.instance.address, "migrated": move.result is not None,
                            **({"result": move.result} if move.result else {})} for move in moves],
@@ -117,27 +117,6 @@ def _migrate(kernel: Kernel, project: Project, old: Instance, new: Instance, old
         if json_text(content) != json_text(current) or (moved and content):
             changed.append((part, content))
     return _Move(new, tuple(changed), result)
-
-
-def _write(root: Path, parts: Iterable[tuple[Part, dict[str, Any]]], config: str) -> None:
-    """Write the state and then the switch itself. After a failure put back what was written."""
-    originals: list[tuple[Path, bytes | None]] = []
-    try:
-        for part, content in parts:
-            originals.append((part.file, _bytes(root, part.file)))
-            write_part(root, part, content)
-        write_text(root, PROJECT_FILE, config)
-    except BaseException:
-        for file, data in originals:
-            if data is None:
-                remove_file(*anchored(root, file))
-            else:
-                write_bytes(*anchored(root, file), data)
-        raise
-
-
-def _bytes(root: Path, file: Path) -> bytes | None:
-    return read_bytes(*anchored(root, file)) if os.path.lexists(file) else None
 
 
 def _differences(before: Project, after: Project, addresses: Iterable[str]) -> dict[str, Any]:

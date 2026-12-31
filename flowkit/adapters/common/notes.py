@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from textwrap import indent
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Iterable, Mapping
 
 from flowkit.kernel import api
 
@@ -19,10 +19,10 @@ def registration_text(result: Mapping[str, Any]) -> str:
     return "\n".join([f"FlowKit registered the edit in `{result['instance']}`. The kernel reports:", *blocks])
 
 
-def failure_text(address: str, paths: Sequence[str], error: Mapping[str, Any]) -> str:
-    """Tell that edits could not be registered."""
-    return (f"FlowKit could not register {', '.join(paths)} in `{address}`: {error['message']} ({error['code']}). "
-            "The files themselves are saved.")
+def failure_text(address: str, path: str, error: Mapping[str, Any]) -> str:
+    """Tell that an edit could not be registered."""
+    return (f"FlowKit could not register {path} in `{address}`: {error['message']} ({error['code']}). "
+            "The file itself is saved.")
 
 
 def _findings(note: Mapping[str, Any]) -> Iterable[str]:

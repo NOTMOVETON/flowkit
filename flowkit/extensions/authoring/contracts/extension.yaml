@@ -1,0 +1,8 @@
+# The finished extension.
+required: [extension, folder, skills, checks]
+properties:
+  extension: {type: string, pattern: '^[a-z][a-z0-9_-]*@\d+\.\d+\.\d+$', description: id@version}
+  folder: Folder of the extension
+  skills: Each skill with the result it gives
+  checks: What was run and what was observed, including failures
+  for_the_owner: Commands and decisions that only a person can take, such as approving code

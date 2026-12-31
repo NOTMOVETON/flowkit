@@ -58,11 +58,43 @@ def test_registration_is_all_or_none(one):
     assert one.read("a/map.yaml") == before
 
 
-@pytest.mark.parametrize("path", ["map.yaml", "instance.yaml", "state/works.yaml", "archive/x.md", ".hidden.md", ".",
-                                  "../flowkit.yaml", ".obsidian/x.md"])
-def test_files_that_are_not_notes(one, path):
+@pytest.mark.parametrize("path", ["map.yaml", "instance.yaml", "state/works.yaml", "archive/x.md", ".hidden.md",
+                                  ".git/config", ".flowkit/x", ".obsidian/x.md", "link.md"])
+def test_files_that_are_never_notes(one, path):
     one.write("a/archive/x.md", "x")
+    (one.root / "a/link.md").symlink_to(one.root / "a/archive/x.md")
+    for force in (False, True):
+        assert one.fails("register", "ignored_path", instance="a", paths=[path], force=force)["details"]["path"] == path
+
+
+@pytest.mark.parametrize("path", [".", "../flowkit.yaml", "/etc/hosts"])
+def test_paths_outside_an_instance(one, path):
     one.fails("register", "invalid_path", instance="a", paths=[path])
+
+
+def test_ignored_files_need_force(one):
+    one.write("a/map.yaml", "format: 1\nignore: ['build/**']\nfolders: {}\nfiles: {}\n")
+    one.write("a/build/out.md", "x")
+    one.write("a/y.md", "y")
+    error = one.fails("register", "ignored_path", instance="a", paths=["y.md", "build/out.md"])
+    assert error["details"] == {"path": "build/out.md", "ignore": ["build/**"]} and files(one) == {}
+    assert one.ok("register", instance="a", paths=["build/out.md"], force=True)["notes"][0]["status"] == "new"
+    one.write("a/build/out.md", "xx")  # a note that is in the map stays one
+    assert one.ok("register", instance="a", paths=["build/out.md"])["notes"][0]["edition"] == 2
+
+
+def test_a_moved_and_edited_note_is_known_by_its_former_path(one, note):
+    note(one, "a", "x.md", id="plan")
+    note(one, "a", "still.md")
+    (one.root / "a/x.md").unlink()
+    one.write("a/y.md", "Rewritten\n")
+    done = one.ok("register", instance="a", paths=["y.md"], moved_from="x.md")["notes"][0]
+    assert (done["status"], done["id"], done["edition"], done["previous_path"]) == ("moved", "plan", 2, "x.md")
+    for number, former in enumerate(("still.md", "never.md")):  # not gone, or never a note
+        one.write(f"a/new-{number}.md", f"{number}\n")
+        done = one.ok("register", instance="a", paths=[f"new-{number}.md"], moved_from=former)["notes"][0]
+        assert (done["status"], done["id"]) == ("new", f"new-{number}")
+    one.fails("register", "invalid_request", instance="a", paths=["y.md", "still.md"], moved_from="x.md")
 
 
 def test_ids_are_unique(one, note):
@@ -146,7 +178,7 @@ def test_nested_instances_and_ignored_files_are_left_out(one, note):
     one.write("a/map.yaml", "format: 1\nignore: ['build/**', '*.log']\nfolders: {}\nfiles: {}\n")
     assert "new" not in checked(one)
     assert checked(one, "a.inner")["new"] == ["x.md"]
-    error = one.fails("register", "invalid_path", instance="a", paths=["inner/x.md"])
+    error = one.fails("register", "ignored_path", instance="a", paths=["inner/x.md"])
     assert error["details"]["owner"] == "a.inner"
     note(one, "a", "y.md")
     assert one.yaml("a/map.yaml")["ignore"] == ["build/**", "*.log"]

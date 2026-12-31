@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ..context.fitting import UNITS, fit, whole
 from ..context.providers import Opened
 from ..context.render import brief_context, open_context
 from ..context.sources import working_folder
+from ..errors import KernelError
 from ..sessions.delivery import Delivery
 from ..sessions.store import session_key
 from .base import Command, arguments, flag, text
@@ -17,11 +19,17 @@ if TYPE_CHECKING:
 
 _LIMIT = {"type": "integer", "minimum": 1,
           "description": "Refuse an answer above this many bytes instead of cutting it."}
+_BUDGET = {"type": "integer", "minimum": 1, "description": "Give as many whole sections as fit into this many "
+           "characters and name the ones that were left out. A skill counts as one section."}
+_UNIT = {"type": "string", "enum": list(UNITS), "description": "What budget counts: characters by default, as UTF-16 "
+         "units, or UTF-8 bytes."}
 _FROM = text("Address of the instance the skill is called from; needed for ext:<extension>.<skill>.")
 
 
 def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
+    if "budget" in args and "limit_bytes" in args:
+        raise KernelError("invalid_request", "Give either budget or limit_bytes.")
     key = session_key(session)
     delivery = Delivery(kernel.database)
     cwd = working_folder(args["cwd"]) if "cwd" in args else None
@@ -32,10 +40,24 @@ def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
         answer = open_context(
             kernel, kernel.project(), key, args.get("address"), inputs=args.get("inputs"), caller=args.get("from"),
             work=args.get("work"), cwd=cwd, received=received, limit_bytes=args.get("limit_bytes"))
+    fitted = whole(answer)
+    if "budget" in args:
+        fitted = fit(answer, args["budget"], args.get("budget_unit", "characters"), _repeat(args))
     for observer in kernel.open_observers:
-        observer(kernel, key, answer.opened or Opened())
-    token = delivery.prepare(key, answer.delivered)
-    return {"text": answer.text, **({"token": token} if token else {})}
+        observer(kernel, key, fitted.given.opened or Opened())
+    for fragment in fitted.given.fragments:
+        if fragment.shown is not None:
+            fragment.shown()
+    token = delivery.prepare(key, fitted.given.delivered)
+    return {"text": fitted.text, "delivered": fitted.delivered, "omitted": fitted.omitted,
+            **({"token": token} if token else {})}
+
+
+def _repeat(args: dict[str, Any]) -> str:
+    """Name the call that gives what did not fit into a budget."""
+    if "assignment" in args:
+        return f"`open` with the assignment `{args['assignment']}`"
+    return f"`open {args['address']}`" if "address" in args else "`open`"
 
 
 def _brief(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -66,6 +88,8 @@ COMMANDS: list[Command] = [
                             "reads there by itself are left out."),
                 "full": flag("Repeat texts this session already has."),
                 "limit_bytes": _LIMIT,
+                "budget": _BUDGET,
+                "budget_unit": _UNIT,
             }), _open, positional=("address",)),
     Command("brief", "Show how to call a skill or an operation: description and contracts.",
             arguments({"address": text("<instance>.<skill> or ext:<extension>.<skill>."), "from": _FROM,

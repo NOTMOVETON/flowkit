@@ -140,7 +140,7 @@ def test_entries_show_what_the_rules_gave(lab, note):
 
 
 def test_watchlist(lab, note):
-    assert lab.ok("watchlist") == {"ok": True, "paths": []}
+    assert lab.ok("watchlist")["paths"] == []
     note("n.md", rule="notify")
     note("r.md", instance="b", type="report")
     note("plain.md")

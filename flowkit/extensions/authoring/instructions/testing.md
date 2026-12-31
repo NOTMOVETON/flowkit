@@ -1,0 +1,37 @@
+# Checking an extension
+
+## The form
+
+`flowkit validate <folder>` stops at the first error and names the field. It does not run code and does not judge texts.
+
+| Error | Usual reason |
+|---|---|
+| `invalid_fields`, `invalid_manifest` | A field is missing, misspelled or in the wrong place |
+| `missing_file` | A path in the manifest does not exist in the folder |
+| `unknown_assembly` | A name in a list is not in `assemblies`; a file needs the ending `.md` |
+| `invalid_contract`, `invalid_schema` | A contract mixes the short form with JSON Schema, or a default does not fit |
+| `invalid_template` | `{{task.<field>}}` names a field the contract lacks, or stands in an entry |
+| `core_incompatible` | `requires` asks for another Core |
+
+## Working mode
+
+`flowkit connect ./<folder> <instance folder>` connects a folder instead of an installed version. Edits count at once, there is no version to raise, and lists mark the instance as a working folder. A folder outside the project needs `flowkit approve --path <folder>` by a person, and so do operations of any working folder; one approval covers later edits.
+
+An edit that breaks the form disables the instances of the extension, not the project. `flowkit status` gives the reason.
+
+## What to look at
+
+- `flowkit brief <instance>.<skill>` is all a caller sees before calling.
+- `flowkit open <instance>.<skill> --inputs '...' --full` is all the agent gets. Without `--full` texts are left out that the session already has.
+- An executor in another session gets less. Create an assignment with another `--child-session` and open it with that `--session`: is everything there that the skill relies on?
+- One-off use: `flowkit open ext:<id>.<skill> --from <instance>`. System fields from `instance` are missing, settings have their defaults, there is no state. The skill should still make sense or say what it needs.
+- Local rules: put `rules`, a setting, an `add` and a `replace` into `instance.yaml` of the trial and open the skill again. If you cannot replace a part that a team would want to change, give it a name.
+- State: create, change and clear a record with `flowkit set`, and try a wrong value.
+- Notes: write a note of every type from its template, register it, link it with every relation.
+
+## Release
+
+1. Raise `version` with every change that is handed out. The same version with other content is refused.
+2. A person runs `flowkit install <folder>`, or `flowkit install git+<url>@<tag>#<folder in the repository>`. Agents cannot do it, because it also approves the code.
+3. Projects keep their version until a person runs `flowkit upgrade <id>`. It names the parts that instances replaced and that changed between the versions.
+4. Test the upgrade on a copy of a project with real state when the state changed.

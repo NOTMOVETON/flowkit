@@ -1,9 +1,14 @@
 """``wait`` and ``changed``: noticing an edit and registering it when the file has a rule."""
 
+import sqlite3
 import threading
 import time
 
 import pytest
+
+from flowkit.kernel import api
+from flowkit.kernel.hooks.changelog import ChangeLog
+from flowkit.kernel.sessions.store import Store
 
 SHAPE = {"ok", "changed", "instance", "id", "edition", "diff", "effects", "text"}
 
@@ -137,3 +142,122 @@ def test_an_operation_result_reaches_the_message(lab, note):
     assert effect["result"]["seen"]["event"] == "accepted" and "n.md" in effect["registered"]
     assert "The operation `react` ran" in result["text"]
     assert lab.ok("changed", path="a/n.md")["changed"] is False
+
+
+def told(lab, session, command="changed", **args):
+    """Run a command in a session of its own and return the result."""
+    result = api.dispatch(command, {"path": "a/n.md"} if command == "changed" else args, session=session, root=lab.root)
+    assert result["ok"], result
+    return result
+
+
+def test_every_session_is_told_once(lab, note):
+    note("n.md", rule={"operation": "react"})
+    for session in ("one", "two"):
+        told(lab, session, "watchlist")
+    lab.write("a/n.md", "two\n")
+    first, second = told(lab, "one"), told(lab, "two")
+    assert first["changed"] and second == first and first["effects"][0]["result"]["run"] == 1
+    assert [told(lab, session)["changed"] for session in ("one", "two")] == [False, False]
+    assert lab.yaml("a/map.yaml")["files"]["n.md"]["edition"] == 2  # registered once
+
+
+def test_edits_a_session_missed_come_together(lab, note):
+    note("n.md", rule={"hint": "Look again"})
+    told(lab, "two", "watchlist")
+    for text in ("two\n", "three\n"):
+        lab.write("a/n.md", text)
+        assert told(lab, "one")["edition"]
+    lab.write("a/n.md", "four\n")
+    result = told(lab, "two")
+    assert result["edition"] == 4 and len(result["effects"]) == 3
+    assert all(line in result["diff"] and line in result["text"] for line in ("+two", "+three", "+four"))
+    assert told(lab, "one")["edition"] == 4
+
+
+def test_a_session_is_not_told_about_what_was_before_it(lab, note):
+    note("n.md", rule="notify")
+    lab.write("a/n.md", "two\n")
+    assert told(lab, "one")["changed"]
+    told(lab, "late", "watchlist")
+    opened = told(lab, "later", "open", address="a")
+    assert opened["text"]
+    assert not told(lab, "late")["changed"] and not told(lab, "later")["changed"]
+
+
+def test_wait_and_changed_report_the_same_edit(lab, note):
+    note("n.md", rule="notify")
+    told(lab, "hook", "watchlist")
+    timer = later(lambda: lab.write("a/n.md", "two\n"))
+    waited = told(lab, "waiting", "wait", instance="a", paths=["n"], timeout=20)
+    timer.join()
+    changed = told(lab, "hook")
+    assert waited.pop("timed_out") is False and changed == waited and changed["changed"]
+    assert not told(lab, "waiting")["changed"]
+
+
+def test_wait_reports_what_another_session_noticed_first(lab, note):
+    note("n.md", rule={"operation": "react"})
+
+    def edit():
+        lab.write("a/n.md", "two\n")
+        assert told(lab, "hook")["changed"]
+
+    timer = later(edit)
+    result = told(lab, "waiting", "wait", instance="a", paths=["n"], timeout=20)
+    timer.join()
+    assert result["effects"][0]["result"]["run"] == 1 and "+two" in result["diff"]
+    edit_again = told(lab, "waiting", "wait", instance="a", paths=["n"], timeout=0.4)
+    assert edit_again["timed_out"] is True
+
+
+def test_an_edit_between_two_waits_is_not_missed(lab, note):
+    note("n.md", rule="notify")
+    told(lab, "waiting", "wait", instance="a", paths=["n"], timeout=0.1)
+    lab.write("a/n.md", "two\n")
+    told(lab, "hook")
+    result = told(lab, "waiting", "wait", instance="a", paths=["n"], timeout=20)
+    assert result["changed"] and "+two" in result["diff"]
+
+
+def test_wait_ends_when_somebody_else_registered_a_move(lab, note):
+    note("n.md", rule="notify")
+
+    def move():
+        (lab.root / "a/n.md").rename(lab.root / "a/moved.md")
+        lab.ok("check", instance="a")
+
+    timer = later(move)
+    result = told(lab, "waiting", "wait", instance="a", paths=["n"], timeout=20)
+    timer.join()
+    assert (result["changed"], result["path"], result["previous_path"]) == (True, "moved.md", "n.md")
+
+
+def test_edits_of_agents_are_no_news_to_others(lab, note):
+    note("n.md", rule="notify")
+    told(lab, "two", "watchlist")
+    lab.write("a/n.md", "two\n")
+    lab.ok("register", instance="a", paths=["n.md"])
+    assert not told(lab, "two")["changed"]
+
+
+def test_old_events_are_pruned(lab, note, monkeypatch):
+    note("n.md", rule="notify")
+    log = ChangeLog(Store(lab.root))
+    for number in range(205):
+        log.add("one", "a", "n.md", "n", {"number": number})
+    assert [item["number"] for item in log.take("two", "a", "n.md", None)] == list(range(5, 205))
+    now = time.time()
+    monkeypatch.setattr("flowkit.kernel.hooks.changelog.time.time", lambda: now + 2 * 24 * 3600)
+    log.add(None, "a", "n.md", "n", {"number": "new"})
+    assert log.take("three", "a", "n.md", None) == [{"number": "new"}]
+    with sqlite3.connect(lab.root / ".flowkit/store.sqlite3") as db:
+        assert db.execute("SELECT COUNT(*) FROM change_seen").fetchone() == (1,)
+
+
+def test_the_watchlist_names_the_files_that_declare_rules(lab, note):
+    note("n.md", rule="notify")
+    result = lab.ok("watchlist")
+    assert [item["id"] for item in result["paths"]] == ["n"]
+    assert result["declared_in"] == sorted(str(lab.root / name) for name in (
+        "flowkit.yaml", "a/instance.yaml", "a/map.yaml", "b/instance.yaml", "b/map.yaml"))

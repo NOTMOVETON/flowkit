@@ -1,0 +1,59 @@
+format: 2
+id: reading-list
+version: 1.0.0
+description: Keep a queue of things to read and turn each into a short summary
+requires: {core: ">=1.0"}
+entry: order
+
+assemblies:
+  order: {file: instructions/order.md}
+  frame: {file: instructions/frame.md}
+  read: {file: instructions/read.md}
+  summary_form: {file: instructions/summary-form.md}   # an instance may want its own form
+  first_items: {file: instructions/first-items.md}
+
+skills:
+  frame:
+    description: Turn a request such as "read this for me" into a full reading brief
+    outputs: contracts/brief.yaml
+    instructions: [core.brief_form, frame]
+  read:
+    description: Read one source for a question and keep a summary of it
+    inputs: contracts/brief.yaml
+    outputs: contracts/summary.yaml
+    instructions: [core.framing, read, summary_form, core.write_note]
+    operations: [next]
+    delegation: {context: [core.flowkit, core.behaviour, order]}
+  initialize:
+    description: Set up a new reading list from the files and links that already exist
+    inputs: contracts/place.yaml
+    instructions: [core.initialize, first_items]
+
+operations:
+  next:
+    description: Return the item that is being read, or start the next waiting one, by priority and then in order
+    inputs: contracts/next.yaml
+    outputs: contracts/item.yaml
+    handler: operations/next.py
+
+types:
+  source:
+    description: One text that was read, with where to find it and how far to trust it
+    when: A text is worth citing or reading again
+    template: templates/source.md
+    on_change: {hint: Check that the summaries linked to this source still agree with it.}
+  summary:
+    description: What one source says about the question it was read for
+    when: A source was read
+    template: templates/summary.md
+
+relations:
+  summarises: {description: "The source is a summary of the target. From the summary to the text it was made from.", from: [summary], to: [source]}
+
+layout:
+  sources: Texts that were read, one note for each
+  summaries: Summaries, one for each source and question
+
+state:
+  works: core.works
+  queue: {kind: records, fields: contracts/queue-item.yaml}

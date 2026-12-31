@@ -36,7 +36,7 @@ def test_the_budget_counts_bytes(space, services):
     assert "слово" in text and len(text) < 10_000 < len(text.encode()) <= 15_000
     space.write("rules.md", "слово " * 2000)
     text = context(hook("codex", services, start(space.root))[0])
-    assert "слово" not in text and "flowkit_open" in text
+    assert "слово" not in text and "Left out because of the size limit: Project instructions" in text
 
 
 def test_an_unapproved_project_gives_one_line(space, services):
