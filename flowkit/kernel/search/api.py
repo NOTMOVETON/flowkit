@@ -1,7 +1,9 @@
-"""The replaceable parts of search and the data they exchange.
+"""The public side of search: the service, its replaceable parts and the data they exchange.
 
-A part is replaced by registering another object under its name in :class:`SearchParts`; the
-pipeline and the other parts do not change.
+Other areas import only this module and use ``kernel.search``, a :class:`SearchService`. A whole
+new search takes the place of the default one as ``kernel.services.search``. A single part is
+replaced by registering another object under its name in :class:`SearchParts`; the pipeline and
+the other parts do not change.
 """
 
 from __future__ import annotations
@@ -12,7 +14,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Collection, Mapping, Protocol, Sequence
 
 from ..config import SearchConfig
-from ..storage.service import Storage
+from ..project.tree import Instance
+from ..storage.api import Change, StorageService
 
 if TYPE_CHECKING:
     from .catalogue import Catalogue
@@ -95,13 +98,13 @@ class DocumentSource(Protocol):
     name: str
     archive: bool
 
-    def listing(self, storage: Storage) -> Mapping[str, Mapping[str, str]]:
+    def listing(self, storage: StorageService) -> Mapping[str, Mapping[str, str]]:
         """Return the version of every document by address and id, without reading the texts.
 
         An instance that cannot be read now is left out, and its documents stay in the index.
         """
 
-    def load(self, storage: Storage, address: str, document_id: str) -> Document | None:
+    def load(self, storage: StorageService, address: str, document_id: str) -> Document | None:
         """Read one listed document; ``None`` when it is gone."""
 
 
@@ -186,3 +189,48 @@ class SearchParts:
     embedders: dict[str, EmbedderFactory]
     models: dict[str, LocalModel]
     chunker: Chunker
+
+
+@dataclass(frozen=True)
+class Request:
+    """A question asked from the instance ``acting``.
+
+    It is looked for in this instance unless one of the others is chosen: ``within`` is the
+    address of another instance, ``tree`` that of one to search with all inside its folder, and
+    ``whole`` means every visible instance. Types, folders and this choice narrow only direct
+    hits; ``depth`` tells how many links to follow from them.
+    """
+
+    text: str
+    acting: Instance
+    within: str | None = None
+    tree: str | None = None
+    whole: bool = False
+    types: tuple[str, ...] = ()
+    folders: tuple[str, ...] = ()
+    depth: int = 0
+    limit: int = 20
+    archive: bool = False
+
+
+class SearchService(Protocol):
+    """Search in one project."""
+
+    def search(self, storage: StorageService, request: Request) -> dict[str, Any]:
+        """Return the found notes, the closest and best first, and what limited the search."""
+
+    def follow(self, change: Change) -> None:
+        """Take in one registered change. A failure is not reported: the next search finds what was missed."""
+
+    def status(self, storage: StorageService) -> dict[str, Any]:
+        """Describe the index and how much of it is outdated."""
+
+    def update(self, storage: StorageService, *, rebuild: bool = False) -> dict[str, Any]:
+        """Index everything now, with ``rebuild`` from nothing, and describe the result."""
+
+    def fetch_model(self) -> dict[str, Any]:
+        """Download the local model that the settings name."""
+
+
+# Opens the search of the project at a path. The settings are read only when they are needed.
+SearchFactory = Callable[[Path, Callable[[], SearchContext]], SearchService]

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any, Iterable
 
 from ..errors import KernelError
 from ..project.tree import Instance
@@ -13,10 +13,24 @@ from .links import edges, resolve
 from .prose_index import ProseIndex
 from .refs import Ref, parse_ref
 from .relink import lost_addresses, readable_refs
-from .service import Storage
+
+if TYPE_CHECKING:
+    from .service import Storage
 
 
-def problems(storage: Storage, instance: Instance, index: ProseIndex) -> dict[str, Any]:
+def problems(storage: Storage, instances: Iterable[Instance]) -> dict[str, dict[str, Any] | KernelError]:
+    """List the problems of instances by address and kind, or say why one cannot be looked at."""
+    index = ProseIndex(storage)
+    found: dict[str, dict[str, Any] | KernelError] = {}
+    for instance in instances:
+        try:
+            found[instance.address] = _problems_of(storage, instance, index)
+        except KernelError as exc:
+            found[instance.address] = exc
+    return found
+
+
+def _problems_of(storage: Storage, instance: Instance, index: ProseIndex) -> dict[str, Any]:
     """List the problems of one instance by kind; kinds without problems are left out."""
     content = storage.maps.of(instance)
     checked = compare(storage, instance, content)

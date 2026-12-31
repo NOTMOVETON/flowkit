@@ -4,7 +4,7 @@ import pytest
 
 from flowkit.kernel.errors import KernelError
 from flowkit.kernel.sessions.delivery import Delivery
-from flowkit.kernel.sessions.store import Store
+from flowkit.kernel.io.store import Store
 
 
 @pytest.fixture

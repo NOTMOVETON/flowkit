@@ -9,7 +9,7 @@ from flowkit.kernel.errors import KernelError
 from flowkit.kernel.schema import validate
 from flowkit.kernel.sessions import attachments
 from flowkit.kernel.sessions.attachments import ATTACHMENTS, capture, read_attachment
-from flowkit.kernel.sessions.store import Store
+from flowkit.kernel.io.store import Store
 
 
 def transport(kind: str) -> dict:

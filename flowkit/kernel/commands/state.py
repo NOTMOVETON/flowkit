@@ -6,24 +6,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, Mapping
 
 from ..context.providers import Opened, Scope, Section
-from ..context.works import works_part, works_sections
+from ..context.works import works_sections
 from ..errors import KernelError
 from ..io.files import project_lock, read_text, write_text
-from ..project.tree import Instance, load_project
-from ..search.works import ClosedWorks
-from ..sessions.store import session_key
-from ..state.closing import move, read_archive, reopen
-from ..state.driver import merge_versions
-from ..state.git import driver_missing, setup_git
-from ..state.held import held_refs, rewrite_refs
-from ..state.kinds import read_item, read_part
-from ..state.memory import Memory
-from ..state.merge_files import merge_texts
-from ..state.parts import Part, find_part, parts_of
-from ..state.service import State, remove, update
-from ..state.work_rules import begin
+from ..io.store import session_key
+from ..project.tree import Instance, Project, load_project
+from ..state.api import Part, SessionMemory, StateService, find_part, parts_of, works_part
 from .base import Command, arguments, flag, text
+from .closed_works import ClosedWorks
 from .limits import page, paging
+from .merging import merge_versions
 from .project import GIT_HINT
 from .storage import open_storage
 
@@ -37,24 +29,27 @@ GIT_ORDER = 290
 def setup(kernel: Kernel) -> None:
     """Join the entries, the texts that show state, the storage of editions, the opening of skills and
     the search in closed works."""
+    def state_of(project: Project) -> StateService:
+        return kernel.open_state(kernel.open_storage(project))
+
     kernel.providers.register("state", works_sections, order=WORKS_ORDER, handles_work=True)
     kernel.providers.register("git", _git_section, order=GIT_ORDER)
     kernel.providers.register_state_reader(_read_for_text)
-    kernel.reference_sources.append(held_refs)
-    kernel.reference_rewriters.append(rewrite_refs)
+    kernel.reference_sources.append(lambda project: state_of(project).held_refs())
+    kernel.reference_rewriters.append(lambda project, change: state_of(project).rewrite_refs(change))
     kernel.open_observers.append(_begin_work)
-    kernel.search_parts.sources.setdefault(ClosedWorks.name, ClosedWorks())
+    kernel.search_parts.sources.setdefault(ClosedWorks.name, ClosedWorks(kernel.open_state))
 
 
 def _git_section(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
     """Tell in the project entry that git merges the files of FlowKit without its help here."""
-    if scope.kind == "project" and driver_missing(kernel.root):
+    if scope.kind == "project" and scope.state.driver_missing():
         yield Section("driver", f"## Git needs a setup\n\n{GIT_HINT}")
 
 
-def _read_for_text(kernel: Kernel, instance: Instance, item: str) -> Any:
+def _read_for_text(state: StateService, instance: Instance, item: str) -> Any:
     part, rest = find_part(instance, item)
-    return read_item(kernel.root, part, rest)
+    return state.read_item(part, rest)
 
 
 def _begin_work(kernel: Kernel, session: str, opened: Opened) -> None:
@@ -63,29 +58,26 @@ def _begin_work(kernel: Kernel, session: str, opened: Opened) -> None:
         return
     part = works_part(opened.skill.instance)
     with project_lock(kernel.root):
-        state = State(open_storage(kernel))
-        works = state.read(part)
-        record = begin(works, read_archive(kernel.root, part.instance.places["archive"]), opened.work,
-                       opened.skill.name)
-        if record != works[opened.work]:
-            state.write(part, {**works, opened.work: {**record, "updated": state.today}})
-    Memory(kernel.database, session).enter(part, opened.work)
+        state = kernel.open_state(open_storage(kernel))
+        state.begin(part, opened.work, opened.skill.name)
+    state.memory(session).enter(part, opened.work)
 
 
 def _show(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
-    instance = kernel.project().instance(args["instance"])
-    memory = Memory(kernel.database, session)
+    state = kernel.open_state(kernel.open_storage())
+    instance = state.storage.project.instance(args["instance"])
+    memory = state.memory(session)
     if "target" not in args:
         parts = parts_of(instance)
-        return {"instance": instance.address, **_contents(kernel, memory, parts, args)}
+        return {"instance": instance.address, **_contents(state, memory, parts, args)}
     part, rest = find_part(instance, args["target"])
     if not rest:
-        return {"instance": instance.address, **_contents(kernel, memory, {part.name: part}, args)}
+        return {"instance": instance.address, **_contents(state, memory, {part.name: part}, args)}
     path = tuple(rest.split("."))
-    value = read_item(kernel.root, part, rest)
+    value = state.read_item(part, rest)
     if value is None and part.kind == "works":
-        value = read_archive(kernel.root, instance.places["archive"]).get(rest)
+        value = state.closed(instance).get(rest)
     elif value is not None:
         memory.show(part, {path: value})
     if value is None:
@@ -94,11 +86,12 @@ def _show(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     return {"instance": instance.address, "state": {args["target"]: value}, **_elsewhere(memory, works)}
 
 
-def _contents(kernel: Kernel, memory: Memory, parts: Mapping[str, Part], args: dict[str, Any]) -> dict[str, Any]:
+def _contents(state: StateService, memory: SessionMemory, parts: Mapping[str, Part],
+              args: dict[str, Any]) -> dict[str, Any]:
     """Show whole parts, but of many works or records only a page. Only what is shown counts as seen."""
     contents, counts, works = {}, {}, []
     for name, part in parts.items():
-        content = read_part(kernel.root, part)
+        content = state.read(part)
         shown = content if part.kind == "document" else dict(page(list(content.items()), args))
         if len(shown) < len(content):
             counts[name] = len(content)
@@ -110,7 +103,7 @@ def _contents(kernel: Kernel, memory: Memory, parts: Mapping[str, Part], args: d
     return {"state": contents, **({"counts": counts} if counts else {}), **_elsewhere(memory, works)}
 
 
-def _elsewhere(memory: Memory, works: list[tuple[Part, str]]) -> dict[str, list[str]]:
+def _elsewhere(memory: SessionMemory, works: list[tuple[Part, str]]) -> dict[str, list[str]]:
     """Name the works that another session has touched recently."""
     touched = memory.elsewhere() if works else set()
     names = [f"{part.name}.{name}" for part, name in works if (part.instance.path, name) in touched]
@@ -122,22 +115,23 @@ def _set(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str,
     if ("changes" in args) == args.get("remove", False):
         raise KernelError("invalid_request", "Give either changes, such as <field>=<value>, or remove.")
     # Without a session nobody could tell which values were seen before they are replaced.
-    memory = Memory(kernel.database, session_key(session))
+    key = session_key(session)
     with project_lock(kernel.root):
-        state = State(open_storage(kernel))
+        state = kernel.open_state(open_storage(kernel))
         part, record = find_part(state.storage.project.instance(args["instance"]), args["target"])
-        result = (update(state, memory, part, record or None, args["changes"]) if "changes" in args
-                  else remove(state, memory, part, record or None))
+        result = (state.update(key, part, record or None, args["changes"]) if "changes" in args
+                  else state.remove(key, part, record or None))
         works = state.read(part) if part.kind == "works" else {}
+    memory = state.memory(key)
     if part.kind == "works":
         (memory.enter if record in works else memory.leave)(part, record)
     return {"instance": args["instance"], "target": args["target"], **result,
             **(_elsewhere(memory, [(part, record)]) if record in works else {})}
 
 
-def _work_of(kernel: Kernel, args: dict[str, Any]) -> tuple[State, Part, str]:
+def _work_of(kernel: Kernel, args: dict[str, Any]) -> tuple[StateService, Part, str]:
     """Resolve ``<instance> <part>.<name>`` for commands that only works have."""
-    state = State(open_storage(kernel))
+    state = kernel.open_state(open_storage(kernel))
     part, name = find_part(state.storage.project.instance(args["instance"]), args["target"])
     if part.kind != "works" or not name:
         raise KernelError("invalid_request", f"Name a work, for example works.<name>, not {args['target']!r}.",
@@ -145,12 +139,19 @@ def _work_of(kernel: Kernel, args: dict[str, Any]) -> tuple[State, Part, str]:
     return state, part, name
 
 
+def _check_session(session: str | None) -> None:
+    """Refuse a malformed key before anything is written; a command that only remembers may go without one."""
+    if session is not None:
+        session_key(session)
+
+
 def _reopen(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
-    memory = Memory(kernel.database, session)
+    _check_session(session)
     with project_lock(kernel.root):
         state, part, name = _work_of(kernel, args)
-        record, released = reopen(state, part, name)
+        record, released = state.reopen(part, name)
+    memory = state.memory(session)
     memory.show(part, {(name,): record})
     memory.enter(part, name)
     return {"instance": args["instance"], "target": args["target"], "status": "reopened", "fields": record,
@@ -159,21 +160,24 @@ def _reopen(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
 
 def _move(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
-    memory = Memory(kernel.database, session)
+    _check_session(session)
     with project_lock(kernel.root):
         state, part, name = _work_of(kernel, args)
         other = args["other"].removeprefix(f"{part.name}.")
-        order = move(state, part, name, other, after=args["place"] == "after")
-    memory.enter(part, name)
+        order = state.move(part, name, other, after=args["place"] == "after")
+    state.memory(session).enter(part, name)
     return {"instance": args["instance"], "target": args["target"], "order": order}
 
 
 def _merge_file(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    files = merge_versions(Path.cwd(), {name: args[name] for name in ("base", "ours", "theirs")}, args["path"],
-                           kernel.approvals, lambda root: load_project(root, kernel.store, kernel.approvals))
+    def open_state(root: Path) -> StateService:
+        return kernel.open_state(kernel.open_storage(load_project(root, kernel.store, kernel.approvals)))
+
+    state, files = merge_versions(Path.cwd(), {name: args[name] for name in ("base", "ours", "theirs")},
+                                  args["path"], kernel.approvals, open_state)
     texts = {name: read_text(*file) for name, file in files.items()}
     take = args.get("take")
-    merged = merge_texts(texts["base"], texts["ours"], texts["theirs"], args["path"], take or "ours")
+    merged = state.merge_texts(texts["base"], texts["ours"], texts["theirs"], args["path"], take or "ours")
     if merged.text != texts["ours"]:
         write_text(*files["ours"], merged.text)
     conflicts = [conflict.as_dict() for conflict in merged.conflicts]
@@ -187,13 +191,13 @@ def _merge_file(kernel: Kernel, session: str | None, args: dict[str, Any]) -> di
 def _setup_git(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
     with project_lock(kernel.root):
-        return setup_git(kernel.project())
+        return kernel.open_state(kernel.open_storage()).setup_git()
 
 
 _INSTANCE = text("Address of the instance.")
 _WORK = text("The work: works.<name>.")
 
-COMMANDS: list[Command] = [
+COMMANDS: tuple[Command, ...] = (
     Command("state", "Show the state of an instance: its works and other parts, or one record.",
             arguments({"instance": _INSTANCE,
                        "target": text("<part>, or <part>.<record>. A closed work is found by its name too."),
@@ -226,4 +230,4 @@ COMMANDS: list[Command] = [
             positional=("base", "ours", "theirs", "path")),
     Command("setup-git", "Let git merge the maps and state of this project. Repeat it after connecting instances.",
             arguments({}), _setup_git),
-]
+)

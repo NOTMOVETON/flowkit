@@ -2,7 +2,8 @@
 
 from kernel_state import CONTRACTS, STATE, TODAY, Lab
 
-from flowkit.kernel.storage import content, digests
+from flowkit.kernel.io import content
+from flowkit.kernel.storage import digests
 
 
 def test_the_project_entry_lists_active_works(lab):

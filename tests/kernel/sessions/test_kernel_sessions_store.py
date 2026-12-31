@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from flowkit.kernel.errors import KernelError
-from flowkit.kernel.sessions.store import Area, Store, session_key
+from flowkit.kernel.io.store import Area, Store, session_key
 
 ONE = Area("one", (("CREATE TABLE one (value TEXT)",),))
 TWO = Area("two", (("CREATE TABLE two (value TEXT)",),))
@@ -59,7 +59,7 @@ def test_process_death_cannot_commit_a_part(tmp_path):
     script = """
 import os, sys
 from pathlib import Path
-from flowkit.kernel.sessions.store import Area, Store
+from flowkit.kernel.io.store import Area, Store
 with Store(Path(sys.argv[1])).transaction(Area("one", (("CREATE TABLE one (value TEXT)",),))) as db:
     db.execute("INSERT INTO one VALUES ('lost')")
     os._exit(17)
@@ -84,7 +84,7 @@ def test_first_use_by_many_processes(tmp_path):
     script = """
 import sys
 from pathlib import Path
-from flowkit.kernel.sessions.store import Area, Store
+from flowkit.kernel.io.store import Area, Store
 for index in range(5):
     with Store(Path(sys.argv[1])).transaction(Area("one", (("CREATE TABLE one (value TEXT)",),))) as db:
         db.execute("INSERT INTO one VALUES (?)", (sys.argv[2] + str(index),))
@@ -95,7 +95,7 @@ for index in range(5):
 
 
 def test_a_busy_database_is_reported(tmp_path, monkeypatch):
-    monkeypatch.setattr("flowkit.kernel.sessions.store._BUSY_SECONDS", 0.05)
+    monkeypatch.setattr("flowkit.kernel.io.store._BUSY_SECONDS", 0.05)
     with Store(tmp_path).transaction(ONE):
         with pytest.raises(KernelError) as caught:
             with Store(tmp_path).transaction(ONE):

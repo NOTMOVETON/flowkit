@@ -7,11 +7,11 @@ from typing import Any, Mapping
 
 from ..errors import KernelError
 from ..io import yaml
+from ..io.content import digest_of
 from ..io.files import read_bytes, read_text, write_text
 from ..io.paths import join
 from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance, Project
-from .content import digest_of
 from .map import InstanceMap, parse_map
 
 CACHE = ".flowkit/maps.json"

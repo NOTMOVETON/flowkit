@@ -16,7 +16,7 @@ import stat
 from typing import Iterator
 
 from ..errors import KernelError
-from ..io.files import ensure_dir, lock
+from .files import ensure_dir, lock
 
 _FOLDER = ".flowkit"
 _DATABASE = "store.sqlite3"

@@ -3,16 +3,11 @@
 from __future__ import annotations
 
 from functools import partial
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, Sequence
 
 from ..errors import KernelError
 from ..project.tree import Instance
-from ..state.closing import read_archive
-from ..state.kinds import read_part
-from ..state.memory import Memory
-from ..state.parts import Part, part_of, parts_of
-from ..state.work_rules import ACTIVE, OPEN, Works, begin, cancelled_prerequisites, live_work
+from ..state.api import ACTIVE, Part, SessionMemory, StateService, Works, parts_of, works_part
 from .document import fenced_value, one_line
 from .providers import Scope, Section
 
@@ -23,44 +18,35 @@ MAX_LISTED = 20
 _ELSEWHERE = "also open in another session"
 
 
-def works_part(instance: Instance) -> Part:
-    """Return the part with the works of an instance."""
-    declared = parts_of(instance, disabled=True).values()
-    name = next((part.name for part in declared if part.kind == "works"), None)
-    if name is None:
-        raise KernelError("unknown_part", f"{instance.extension.id} keeps no works.", address=instance.address)
-    return part_of(instance, name)
-
-
-def require_work(root: Path, instance: Instance, name: str) -> None:
+def require_work(state: StateService, instance: Instance, name: str) -> None:
     """Require a live work of the instance."""
-    live_work(read_part(root, works_part(instance)), read_archive(root, instance.places["archive"]), name)
+    state.live_work(works_part(instance), name)
 
 
 def works_sections(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
     """Provide the works of an entry, or the complete record for ``open <skill> --work``."""
-    memory = Memory(kernel.database, session)
+    memory = scope.state.memory(session)
     if scope.kind == "project":
         if scope.requested:
-            yield from _project(kernel, memory, scope)
+            yield from _project(memory, scope)
     elif scope.instance is not None:
         if scope.skill is None:
-            yield from _instance(kernel, memory, scope.instance)
+            yield from _instance(scope.state, memory, scope.instance)
         elif scope.work is not None:
-            yield from _record(kernel, memory, scope.instance, scope.work, scope.skill.name)
+            yield from _record(scope.state, memory, scope.instance, scope.work, scope.skill.name)
 
 
 def _parts(instance: Instance) -> list[Part]:
     return [part for part in parts_of(instance).values() if part.kind == "works"]
 
 
-def _project(kernel: Kernel, memory: Memory, scope: Scope) -> Iterator[Section]:
+def _project(memory: SessionMemory, scope: Scope) -> Iterator[Section]:
     elsewhere = memory.elsewhere()
     found, unreadable = [], []
     for instance in scope.project.instances.values():
         for part in _parts(instance):
             try:
-                works = read_part(kernel.root, part)
+                works = scope.state.read(part)
             except KernelError as exc:
                 unreadable.append(f"- `{instance.address}` — not available: {one_line(exc.message)}")
                 continue
@@ -75,10 +61,10 @@ def _project(kernel: Kernel, memory: Memory, scope: Scope) -> Iterator[Section]:
                       partial(_remember, memory, shown))
 
 
-def _instance(kernel: Kernel, memory: Memory, instance: Instance) -> Iterator[Section]:
+def _instance(state: StateService, memory: SessionMemory, instance: Instance) -> Iterator[Section]:
     for part in _parts(instance):
         try:
-            works = read_part(kernel.root, part)
+            works = state.read(part)
         except KernelError as exc:
             yield Section(part.name, f"## Works\n\nNot available: {exc.message}")
             continue
@@ -118,7 +104,7 @@ def _line(part: Part, name: str, record: dict[str, Any], elsewhere: set[tuple[st
     return text + (f" — {_ELSEWHERE}" if (part.instance.path, name) in elsewhere else "")
 
 
-def _remember(memory: Memory, listed: Sequence[tuple[Part, str, dict[str, Any]]]) -> None:
+def _remember(memory: SessionMemory, listed: Sequence[tuple[Part, str, dict[str, Any]]]) -> None:
     """Note the fields that a list gave completely."""
     for part, name, record in listed:
         given = {(name, key): record[key] for key in ("title", "now")
@@ -126,16 +112,16 @@ def _remember(memory: Memory, listed: Sequence[tuple[Part, str, dict[str, Any]]]
         memory.show(part, {**given, (name, "status"): record["status"]})
 
 
-def _record(kernel: Kernel, memory: Memory, instance: Instance, name: str, skill: str) -> Iterator[Section]:
+def _record(state: StateService, memory: SessionMemory, instance: Instance, name: str,
+            skill: str) -> Iterator[Section]:
     """Show the work as it is once the skill is open; the state command area writes that change."""
     part = works_part(instance)
-    works, archive = read_part(kernel.root, part), read_archive(kernel.root, instance.places["archive"])
-    record = begin(works, archive, name, skill)
+    begun = state.begun(part, name, skill)
     note = f"\n\nThis work is {_ELSEWHERE}." if (instance.path, name) in memory.elsewhere() else ""
-    if works[name]["status"] == OPEN and (dropped := cancelled_prerequisites(works, archive, record)):
+    if begun.cancelled:
         reasons = "; ".join(f"`{item['work']}`" + (f" ({one_line(item['outcome'])})" if "outcome" in item else "")
-                            for item in dropped)
+                            for item in begun.cancelled)
         note += f"\n\nIt came after works that were cancelled: {reasons}. Check that it still makes sense."
-    yield Section("record", f"## Work `{name}`\n\n{fenced_value(record)}{note}\n\nKeep it current while you work: "
-                  f"`set {instance.address} {part.name}.{name} <field>=<value>`.",
-                  partial(memory.show, part, {(name,): record}))
+    yield Section("record", f"## Work `{name}`\n\n{fenced_value(begun.record)}{note}\n\n"
+                  f"Keep it current while you work: `set {instance.address} {part.name}.{name} <field>=<value>`.",
+                  partial(memory.show, part, {(name,): begun.record}))

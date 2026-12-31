@@ -1,18 +1,17 @@
-"""The closed works of all instances as documents. They are searched only when asked for."""
+"""The closed works of all instances as documents for search. They are searched only when asked for."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import os
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from ..errors import KernelError
 from ..project.tree import Instance
-from ..state.closing import ARCHIVE_FILE, read_archive
-from ..state.parts import parts_of
-from ..storage.service import Storage
-from .api import Document, Key
+from ..search.api import Document, Key
+from ..state.api import StateService, parts_of
+from ..storage.api import StorageService
 
 WORKS = "works"
 _TYPE = "work"
@@ -24,26 +23,29 @@ class ClosedWorks:
     name = WORKS
     archive = True
 
-    def listing(self, storage: Storage) -> Mapping[str, Mapping[str, str]]:
+    def __init__(self, open_state: Callable[[StorageService], StateService]) -> None:
+        self._open_state = open_state
+
+    def listing(self, storage: StorageService) -> Mapping[str, Mapping[str, str]]:
         """Read the archives. One that is damaged now is left out."""
-        result = {}
+        state, result = self._open_state(storage), {}
         for address, instance in storage.project.instances.items():
             try:
-                records = read_archive(storage.root, instance.places["archive"])
+                records = state.closed(instance)
             except KernelError:
                 continue
-            place = _path(storage, instance)
+            place = _path(state, instance)
             result[address] = {f"{_part(instance)}.{name}": _version(place, record)
                                for name, record in records.items()}
         return result
 
-    def load(self, storage: Storage, address: str, document_id: str) -> Document | None:
+    def load(self, storage: StorageService, address: str, document_id: str) -> Document | None:
         """Turn one record into text."""
-        instance = storage.project.instances[address]
-        record = read_archive(storage.root, instance.places["archive"]).get(document_id.partition(".")[2])
+        state, instance = self._open_state(storage), storage.project.instances[address]
+        record = state.closed(instance).get(document_id.partition(".")[2])
         if record is None:
             return None
-        place = _path(storage, instance)
+        place = _path(state, instance)
         folder = os.path.relpath(instance.places["archive"], instance.folder)
         return Document(Key(WORKS, address, document_id), place, _TYPE, folder, record["title"], _text(record),
                         _version(place, record), about=record.get("question"))
@@ -54,8 +56,8 @@ def _part(instance: Instance) -> str:
     return next((part.name for part in parts_of(instance, disabled=True).values() if part.kind == "works"), WORKS)
 
 
-def _path(storage: Storage, instance: Instance) -> str:
-    return os.path.relpath(instance.places["archive"] / ARCHIVE_FILE, storage.root)
+def _path(state: StateService, instance: Instance) -> str:
+    return os.path.relpath(state.closed_file(instance), state.storage.root)
 
 
 def _version(place: str, record: Mapping[str, Any]) -> str:

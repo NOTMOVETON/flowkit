@@ -5,15 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Mapping
 
 from ..errors import KernelError
+from ..io.content import read_content, unified_diff
 from ..io.files import project_lock, task_lock
 from ..io.paths import join
 from ..operations.call import Contents, current_instance, given_parts, run_in_instance, save_parts
 from ..project.tree import Instance
-from ..state.service import State
-from ..storage.check import unregistered
-from ..storage.content import read_content, unified_diff
-from ..storage.register import register
-from ..storage.service import Change, Storage
+from ..state.api import StateService
+from ..storage.api import Change, StorageService
 from .log import HookLog
 from .rules import effective_rule
 
@@ -86,7 +84,7 @@ class HookObserver:
                 if known in ("made", "ran") or (known == "failed" and found):
                     return None
                 state, instance = self._state(change.instance)
-                before, given = _digests(state.storage, instance), given_parts(state, instance)
+                before, given = state.storage.file_digests(instance), given_parts(state, instance)
             answer: dict[str, Any] = {"operation": name}
             inputs = {"path": change.path, "id": change.entry.id, "event": change.event,
                       "edition": change.entry.edition}
@@ -109,12 +107,10 @@ class HookObserver:
         state.storage.publish()
         return answer
 
-    def _state(self, known: Instance) -> tuple[State, Instance]:
+    def _state(self, known: Instance) -> tuple[StateService, Instance]:
         """Read the project again. What an operation changes reaches the index and the notices, but no hook."""
-        kernel = self._kernel
-        others = [observer for observer in kernel.change_observers if observer is not self]
-        storage = Storage(kernel.project(), observers=others, reference_sources=kernel.reference_sources)
-        return State(storage), current_instance(storage.project, known)
+        storage = self._kernel.open_storage(without=self)
+        return self._kernel.open_state(storage), current_instance(storage.project, known)
 
 
 def repeats(effect: Mapping[str, Any]) -> bool:
@@ -122,26 +118,19 @@ def repeats(effect: Mapping[str, Any]) -> bool:
     return effect["action"] != "operation" or effect.get("problem", {}).get("code") in _TRY_AGAIN
 
 
-def _digests(storage: Storage, instance: Instance) -> dict[str, str]:
-    """Return the digest of every file that is or could be a note."""
-    content = storage.maps.of(instance)
-    paths = {*content.files, *unregistered(storage, instance, content)}
-    return {path: digest for path in sorted(paths)
-            if (digest := storage.digests.of(join(instance.path, path))) is not None}
-
-
-def _adopt(storage: Storage, instance: Instance, before: Mapping[str, str], log: HookLog) -> dict[str, list[str]]:
+def _adopt(storage: StorageService, instance: Instance, before: Mapping[str, str],
+           log: HookLog) -> dict[str, list[str]]:
     """Register the notes that an operation has edited and remember its other files.
 
     A new file needs a type and a description from the agent, and a note that had an unregistered
     edit before is still up to the owner. Both stay unregistered, but no hook fires for these texts.
     """
     files = storage.maps.of(instance).files
-    edited = {path: digest for path, digest in _digests(storage, instance).items()
+    edited = {path: digest for path, digest in storage.file_digests(instance).items()
               if digest != before.get(path) and not (path in files and files[path].digest == digest)}
     clean = [path for path in edited if path in files and files[path].digest == before.get(path)]
     if clean:
-        register(storage, instance, clean, {})
+        storage.register(instance, clean, {})
     left = [path for path in edited if path not in clean]
     for path in left:
         log.record(instance.path, path, edited[path], "made")

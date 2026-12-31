@@ -323,7 +323,7 @@ def test_diff_against_the_registered_text(one, note):
 
 
 def test_large_files_have_no_copy(one, monkeypatch):
-    from flowkit.kernel.storage import content
+    from flowkit.kernel.io import content
     real = content.read_bytes
     monkeypatch.setattr(content, "read_bytes", lambda root, path: real(root, path, max_bytes=10))
     one.write("a/big.bin", "x" * 50)

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
-from pathlib import Path
-from typing import Any, Iterator, Sequence
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any, Iterator, Sequence
 
 from ..errors import KernelError
 from ..io.paths import join
@@ -12,33 +11,13 @@ from ..project.tree import Instance
 from . import archive
 from .definitions import check_relation
 from .map import Entry
+from .model import Change, Dependent, Edge, Event, Linked, Target
 from .refs import Ref, parse_ref
-from .service import Change, Dependent, Event, Storage
 
+if TYPE_CHECKING:
+    from .service import Storage
 
 _MAX_NAMED = 10
-
-
-@dataclass(frozen=True)
-class Target:
-    """The note a reference names. ``archived`` is the copy of an edition pinned by ``ref``."""
-
-    ref: Ref
-    instance: Instance
-    path: str
-    entry: Entry
-    archived: Path | None = None
-
-
-@dataclass(frozen=True)
-class Edge:
-    """One link of the project. ``ref`` always has an address."""
-
-    address: str
-    path: str
-    entry: Entry
-    relation: str
-    ref: Ref
 
 
 def owner_of(storage: Storage, acting: Instance, ref: Ref) -> Instance:
@@ -115,16 +94,6 @@ def change_of(storage: Storage, instance: Instance, event: Event, path: str, ent
     """Describe a change that is already in the maps, together with the notes that rely on the note."""
     return Change(event, instance, path, entry, previous, previous_path,
                   dependents(storage, instance.address, entry.id), storage.maps.of(instance), before)
-
-
-@dataclass(frozen=True)
-class Linked:
-    """What :func:`link` or :func:`unlink` did. ``editions`` were archived or deleted."""
-
-    path: str
-    entry: Entry
-    refs: tuple[str, ...]
-    editions: tuple[str, ...]
 
 
 def link(storage: Storage, acting: Instance, note: str, relation: str, targets: Sequence[str]) -> Linked:

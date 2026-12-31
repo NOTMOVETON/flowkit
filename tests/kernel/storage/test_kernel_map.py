@@ -2,7 +2,7 @@ import pytest
 
 from flowkit.kernel.errors import KernelError
 from flowkit.kernel.storage.map import InstanceMap, default_id, parse_map
-from flowkit.kernel.storage.refs import Ref, parse_ref
+from flowkit.kernel.storage.api import Ref, parse_ref
 from flowkit.kernel.storage.scan import Ignore
 
 DIGEST = "sha256:" + "0" * 64

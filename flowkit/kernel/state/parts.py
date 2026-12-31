@@ -11,7 +11,7 @@ from ..project.tree import Instance
 from .ops import Op
 
 if TYPE_CHECKING:
-    from .service import State
+    from .api import StateService
 
 
 @dataclass(frozen=True)
@@ -54,6 +54,10 @@ class Kind(Protocol):
     """
 
     @property
+    def contract(self) -> str | None:
+        """The field of a declaration in a manifest that names the contract; ``None`` for a kind without one."""
+
+    @property
     def nested(self) -> bool:
         """Whether a dot in a field name leads into inner mappings."""
 
@@ -72,7 +76,7 @@ class Kind(Protocol):
     def prepare(self, part: Part, op: Op) -> Op:
         """Check a change by itself and return it normalized."""
 
-    def commit(self, state: State, part: Part, update: Update) -> dict[str, Any]:
+    def commit(self, state: StateService, part: Part, update: Update) -> dict[str, Any]:
         """Check the changed fields, write them and return what else to report.
 
         ``status`` and ``fields`` in the answer replace the usual ones, for example when the
@@ -94,6 +98,15 @@ def part_of(instance: Instance, name: str) -> Part:
     if not instance.config.state.get(name, True):
         raise KernelError("part_disabled", f"{instance.address} has switched the state part {name} off.", part=name)
     return Part(instance, name, instance.extension.manifest["state"][name])
+
+
+def works_part(instance: Instance) -> Part:
+    """Return the part with the works of an instance."""
+    declared = parts_of(instance, disabled=True).values()
+    name = next((part.name for part in declared if part.kind == "works"), None)
+    if name is None:
+        raise KernelError("unknown_part", f"{instance.extension.id} keeps no works.", address=instance.address)
+    return part_of(instance, name)
 
 
 def find_part(instance: Instance, item: str) -> tuple[Part, str]:

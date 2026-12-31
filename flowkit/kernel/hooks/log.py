@@ -7,7 +7,7 @@ import time
 from typing import Any, Iterable, Literal, Mapping
 
 from ..schema import json_text
-from ..sessions.store import Area, Store
+from ..io.store import Area, Store
 
 # A hook operation ran for the text, failed on it, or wrote the text itself.
 Outcome = Literal["ran", "failed", "made"]

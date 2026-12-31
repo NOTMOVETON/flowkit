@@ -8,8 +8,8 @@ import time
 from typing import Any
 
 from ..errors import KernelError
+from ..io.content import read_content
 from ..io.files import checked_path, read_text, write_text
-from .content import read_content
 
 CACHE = ".flowkit/digests.json"
 _CACHE_FORMAT = 1

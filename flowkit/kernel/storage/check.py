@@ -2,40 +2,18 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import PurePosixPath
-from typing import Iterable
+from typing import TYPE_CHECKING, Iterable
 
 from ..errors import KernelError
 from ..io.paths import contains, join
 from ..project.tree import Instance
 from .map import InstanceMap
+from .model import Check, Move
 from .scan import require_not_ignored, scan
-from .service import Storage
 
-
-@dataclass(frozen=True)
-class Move:
-    """A registered file found under another path with the same content."""
-
-    id: str
-    old: str
-    new: str
-
-
-@dataclass(frozen=True)
-class Check:
-    """Paths of an instance by status.
-
-    ``new`` are the files that seem to be notes, ``other`` counts the rest of the unregistered ones.
-    """
-
-    unchanged: tuple[str, ...]
-    changed: tuple[str, ...]
-    missing: tuple[str, ...]
-    moved: tuple[Move, ...]
-    new: tuple[str, ...]
-    other: int = 0
+if TYPE_CHECKING:
+    from .service import Storage
 
 
 def is_candidate(storage: Storage, instance: Instance, content: InstanceMap, path: str) -> bool:

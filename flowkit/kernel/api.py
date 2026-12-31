@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from functools import cached_property
+import os
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Callable, Iterable, Mapping
 
 from .commands import config, context, extensions, hooks, project, search, state, storage, work
 from .commands.base import Command
-from .config import UserConfig
+from .config import UserConfig, merge_search
 from .context.entry import default_providers
 from .context.fitting import text_size
 from .context.providers import OpenObserver
@@ -20,15 +22,22 @@ from .extensions.model import CORE_ID, Extension
 from .extensions.sources import Sources, default_sources
 from .extensions.store import ExtensionStore
 from .io.paths import PROJECT_FILE, UserPaths, discover
+from .io.store import Store
 from .io.yaml import dump, load_value
+from .project.config import load_config
 from .project.tree import Project, load_project
 from .schema import json_text, validate
+from .search.api import SearchContext, SearchFactory, SearchService
 from .search.defaults import default_parts
-from .sessions.store import Store
-from .storage.relink import Rewriter
+from .search.service import Search
+from .state.api import Kind, StateFactory, StateService
+from .state.kinds import KINDS
+from .state.service import State
+from .storage.api import Observer, ReferenceSource, Rewriter, StorageFactory, StorageService
+from .storage.service import Storage
 
-__all__ = ["BUNDLED", "COMMANDS", "Command", "Kernel", "KernelError", "UserPaths", "discover", "dispatch", "dump",
-           "load_value", "text_size"]
+__all__ = ["BUNDLED", "COMMANDS", "Command", "Kernel", "KernelError", "Services", "Setup", "UserPaths", "discover",
+           "dispatch", "dump", "load_value", "text_size"]
 
 BUNDLED = Path(__file__).resolve().parents[1] / "extensions"
 AREAS = (project, extensions, context, storage, state, work, search, hooks, config)
@@ -47,12 +56,36 @@ def _by_name(commands: Iterable[Command]) -> Mapping[str, Command]:
 _TABLE = _by_name(COMMANDS)
 
 
+@dataclass
+class Services:
+    """The areas that are replaced as a whole: each field holds what opens the service of one.
+
+    Every kernel has an object of its own, and a ``setup`` function may put something else here.
+    """
+
+    storage: StorageFactory
+    state: StateFactory
+    search: SearchFactory
+
+
+def default_services() -> Services:
+    """The implementations FlowKit comes with. Nothing else in the kernel names them."""
+    return Services(storage=Storage, state=State, search=Search)
+
+
+Setup = Callable[["Kernel"], None]
+
+
 class Kernel:
-    """Everything one command needs, built from a project root and the folders of a user."""
+    """Everything one command needs, built from a project root and the folders of a user.
+
+    ``setup`` is called last with the new kernel. It may replace or add parts, just as the
+    ``setup`` function of a commands module does.
+    """
 
     def __init__(self, root: Path | None, user: UserPaths, *, bundled: Path = BUNDLED,
                  sources: Sources | None = None, cancelled: Callable[[], bool] | None = None,
-                 confirm: Callable[[str], bool] | None = None) -> None:
+                 confirm: Callable[[str], bool] | None = None, setup: Setup | None = None) -> None:
         self._root = root
         self.user = user
         self.bundled = bundled
@@ -63,16 +96,17 @@ class Kernel:
         self.config = UserConfig(user.config_file)
         # Extension points. An area joins in from the optional ``setup(kernel)`` function of its
         # commands module, so adding or replacing an area never means editing another one.
+        self.services = default_services()
         self.providers = default_providers()
-        self.change_observers: list[Any] = []
-        self.reference_sources: list[Any] = []
+        self.change_observers: list[Observer] = []
+        self.reference_sources: list[ReferenceSource] = []
         self.reference_rewriters: list[Rewriter] = []
         self.open_observers: list[OpenObserver] = []
+        self.state_kinds: dict[str, Kind] = dict(KINDS)
         self.search_parts = default_parts()
-        for area in AREAS:
-            setup = getattr(area, "setup", None)
-            if setup is not None:
-                setup(self)
+        for join in (*(getattr(area, "setup", None) for area in AREAS), setup):
+            if join is not None:
+                join(self)
 
     @property
     def has_project(self) -> bool:
@@ -104,7 +138,8 @@ class Kernel:
     @cached_property
     def store(self) -> ExtensionStore:
         """Extensions installed for the user."""
-        return ExtensionStore(self.user.extensions, self.core, self.bundled)
+        return ExtensionStore(self.user.extensions, self.core, self.bundled,
+                              {name: kind.contract for name, kind in self.state_kinds.items()})
 
     @cached_property
     def database(self) -> Store:
@@ -114,6 +149,28 @@ class Kernel:
     def project(self) -> Project:
         """Load the project as it is on disk now."""
         return load_project(self.root, self.store, self.approvals)
+
+    def open_storage(self, project: Project | None = None, *, without: Observer | None = None) -> StorageService:
+        """Open the notes of a project, by default of this one as it is on disk now.
+
+        ``without`` is an observer that must not hear of the changes made here.
+        """
+        return self.services.storage(
+            project or self.project(), observers=[item for item in self.change_observers if item is not without],
+            reference_sources=self.reference_sources, reference_rewriters=self.reference_rewriters)
+
+    def open_state(self, storage: StorageService) -> StateService:
+        """Open the state of the project whose notes these are."""
+        return self.services.state(storage, kinds=self.state_kinds, store=Store(storage.root))
+
+    @cached_property
+    def search(self) -> SearchService:
+        """The search of the project."""
+        return self.services.search(self.root, self._search_context)
+
+    def _search_context(self) -> SearchContext:
+        settings = merge_search(self.config.load().get("search", {}), load_config(self.root).search)
+        return SearchContext(settings, self.search_parts, self.user.models, os.environ)
 
     def require_approved(self) -> None:
         """Refuse to give project content to an agent before a person approved the project."""
@@ -141,7 +198,7 @@ def _project_root(command: Command, root: Path | None) -> Path | None:
 
 def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, human: bool = False,
              root: Path | None = None, cancelled: Callable[[], bool] | None = None,
-             confirm: Callable[[str], bool] | None = None) -> dict[str, Any]:
+             confirm: Callable[[str], bool] | None = None, setup: Setup | None = None) -> dict[str, Any]:
     """Run a command and return ``{ok: true, ...}`` or ``{ok: false, error: ...}``.
 
     Without ``root`` the project is looked for from the current folder upwards. ``human`` may be
@@ -149,6 +206,7 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
     text that says exactly what will be allowed or changed, and returns whether they agree. Without it
     the caller has taken care of that. ``cancelled`` tells whether
     the caller has given the call up; commands that wait or tell something only once ask it.
+    ``setup`` may replace or add parts of the kernel before the command runs.
     """
     try:
         spec = _TABLE.get(command)
@@ -159,7 +217,7 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
                               command=command)
         validate(spec.arguments, args, label=command)
         kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
-                        confirm=confirm)
+                        confirm=confirm, setup=setup)
         result = {"ok": True, **spec.run(kernel, session, args)}
         json_text(result)
         return result

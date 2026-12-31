@@ -9,17 +9,10 @@ from typing import Any, Mapping
 
 from ..io import yaml
 from ..project.mapfile import FORMAT, MAP_FILE
-from ..storage.map import parse_map
+from ..storage.api import parse_map
+from .api import Merged
 from .merge import ABSENT, Conflict, Merge, Rule, Side
 from .work_rules import CLOSED, LIVE, parse_works, works_file
-
-
-@dataclass(frozen=True)
-class Merged:
-    """The text of the merged file and the fields that both sides had changed."""
-
-    text: str
-    conflicts: list[Conflict]
 
 
 @dataclass(frozen=True)

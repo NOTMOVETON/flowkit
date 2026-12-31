@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import os
 from pathlib import PurePosixPath
 import posixpath
-from typing import Any, Iterator, Literal
+from typing import TYPE_CHECKING, Any, Iterator, Literal
 import unicodedata
 
 from ..errors import KernelError
@@ -17,7 +17,9 @@ from .map import Entry
 from .prose import MARKDOWN, ProseLink, extract
 from .refs import Ref, parse_ref
 from .scan import scan
-from .service import Storage
+
+if TYPE_CHECKING:
+    from .service import Storage
 
 
 @dataclass(frozen=True)

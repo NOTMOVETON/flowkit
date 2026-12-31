@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
-from typing import Any, Mapping
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any, Collection, Mapping, Sequence
 
 from ..errors import KernelError
 from ..fields import on_change
@@ -13,9 +13,12 @@ from . import archive
 from .definitions import known_type
 from .links import change_of, named, users_of
 from .map import Entry, Folder, InstanceMap, note_id, one_line
+from .model import Forgotten
 from .refs import parse_ref
-from .scan import note_path
-from .service import Change, Storage
+from .scan import Ignore, ignore_pattern, note_path
+
+if TYPE_CHECKING:
+    from .service import Storage
 
 _MAX_USERS = 50
 
@@ -111,16 +114,6 @@ def _describe_folder(storage: Storage, instance: Instance, content: InstanceMap,
     return folder
 
 
-@dataclass(frozen=True)
-class Forgotten:
-    """What was removed from the map. ``change`` is absent for a folder. ``users`` refer to it still."""
-
-    path: str
-    change: Change | None
-    editions: tuple[str, ...] = ()
-    users: tuple[str, ...] = ()
-
-
 def forget(storage: Storage, instance: Instance, target: str, *, force: bool = False) -> Forgotten:
     """Remove a note or the description of a folder from the map. Files stay.
 
@@ -144,3 +137,14 @@ def forget(storage: Storage, instance: Instance, target: str, *, force: bool = F
     change = change_of(storage, instance, "forgotten", path, entry)
     storage.record([change])
     return Forgotten(path, change, tuple(archive.release(storage, instance.address, refs)), tuple(users))
+
+
+def ignore(storage: Storage, instance: Instance, add: Sequence[str],
+           remove: Collection[str]) -> tuple[list[str], list[str]]:
+    """Change the ``ignore`` globs. Return them and the registered files they match, which stay registered."""
+    content = storage.maps.of(instance)
+    patterns = [item for item in dict.fromkeys((*content.ignore, *map(ignore_pattern, add))) if item not in remove]
+    if patterns != list(content.ignore):
+        storage.maps.save(instance, content.with_ignore(patterns))
+    rules = Ignore(patterns)
+    return patterns, [path for path in sorted(content.files) if rules.file(path)]

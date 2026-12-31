@@ -146,8 +146,7 @@ def test_a_broken_instance_still_pins(two, note):
 
 def test_references_of_other_stores_keep_editions_and_ids(one, note, monkeypatch):
     from flowkit.kernel import api
-    from flowkit.kernel.storage.refs import parse_ref
-    from flowkit.kernel.storage.service import HeldRef
+    from flowkit.kernel.storage.api import HeldRef, parse_ref
 
     note(one, "a", "x.md")
     note(one, "a", "y.md")

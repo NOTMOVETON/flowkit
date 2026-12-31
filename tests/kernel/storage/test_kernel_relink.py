@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from flowkit.kernel.storage import content
+from flowkit.kernel.io import content
 
 
 @pytest.fixture

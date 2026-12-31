@@ -8,9 +8,9 @@ from typing import Any, Mapping, Sequence, TextIO
 
 from flowkit.kernel import api
 
+from .. import hosts
 from ..common.agent import Agent, Services
 from ..common.host import Host, run_hook
-from ..hosts import HOSTS
 from ..mcp import serve
 from .consent import agreed, at_terminal
 from .parser import COMMAND, build_parser
@@ -33,10 +33,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     try:
         if command == "mcp":
-            return _serve(HOSTS.get(options["host"], Host()))
+            return _serve(hosts.HOSTS.get(options["host"], Host()))
         if command == "hook":
-            return run_hook(HOSTS[options["host"]], options["event"], Services.of_user(), sys.stdin, sys.stdout,
-                            sys.stderr)
+            return run_hook(hosts.HOSTS[options["host"]], options["event"], Services.of_user(), sys.stdin,
+                            sys.stdout, sys.stderr)
         root, session, machine = (options.pop(key) for key in ("root", "session", "json"))
         session = session if session is not None else os.environ.get("FLOWKIT_SESSION") or default_key()
         return _run(command, options, Agent(_dispatch, session, root), machine=machine)

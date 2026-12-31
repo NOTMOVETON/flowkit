@@ -6,28 +6,19 @@ from collections import defaultdict
 from collections.abc import Sequence
 import os
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
-from ..io.paths import contains, join
-from ..project.tree import Instance, Project
+from ..io.paths import join, within
+from ..project.tree import Instance
 from .check import unregistered
+from .model import NoteMove, Transferred
 from .refs import Ref
-from .relink import Rewriter
-from .service import Storage
-from .transfer import NoteMove, Transferred, transfer
+from .scan import note_path
+from .transfer import transfer
 
-
-def owner_of_path(project: Project, path: str, *, but: str | None = None) -> str | None:
-    """Return the address of the innermost connected folder around a project path, leaving out ``but``."""
-    around = [(folder, address) for folder, address in project.addresses.items()
-              if address != but and contains(folder, path) and folder != path]
-    return max(around, key=lambda item: len(item[0]) if item[0] != "." else 0)[1] if around else None
-
-
-def within(outer: str, path: str) -> str:
-    """Write a project path relative to the folder ``outer`` that contains it."""
-    return path if outer == "." else path[len(outer) + 1:]
+if TYPE_CHECKING:
+    from .service import Storage
 
 
 def claims(storage: Storage, address: str | None = None) -> list[dict[str, Any]]:
@@ -42,7 +33,7 @@ def claims(storage: Storage, address: str | None = None) -> list[dict[str, Any]]
             found[join(folders[owner], path)][owner] = entry.id
     result = []
     for path, holders in sorted(found.items()):
-        owner = owner_of_path(storage.project, path)
+        owner = storage.project.owner_of_path(path)
         strange = sorted(holder for holder in holders if holder != owner)
         if strange and owner is not None and (address is None or address in (owner, *holders)):
             inside = within(folders[owner], path)
@@ -53,7 +44,7 @@ def claims(storage: Storage, address: str | None = None) -> list[dict[str, Any]]
     return result
 
 
-def crossed(storage: Storage, instance: Instance, paths: Sequence[str] | None = None) -> list[NoteMove]:
+def _crossed(storage: Storage, instance: Instance, paths: Sequence[str] | None = None) -> list[NoteMove]:
     """Find notes whose unchanged file left the instance for another one, or came from there.
 
     A file is recognized when it alone is new and one lost note alone had its text. ``paths`` limits
@@ -82,7 +73,7 @@ def crossed(storage: Storage, instance: Instance, paths: Sequence[str] | None = 
             and (paths is None or move.target is instance and move.new_path in paths)]
 
 
-def moved_note(storage: Storage, target: Instance, path: str, former: str) -> NoteMove | None:
+def _moved_note(storage: Storage, target: Instance, path: str, former: str) -> NoteMove | None:
     """Understand ``former`` as ``<address>:<id or path>``, a note of another instance that is now at ``path``.
 
     ``None`` when it is no such name, but a path in the same instance.
@@ -99,14 +90,24 @@ def moved_note(storage: Storage, target: Instance, path: str, former: str) -> No
     return NoteMove(source, old, target, path)
 
 
-def follow(storage: Storage, instance: Instance, rewriters: Sequence[Rewriter],
-           paths: Sequence[str] | None = None) -> list[dict[str, Any]]:
+def follow(storage: Storage, instance: Instance, paths: Sequence[str] | None = None) -> list[dict[str, Any]]:
     """Hand over the notes whose files crossed the border of an instance and describe them."""
-    moves = crossed(storage, instance, paths)
-    return described(moves, transfer(storage, moves, rewriters))
+    moves = _crossed(storage, instance, paths)
+    return _described(moves, transfer(storage, moves))
 
 
-def described(moves: Sequence[NoteMove], done: Transferred) -> list[dict[str, Any]]:
+def arrivals(storage: Storage, instance: Instance, paths: Sequence[str],
+             moved_from: str | None) -> list[dict[str, Any]]:
+    """Hand over the notes that came from other instances to the paths being registered."""
+    found = [note_path(storage.project, instance, path) for path in paths]
+    move = _moved_note(storage, instance, found[0], moved_from) if moved_from is not None else None
+    if move is not None:
+        return _described([move], transfer(storage, [move]))
+    new = [path for path in found if path not in storage.maps.of(instance).files]
+    return follow(storage, instance, new) if new else []
+
+
+def _described(moves: Sequence[NoteMove], done: Transferred) -> list[dict[str, Any]]:
     """Describe notes that were handed over, each with its former and its present name."""
     return [{"from": str(Ref(old[1], old[0])), "to": str(Ref(new[1], new[0])),
              "path": str(Path(move.target.path) / move.new_path)}
@@ -118,7 +119,7 @@ def enclosed(storage: Storage, outer: Instance, inner: Instance) -> list[NoteMov
     result = []
     for path in storage.maps.of(outer).files:
         whole = join(outer.path, path)
-        if (owner_of_path(storage.project, whole) == inner.address
+        if (storage.project.owner_of_path(whole) == inner.address
                 and not any((storage.root / whole).is_relative_to(place) for place in inner.places.values())):
             result.append(NoteMove(outer, path, inner, within(inner.path, whole)))
     return result

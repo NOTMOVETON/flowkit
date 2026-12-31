@@ -10,6 +10,7 @@ from ..extensions.contracts import operation_contract
 from ..io import yaml
 from ..project.tree import Instance, Project
 from ..schema import Contract
+from ..storage.api import StorageService
 from .bindings import PRIORITY, instruction_layers, route_additions, route_guidance
 from .document import Context, Document, fenced_value, fenced_yaml
 from .inputs import Brief, Mode, resolve_brief, system_values
@@ -27,16 +28,17 @@ _ORIGINS = {"caller": "From the caller", "system": "Filled by FlowKit", "instanc
             "default": "Default settings of the extension"}
 
 
-def resolve_inputs(project: Project, target: ResolvedSkill, inputs: Mapping[str, Any] | None, *, mode: Mode) -> Brief:
+def resolve_inputs(storage: StorageService, target: ResolvedSkill, inputs: Mapping[str, Any] | None, *,
+                   mode: Mode) -> Brief:
     """Resolve the brief of a skill at the end of a route.
 
     ``inputs`` are the values of the caller or of an assignment; ``None`` asks for a preview.
     """
     brief = resolve_brief(
-        target.inputs, inputs, system=system_values(project.root, target.instance, target.caller, mode),
+        target.inputs, inputs, system=system_values(storage.root, target.instance, target.caller, mode),
         settings=target.instance.config.settings if target.instance else {}, required=target.required_inputs,
         label=f"{target.address} inputs")
-    require_notes(project, target.inputs, brief.of("caller"), target.caller or target.instance)
+    require_notes(storage, target.inputs, brief.of("caller"), target.caller or target.instance)
     return brief
 
 
@@ -47,17 +49,20 @@ class _Builder:
                  received: Mapping[str, str], limit_bytes: int | None) -> None:
         self.kernel = kernel
         self.project = project
+        self.storage = kernel.open_storage(project)
+        self.state = kernel.open_state(self.storage)
         self.session = session
         self.sources = Sources(project, kernel.approvals, cwd)
         self.extensions = Extensions(project, kernel.store, kernel.approvals)
         self.router = Router(project, self.extensions)
-        self.texts = PartTexts(kernel)
+        self.texts = PartTexts(kernel.providers, self.state)
         self.document = Document(received, limit_bytes)
 
     def provide(self, *, instance: Instance | None = None, skill: ResolvedSkill | None = None,
                 work: str | None = None, requested: bool = True) -> None:
         """Let every registered area add its sections for a scope."""
-        scope = Scope(self.project, self.sources, self.extensions, self.texts, instance, skill, work, requested)
+        scope = Scope(self.project, self.storage, self.state, self.sources, self.extensions, self.texts,
+                      instance, skill, work, requested)
         self.kernel.providers.add_to(self.document, self.kernel, self.session, scope)
 
     def entries(self, instance: Instance | None, *, requested: bool) -> None:
@@ -172,7 +177,7 @@ def open_context(kernel: Kernel, project: Project, session: str, address: str | 
 
     target = builder.router.resolve(address, project.instance(caller) if caller else None)
     _check_work(kernel, target, work)
-    brief = resolve_inputs(project, target, inputs, mode=mode)
+    brief = resolve_inputs(builder.storage, target, inputs, mode=mode)
     builder.entries(target.instance, requested=False)
     builder.skill(target, brief, additions=route_additions(target, builder.sources), include_rules=False,
                   assignment=instructions, work=work)
@@ -214,7 +219,7 @@ def compose_delegated(kernel: Kernel, project: Project, session: str, address: s
     builder = _Builder(kernel, project, session, cwd=cwd, received={}, limit_bytes=limit_bytes)
     target = builder.router.resolve(address, project.instance(caller) if caller else None)
     _check_work(kernel, target, work)
-    brief = resolve_inputs(project, target, inputs, mode="agent")
+    brief = resolve_inputs(builder.storage, target, inputs, mode="agent")
     delegation = target.declaration.get("delegation")
     if delegation:
         parts = expand(target.owner, [delegation["context"]], builder.sources,

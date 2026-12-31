@@ -14,16 +14,11 @@ from ..errors import KernelError
 from ..extensions.approvals import approval_command
 from ..extensions.contracts import operation_contract
 from ..io.files import project_lock, task_lock
+from ..io.store import session_key
 from ..project.tree import Instance, Project
 from ..schema import json_text, validate
 from ..sessions.receipts import RECEIPTS, check_request_id, fingerprint, replayed, save_receipt
-from ..sessions.store import session_key
-from ..state.memory import Memory
-from ..state.merge_files import merge_contents
-from ..state.ops import differences
-from ..state.parts import part_of, parts_of
-from ..state.service import State
-from ..storage.service import Storage
+from ..state.api import StateService, part_of, parts_of
 from .handler import run_handler
 
 if TYPE_CHECKING:
@@ -68,7 +63,7 @@ def propose(kernel: Kernel, project: Project, owner: Owner, operation: str, inpu
     contract = operation_contract(extension, operation, "inputs", project.core)
     brief = resolve_brief(contract, inputs, system=system_values(project.root, instance, caller, mode),
                           settings=instance.config.settings if instance else {}, label=f"{operation} inputs")
-    require_notes(project, contract, brief.of("caller"), caller or instance)
+    require_notes(kernel.open_storage(project), contract, brief.of("caller"), caller or instance)
     system = {"instance": instance.address if instance else None, "folder": str(instance.folder) if instance else None,
               "root": str(project.root)}
     answer = run_handler(extension.root / declaration["handler"], extension.root,
@@ -82,12 +77,12 @@ def propose(kernel: Kernel, project: Project, owner: Owner, operation: str, inpu
     return Proposal(result, answer.get("state", {}))
 
 
-def given_parts(state: State, instance: Instance) -> Contents:
+def given_parts(state: StateService, instance: Instance) -> Contents:
     """Read what an operation of an instance is given. The caller holds the project lock."""
     return {name: state.read(part) for name, part in parts_of(instance).items()}
 
 
-def run_in_instance(kernel: Kernel, state: State, instance: Instance, operation: str, inputs: Mapping[str, Any],
+def run_in_instance(kernel: Kernel, state: StateService, instance: Instance, operation: str, inputs: Mapping[str, Any],
                     given: Contents, *, caller: Instance | None = None,
                     mode: Mode = "agent") -> tuple[dict[str, Any], Contents]:
     """Run an operation of an instance on the parts it is given, without the project lock.
@@ -125,7 +120,8 @@ def current_instance(project: Project, known: Instance) -> Instance:
     return found
 
 
-def save_parts(state: State, instance: Instance, given: Contents, contents: Contents) -> dict[str, dict[str, Any]]:
+def save_parts(state: StateService, instance: Instance, given: Contents,
+               contents: Contents) -> dict[str, dict[str, Any]]:
     """Write what an operation changed together with what others changed while it ran.
 
     The caller holds the project lock. Return the parts that are written, by name, with their
@@ -138,7 +134,7 @@ def save_parts(state: State, instance: Instance, given: Contents, contents: Cont
         if json_text(current) == json_text(given[name]):
             merged[name] = content
             continue
-        merged[name], found = merge_contents(part.kind, given[name], current, content)
+        merged[name], found = state.merged(part, given[name], current, content)
         conflicts += [{"part": name, **conflict.as_dict()} for conflict in found]
     if conflicts:
         fields = ", ".join(f"{item['part']}.{item['field']}" for item in conflicts)
@@ -165,7 +161,7 @@ def call_operation(kernel: Kernel, session: str | None, address: str, operation:
     check_request_id(request_id)
     with task_lock(kernel.root, namespace, request_id):
         with project_lock(kernel.root):
-            state = State(Storage(kernel.project()))
+            state = kernel.open_state(kernel.open_storage())
             project = state.storage.project
             origin = project.instance(caller) if caller else None
             owner = _owner(kernel, project, address, operation, origin)
@@ -195,14 +191,14 @@ def _finish(kernel: Kernel, session: str | None, known: Instance, given: Content
             contents: Contents, receipt: Callable[[sqlite3.Connection, dict[str, Any]], None]) -> dict[str, Any]:
     """Save what an operation changed, then its receipt. A request that could not be saved may be repeated."""
     with project_lock(kernel.root):
-        state = State(Storage(kernel.project()))
+        state = kernel.open_state(kernel.open_storage())
         instance = current_instance(state.storage.project, known)
         with kernel.database.transaction(RECEIPTS) as db:
             before = save_parts(state, instance, given, contents)
             reply = {**result, **({"saved": sorted(before)} if before else {})}
             receipt(db, reply)
         after = {name: state.read(part_of(instance, name)) for name in before}
-    memory = Memory(kernel.database, session)
+    memory = state.memory(session)
     for name, content in after.items():
-        memory.show(part_of(instance, name), differences(before[name], content))
+        memory.show_changes(part_of(instance, name), before[name], content)
     return reply

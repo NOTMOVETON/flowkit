@@ -8,8 +8,8 @@ import sqlite3
 import time
 from typing import Any, Iterator, Mapping
 
-from ..sessions.store import Area, Store, session_key
-from .ops import FieldPath, identity
+from ..io.store import Area, Store, session_key
+from .ops import FieldPath, differences, identity
 from .parts import Part
 
 RECENT_SECONDS = 12 * 3600
@@ -58,6 +58,10 @@ class Memory:
                 db.executemany("INSERT OR REPLACE INTO seen VALUES (?, ?, ?, ?, ?, ?)",
                                [(*owner, json.dumps(leaf), digest, now) for leaf, digest in _leaves(value, path)])
             db.execute("DELETE FROM seen WHERE at < ?", (now - _FORGET_SECONDS,))
+
+    def show_changes(self, part: Part, before: dict[str, Any], after: dict[str, Any]) -> None:
+        """Remember that the session knows the fields in which two contents differ, and nothing else."""
+        self.show(part, differences(before, after))
 
     def differs(self, part: Part, path: FieldPath, value: Any) -> bool:
         """Tell whether a value is not what the session last saw at this path."""

@@ -4,21 +4,23 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, replace
-from pathlib import Path
-from typing import Any, Callable, Collection, Iterable, Iterator, Protocol, Sequence
+from typing import TYPE_CHECKING, Any, Collection, Iterable, Iterator, Sequence
 
 from ..errors import KernelError
 from ..extensions.manifest import parse_external
 from ..fields import is_local_name
+from ..io.content import replace_files
 from ..io.paths import join
 from ..project.instance import INSTANCE_FILE, read_instance_text, set_routes
 from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance, Project
-from .content import replace_files
 from .links import edges, resolve
 from .map import Entry
+from .model import HeldRef, Rewritten
 from .refs import Ref, parse_ref
-from .service import HeldRef, Storage
+
+if TYPE_CHECKING:
+    from .service import Storage
 
 
 @dataclass(frozen=True)
@@ -41,29 +43,7 @@ class Readdress:
         return self.new + target[len(self.old):]
 
 
-@dataclass(frozen=True)
-class Rewritten:
-    """The new text of one file and how many references in it were corrected."""
-
-    instance: str
-    kind: str
-    file: Path
-    text: str
-    references: int
-
-
-class Correction(Protocol):
-    """Knows which references have to change and how."""
-
-    def rewrite(self, references: Sequence[str], holder: str) -> tuple[list[str], int]:
-        """Correct references written in the instance at ``holder``. Return them and how many changed."""
-
-
-# Lets another area correct the references it keeps in files of its own.
-Rewriter = Callable[[Project, Correction], Iterable[Rewritten]]
-
-
-def relink(storage: Storage, old: str, new: str, rewriters: Sequence[Rewriter]) -> dict[str, Any]:
+def relink(storage: Storage, old: str, new: str) -> dict[str, Any]:
     """Rewrite every stored reference to ``old`` so that it leads to ``new``.
 
     The caller holds the project lock. All files are read and prepared before the first is written.
@@ -79,11 +59,10 @@ def relink(storage: Storage, old: str, new: str, rewriters: Sequence[Rewriter]) 
         raise next(iter(storage.maps.errors.values()))
     change = Readdress(old, new)
     files = [*_maps(storage, change), *_routes(storage.project, change),
-             *(item for rewriter in rewriters for item in rewriter(storage.project, change))]
+             *(item for rewriter in storage.reference_rewriters for item in rewriter(storage.project, change))]
     replace_files(storage.root, {item.file: item.text.encode("utf-8") for item in files})
     moved = storage.shadows.readdress(old, new, storage.maps.all()[new].files.values())
-    after = Storage(storage.project, reference_sources=storage.reference_sources)
-    unresolved = _unresolved(after, new)
+    unresolved = _unresolved(storage.reread(), new)
     return {"from": old, "to": new, "references": sum(item.references for item in files),
             "changed": [{"instance": item.instance, "kind": item.kind, "file": str(item.file),
                          "references": item.references} for item in files],

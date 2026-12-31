@@ -6,13 +6,14 @@ from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
 from ..extensions.contracts import load_contract
+from ..extensions.manifest import STATE_CONTRACTS
 from ..fields import local_name
 from ..schema import validate
 from .ops import Op
 from .parts import Part, Update
 
 if TYPE_CHECKING:
-    from .service import State
+    from .api import StateService
 
 
 def _schema(part: Part) -> dict[str, Any]:
@@ -22,6 +23,7 @@ def _schema(part: Part) -> dict[str, Any]:
 class RecordsKind:
     """Independent records. Their contract comes from the extension."""
 
+    contract = STATE_CONTRACTS["records"]
     nested = False
 
     def load(self, part: Part, data: dict[str, Any]) -> dict[str, Any]:
@@ -54,7 +56,7 @@ class RecordsKind:
         """Accept any field; the contract judges the complete record."""
         return op
 
-    def commit(self, state: State, part: Part, update: Update) -> dict[str, Any]:
+    def commit(self, state: StateService, part: Part, update: Update) -> dict[str, Any]:
         """Write one record. A record without any field left is removed."""
         content = state.read(part)
         name = str(update.record)

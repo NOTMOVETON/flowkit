@@ -36,6 +36,21 @@ def contains(outer: str, inner: str) -> bool:
     return outer == "." or inner == outer or inner.startswith(outer + "/")
 
 
+def within(outer: str, path: str) -> str:
+    """Write a normalized path relative to the folder ``outer`` that contains it."""
+    return path if outer == "." else path[len(outer) + 1:]
+
+
+def anchored(root: Path, path: Path) -> tuple[Path, str]:
+    """Split an absolute path into a base and a relative path; the base is ``root`` when possible.
+
+    Places approved outside the project start at the file system root, so that every ancestor is
+    opened without following links.
+    """
+    base = root if path.is_relative_to(root) else Path(path.anchor)
+    return base, path.relative_to(base).as_posix()
+
+
 @dataclass(frozen=True)
 class UserPaths:
     """FlowKit's own folders for configuration, data and cache of one user."""

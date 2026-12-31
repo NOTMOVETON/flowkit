@@ -2,26 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import os
 from typing import Any, Iterator
 
 from ..errors import KernelError
 from ..extensions.model import CORE_ID, Extension
 from ..project.tree import Instance, Project
+from .model import Relation
 
 INSTANCE_OWNER = "instance"
-
-
-@dataclass(frozen=True)
-class Relation:
-    """A relation with the types it may join. Types are written ``owner.name``; ``None`` means any."""
-
-    name: str
-    owner: str
-    description: str
-    sources: tuple[str, ...] | None
-    targets: tuple[str, ...] | None
 
 
 def _type_owners(project: Project, instance: Instance) -> Iterator[tuple[str, Extension | None, dict[str, dict]]]:

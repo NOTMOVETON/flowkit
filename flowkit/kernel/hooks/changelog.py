@@ -12,7 +12,7 @@ import time
 from typing import Any, Sequence
 
 from ..schema import json_text
-from ..sessions.store import Area, Store
+from ..io.store import Area, Store
 
 _KEEP_SECONDS = 24 * 3600
 _KEEP_EVENTS = 200

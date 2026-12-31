@@ -83,7 +83,7 @@ def _attachment(kernel: Kernel, session: str | None, args: dict[str, Any]) -> di
         args["id"], args["pointer"], args.get("offset", 0), args.get("limit", DEFAULT_CHUNK))
 
 
-COMMANDS: list[Command] = [
+COMMANDS: tuple[Command, ...] = (
     Command("call", "Run an operation of an extension. It may change the state of its instance.",
             arguments({
                 "address": text("Address of the instance, or ext:<extension> for a single call without one."),
@@ -125,4 +125,4 @@ COMMANDS: list[Command] = [
                 "limit": {"type": "integer", "minimum": 1, "maximum": MAX_CHUNK,
                           "description": f"Number of characters; {DEFAULT_CHUNK} by default."},
             }, ["id", "pointer"]), _attachment, positional=("id", "pointer")),
-]
+)

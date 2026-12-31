@@ -8,11 +8,10 @@ import sqlite3
 import time
 from typing import Any
 
+from ..io.store import Area, Store
 from ..project.tree import Instance, Project
 from ..schema import json_text
-from ..storage.refs import Ref
-from ..storage.service import Change
-from .store import Area, Store
+from ..storage.api import Change, Ref
 
 _TABLES = Area("notices", ((
     """CREATE TABLE notices (

@@ -9,8 +9,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable
 
+from ..io.content import Content, digest_of, read_content, remove_file
 from ..io.files import write_bytes
-from .content import Content, digest_of, read_content, remove_file
 from .digests import Digests
 from .map import Entry
 

@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import TYPE_CHECKING, Any, Sequence
 
-from .map import Entry
+from .model import Change, Registered
 from .prose_index import Note, ProseIndex
 from .refs import Ref
-from .register import Registered
-from .service import Change, Storage
+
+if TYPE_CHECKING:
+    from .service import Storage
 
 
 def registrations(storage: Storage, items: Sequence[Registered]) -> list[dict[str, Any]]:
     """Describe the outcome of registering or accepting files."""
     index = ProseIndex(storage)
     return [{"status": item.change.event if item.change else "unchanged", "path": item.path,
-             **entry_view(item.entry), **index.report(item.instance, item.path),
+             **item.entry.shown(), **index.report(item.instance, item.path),
              **(_consequences(index, item.change) if item.change else {})} for item in items]
 
 
@@ -42,8 +43,3 @@ def _consequences(index: ProseIndex, change: Change) -> dict[str, Any]:
     if change.dependents:
         result["dependents"] = [item.seen_from(address) for item in change.dependents]
     return result
-
-
-def entry_view(entry: Entry) -> dict[str, Any]:
-    """Return the fields of an entry that matter to an agent."""
-    return {key: value for key, value in entry.as_dict().items() if key != "digest"}

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Iterable, Mapping
 
-from .store import Area, Store, session_key
+from ..io.store import Area, Store, session_key
 
 _FORGET_SECONDS = 30 * 24 * 3600
 _TABLES = Area("outside", ((

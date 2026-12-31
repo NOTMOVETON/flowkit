@@ -133,7 +133,7 @@ SYSTEM_SOURCES: Mapping[str, str] = MappingProxyType({
     "project.root": "Root folder of the project.",
     "call.mode": "agent when the skill was opened through an assignment, human in a session of its own.",
 })
-_SHORT_KEYS = {"required", "properties", "system", "settings"}
+_SHORT_KEYS = frozenset({"required", "properties", "system", "settings"})
 _RESULT_FIELDS = {
     "brief": {"type": "object", "description": "The brief actually used."},
     "assumptions": {"type": "array", "items": {"type": "string"}, "description": "Assumptions made."},

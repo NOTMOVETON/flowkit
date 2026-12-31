@@ -3,46 +3,22 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..errors import KernelError
+from ..io.content import Content, remove_file, replace_files
 from ..io.files import read_bytes
-from ..io.paths import contains, join
+from ..io.paths import anchored, contains, join, within
 from ..project.mapfile import MAP_FILE
-from ..project.tree import Instance
 from . import archive
-from .content import Content, anchored, remove_file, replace_files
 from .map import Entry, InstanceMap, free_id
+from .model import Name, NoteMove, Transferred
 from .refs import parse_ref
-from .relink import Rewriter
-from .service import Storage
 
-Name = tuple[str, str]  # address and note id
-
-
-@dataclass(frozen=True)
-class NoteMove:
-    """A note of ``source`` that belongs to ``target`` from now on. Paths are relative to each instance."""
-
-    source: Instance
-    old_path: str
-    target: Instance
-    new_path: str
-
-
-@dataclass(frozen=True)
-class Transferred:
-    """What was handed over: every note with its name before and after, and how many references follow it."""
-
-    names: Mapping[Name, Name] = field(default_factory=dict)
-    paths: Mapping[Name, str] = field(default_factory=dict)
-    references: int = 0
-
-    @property
-    def renamed(self) -> dict[str, str]:
-        """Return the ids that had to change because the new instance uses them already."""
-        return {old: new for (_, old), (_, new) in self.names.items() if old != new}
+if TYPE_CHECKING:
+    from .service import Storage
 
 
 @dataclass(frozen=True)
@@ -63,8 +39,7 @@ class _Renaming:
         return list(dict.fromkeys(written)), changed
 
 
-def transfer(storage: Storage, moves: Sequence[NoteMove], rewriters: Sequence[Rewriter], *,
-             folders: bool = False) -> Transferred:
+def transfer(storage: Storage, moves: Sequence[NoteMove], *, folders: bool = False) -> Transferred:
     """Hand notes over and correct every reference to them in the project.
 
     The files are where they belong already. ``folders`` takes the descriptions of the folders along.
@@ -86,7 +61,7 @@ def transfer(storage: Storage, moves: Sequence[NoteMove], rewriters: Sequence[Re
     editions = _editions(storage, kept, names)
     written = {**editions, **{storage.root / join(storage.project.path_of(address), MAP_FILE):
                               content.render().encode("utf-8") for address, content in maps.items()}}
-    for rewriter in rewriters:
+    for rewriter in storage.reference_rewriters:
         for item in rewriter(storage.project, renaming):
             written[item.file] = item.text.encode("utf-8")
             references += item.references
@@ -166,7 +141,7 @@ def _with_folders(maps: dict[str, InstanceMap], moves: Sequence[NoteMove], addre
             whole = join(old, path)
             if whole == new or not contains(new, whole):
                 continue
-            inside = whole if new == "." else whole[len(new) + 1:]
+            inside = within(new, whole)
             maps = {**maps, address: maps[address].without_folder(path),
                     target: maps[target].with_folder(inside, maps[target].folders.get(inside, folder))}
     return maps

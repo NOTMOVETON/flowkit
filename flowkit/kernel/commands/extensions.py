@@ -7,21 +7,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
-from ..extensions.checks import load_extension
 from ..extensions.model import CORE_ID, Extension
 from ..extensions.store import fetch_and_install
 from ..fields import split_ref
 from ..io.files import project_lock
-from ..io.paths import join, real_path
+from ..io.paths import join, real_path, within
 from ..operations.upgrade import upgrade, upgrade_target
 from ..project.connect import connect, disconnect
 from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance
-from ..state.git import refresh_git
-from ..storage.crossing import enclosed, owner_of_path, within
-from ..storage.relink import count_references
-from ..storage.service import Storage
-from ..storage.transfer import NoteMove, Transferred, transfer
+from ..storage.api import NoteMove, StorageService, Transferred
 from .base import Command, arguments, flag, text
 from .consent import ask, extension_facts, operation_lines
 from .project import describe_extensions
@@ -67,7 +62,7 @@ def _available(extension: Extension) -> dict[str, str]:
 
 def _validate(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     folder = Path(os.path.abspath(args["folder"]))
-    extension = load_extension(folder, "working", core=kernel.core)
+    extension = kernel.store.read_folder(folder)
     counted = ("skills", "operations", "types", "relations", "state")
     return {"valid": True, "extension": extension.ref, "description": extension.description,
             **{group: list(extension.manifest[group]) for group in counted}}
@@ -78,7 +73,7 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     with project_lock(kernel.root):
         done = connect(kernel.root, args["extension"], args["folder"], args.get("name"), kernel.store,
                        kernel.approvals, args.get("description"))
-        transferred = {**_take_over(kernel, done.instance.address), **refresh_git(kernel.project())}
+        transferred = {**_take_over(kernel, done.instance.address), **_refresh_git(kernel)}
     instance = done.instance
     result: dict[str, Any] = {"address": instance.address, "path": instance.path,
                               "extension": instance.extension.ref, "reconnected": done.reconnected}
@@ -92,9 +87,13 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     return result
 
 
-def _around(storage: Storage, address: str) -> Instance | None:
+def _refresh_git(kernel: Kernel) -> dict[str, Any]:
+    return kernel.open_state(kernel.open_storage()).refresh_git()
+
+
+def _around(storage: StorageService, address: str) -> Instance | None:
     """Return the working instance whose folder encloses the one at an address."""
-    outer = owner_of_path(storage.project, storage.project.path_of(address), but=address)
+    outer = storage.project.owner_of_path(storage.project.path_of(address), but=address)
     return storage.project.instances.get(outer) if outer else None
 
 
@@ -105,8 +104,8 @@ def _take_over(kernel: Kernel, address: str) -> dict[str, Any]:
     if outer is None:
         return {}
     try:
-        moves = enclosed(storage, outer, storage.project.instance(address))
-        return _handed_over(outer.address, transfer(storage, moves, kernel.reference_rewriters, folders=True))
+        moves = storage.enclosed(outer, storage.project.instance(address))
+        return _handed_over(outer.address, storage.transfer(moves, folders=True))
     except KernelError as exc:
         # The instance is connected all the same; check lists the files that both maps have and what to do.
         return {"transfer_problem": exc.as_dict()}
@@ -132,7 +131,7 @@ def _give_back(kernel: Kernel, address: str, merge: bool) -> dict[str, Any]:
         inner = storage.project.instance(address)
         moves = [NoteMove(inner, path, outer, within(outer.path, join(inner.path, path)))
                  for path in storage.maps.of(inner).files]
-        return _handed_over(outer.address, transfer(storage, moves, kernel.reference_rewriters, folders=True), "to")
+        return _handed_over(outer.address, storage.transfer(moves, folders=True), "to")
     content = storage.maps.all().get(address)
     if content is None or not content.files:
         return {}
@@ -155,7 +154,7 @@ def _disconnect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> di
     with project_lock(kernel.root):
         notes = _give_back(kernel, args["address"], args.get("merge_into_parent", False))
         done = disconnect(kernel.root, args["address"], kernel.store, kernel.approvals)
-        notes.update(refresh_git(kernel.project()))
+        notes.update(_refresh_git(kernel))
     return {"address": args["address"], "path": done.path, "connected": False, **notes,
             **({"extension_removed": done.extension} if done.extension else {}), **_moved(kernel, done.moved)}
 
@@ -164,7 +163,7 @@ def _moved(kernel: Kernel, addresses: dict[str, str]) -> dict[str, Any]:
     """Report instances that have another address now and the references that ``relink`` has to correct."""
     if not addresses:
         return {}
-    return {"addresses_changed": addresses, "stale_references": count_references(open_storage(kernel), addresses)}
+    return {"addresses_changed": addresses, "stale_references": open_storage(kernel).count_references(addresses)}
 
 
 def _install(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -235,7 +234,7 @@ def _upgrade(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
 
 _INSTALLED = text("Installed extension: id or id@version.")
 _CODE = arguments({"extension": _INSTALLED, "path": text("Working folder of an extension instead.")})
-COMMANDS: list[Command] = [
+COMMANDS: tuple[Command, ...] = (
     Command("extensions", "List installed extensions, those this project declares and those that come with FlowKit.",
             arguments({}), _list, project="optional"),
     Command("validate", "Check that an extension folder is well formed.",
@@ -268,4 +267,4 @@ COMMANDS: list[Command] = [
             arguments({"extension": text("Extension id."),
                        "to": text("Target version; by default the newest installed one.")},
                       ["extension"]), _upgrade, "human", positional=("extension",)),
-]
+)

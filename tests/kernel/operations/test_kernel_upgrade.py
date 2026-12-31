@@ -3,7 +3,7 @@
 import pytest
 from kernel_operations import FILES, MANIFEST
 
-from flowkit.kernel.storage import content
+from flowkit.kernel.io import content
 
 MIGRATE = """\
 import json, sys

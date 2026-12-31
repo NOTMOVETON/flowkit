@@ -14,9 +14,9 @@ from ..hooks.rules import declarations, watchlist
 from ..hooks.texts import change_text
 from ..hooks.wait import Observed, Watched, nothing, observe, place_of, wait_for_change, watch
 from ..io.files import task_lock
+from ..io.store import session_key
 from ..sessions.notices import Notices
-from ..sessions.store import session_key
-from ..storage.service import Change, Storage
+from ..storage.api import Change, StorageService
 from .base import Command, arguments, flag, text
 from .limits import cut, paging
 from .storage import ATTENTION_ORDER, changing, open_storage
@@ -96,7 +96,7 @@ def _changed(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     instance, path = place
     note = storage.maps.of(instance).files.get(path)
     with _reporting(kernel, instance.path, [note.id] if note else []):
-        def look(storage: Storage) -> Observed:
+        def look(storage: StorageService) -> Observed:
             entry = storage.maps.of(instance).files.get(path)
             return observe(storage, instance, entry.id) if entry else Observed(nothing(instance.address, path))
         return _report(kernel, session, instance.path, path, look)
@@ -139,7 +139,7 @@ def _look(kernel: Kernel, session: str | None, folder: str, note: Watched) -> di
 
 
 def _report(kernel: Kernel, session: str | None, folder: str, path: str,
-            look: Callable[[Storage], Observed]) -> dict[str, Any]:
+            look: Callable[[StorageService], Observed]) -> dict[str, Any]:
     """Tell a session about a file: what others registered that it has not seen, and what is new.
 
     A cancelled call leaves an edit that it has just registered in the log for every session, its own included.
@@ -186,7 +186,7 @@ def _notices(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     return {"instance": instance.address, **shown, "acknowledged": acknowledge}
 
 
-COMMANDS: list[Command] = [
+COMMANDS: tuple[Command, ...] = (
     Command("wait", "Wait until somebody changes one of the notes, and get the difference. Every session that "
             "waits for a note or watches it is told about an edit once.",
             arguments({
@@ -208,4 +208,4 @@ COMMANDS: list[Command] = [
                        "ack": flag("Also remove them, once the notes were checked."), **paging(of="notices")},
                       ["instance"]), _notices,
             positional=("instance",)),
-]
+)

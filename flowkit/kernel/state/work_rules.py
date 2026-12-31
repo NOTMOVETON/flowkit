@@ -8,7 +8,7 @@ from typing import Any, Iterable, Mapping
 
 from ..errors import KernelError
 from ..fields import boolean, fields, local_name, mapping, sequence
-from ..storage.refs import parse_ref
+from ..storage.api import parse_ref
 from .ops import is_empty
 
 FORMAT = 1

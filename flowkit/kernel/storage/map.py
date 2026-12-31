@@ -49,6 +49,10 @@ class Entry:
         return _present({"id": self.id, "type": self.type, "about": self.about, "links": links,
                          "edition": self.edition, "digest": self.digest, "on_change": self.on_change})
 
+    def shown(self) -> dict[str, Any]:
+        """Return the fields that matter to an agent."""
+        return {key: value for key, value in self.as_dict().items() if key != "digest"}
+
 
 @dataclass(frozen=True)
 class InstanceMap:

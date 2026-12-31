@@ -105,7 +105,7 @@ def _rules(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
                                        Extensions(project, kernel.store, kernel.approvals))}
 
 
-COMMANDS: list[Command] = [
+COMMANDS: tuple[Command, ...] = (
     Command("config", "Show or change the settings of this user, for example search.external.",
             arguments({"key": text("Dotted key; without it all settings are shown."), "value": _VALUE,
                        "unset": flag("Remove the key.")}),
@@ -119,4 +119,4 @@ COMMANDS: list[Command] = [
             arguments({"instance": text("Instance address."),
                        "check": flag("Report everything that is wrong in instance.yaml, also of a broken instance.")},
                       ["instance"]), _rules, positional=("instance",)),
-]
+)

@@ -14,7 +14,7 @@ from referencing.jsonschema import DRAFT202012
 
 from ..errors import KernelError
 from ..io.files import read_text
-from .store import Area
+from ..io.store import Area
 
 MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
 MAX_CHUNK = 65536

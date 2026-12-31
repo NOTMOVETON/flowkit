@@ -9,7 +9,7 @@ from typing import Any
 from flowkit import __version__
 from flowkit.kernel import api
 
-from ..hosts import HOSTS
+from .. import hosts
 from .session import RULE
 
 COMMAND = "_command"
@@ -51,10 +51,10 @@ def _add_common(parser: argparse.ArgumentParser, *, root: Any, session: Any, jso
 def _add_wrappers(verbs: Any) -> dict[str, argparse.ArgumentParser]:
     about = "Serve the agent commands as MCP tools on standard input and output."
     mcp = verbs.add_parser("mcp", help=about, description=about)
-    mcp.add_argument("host", nargs="?", choices=sorted(HOSTS), help="Agent environment that starts the server.")
+    mcp.add_argument("host", nargs="?", choices=sorted(hosts.HOSTS), help="Agent environment that starts the server.")
     about = "Answer a hook of an agent environment: its event on standard input, the answer on standard output."
     hook = verbs.add_parser("hook", help=about, description=about)
-    hook.add_argument("host", choices=sorted(HOSTS), help="Agent environment that calls the hook.")
+    hook.add_argument("host", choices=sorted(hosts.HOSTS), help="Agent environment that calls the hook.")
     hook.add_argument("event", nargs="?", help="Handler to run instead of the one for the event in the input.")
     about = "Show all commands, or how to use one."
     shown = verbs.add_parser("help", help=about, description=about)

@@ -6,9 +6,9 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Mapping
 
 from ..errors import KernelError
+from ..extensions.manifest import STATE_CONTRACTS
 from ..fields import local_name
-from ..storage.links import resolve
-from ..storage.refs import parse_ref
+from ..storage.api import parse_ref
 from .closing import close, read_archive
 from .ops import Op, same
 from .parts import Part, Update
@@ -18,7 +18,7 @@ from .work_rules import (
 )
 
 if TYPE_CHECKING:
-    from .service import State
+    from .api import StateService
 
 
 def _extra(part: Part) -> dict[str, str]:
@@ -28,6 +28,7 @@ def _extra(part: Part) -> dict[str, str]:
 class WorksKind:
     """Works with nesting and dependencies. Closed ones move to the archive of the instance."""
 
+    contract = STATE_CONTRACTS["works"]
     nested = False
 
     def load(self, part: Part, data: dict[str, Any]) -> Works:
@@ -69,7 +70,7 @@ class WorksKind:
             value = list(dict.fromkeys(value))
         return replace(op, value=value if op.action == "set" else value[0])
 
-    def commit(self, state: State, part: Part, update: Update) -> dict[str, Any]:
+    def commit(self, state: StateService, part: Part, update: Update) -> dict[str, Any]:
         """Apply the rules of works, then write the work or move it to the archive."""
         works, archive = state.read(part), read_archive(state.storage.root, part.instance.places["archive"])
         name = str(update.record)
@@ -88,7 +89,7 @@ class WorksKind:
             _check_relations(changed, archive, name, before)
         for text in record.get("materials", ()):
             if text not in before.get("materials", ()):
-                resolve(state.storage, part.instance, parse_ref(text))
+                state.storage.resolve(part.instance, parse_ref(text))
         status, previous = record["status"], before.get("status", OPEN)
         report: dict[str, Any] = {}
         if status != previous and (status == ACTIVE or (status == DONE and previous == OPEN)):

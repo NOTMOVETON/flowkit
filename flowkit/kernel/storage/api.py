@@ -1,0 +1,199 @@
+"""The public side of the storage area: its data and the service that other areas call.
+
+Other areas import only this module and get a :class:`StorageService` from
+``kernel.open_storage``. Another implementation takes the place of the default one as
+``kernel.services.storage``.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Collection, Iterable, Iterator, Mapping, Protocol, Sequence
+
+from ..errors import KernelError
+from ..project.tree import Instance, Project
+from .map import Entry, Folder, InstanceMap, parse_map
+from .model import (
+    Change, Check, Correction, Dependent, Edge, FileState, Forgotten, HeldRef, Linked, Move, NoteMove, Observer,
+    ReferenceSource, Registered, Relation, Rewriter, Rewritten, Target, Transferred,
+)
+from .refs import Ref, parse_ref
+
+__all__ = ["Change", "Check", "Correction", "Dependent", "Edge", "Entry", "FileState", "Folder", "Forgotten",
+           "HeldRef", "InstanceMap", "Linked", "Maps", "Move", "NoteMove", "Observer", "Ref", "ReferenceSource",
+           "Registered", "Relation", "Rewriter", "Rewritten", "StorageFactory", "StorageService", "Target",
+           "Transferred", "parse_map", "parse_ref"]
+
+
+class Maps(Protocol):
+    """The maps of a project as they were when first asked for."""
+
+    def of(self, instance: Instance) -> InstanceMap:
+        """Return the map of one instance; one that was never written is empty."""
+
+    def all(self) -> Mapping[str, InstanceMap]:
+        """Return every readable map by address, also those of broken instances."""
+
+    @property
+    def errors(self) -> Mapping[str, KernelError]:
+        """Return why some maps could not be read, by address."""
+
+
+class StorageService(Protocol):
+    """The notes of a project during one command.
+
+    Whoever writes creates the service and uses it inside the project lock, and calls
+    :meth:`publish` after releasing it. Paths of notes are relative to their instance. ``acting``
+    is the instance a reference is written in or looked at from.
+    """
+
+    @property
+    def project(self) -> Project:
+        """The project the notes belong to."""
+
+    @property
+    def root(self) -> Path:
+        """The project root."""
+
+    @property
+    def maps(self) -> Maps:
+        """The maps, for reading."""
+
+    # References and links.
+
+    def owner_of(self, acting: Instance, ref: Ref) -> Instance:
+        """Return the instance a reference points into, if it is visible from the acting one."""
+
+    def resolve(self, acting: Instance, ref: Ref) -> Target:
+        """Find the note a reference names. For ``@N`` the text of that edition must be available."""
+
+    def edges(self) -> Iterator[Edge]:
+        """Go through every link in all maps of the project."""
+
+    def links_of(self, acting: Instance, ref: Ref) -> dict[str, Any]:
+        """Describe the outgoing and incoming links of a note."""
+
+    def link(self, acting: Instance, note: str, relation: str, targets: Sequence[str]) -> Linked:
+        """Add links from a note of the acting instance, all or none."""
+
+    def unlink(self, acting: Instance, note: str, relation: str, targets: Sequence[str]) -> Linked:
+        """Remove links of a note. The targets need not exist any more, but the links must."""
+
+    def pin(self, target: Target) -> bool:
+        """Keep the current text of a note because something refers to this edition. Tell whether it was copied."""
+
+    def release(self, address: str, refs: Iterable[Ref]) -> list[str]:
+        """Delete archived editions that lost their last pin when ``refs`` were removed from an instance.
+
+        Return their references.
+        """
+
+    def relink(self, old: str, new: str) -> dict[str, Any]:
+        """Rewrite every stored reference to the address ``old`` so that it leads to ``new``."""
+
+    def count_references(self, addresses: Iterable[str]) -> dict[str, int]:
+        """Count the stored references to each address."""
+
+    # Files and their registered texts.
+
+    def note_path(self, instance: Instance, value: str) -> str:
+        """Normalize a path given for a note and refuse files that never are notes of the instance."""
+
+    def is_candidate(self, instance: Instance, path: str) -> bool:
+        """Tell whether an unregistered file seems to be a note."""
+
+    def file_state(self, instance: Instance, path: str) -> FileState:
+        """Compare one file with the map without changing anything."""
+
+    def file_digests(self, instance: Instance) -> dict[str, str]:
+        """Return the digest of every file that is or could be a note, by path."""
+
+    def diff(self, instance: Instance, path: str) -> str | None:
+        """Compare a registered file with its registered text; ``None`` when they cannot be compared."""
+
+    def copy_of(self, instance: Instance, entry: Entry) -> bytes | None:
+        """Return the kept copy of the registered text, or ``None`` when there is no exact one."""
+
+    def copy_file(self, instance: Instance, note: str) -> Path:
+        """Return where the copy of a note, given by id, lies, if there is one."""
+
+    def keep_copy(self, instance: Instance, path: str) -> None:
+        """Make a copy of a registered text if there is none and its file is unchanged."""
+
+    # The map.
+
+    def check(self, instance: Instance) -> tuple[Check, list[Change]]:
+        """Compare files with the map and follow moved files. Return the moves as changes too."""
+
+    def note_status(self, instance: Instance, note: str) -> tuple[str, str]:
+        """Check one note by id and return its path and status: a :data:`FileState` or ``moved``."""
+
+    def register(self, instance: Instance, paths: Sequence[str], values: Mapping[str, Any], *, accept: bool = False,
+                 force: bool = False, moved_from: str | None = None) -> list[Registered]:
+        """Register new files and edits, all or none.
+
+        ``values`` may set ``id``, ``type`` and ``about``. ``accept`` takes only notes that are in the
+        map, ``force`` also new files that the map or git ignores. ``moved_from`` is the former path.
+        """
+
+    def revert(self, instance: Instance, notes: Sequence[str]) -> list[tuple[str, bool]]:
+        """Restore registered texts. Return each path and whether the file had to be written."""
+
+    def describe(self, instance: Instance, target: str, values: Mapping[str, Any]) -> tuple[str, Entry | Folder]:
+        """Change map fields of a note, or describe a folder."""
+
+    def forget(self, instance: Instance, target: str, *, force: bool = False) -> Forgotten:
+        """Remove a note or the description of a folder from the map. Files stay."""
+
+    def ignore(self, instance: Instance, add: Sequence[str], remove: Collection[str]) -> tuple[list[str], list[str]]:
+        """Change the ``ignore`` globs. Return them and the registered files they match, which stay registered."""
+
+    def types_of(self, instance: Instance) -> list[dict[str, Any]]:
+        """Describe the note types available in an instance."""
+
+    def relations_of(self, instance: Instance) -> list[Relation]:
+        """Return the relations available in an instance."""
+
+    # Notes that change their instance.
+
+    def follow(self, instance: Instance) -> list[dict[str, Any]]:
+        """Hand over the notes whose files crossed the border of an instance and describe them."""
+
+    def arrivals(self, instance: Instance, paths: Sequence[str], moved_from: str | None) -> list[dict[str, Any]]:
+        """Hand over the notes that came from other instances to the paths being registered."""
+
+    def enclosed(self, outer: Instance, inner: Instance) -> list[NoteMove]:
+        """Return the notes in the map of ``outer`` whose files belong to ``inner``, which lies in its folder."""
+
+    def transfer(self, moves: Sequence[NoteMove], *, folders: bool = False) -> Transferred:
+        """Hand notes over and correct every reference to them. ``folders`` takes folder descriptions along."""
+
+    # Answers.
+
+    def claims(self, address: str | None = None) -> list[dict[str, Any]]:
+        """List files that several maps have, or a map although they lie in the folder of another instance."""
+
+    def problems(self, instances: Iterable[Instance]) -> dict[str, dict[str, Any] | KernelError]:
+        """List the problems of instances by address and kind, or say why one cannot be looked at."""
+
+    def describe_registered(self, items: Sequence[Registered]) -> list[dict[str, Any]]:
+        """Describe the outcome of registering files for the agent that made them."""
+
+    def describe_moves(self, changes: Sequence[Change]) -> list[dict[str, Any]]:
+        """Describe the moves found by a check."""
+
+    def publish(self) -> list[dict[str, Any]]:
+        """Tell every observer about the recorded changes once and return what they answered."""
+
+
+class StorageFactory(Protocol):
+    """Opens the notes of a project, for example the class ``Storage`` itself.
+
+    ``observers`` learn of changes when they are published, ``reference_sources`` name references
+    to notes that others keep, and ``reference_rewriters`` correct them.
+    """
+
+    def __call__(self, project: Project, *, observers: Sequence[Observer] = (),
+                 reference_sources: Sequence[ReferenceSource] = (),
+                 reference_rewriters: Sequence[Rewriter] = ()) -> StorageService:
+        """Open the storage. This must be cheap: a command may do it several times."""

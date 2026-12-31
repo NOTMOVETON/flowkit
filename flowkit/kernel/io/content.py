@@ -1,4 +1,4 @@
-"""The bytes of notes: digests, removal and differences."""
+"""The bytes of files: digests, differences, removal, and writing several files as one change."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Mapping
 
 from ..errors import KernelError
-from ..io.files import checked_path, read_bytes, write_bytes
+from .files import checked_path, read_bytes, write_bytes
+from .paths import anchored
 
 _CHUNK = 1024 * 1024
 
@@ -47,16 +48,6 @@ def read_content(root: Path, path: str) -> Content | None:
             raise
         return Content(_digest_large(root / path), None)
     return Content(digest_of(data), data)
-
-
-def anchored(root: Path, path: Path) -> tuple[Path, str]:
-    """Split an absolute path into a base and a relative path; the base is ``root`` when possible.
-
-    Places approved outside the project start at the file system root, so that every ancestor is
-    opened without following links.
-    """
-    base = root if path.is_relative_to(root) else Path(path.anchor)
-    return base, path.relative_to(base).as_posix()
 
 
 def remove_file(root: Path, path: str) -> None:

@@ -16,20 +16,23 @@ from .templates import NO_BRIEF, check_template
 
 
 def load_extension(folder: Path, origin: Origin, *, core: Extension | None = None, digest: str | None = None,
-                   modified: bool = False) -> Extension:
-    """Read, validate and return the extension in ``folder``. Core is loaded without ``core``."""
-    manifest = parse_manifest(read_yaml(folder, MANIFEST_FILE))
+                   modified: bool = False, contracts: Mapping[str, str | None] = STATE_CONTRACTS) -> Extension:
+    """Read, validate and return the extension in ``folder``. Core is loaded without ``core``.
+
+    ``contracts`` names the known kinds of state parts, each with the field that holds its contract.
+    """
+    manifest = parse_manifest(read_yaml(folder, MANIFEST_FILE), contracts)
     extension = Extension(manifest["id"], manifest["version"], folder, manifest, origin, digest, modified)
     core = core or extension
     requirement = manifest["requires"].get(CORE_ID)
     if requirement and not satisfies(core.version, requirement):
         raise KernelError("core_incompatible", f"{extension.ref} needs Core {requirement}; this FlowKit has "
                           f"{core.version}.", extension=extension.ref, required=requirement, core=core.version)
-    check_extension(extension, core)
+    check_extension(extension, core, contracts)
     return extension
 
 
-def check_extension(extension: Extension, core: Extension) -> None:
+def check_extension(extension: Extension, core: Extension, contracts: Mapping[str, str | None]) -> None:
     """Check files, contracts, handlers, assemblies and references into Core."""
     inputs = {skill: skill_inputs(extension, skill, core) for skill in extension.manifest["skills"]}
     _check_skills(extension, core, inputs)
@@ -38,7 +41,7 @@ def check_extension(extension: Extension, core: Extension) -> None:
         operation_contract(extension, operation, "outputs", core)
         extension.read(node["handler"])
     for node in extension.manifest["state"].values():
-        contract = STATE_CONTRACTS[node["kind"]]
+        contract = contracts[node["kind"]]
         if contract:
             load_contract(extension, node[contract])
     for node in extension.manifest["types"].values():

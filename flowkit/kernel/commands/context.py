@@ -9,8 +9,8 @@ from ..context.providers import Opened
 from ..context.render import brief_context, open_context
 from ..context.sources import working_folder
 from ..errors import KernelError
+from ..io.store import session_key
 from ..sessions.delivery import Delivery
-from ..sessions.store import session_key
 from .base import Command, arguments, flag, text
 from .work import open_assignment
 
@@ -77,7 +77,7 @@ def _ack(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str,
     return {"acknowledged": Delivery(kernel.database).acknowledge(session, args["token"])}
 
 
-COMMANDS: list[Command] = [
+COMMANDS: tuple[Command, ...] = (
     Command("open", "Enter the project, an instance or a skill and get the texts to work by.",
             arguments({
                 "address": text("<instance>, <instance>.<skill> or ext:<extension>.<skill>; without it the project."),
@@ -98,4 +98,4 @@ COMMANDS: list[Command] = [
     Command("reset", "Forget which texts this session has, after its history was lost.", arguments({}), _reset),
     Command("ack", "Confirm that an answer of open arrived. Wrappers call it after delivering the text.",
             arguments({"token": text("Token returned with the answer.")}, ["token"]), _ack, positional=("token",)),
-]
+)

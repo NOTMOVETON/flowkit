@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Collection, Iterable, Iterator
 
 from ..errors import KernelError
-from ..storage.service import Storage
+from ..storage.api import StorageService
 from .api import Document, DocumentSource, Hit, Key, Retriever, SearchContext
 from .catalogue import Catalogue, open_catalogue
 
@@ -56,7 +56,7 @@ class SearchIndex:
                 retriever.remove(number)
             self.catalogue.delete(number)
 
-    def outdated(self, storage: Storage, sources: Iterable[DocumentSource]) -> Outdated:
+    def outdated(self, storage: StorageService, sources: Iterable[DocumentSource]) -> Outdated:
         """Compare versions without reading any text."""
         changed: list[Key] = []
         removed: list[Key] = []
@@ -71,7 +71,7 @@ class SearchIndex:
                         if (name not in listing[address] if address in listing else address not in connected)]
         return Outdated(tuple(changed), tuple(removed))
 
-    def refresh(self, storage: Storage, sources: Collection[DocumentSource]) -> dict[str, int]:
+    def refresh(self, storage: StorageService, sources: Collection[DocumentSource]) -> dict[str, int]:
         """Read what has changed since the last time, for example by ``git pull``."""
         found = self.outdated(storage, sources)
         by_name = {source.name: source for source in sources}

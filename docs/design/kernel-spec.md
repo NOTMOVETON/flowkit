@@ -1,7 +1,7 @@
 # FlowKit kernel specification
 
 This is the working specification for the new FlowKit kernel. It turns the agreed decisions in
-[`DECISIONS.md`](../../DECISIONS.md) (Russian, authoritative on intent) into concrete formats,
+[`DECISIONS.md`](decisions.md) (Russian, authoritative on intent) into concrete formats,
 commands and module boundaries. Where this file and `DECISIONS.md` disagree on intent,
 `DECISIONS.md` wins; where `DECISIONS.md` is silent, this file decides.
 
@@ -657,9 +657,8 @@ sorted by distance then score. The scope limits direct hits and respects visibil
 
 ### 9.3 Modules
 
-`flowkit.kernel.search` exposes protocols `Retriever` (`update(doc)`, `remove(doc_id)`,
-`query(text, scope, limit)`), `Embedder` (`embed(texts) -> vectors`, `name`, `dimension`) and
-`Chunker`. Implementations are selected by configuration and registered by name; replacing one
+`flowkit/kernel/search/api.py` holds the protocols `Retriever`, `Embedder`, `Chunker` and `DocumentSource`.
+Implementations are selected by configuration and registered by name (section 13.3); replacing one
 does not touch the others. The index lives in `.flowkit/index/`, is updated on registration,
 and is fully rebuilt by `index rebuild` or automatically when the configured embedder changes.
 
@@ -824,23 +823,30 @@ the running command as `cancelled` (10.2), and its answer is dropped.
 
 ```
 flowkit/kernel/
-  errors.py            KernelError(code, message, details)
-  io/                  yaml.py, files.py (safe paths, atomic write, project and task locks), paths.py, git.py
+  errors.py            KernelError(code, message, details) and the list of codes
+  io/                  yaml.py, files.py (safe paths, atomic write, project and task locks), content.py (texts and
+                       digests, several files at once), paths.py, git.py, store.py (the machine-local database)
+  fields.py            names, versions and fields of YAML descriptions
   schema.py            JSON Schema validation, short contract form
-  extensions/          manifest.py, store.py, sources.py, approvals.py
+  config.py            settings of the user
+  extensions/          manifest.py, checks.py, store.py, sources.py, approvals.py, contracts.py, assemblies.py
   project/             config.py (flowkit.yaml), instance.py, tree.py (addresses, visibility), connect.py,
                        moved.py (lost instance folders), pointer.py (the line in AGENTS.md)
-  storage/             map.py, register.py, links.py, archive.py, problems.py, relink.py, transfer.py, crossing.py
-  state/               kinds.py, works.py, records.py, document.py, merge.py, driver.py (merge-file), git.py
-  context/             parts.py, bindings.py, routing.py, render.py, document.py, fitting.py, inputs.py, entry.py,
-                       rules.py (local rules in effect and their check)
-  sessions/            store.py, delivery.py, assignments.py, attachments.py, notices.py, outside.py
-  operations/          handler.py, call.py
-  search/              api.py, chunk.py, lexical.py, semantic.py, embedders.py, graph.py
-  hooks/               rules.py, wait.py, changelog.py, outside.py (edits from outside)
-  commands/            project.py, extensions.py, context.py, storage.py, state.py, work.py, search.py, hooks.py, config.py,
-                       consent.py (what a person is asked), limits.py (pages)
-  api.py               Kernel (composition root), COMMANDS table, dispatch
+  storage/             api.py (public), service.py (default service), model.py (exchanged data); inside: map.py,
+                       refs.py, check.py, register.py, links.py, archive.py, problems.py, relink.py, transfer.py ...
+  state/               api.py (public), service.py (default service), kinds.py (built-in kinds); inside: works.py,
+                       records.py, document.py, changing.py, closing.py, memory.py, merge.py, git.py ...
+  search/              api.py (public), service.py (default service), defaults.py (built-in parts); inside:
+                       pipeline.py, index.py, chunk.py, lexical.py, semantic.py, embedders.py, graph.py ...
+  context/             providers.py (entry sections), parts.py, bindings.py, routing.py, render.py, document.py,
+                       fitting.py, inputs.py, entry.py, rules.py (local rules in effect and their check)
+  sessions/            delivery.py, assignments.py, attachments.py, receipts.py, notices.py, outside.py
+  operations/          handler.py, call.py, upgrade.py
+  hooks/               rules.py, effects.py, wait.py, changelog.py, outside.py (edits from outside)
+  commands/            project.py, extensions.py, context.py, storage.py, state.py, work.py, search.py, hooks.py,
+                       config.py; helpers: consent.py (what a person is asked), limits.py (pages), merging.py
+                       (merge-file), closed_works.py (closed works as documents for search)
+  api.py               Kernel (composition root), Services, COMMANDS table, dispatch
 flowkit/adapters/
   cli/                 CLI built from COMMANDS
   hosts.py             the known hosts and the protocol a new one implements
@@ -852,21 +858,89 @@ flowkit/extensions/core/   the bundled Core extension
 tests/kernel/          tests, one folder per area
 ```
 
-Modularity rules:
+### 13.1 Layers
 
-- Areas depend only downward: `io`, `errors`, `schema` → `extensions`, `project` → `storage`,
-  `state` → `context`, `sessions`, `operations`, `search`, `hooks` → `commands` → `api` → adapters.
-- Each replaceable part is a protocol plus a registry: extension sources, state kinds,
-  retrievers, embedders, chunkers. Wrappers use only `flowkit.kernel.api`.
-- Each `commands/<area>.py` exports `COMMANDS`; `api.py` only concatenates them. An area is
-  added or replaced without editing other areas.
-- No module-level mutable state; a `Kernel` object is built from a project root and user paths.
-- An area plugs into the others only through the kernel's extension points, from the optional
-  `setup(kernel)` function of its commands module: `kernel.providers` (entry sections, state
-  reader), `kernel.change_observers` (called for every registered change),
-  `kernel.open_observers` (called for every `open`), `kernel.reference_sources` (who else keeps
-  references to notes and pins editions), `kernel.reference_rewriters` (corrects them when an address or
-  a note changes), `kernel.search_parts` (sources, retrievers and models of the search).
+An area is a folder or a module directly in `flowkit/kernel/`. It imports only from the areas above it
+in this list; areas on one line do not know each other.
+
+1. `errors`
+2. `io`
+3. `fields`, `schema`
+4. `config`
+5. `extensions`
+6. `project`
+7. `storage`
+8. `state`, `search`
+9. `context`
+10. `sessions`
+11. `operations`
+12. `hooks`
+13. `commands`
+14. `api`, the composition root, the only module of the kernel that wrappers import
+
+Functions that need the kernel get it as an argument, so any module may import the name `Kernel` for
+type hints only (`TYPE_CHECKING`).
+
+### 13.2 Areas replaced as a whole
+
+`storage`, `state` and `search` each have one public module, `api.py`. It holds the data they exchange, the
+protocol of the service and pure helpers for values, such as `parse_ref` and `part_of`. Other areas import
+nothing else from them and get the service from the kernel. Only `flowkit/kernel/api.py` names the default
+implementations.
+
+| Area | Protocol | From the kernel | Replaced by |
+|---|---|---|---|
+| storage | `StorageService`, `StorageFactory` | `kernel.open_storage()` | `kernel.services.storage` |
+| state | `StateService`, `StateFactory` | `kernel.open_state(storage)` | `kernel.services.state` |
+| search | `SearchService`, `SearchFactory` | `kernel.search` | `kernel.services.search` |
+
+Storage and state are opened anew for every use and read the files as they are then. State works through
+the storage service it is given, and search gets one with every question. A service must keep the formats of
+section 3: a hook, git and the text index read the files of notes themselves.
+
+### 13.3 Parts added or replaced one by one
+
+| Part | Protocol | Registered in |
+|---|---|---|
+| kind of state part | `Kind` in `state/api.py` | `kernel.state_kinds[name]`; manifests may then use the kind |
+| kind of extension source | `SourceKind` in `extensions/sources.py` | `kernel.sources.register(kind)`; asked before the present ones |
+| document source, retriever, chunker, embedder, local model | `search/api.py` | `kernel.search_parts` |
+| entry sections, reader of state for texts | `context/providers.py` | `kernel.providers` |
+| agent environment | `Host`, described in `flowkit/adapters/hosts.py` | `HOSTS` in the same module |
+
+Areas also tell each other what happens through lists of the kernel: `change_observers` (called for every
+registered change), `open_observers` (called for every `open`), `reference_sources` (who else keeps
+references to notes and pins editions) and `reference_rewriters` (correct them when an address or a note
+changes).
+
+All of this is filled in by the optional `setup(kernel)` function of a commands module. Whoever builds a
+kernel can pass one more function, `Kernel(..., setup=...)` or `dispatch(..., setup=...)`; it runs last and
+may replace whatever the others registered. Registrations belong to one `Kernel` object. Each
+`commands/<area>.py` exports `COMMANDS`; `api.py` lists these modules in `AREAS` and joins their commands.
+
+### 13.4 Areas that are not replaced
+
+- `errors`, `io`, `fields`, `schema`, `config`, `extensions` and `project` are the shared foundation: error codes, safe
+  file access, and the formats of section 3 as values. Everything is written in their terms, so another
+  implementation would be another FlowKit. Other areas import their public names directly. The one part of them
+  with variants, extension sources, has a registry.
+- `context`, `sessions`, `operations` and `hooks` have one implementation each, and only higher layers use them,
+  directly. What varies in them is an entry in the tables above. `commands` is replaced by module, in `AREAS`.
+
+### 13.5 The architecture test
+
+`tests/kernel/test_kernel_architecture.py` parses all imports and holds the layers as a table. It fails when
+
+- an area imports from an area that is not above it in the list;
+- a new area has no place in the table;
+- an area other than `api` imports anything but `api.py` from `storage`, `state` or `search`;
+- the kernel imports another package of FlowKit, or a module imports a name with a leading underscore;
+- a wrapper imports anything but `flowkit.kernel.api` from the kernel, or uses a name it does not export;
+- a module keeps state: `global`, a mutable container at module level, or a change of a module-level value.
+  A dictionary that nothing changes is a constant.
+
+`tests/kernel/test_kernel_replacement.py` and `tests/adapters/test_adapter_new_host.py` replace storage,
+state and search, and add a kind of state, a kind of source and a host, without a change in the kernel.
 
 ## 14. Quality bar
 

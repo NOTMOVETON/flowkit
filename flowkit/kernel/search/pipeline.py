@@ -2,47 +2,30 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
 from ..io.paths import join
-from ..project.tree import Instance
-from ..storage.refs import Ref
-from ..storage.service import Storage
-from .api import Hit, Key
+from ..storage.api import Ref, StorageService
+from .api import Hit, Key, Request
 from .fragments import fragment
 from .fusion import Fused, fuse
 from .graph import expand, neighbours, notes_in
 from .index import SearchIndex
 from .normalize import Normalizer
 from .notes import NOTES
-from .scope import reachable
+from .scope import Scope, reachable
 
 _TOP = 50
 # How long one search may go on computing vectors that are missing. The rest waits for the next one.
 _CATCH_UP_SECONDS = 2.0
 
 
-@dataclass(frozen=True)
-class Request:
-    """A question asked from the instance ``acting``. Scope, types and folders narrow only direct hits."""
-
-    text: str
-    acting: Instance
-    scope: tuple[Instance, ...]
-    types: frozenset[str] = frozenset()
-    folders: frozenset[str] = frozenset()
-    depth: int = 0
-    limit: int = 20
-    archive: bool = False
-
-
-def search(index: SearchIndex, storage: Storage, request: Request) -> dict[str, Any]:
+def search(index: SearchIndex, storage: StorageService, request: Request, scope: Scope) -> dict[str, Any]:
     """Return the found notes, the closest and best first, and what limited the search."""
     sources = [source for source in index.context.parts.sources.values() if request.archive or not source.archive]
     index.refresh(storage, sources)
-    addresses = {instance.address for instance in request.scope}
-    documents = index.catalogue.select({source.name for source in sources}, addresses, request.types, request.folders)
+    documents = index.catalogue.select({source.name for source in sources}, scope.addresses, scope.types,
+                                       scope.folders)
     rankings, waiting = _retrieve(index, request, documents)
     found: dict[Key, Fused] = {}
     for item in fuse(rankings):
@@ -51,7 +34,7 @@ def search(index: SearchIndex, storage: Storage, request: Request) -> dict[str, 
     ways = _follow(storage, list(found), request)
     describe = _Describer(index, storage, request)
     result: dict[str, Any] = {
-        "instance": request.acting.address, "searched": sorted(addresses),
+        "instance": request.acting.address, "searched": sorted(scope.addresses),
         "results": [describe.note(key, way, found.get(key)) for key, way in list(ways.items())[:request.limit]],
         "truncated": len(ways) > request.limit, "methods": list(rankings)}
     if index.unavailable:
@@ -60,7 +43,7 @@ def search(index: SearchIndex, storage: Storage, request: Request) -> dict[str, 
         result["waiting"] = {"chunks": waiting, "message": "Semantic search does not know all texts yet. Search again "
                              "or run: flowkit index sync"}
     unreadable = [{"instance": address, "code": error.code, "message": error.message}
-                  for address, error in storage.maps.errors.items() if address in addresses]
+                  for address, error in storage.maps.errors.items() if address in scope.addresses]
     if unreadable:
         result["unreadable"] = unreadable
     return result
@@ -82,7 +65,7 @@ def _retrieve(index: SearchIndex, request: Request, documents: set[int]) -> tupl
     return rankings, waiting
 
 
-def _follow(storage: Storage, found: list[Key], request: Request) -> dict[Key, tuple[Key, ...]]:
+def _follow(storage: StorageService, found: list[Key], request: Request) -> dict[Key, tuple[Key, ...]]:
     """Add linked notes, also of other instances that are visible from the acting one.
 
     Documents of other sources have no links.
@@ -97,7 +80,7 @@ def _follow(storage: Storage, found: list[Key], request: Request) -> dict[Key, t
 class _Describer:
     """Turns found notes into the form of the answer."""
 
-    def __init__(self, index: SearchIndex, storage: Storage, request: Request) -> None:
+    def __init__(self, index: SearchIndex, storage: StorageService, request: Request) -> None:
         self._catalogue = index.catalogue
         self._storage = storage
         self._acting = request.acting.address

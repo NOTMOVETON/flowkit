@@ -8,7 +8,7 @@ from kernel_state import TODAY
 from flowkit.kernel.extensions.manifest import STATE_CONTRACTS
 from flowkit.kernel.state import memory
 from flowkit.kernel.state.kinds import KINDS
-from flowkit.kernel.state.parts import part_of
+from flowkit.kernel.state.api import part_of
 from flowkit.kernel.state.service import State
 
 

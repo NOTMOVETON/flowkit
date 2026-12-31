@@ -9,16 +9,13 @@ from typing import TYPE_CHECKING, Any
 from ..errors import KernelError
 from ..io import yaml
 from ..io.files import read_yaml, write_text
-from ..storage import archive as editions
-from ..storage.content import anchored
-from ..storage.links import Target, resolve
-from ..storage.refs import parse_ref
-from ..storage.service import Storage
+from ..io.paths import anchored
+from ..storage.api import StorageService, Target, parse_ref
 from .parts import Part
 from .work_rules import CANCELLED, CLOSED, DONE, OPEN, Works, live_work, ordered, parse_works, works_file
 
 if TYPE_CHECKING:
-    from .service import State
+    from .api import StateService
 
 ARCHIVE_FILE = "works.yaml"
 
@@ -35,7 +32,7 @@ def read_archive(root: Path, place: Path) -> Works:
         raise KernelError("invalid_state", f"{path}: {exc.message}", path=str(path), reason=exc.as_dict()) from exc
 
 
-def _write_archive(state: State, part: Part, works: Works) -> None:
+def _write_archive(state: StateService, part: Part, works: Works) -> None:
     target = part.instance.places["archive"] / ARCHIVE_FILE
     write_text(*anchored(state.storage.root, target), yaml.dump(works_file(works)))
 
@@ -45,7 +42,7 @@ def children(works: Works, name: str) -> list[str]:
     return [child for child, record in works.items() if record.get("parent") == name]
 
 
-def close(state: State, part: Part, works: Works, archive: Works, name: str) -> dict[str, Any]:
+def close(state: StateService, part: Part, works: Works, archive: Works, name: str) -> dict[str, Any]:
     """Move a work that is done or cancelled from the live works to the archive."""
     record = works[name]
     if record["status"] == DONE and "outcome" not in record:
@@ -67,19 +64,19 @@ def close(state: State, part: Part, works: Works, archive: Works, name: str) -> 
     return {"status": "closed", "fields": closed, "file": str(part.instance.places["archive"] / ARCHIVE_FILE)}
 
 
-def _pin(state: State, part: Part, name: str, record: dict[str, Any]) -> list[str]:
+def _pin(state: StateService, part: Part, name: str, record: dict[str, Any]) -> list[str]:
     """Pin the materials of a work to their current editions; all must be available before any is kept."""
     storage, instance = state.storage, part.instance
     current = [_material(storage, part, name, text) for text in record.get("materials", ())]
-    pinned = [resolve(storage, instance, replace(item.ref, edition=item.entry.edition)) for item in current]
+    pinned = [storage.resolve(instance, replace(item.ref, edition=item.entry.edition)) for item in current]
     for item in pinned:
-        editions.pin(storage, item.instance, item.path, item.entry, item.entry.edition)
+        storage.pin(item)
     return [str(item.ref) for item in pinned]
 
 
-def _material(storage: Storage, part: Part, name: str, text: str) -> Target:
+def _material(storage: StorageService, part: Part, name: str, text: str) -> Target:
     try:
-        return resolve(storage, part.instance, parse_ref(text))
+        return storage.resolve(part.instance, parse_ref(text))
     except KernelError as exc:
         raise KernelError(exc.code, f"The material {text} of {part.name}.{name} cannot be found: {exc.message} To "
                           f"close the work without it, add materials-={text} to the same command.", **exc.details,
@@ -93,7 +90,7 @@ def _trace(record: dict[str, Any]) -> str:
     return outcome
 
 
-def reopen(state: State, part: Part, name: str) -> tuple[dict[str, Any], list[str]]:
+def reopen(state: StateService, part: Part, name: str) -> tuple[dict[str, Any], list[str]]:
     """Move a closed work back with the status ``open``. Return it and the editions no longer kept."""
     works, archive = state.read(part), read_archive(state.storage.root, part.instance.places["archive"])
     if name in works:
@@ -112,10 +109,10 @@ def reopen(state: State, part: Part, name: str) -> tuple[dict[str, Any], list[st
         parent["updated"] = state.today
     state.write(part, works)
     _write_archive(state, part, archive)
-    return works[name], editions.release(state.storage, part.instance.address, pinned)
+    return works[name], state.storage.release(part.instance.address, pinned)
 
 
-def move(state: State, part: Part, name: str, other: str, *, after: bool) -> list[str]:
+def move(state: StateService, part: Part, name: str, other: str, *, after: bool) -> list[str]:
     """Put a work right before or after a sibling and return the new order of the siblings."""
     works, archive = state.read(part), read_archive(state.storage.root, part.instance.places["archive"])
     record, target = live_work(works, archive, name), live_work(works, archive, other)

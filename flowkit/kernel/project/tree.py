@@ -105,6 +105,12 @@ class Project:
         found = self.broken.get(address) or self.instance(address)
         return found.path
 
+    def owner_of_path(self, path: str, *, but: str | None = None) -> str | None:
+        """Return the address of the innermost connected folder around a project path, leaving out ``but``."""
+        around = [(folder, address) for folder, address in self.addresses.items()
+                  if address != but and contains(folder, path) and folder != path]
+        return max(around, key=lambda item: len(item[0]) if item[0] != "." else 0)[1] if around else None
+
     def split(self, address: str) -> tuple[Instance, str]:
         """Split ``<address>[.<skill>]`` at the longest connected address."""
         if not isinstance(address, str) or not all(is_local_name(part) for part in address.split(".")):

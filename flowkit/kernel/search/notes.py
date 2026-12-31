@@ -8,12 +8,11 @@ from pathlib import Path, PurePosixPath
 from typing import Callable, Mapping
 
 from ..errors import KernelError
+from ..io.content import digest_of
 from ..io.files import read_bytes
 from ..io.paths import join
 from ..project.tree import Instance
-from ..storage.content import digest_of
-from ..storage.map import Entry
-from ..storage.service import Storage
+from ..storage.api import Entry, StorageService
 from .api import Document, Key
 from .markdown import SUFFIXES, first_heading
 
@@ -27,22 +26,22 @@ class NotesSource:
     name = NOTES
     archive = False
 
-    def listing(self, storage: Storage) -> Mapping[str, Mapping[str, str]]:
+    def listing(self, storage: StorageService) -> Mapping[str, Mapping[str, str]]:
         """Read versions from the maps alone."""
         maps, errors = storage.maps.all(), storage.maps.errors
         return {address: {entry.id: _version(path, entry) for path, entry in maps[address].files.items()}
                 for address in storage.project.instances if address in maps and address not in errors}
 
-    def load(self, storage: Storage, address: str, document_id: str) -> Document | None:
+    def load(self, storage: StorageService, address: str, document_id: str) -> Document | None:
         """Read the text of a note."""
         content = storage.maps.all()[address]
         path = content.paths[document_id]
         return note_document(storage.root, storage.project.instances[address], path, content.files[path],
-                             registered=storage.shadows.read)
+                             registered=storage.copy_of)
 
 
-def note_document(root: Path, instance: Instance, path: str, entry: Entry,
-                  registered: Callable[[str, Entry], bytes | None] = lambda address, entry: None) -> Document | None:
+def note_document(root: Path, instance: Instance, path: str, entry: Entry, *,
+                  registered: Callable[[Instance, Entry], bytes | None] = lambda *_: None) -> Document | None:
     """Describe a note for the index; ``None`` when its text is gone.
 
     If the file was edited without registration, ``registered`` may give the text the map means.
@@ -56,7 +55,7 @@ def note_document(root: Path, instance: Instance, path: str, entry: Entry,
         if exc.code == "file_too_large":
             return _document(instance, path, entry, version, None)
     if data is None or digest_of(data) != entry.digest:
-        copy = registered(instance.address, entry)
+        copy = registered(instance, entry)
         if copy is not None:
             data = copy
         elif data is None:

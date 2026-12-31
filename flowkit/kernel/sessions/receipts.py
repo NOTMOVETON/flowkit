@@ -12,8 +12,8 @@ import sqlite3
 from typing import Any, Mapping
 
 from ..errors import KernelError
+from ..io.store import Area
 from ..schema import json_text
-from .store import Area
 
 RECEIPTS = Area("receipts", ((
     """CREATE TABLE receipts (

@@ -23,7 +23,7 @@ FORMAT = 2
 DEFAULT_TIMEOUT = 10
 MAX_TIMEOUT = 300
 WORKS_PART = "core.works"
-# Contract field of each state kind; the behaviour of kinds belongs to flowkit.kernel.state.
+# Contract field of each state kind that FlowKit comes with; the behaviour of kinds belongs to flowkit.kernel.state.
 STATE_CONTRACTS: Mapping[str, str | None] = MappingProxyType(
     {"works": None, "records": "fields", "document": "schema"})
 
@@ -159,7 +159,7 @@ def _included_works(value: object, label: str) -> dict[str, Any]:
     return {"kind": "works", "include": WORKS_PART, **({"fields": extra} if extra else {})}
 
 
-def _state(value: object, extension_id: str) -> dict[str, dict]:
+def _state(value: object, extension_id: str, contracts: Mapping[str, str | None]) -> dict[str, dict]:
     parts: dict[str, dict] = {}
     files: dict[str, str] = {}
     for part, declared in mapping(value, "state").items():
@@ -170,12 +170,12 @@ def _state(value: object, extension_id: str) -> dict[str, dict]:
         else:
             node = dict(mapping(declared, label))
             kind = node.get("kind")
-            if not isinstance(kind, str) or kind not in STATE_CONTRACTS:
-                raise KernelError("invalid_manifest", f"{label} needs a kind: {', '.join(STATE_CONTRACTS)}.",
+            if not isinstance(kind, str) or kind not in contracts:
+                raise KernelError("invalid_manifest", f"{label} needs a kind: {', '.join(contracts)}.",
                                   field=label)
             if kind == "works" and extension_id != CORE_ID:
                 raise KernelError("invalid_manifest", f"Include the standard works part as {WORKS_PART}.", field=label)
-            contract = STATE_CONTRACTS[kind]
+            contract = contracts[kind]
             required = ("kind", contract) if contract else ("kind",)
             fields(node, ("file", *required), label, required=required)
             if contract:
@@ -220,10 +220,11 @@ def _check_internal_names(manifest: dict[str, Any]) -> None:
                                   field=f"skill {key} use {alias}")
 
 
-def parse_manifest(data: dict[str, Any]) -> dict[str, Any]:
+def parse_manifest(data: dict[str, Any], contracts: Mapping[str, str | None] = STATE_CONTRACTS) -> dict[str, Any]:
     """Validate a format 2 manifest and return it with shorthand expanded and defaults filled in.
 
-    Groups that were not declared are present as empty mappings.
+    Groups that were not declared are present as empty mappings. ``contracts`` names the kinds of
+    state parts, each with the field that holds its contract.
     """
     declared = {key: value for key, value in data.items() if key != "process"}
     if type(declared.get("format")) is not int or declared["format"] != FORMAT:
@@ -259,7 +260,7 @@ def parse_manifest(data: dict[str, Any]) -> dict[str, Any]:
         name(key, "relation name"): _relation(value, identifier, manifest["types"], f"relation {key}")
         for key, value in mapping(declared.get("relations"), "relations").items()}
     manifest["layout"] = _layout(declared.get("layout"))
-    manifest["state"] = _state(declared.get("state"), identifier)
+    manifest["state"] = _state(declared.get("state"), identifier, contracts)
     manifest["contracts"] = {name(key, "contract name"): string(value, f"contract {key}")
                              for key, value in mapping(declared.get("contracts"), "contracts").items()}
     if "migrate" in declared:

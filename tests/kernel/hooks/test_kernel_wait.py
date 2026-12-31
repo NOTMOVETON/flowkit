@@ -8,7 +8,7 @@ import pytest
 
 from flowkit.kernel import api
 from flowkit.kernel.hooks.changelog import ChangeLog
-from flowkit.kernel.sessions.store import Store
+from flowkit.kernel.io.store import Store
 
 SHAPE = {"ok", "changed", "instance", "id", "edition", "diff", "effects", "text"}
 

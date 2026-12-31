@@ -15,9 +15,9 @@ from ..io.paths import PROJECT_FILE, real_path
 from ..project.config import ExtensionPin, load_config, new_config
 from ..project.locations import Locations
 from ..project.pointer import AGENTS, CLAUDE, LINE, add_pointer, files_without_pointer, is_named
-from ..project.tree import Project, load_pinned
+from ..project.tree import load_pinned
 from ..sessions.notices import Notices
-from ..state.git import driver_missing, setup_git
+from ..storage.api import StorageService
 from .base import Command, arguments, flag, text
 from .consent import ask
 
@@ -56,12 +56,12 @@ def _declared(node: dict[str, Any]) -> str:
     return f"{node['id']}@{node['version']}" + (f" from {node['source']}" if "source" in node else "")
 
 
-def describe_instances(project: Project) -> dict[str, list[dict[str, Any]]]:
+def describe_instances(storage: StorageService) -> dict[str, list[dict[str, Any]]]:
     """Describe working instances and, separately, the broken ones with the reason."""
-    instances = []
+    project, instances = storage.project, []
     for item in project.instances.values():
         node: dict[str, Any] = {"address": item.address, "path": item.path, "extension": item.extension.ref,
-                "description": description_of(project, item)}
+                "description": description_of(storage, item)}
         if item.extension.origin == "working":
             node["working"] = True
         if item.warnings:
@@ -73,9 +73,10 @@ def describe_instances(project: Project) -> dict[str, list[dict[str, Any]]]:
     return {"instances": instances, "broken": broken}
 
 
-def _overview(kernel: Kernel, project: Project) -> dict[str, Any]:
+def _overview(kernel: Kernel, storage: StorageService) -> dict[str, Any]:
+    project = storage.project
     description = {"description": project.config.description} if project.config.description else {}
-    return {**description, "core": kernel.core.ref, **describe_instances(project),
+    return {**description, "core": kernel.core.ref, **describe_instances(storage),
             "extensions": describe_extensions(kernel)}
 
 
@@ -83,18 +84,19 @@ def _status(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     if not kernel.approvals.project_allowed(kernel.root):
         return {"root": str(kernel.root), "approved": False,
                 "hint": "A person must review this project and run: flowkit allow"}
-    project = kernel.project()
+    storage = kernel.open_storage()
+    project = storage.project
     notices = sum(Notices(kernel.database).counts(project).values())
-    return {"root": str(kernel.root), "approved": True, **_overview(kernel, project), **_hints(kernel.root),
+    return {"root": str(kernel.root), "approved": True, **_overview(kernel, storage), **_hints(kernel, storage),
             "counts": {"instances": len(project.instances), "broken": len(project.broken), "notices": notices}}
 
 
-def _hints(root: Path) -> dict[str, str]:
+def _hints(kernel: Kernel, storage: StorageService) -> dict[str, str]:
     """Name what is not set up on this machine or in the repository, each with the way to do it."""
     hints = {}
-    if driver_missing(root):
+    if kernel.open_state(storage).driver_missing():
         hints["git_hint"] = GIT_HINT
-    if not is_named(root):
+    if not is_named(kernel.root):
         hints["agents_hint"] = (f"Neither {AGENTS} nor {CLAUDE} names FlowKit, so agents without its plugin do not "
                                 f"find it. Add this line to {AGENTS}: {LINE}")
     return hints
@@ -121,7 +123,7 @@ def _init(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     result: dict[str, Any] = {"root": str(root), "approved": True, "gitignore_updated": ignored}
     if repository:
         try:
-            done = setup_git(kernel.project())
+            done = kernel.open_state(kernel.open_storage()).setup_git()
             result["git"] = {"merge_driver": done["driver"], "attributes": done["attributes"]}
         except KernelError as exc:
             result["git_problem"] = exc.as_dict()
@@ -150,7 +152,7 @@ def _ignore_cache(root: Path) -> bool:
 
 
 def _allow(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    overview = _overview(kernel, kernel.project())
+    overview = _overview(kernel, kernel.open_storage())
     ask(kernel, "Let agents read the texts of this project",
         {"project": kernel.root, "description": overview.get("description")},
         {"instances": (f"{item['address']} ({item['path']}), {item['extension']}"
@@ -218,7 +220,7 @@ def _refuse_hidden_folder(kernel: Kernel, source: str) -> None:
 
 
 _PATH = arguments({"path": text("Folder or file outside the project; relative to the current folder.")}, ["path"])
-COMMANDS: list[Command] = [
+COMMANDS: tuple[Command, ...] = (
     Command("status", "Show the project, its instances and extensions, and what is broken.", arguments({}), _status),
     Command("init", "Create a project here and approve it.",
             arguments({"description": text("What the project is, in one line."),
@@ -232,4 +234,4 @@ COMMANDS: list[Command] = [
             positional=("path",)),
     Command("sync", "Install the extensions this project declares from their recorded sources.", arguments({}),
             _sync, "human"),
-]
+)

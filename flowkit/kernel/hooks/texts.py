@@ -6,7 +6,7 @@ from typing import Any, Mapping
 
 from ..context.document import fenced, fenced_value, one_line
 from ..schema import json_text
-from ..storage.refs import Ref
+from ..storage.api import Ref
 
 _DIFF_LINES = 80
 _RESULT_LENGTH = 1000

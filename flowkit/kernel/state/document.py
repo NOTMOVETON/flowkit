@@ -6,17 +6,19 @@ from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
 from ..extensions.contracts import load_contract
+from ..extensions.manifest import STATE_CONTRACTS
 from ..schema import validate
 from .ops import Op
 from .parts import Part, Update
 
 if TYPE_CHECKING:
-    from .service import State
+    from .api import StateService
 
 
 class DocumentKind:
     """One document whose fields are addressed by dotted paths."""
 
+    contract = STATE_CONTRACTS["document"]
     nested = True
 
     def load(self, part: Part, data: dict[str, Any]) -> dict[str, Any]:
@@ -43,7 +45,7 @@ class DocumentKind:
         """Accept any field; the contract judges the complete document."""
         return op
 
-    def commit(self, state: State, part: Part, update: Update) -> dict[str, Any]:
+    def commit(self, state: StateService, part: Part, update: Update) -> dict[str, Any]:
         """Write the document."""
         state.write(part, self.validate(part, update.after))
         return {}

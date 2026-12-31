@@ -5,18 +5,20 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Mapping
 
 from ..project.tree import Instance
+from ..state.api import StateService
 from .document import fenced_value
 from .parts import Part, render
 
 if TYPE_CHECKING:
-    from ..api import Kernel
+    from .providers import Providers
 
 
 class PartTexts:
     """Turn parts into text for one answer, reading each state item only once."""
 
-    def __init__(self, kernel: Kernel) -> None:
-        self._kernel = kernel
+    def __init__(self, providers: Providers, state: StateService) -> None:
+        self._providers = providers
+        self._state = state
         self._items: dict[tuple[str, str], Any] = {}
 
     def text(self, part: Part, instance: Instance | None, values: Mapping[str, Any],
@@ -40,5 +42,5 @@ class PartTexts:
     def _read(self, instance: Instance, item: str) -> Any:
         key = (instance.address, item)
         if key not in self._items:
-            self._items[key] = self._kernel.providers.state(self._kernel, instance, item)
+            self._items[key] = self._providers.state(self._state, instance, item)
         return self._items[key]

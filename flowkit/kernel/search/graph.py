@@ -5,26 +5,25 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from typing import Collection, Hashable, Iterable, Mapping, Sequence, TypeVar
 
-from ..storage.links import edges
-from ..storage.service import Storage
+from ..storage.api import StorageService
 
 Node = TypeVar("Node", bound=Hashable)
 Note = tuple[str, str]
 
 
-def notes_in(storage: Storage, addresses: Collection[str]) -> set[Note]:
+def notes_in(storage: StorageService, addresses: Collection[str]) -> set[Note]:
     """Return address and id of every registered note in the given instances."""
     return {(address, entry.id) for address, content in storage.maps.all().items() if address in addresses
             for entry in content.files.values()}
 
 
-def neighbours(storage: Storage, notes: Collection[Note]) -> dict[Note, list[Note]]:
+def neighbours(storage: StorageService, notes: Collection[Note]) -> dict[Note, list[Note]]:
     """Return which of the notes are linked, in both directions.
 
     A link pinned to an edition leads to the note as it is now, like any other.
     """
     linked: dict[Note, set[Note]] = defaultdict(set)
-    for edge in edges(storage):
+    for edge in storage.edges():
         source, target = (edge.address, edge.entry.id), (edge.ref.address or edge.address, edge.ref.id)
         if source != target and source in notes and target in notes:
             linked[source].add(target)

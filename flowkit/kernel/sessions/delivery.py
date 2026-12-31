@@ -8,8 +8,8 @@ from typing import Mapping
 from uuid import uuid4
 
 from ..errors import KernelError
+from ..io.store import Area, Store, session_key
 from ..schema import json_text
-from .store import Area, Store, session_key
 
 _MAX_PENDING = 256
 _TOKEN = re.compile(r"[0-9a-f]{32}")

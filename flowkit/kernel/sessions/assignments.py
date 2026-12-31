@@ -22,11 +22,12 @@ from ..context.routing import Extensions, ResolvedSkill, Router
 from ..context.works import require_work
 from ..errors import KernelError
 from ..fields import local_name
+from ..io.store import Area, session_key
 from ..project.tree import Project
 from ..schema import json_text, validate
+from ..storage.api import StorageService
 from .attachments import ATTACHMENTS, DEFAULT_CHUNK, capture, read_attachment
 from .receipts import RECEIPTS, check_request_id, fingerprint, replayed, save_receipt
-from .store import Area, session_key
 
 if TYPE_CHECKING:
     from ..api import Kernel
@@ -86,6 +87,10 @@ class Assignments:
     def _project(self) -> Project:
         return self._kernel.project()
 
+    @cached_property
+    def _storage(self) -> StorageService:
+        return self._kernel.open_storage(self._project)
+
     def create(self, address: str, inputs: dict[str, Any], request_id: str, *, caller: str | None = None,
                parent_id: str | None = None, child_session: str | None = None, work: str | None = None,
                instructions: str | None = None) -> dict[str, Any]:
@@ -114,8 +119,8 @@ class Assignments:
                 if target.instance is None:
                     raise KernelError("invalid_request", "A single call without an instance has no works.",
                                       address=address)
-                require_work(self._kernel.root, target.instance, work)
-            resolve_inputs(self._project, target, inputs, mode="agent")
+                require_work(self._kernel.open_state(self._storage), target.instance, work)
+            resolve_inputs(self._storage, target, inputs, mode="agent")
             record = {
                 "id": uuid4().hex, "address": address,
                 "instance": target.instance.address if target.instance else None,
@@ -269,7 +274,7 @@ class Assignments:
                 record.pop("problem", None)
                 record.update(outputs=value, status="completed")
             elif operation == "correct" and status == "needs_input":
-                resolve_inputs(self._project, target, value, mode="agent")
+                resolve_inputs(self._storage, target, value, mode="agent")
                 record.pop("problem", None)
                 record.update(inputs=value, status="open")
                 self._attach(db, record, target)

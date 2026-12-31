@@ -134,6 +134,10 @@ class Sources:
     def __init__(self, kinds: Sequence[SourceKind]) -> None:
         self.kinds = tuple(kinds)
 
+    def register(self, kind: SourceKind) -> None:
+        """Add a kind that is asked before the present ones, because a folder accepts almost any text."""
+        self.kinds = (kind, *self.kinds)
+
     def fetch(self, source: str, *, base: Path, extension_id: str | None = None) -> ContextManager[Fetched]:
         """Open a source with the kind that understands it."""
         for kind in self.kinds:

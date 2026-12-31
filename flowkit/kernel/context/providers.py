@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal
 
 from ..errors import KernelError
 from ..project.tree import Instance, Project
+from ..state.api import StateService
+from ..storage.api import StorageService
 from .document import Document
 from .routing import Extensions, ResolvedSkill
 from .sources import Sources
@@ -36,7 +38,7 @@ class Section:
 
 @dataclass(frozen=True)
 class Scope:
-    """What is being opened.
+    """What is being opened, and the notes and the state it is about, for reading.
 
     ``instance`` is set for an instance and for a skill of an instance, ``skill`` and ``work``
     only for a skill. ``requested`` is false when the scope only precedes something else: a
@@ -44,6 +46,8 @@ class Scope:
     """
 
     project: Project
+    storage: StorageService
+    state: StateService
     sources: Sources
     extensions: Extensions
     texts: PartTexts
@@ -70,7 +74,7 @@ Provider = Callable[["Kernel", str, Scope], Iterable[Section]]
 # Called with the session once an answer of ``open`` is complete and before it is given out. This is
 # where an area may change state; an error of an observer refuses the answer.
 OpenObserver = Callable[["Kernel", str, Opened], None]
-StateReader = Callable[["Kernel", Instance, str], Any]
+StateReader = Callable[[StateService, Instance, str], Any]
 
 
 @dataclass(frozen=True)
@@ -104,12 +108,12 @@ class Providers:
         """Set the function that returns ``<part>`` or ``<part>.<field>`` of an instance's state."""
         self._state_reader = reader
 
-    def state(self, kernel: Kernel, instance: Instance, item: str) -> Any:
+    def state(self, state: StateService, instance: Instance, item: str) -> Any:
         """Read one item named by ``state_fields``."""
         if self._state_reader is None:
             raise KernelError("not_implemented", "Instructions that show state are not available yet.",
                               address=instance.address, state=item)
-        return self._state_reader(kernel, instance, item)
+        return self._state_reader(state, instance, item)
 
     def add_to(self, document: Document, kernel: Kernel, session: str, scope: Scope) -> None:
         """Append the sections of every provider to an answer."""

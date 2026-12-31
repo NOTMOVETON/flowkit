@@ -10,14 +10,13 @@ from ..errors import KernelError
 from ..extensions.assemblies import section_leaves
 from ..extensions.model import Extension
 from ..fields import version, version_key
+from ..io.content import replace_files
 from ..io.paths import PROJECT_FILE
 from ..project.config import ExtensionPin, parse_config, pin_version, read_config_text
 from ..project.connect import portable_source
 from ..project.tree import Instance, Project, load_project
 from ..schema import json_text
-from ..state.kinds import KINDS, part_text, read_part
-from ..state.parts import Part, parts_of
-from ..storage.content import replace_files
+from ..state.api import Part, StateService, parts_of
 from .call import propose
 
 if TYPE_CHECKING:
@@ -67,9 +66,10 @@ def upgrade(kernel: Kernel, identifier: str, to: str) -> dict[str, Any]:
     updated = pin_version(text, ExtensionPin(identifier, target.version, source))
     before = load_project(kernel.root, kernel.store, kernel.approvals, config=config)
     after = load_project(kernel.root, kernel.store, kernel.approvals, config=parse_config(updated))
-    moves = _plan(kernel, before, after, identifier, pin.version, target)
+    state = kernel.open_state(kernel.open_storage(after))
+    moves = _plan(kernel, state, before, identifier, pin.version, target)
     # The state comes first and then the switch itself.
-    replace_files(kernel.root, {**{part.file: part_text(part, content).encode("utf-8")
+    replace_files(kernel.root, {**{part.file: state.text(part, content).encode("utf-8")
                                    for move in moves for part, content in move.parts},
                                 kernel.root / PROJECT_FILE: updated.encode("utf-8")})
     return {**answer, "status": "upgraded",
@@ -79,9 +79,10 @@ def upgrade(kernel: Kernel, identifier: str, to: str) -> dict[str, Any]:
             "code_approved": kernel.approvals.code_approved(target)}
 
 
-def _plan(kernel: Kernel, before: Project, after: Project, identifier: str, old: str,
+def _plan(kernel: Kernel, state: StateService, before: Project, identifier: str, old: str,
           target: Extension) -> list[_Move]:
-    """Run every migration; report all instances that cannot move at once."""
+    """Run every migration; report all instances that cannot move at once. ``state`` is that of the new project."""
+    after = state.storage.project
     moves, failed = [], []
     for address, broken in after.broken.items():
         if broken.extension_id == identifier:
@@ -91,7 +92,7 @@ def _plan(kernel: Kernel, before: Project, after: Project, identifier: str, old:
             continue
         try:
             # Without the old version, which may be gone, the new one has to read the state itself.
-            moves.append(_migrate(kernel, after, before.instances.get(address, instance), instance, old))
+            moves.append(_migrate(kernel, state, before.instances.get(address, instance), instance, old))
         except KernelError as exc:
             failed.append({"instance": address, "problem": exc.as_dict()})
     if failed:
@@ -101,17 +102,17 @@ def _plan(kernel: Kernel, before: Project, after: Project, identifier: str, old:
     return moves
 
 
-def _migrate(kernel: Kernel, project: Project, old: Instance, new: Instance, old_version: str) -> _Move:
+def _migrate(kernel: Kernel, state: StateService, old: Instance, new: Instance, old_version: str) -> _Move:
     """Let the new version turn the state as the old one declared it into its own.
 
     Parts that are switched off move too, because an instance may switch them on again.
     """
-    stored = {name: read_part(kernel.root, part) for name, part in parts_of(old, disabled=True).items()}
+    stored = {name: state.read(part) for name, part in parts_of(old, disabled=True).items()}
     parts = parts_of(new, disabled=True)
     result, returned = None, {}
     operation = new.extension.manifest.get("migrate")
     if operation:
-        proposal = propose(kernel, project, Owner(new.extension, new), operation,
+        proposal = propose(kernel, state.storage.project, Owner(new.extension, new), operation,
                            {"from": old_version, "to": new.extension.version}, state=stored)
         result, returned = proposal.result, proposal.state
     unknown = sorted(returned.keys() - parts.keys())
@@ -120,10 +121,10 @@ def _migrate(kernel: Kernel, project: Project, old: Instance, new: Instance, old
                           f"{', '.join(unknown)}.", parts=unknown, known=sorted(parts))
     changed = []
     for name, part in parts.items():
-        current = read_part(kernel.root, part) if name not in stored else stored[name]
+        current = state.read(part) if name not in stored else stored[name]
         content = returned.get(name, current)
         if content or name in returned:
-            content = KINDS[part.kind].validate(part, content)
+            content = state.checked(part, content)
         moved = name in stored and part.file != parts_of(old, disabled=True)[name].file
         if json_text(content) != json_text(current) or (moved and content):
             changed.append((part, content))

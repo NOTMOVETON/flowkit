@@ -7,30 +7,23 @@ calls :meth:`Storage.publish` after releasing it.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from ..errors import KernelError
+from ..io.content import Content, read_content
 from ..io.files import write_bytes
 from ..io.paths import join, relative_path
 from ..project.tree import Instance
 from . import archive
-from .check import Check, compare
-from .content import Content, read_content
+from .check import compare
 from .describe import apply_fields, check_rename
 from .links import change_of
 from .map import Entry, InstanceMap, default_id
+from .model import Change, Check, Event, Registered
 from .scan import note_path, require_not_ignored
-from .service import Change, Event, Storage
 
-
-@dataclass(frozen=True)
-class Registered:
-    """The outcome for one path. ``change`` is absent when there was nothing to do."""
-
-    instance: Instance
-    path: str
-    entry: Entry
-    change: Change | None
+if TYPE_CHECKING:
+    from .service import Storage
 
 
 def _current(storage: Storage, instance: Instance, path: str) -> Content:

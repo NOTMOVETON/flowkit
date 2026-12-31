@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
-from typing import Iterable, Iterator
+from typing import TYPE_CHECKING, Iterable, Iterator
 
 from ..errors import KernelError
+from ..io.content import read_content, remove_file
 from ..io.files import list_entries, write_bytes
-from ..io.paths import join
+from ..io.paths import anchored, join
 from ..project.tree import Instance
-from .content import anchored, read_content, remove_file
 from .map import Entry
 from .refs import Ref, parse_ref
-from .service import Storage
+
+if TYPE_CHECKING:
+    from .service import Storage
 
 EDITIONS = "editions"
 Pin = tuple[str, str, int]  # address, note id, edition

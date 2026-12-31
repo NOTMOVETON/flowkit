@@ -10,8 +10,7 @@ from ..io.paths import PROJECT_FILE
 from ..project.instance import INSTANCE_FILE
 from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance, Project
-from ..storage.map import InstanceMap
-from ..storage.service import Storage
+from ..storage.api import InstanceMap, StorageService
 
 Rule = str | Mapping[str, str]  # "notify", {"hint": text} or {"operation": name}
 
@@ -31,7 +30,7 @@ def effective_rule(core: Extension, instance: Instance, content: InstanceMap, pa
     return None
 
 
-def watchlist(storage: Storage) -> list[dict[str, Any]]:
+def watchlist(storage: StorageService) -> list[dict[str, Any]]:
     """List every registered file with a rule. Instances whose map cannot be read are left out."""
     maps, errors = storage.maps.all(), storage.maps.errors
     return [{"path": str(instance.folder / path), "instance": address, "id": entry.id, "on_change": rule}

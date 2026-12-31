@@ -5,19 +5,21 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import partial
 from hashlib import sha256
 import os
 from pathlib import Path
 import shutil
 import stat
 from tempfile import TemporaryDirectory
-from typing import Any, Callable, Iterator, Literal
+from typing import Any, Callable, Iterator, Literal, Mapping
 
 from ..errors import KernelError
 from ..fields import fields, mapping, split_ref, string, version_key
 from ..io import yaml
 from ..io.files import ensure_dir, lock, read_bytes, read_text, write_text
 from .checks import load_extension
+from .manifest import STATE_CONTRACTS
 from .model import CORE_ID, Extension, excluded
 from .sources import Sources
 
@@ -88,17 +90,19 @@ class Installed:
 
 
 class ExtensionStore:
-    """Installed extension versions of one user."""
+    """Installed extension versions of one user. ``contracts`` are the known kinds of state parts."""
 
-    def __init__(self, directory: Path, core: Extension, shipped: Path) -> None:
+    def __init__(self, directory: Path, core: Extension, shipped: Path,
+                 contracts: Mapping[str, str | None] = STATE_CONTRACTS) -> None:
         self.directory = directory
         self.core = core
         self._shipped = shipped
+        self._read = partial(load_extension, core=core, contracts=contracts)
 
     def bundled(self) -> list[Extension]:
         """Return the extensions that come with FlowKit, without Core. They have to be installed like others."""
         folders = sorted(path.parent for path in self._shipped.glob("*/extension.yaml") if path.parent.name != CORE_ID)
-        return [load_extension(folder, "bundled", core=self.core) for folder in folders]
+        return [self._read(folder, "bundled") for folder in folders]
 
     def not_installed(self, ref: str, **details: Any) -> KernelError:
         """Build the error for a missing extension, with the command that installs it."""
@@ -170,16 +174,19 @@ class ExtensionStore:
             raise self.not_installed(ref)
         folder = self._folder(ref)
         digest = folder_digest(folder, installed=True)
-        extension = load_extension(folder, "installed", core=self.core, digest=digest,
-                                   modified=digest != record.digest)
+        extension = self._read(folder, "installed", digest=digest, modified=digest != record.digest)
         if extension.ref != ref:
             raise KernelError("extension_integrity", f"The folder of {ref} now contains {extension.ref}.",
                               extension=ref)
         return extension
 
+    def read_folder(self, folder: Path) -> Extension:
+        """Check a working folder, which may be that of Core, and return what it holds."""
+        return self._read(folder, "working")
+
     def load_folder(self, folder: Path) -> Extension:
         """Load a working folder directly, without copying it or fixing its version."""
-        extension = load_extension(folder, "working", core=self.core)
+        extension = self.read_folder(folder)
         if extension.id == CORE_ID:
             raise KernelError("reserved_id", "The id core belongs to the bundled Core.", path=str(folder))
         return extension
@@ -198,7 +205,7 @@ class ExtensionStore:
             stage = Path(temporary) / "payload"
             stage.mkdir(mode=0o700)
             digest = folder_digest(folder, copy_to=stage)
-            extension = load_extension(stage, "installed", core=self.core, digest=digest)
+            extension = self._read(stage, "installed", digest=digest)
             ref = extension.ref
             if extension.id == CORE_ID:
                 raise KernelError("reserved_id", "The id core belongs to the bundled Core.", source=source)

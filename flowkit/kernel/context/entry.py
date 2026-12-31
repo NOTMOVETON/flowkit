@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING, Iterator
 from ..errors import KernelError
 from ..extensions.model import CORE_ID
 from ..extensions.templates import NO_BRIEF
-from ..project.tree import Instance, Project
+from ..project.tree import Instance
+from ..storage.api import StorageService
 from .document import one_line
 from .maps import description_of, folders
 from .parts import Owner, expand
@@ -55,14 +56,14 @@ def _project(scope: Scope) -> Iterator[Section]:
     if instructions:
         yield Section("instructions", f"## Project instructions\n\n{instructions}")
     if scope.requested:
-        yield Section("instances", _instances(project))
+        yield Section("instances", _instances(scope.storage))
 
 
-def _instances(project: Project) -> str:
-    lines = ["## Instances", ""]
+def _instances(storage: StorageService) -> str:
+    project, lines = storage.project, ["## Instances", ""]
     for item in project.instances.values():
         working = " (working folder)" if item.extension.origin == "working" else ""
-        lines.append(f"- `{item.address}` — {item.extension.ref}{working} — {one_line(description_of(project, item))}")
+        lines.append(f"- `{item.address}` — {item.extension.ref}{working} — {one_line(description_of(storage, item))}")
     for broken in project.broken.values():
         lines.append(f"- `{broken.address}` — {broken.extension_id or 'unknown extension'} — disabled: "
                      f"{one_line(broken.error.message, _REASON_LENGTH)}")
@@ -71,7 +72,7 @@ def _instances(project: Project) -> str:
 
 def _instance(scope: Scope, instance: Instance) -> Iterator[Section]:
     owner = Owner(instance.extension, instance)
-    yield Section("description", _description(scope.project, instance))
+    yield Section("description", _description(scope.storage, instance))
     if instance.extension.id != CORE_ID:
         # The entry of Core already opens every project.
         yield from _assembly(scope, owner, "entry")
@@ -83,23 +84,23 @@ def _instance(scope: Scope, instance: Instance) -> Iterator[Section]:
     if repository:
         yield Section("repository", f"## Repository rules\n\nThey have the same priority as the rules of "
                       f"`{instance.address}`.\n\n{repository}")
-    yield Section("folders", _folders(scope.project, instance))
+    yield Section("folders", _folders(scope.storage, instance))
     yield Section("skills", _skills(owner))
     yield Section("extensions", _extensions(scope, instance))
 
 
-def _description(project: Project, instance: Instance) -> str:
+def _description(storage: StorageService, instance: Instance) -> str:
     working = ", working folder" if instance.extension.origin == "working" else ""
     lines = [f"# {instance.address}", "", f"Extension: {instance.extension.ref}{working}",
              f"Folder: `{instance.folder}`"]
-    addresses = sorted(project.addresses.values())
+    addresses = sorted(storage.project.addresses.values())
     outer = [item for item in addresses if instance.address.startswith(item + ".")]
     inner = [item for item in addresses if item.startswith(instance.address + ".")]
     if outer:
         lines.append(f"Lies inside: {_codes(outer)}. Their rules do not apply here.")
     if inner:
         lines.append(f"Contains: {_codes(inner)}. The rules of this instance do not apply there.")
-    return "\n".join([*lines, "", description_of(project, instance)])
+    return "\n".join([*lines, "", description_of(storage, instance)])
 
 
 def _codes(names: list[str]) -> str:
@@ -112,9 +113,9 @@ def _facts(instance: Instance) -> str:
     return f"## What it works on\n\n{lines}" if lines else ""
 
 
-def _folders(project: Project, instance: Instance) -> str:
+def _folders(storage: StorageService, instance: Instance) -> str:
     try:
-        described = folders(project, instance)
+        described = folders(storage, instance)
     except KernelError as exc:
         return f"## Folders\n\nThe map cannot be read: {exc.message}"
     lines = "\n".join(f"- `{path}` — {one_line(about)}" for path, about in described.items())

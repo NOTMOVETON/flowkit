@@ -9,11 +9,10 @@ import time
 from typing import Any, Callable, Sequence
 
 from ..errors import KernelError
+from ..io.content import Content, read_content, unified_diff
 from ..io.paths import contains, join
 from ..project.tree import Instance, Project
-from ..storage.content import Content, read_content, unified_diff
-from ..storage.register import note_status, register
-from ..storage.service import Storage
+from ..storage.api import StorageService
 from .rules import effective_rule
 
 POLL_SECONDS = 0.3
@@ -35,14 +34,13 @@ class Watched:
     before: bytes | None
 
 
-def watch(storage: Storage, instance: Instance, note: str) -> Watched:
+def watch(storage: StorageService, instance: Instance, note: str) -> Watched:
     """Choose a registered note, given by path or id, to wait for."""
     content = storage.maps.of(instance)
     path = content.locate(note)
     entry, source = content.files[path], join(instance.path, path)
-    storage.shadows.refresh(instance.address, entry, source)
-    before = storage.shadows.read(instance.address, entry)
-    return Watched(instance.address, entry.id, path, source, entry.digest, before)
+    storage.keep_copy(instance, path)
+    return Watched(instance.address, entry.id, path, source, entry.digest, storage.copy_of(instance, entry))
 
 
 def _stamp(path: Path) -> _Stamp | None:
@@ -110,7 +108,7 @@ class Observed:
     taken: bool = False
 
 
-def observe(storage: Storage, instance: Instance, note: str, known: Watched | None = None) -> Observed:
+def observe(storage: StorageService, instance: Instance, note: str, known: Watched | None = None) -> Observed:
     """Compare a note, given by its id, with its registered text. The caller holds the project lock.
 
     An edit is registered when the note has a rule: the owner is expected to edit such files.
@@ -126,7 +124,7 @@ def observe(storage: Storage, instance: Instance, note: str, known: Watched | No
     seen = {**nothing(instance.address, path), "id": note, "edition": entry.edition, "watched": watched}
     found = read_content(storage.root, source)
     if found is None:
-        path, status = note_status(storage, instance, note)
+        path, status = storage.note_status(instance, note)
         if status == "moved":
             return Observed({**seen, "changed": True, "path": path, "previous_path": seen["path"], "diff": "",
                              "registered": True}, taken=True)
@@ -136,7 +134,7 @@ def observe(storage: Storage, instance: Instance, note: str, known: Watched | No
     seen.update(changed=True, diff=storage.diff(instance, path))
     if not watched:
         return Observed(seen)
-    [done] = register(storage, instance, [path], {}, accept=True)
+    [done] = storage.register(instance, [path], {}, accept=True)
     seen.update(registered=True, edition=done.entry.edition)
     if done.change is not None and done.change.dependents:
         seen["dependents"] = [item.seen_from(instance.address) for item in done.change.dependents]
