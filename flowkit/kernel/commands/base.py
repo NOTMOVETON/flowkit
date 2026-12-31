@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 import shlex
 from typing import TYPE_CHECKING, Any, Callable, Literal, Mapping, Sequence
 
@@ -33,9 +34,18 @@ class Command:
     positional: tuple[str, ...] = ()
 
 
+_SECRET_KEY = re.compile(r"key|token|secret|password", re.IGNORECASE)
+
+
 def command_line(command: Command, args: Mapping[str, Any]) -> str:
-    """Write a call as a person types it. Arguments that make no sense there are left out."""
+    """Write a call as a person types it. Arguments that make no sense there are left out.
+
+    A value set under a key whose name looks like a secret is never repeated: the line may end up in
+    the context of an agent or in a log.
+    """
     known = {name: value for name, value in args.items() if name in command.arguments["properties"]}
+    if "value" in known and _SECRET_KEY.search(str(known.get("key", ""))):
+        known["value"] = "<value>"
     words = [_word(known.pop(name)) for name in command.positional if name in known]
     for name, value in known.items():
         option = "--" + name.replace("_", "-")

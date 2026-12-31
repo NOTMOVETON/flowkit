@@ -55,3 +55,9 @@ def test_every_raised_code_is_listed():
             if isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "fail":
                 raised.add(node.args[0].value)
     assert raised == set(CODES)
+
+
+def test_a_secret_value_is_not_repeated_to_an_agent(project):
+    error = project.fails("config", "human_required", human=False, key="search.http.key", value="sk-very-secret")
+    assert "sk-very-secret" not in str(error)
+    assert "flowkit config search.http.key" in str(error)
