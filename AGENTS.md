@@ -17,7 +17,7 @@ FlowKit is a local program that gives agents methods (extensions), and keeps the
 | `examples/extensions/` | Example extensions, used by tests and documents |
 | `tests/kernel`, `tests/adapters`, `tests/extensions`, `tests/docs` | Tests |
 
-**Being retired.** `flowkit/runtime`, `flowkit/engine`, `flowkit/codex`, `flowkit/cli.py`, `plugins/flowkit`, `process/`, `archive/`, the other folders under `examples/`, the root files `install.sh` and `instance.yaml`, and `scripts/install-codex.sh` belong to the old generation. Do not extend them, copy from them or describe them.
+**Being retired.** `flowkit/runtime`, `flowkit/engine`, `flowkit/codex`, `flowkit/cli.py`, `plugins/flowkit`, `process/`, `archive/`, the other folders under `examples/`, the root files `install.sh` and `instance.yaml`, and `scripts/install-codex.sh` belong to the old generation. Do not extend them, copy from them or describe them. Until they are removed the old command line is installed as `flowkit-legacy`; `flowkit` is the new one.
 
 ## The home folder of the user is off limits
 

@@ -35,7 +35,8 @@ include = [
 ".agents/plugins/marketplace.json" = ".agents/plugins/marketplace.json"
 
 [project.scripts]
-flowkit = "flowkit.cli:main"
+flowkit = "flowkit.adapters.cli:main"
+flowkit-legacy = "flowkit.cli:main"
 flowkit-engine = "flowkit.engine.cli:main"
 flowkit-codex = "flowkit.codex.cli:main"
 
