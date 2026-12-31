@@ -198,7 +198,8 @@ def wait_for_news(kernel: Kernel, session: str, address: str | None, seconds: fl
 _INSTANCE = text("Address of the instance.")
 COMMANDS: tuple[Command, ...] = (
     Command("follow", "Hear of what others do in an instance: changes of files with a change rule, new files in "
-            "folders with one, and works. Without an instance, list what this session is bound to and why.",
+            "folders with one, and works. Not needed for a note this session wrote or a work it carries: those "
+            "report to it already. Without an instance, list what this session is bound to and why.",
             arguments({"instance": _INSTANCE}), _follow, positional=("instance",)),
     Command("unfollow", "End everything that binds this session to an instance.",
             arguments({"instance": _INSTANCE}, ["instance"]), _unfollow, positional=("instance",)),

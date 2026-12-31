@@ -876,7 +876,7 @@ For a person in a terminal.
 
 ### `follow`
 
-Hear of what others do in an instance: changes of files with a change rule, new files in folders with one, and works. Without an instance, list what this session is bound to and why.
+Hear of what others do in an instance: changes of files with a change rule, new files in folders with one, and works. Not needed for a note this session wrote or a work it carries: those report to it already. Without an instance, list what this session is bound to and why.
 
 ```
 flowkit follow [<instance>]
