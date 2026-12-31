@@ -1,0 +1,78 @@
+"""Two-phase delivery: an answer counts only after it was confirmed."""
+
+import pytest
+
+from flowkit.kernel.errors import KernelError
+from flowkit.kernel.sessions.delivery import Delivery
+from flowkit.kernel.sessions.store import Store
+
+
+@pytest.fixture
+def delivery(tmp_path):
+    return Delivery(Store(tmp_path))
+
+
+def test_only_a_confirmation_records_a_text(delivery):
+    old = delivery.prepare("root", {"project": "v1"})
+    assert delivery.received("root") == {}
+    new = delivery.prepare("root", {"project": "v2"})
+    assert delivery.acknowledge("root", new) is True
+    assert delivery.received("root") == {"project": "v2"}
+    # The late confirmation of an older answer does not win.
+    assert delivery.acknowledge("root", old) is True
+    assert delivery.received("root") == {"project": "v2"}
+    assert delivery.received("architect") == {}
+    delivery.reset("root")
+    assert delivery.received("root") == {}
+    assert delivery.acknowledge("root", new) is False
+
+
+def test_a_late_confirmation_adds_what_is_missing(delivery):
+    earlier = delivery.prepare("s", {"a": "1", "b": "2"})
+    later = delivery.prepare("s", {"b": "3", "c": "4"})
+    delivery.acknowledge("s", later)
+    delivery.acknowledge("s", earlier)
+    assert delivery.acknowledge("s", earlier) is False
+    assert delivery.received("s") == {"a": "1", "b": "3", "c": "4"}
+
+
+def test_tokens_belong_to_one_session_and_one_project(tmp_path):
+    (tmp_path / "other").mkdir()
+    first, second = Delivery(Store(tmp_path)), Delivery(Store(tmp_path / "other"))
+    token = first.prepare("main", {"project": "one"})
+    assert first.acknowledge("worker", token) is False
+    assert second.acknowledge("main", token) is False
+    assert first.received("main") == first.received("worker") == second.received("main") == {}
+    assert first.acknowledge("main", token) is True
+
+
+def test_reset_also_drops_waiting_tokens_of_that_session_only(delivery):
+    waiting = delivery.prepare("main", {"more": "two"})
+    worker = delivery.prepare("worker", {"other": "three"})
+    delivery.reset("main")
+    delivery.acknowledge("main", waiting)
+    delivery.acknowledge("worker", worker)
+    assert delivery.received("main") == {}
+    assert delivery.received("worker") == {"other": "three"}
+
+
+def test_at_most_256_tokens_wait_per_session(delivery):
+    other = delivery.prepare("other", {"kept": "1"})
+    first = delivery.prepare("s", {"0": "0"})
+    second = delivery.prepare("s", {"1": "1"})
+    for index in range(2, 257):
+        delivery.prepare("s", {str(index): "x"})
+    assert delivery.acknowledge("s", first) is False
+    assert delivery.acknowledge("s", second) is True
+    assert delivery.acknowledge("other", other) is True
+
+
+def test_nothing_to_remember_gives_no_token(delivery):
+    assert delivery.prepare("s", {}) is None
+
+
+@pytest.mark.parametrize("token", ["", "short", "Z" * 32, "é" * 32, None])
+def test_malformed_tokens(delivery, token):
+    with pytest.raises(KernelError) as caught:
+        delivery.acknowledge("s", token)
+    assert caught.value.code == "invalid_delivery"

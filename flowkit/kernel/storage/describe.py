@@ -1,0 +1,138 @@
+"""Change what the map says about notes and folders, without touching the files."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Any, Mapping
+
+from ..errors import KernelError
+from ..fields import on_change
+from ..io.paths import relative_path
+from ..project.tree import Instance
+from . import archive
+from .definitions import known_type
+from .links import change_of, dependents
+from .map import Entry, Folder, InstanceMap, note_id, one_line
+from .refs import Ref, parse_ref
+from .scan import note_path
+from .service import Change, Storage
+
+
+def apply_fields(storage: Storage, instance: Instance, content: InstanceMap, entry: Entry,
+                 values: Mapping[str, Any]) -> Entry:
+    """Apply the map fields given by an agent. ``None`` or empty text removes an optional one."""
+    changes: dict[str, Any] = {}
+    if "type" in values:
+        changes["type"] = known_type(storage.project, instance, values["type"])
+    if "about" in values:
+        changes["about"] = one_line(values["about"], "about") if values["about"] else None
+    if "on_change" in values:
+        changes["on_change"] = change_rule(instance, values["on_change"])
+    if "id" in values and note_id(values["id"]) != entry.id:
+        if values["id"] in content.paths:
+            raise KernelError("id_taken", f"The id {values['id']} belongs to {content.paths[values['id']]}.",
+                              id=values["id"], path=content.paths[values["id"]])
+        changes["id"] = values["id"]
+    return replace(entry, **changes)
+
+
+def change_rule(instance: Instance, value: Any) -> str | dict[str, str] | None:
+    """Check an ``on_change`` rule; ``None`` removes it."""
+    if value is None:
+        return None
+    rule = on_change(value, "on_change")
+    if isinstance(rule, dict) and "operation" in rule and rule["operation"] not in instance.extension.operations:
+        raise KernelError("invalid_value", f"{instance.extension.id} has no operation {rule['operation']!r}.",
+                          field="on_change", known=sorted(instance.extension.operations))
+    return rule
+
+
+def check_rename(storage: Storage, instance: Instance, previous: Entry, new_id: str) -> None:
+    """Refuse to change an id that links or other stores use, because they would lose the note."""
+    if previous.id == new_id:
+        return
+    if archive.last_edition(storage, instance, new_id):
+        raise KernelError("id_taken", f"Old editions of another note are still kept under the id {new_id}.", id=new_id)
+    users = [str(Ref(item.id, item.address).seen_from(instance.address))
+             for item in dependents(storage, instance.address, previous.id)]
+    users += [held.holder for held in storage.held_refs()
+              if (held.ref.address or held.address, held.ref.id) == (instance.address, previous.id)]
+    if users:
+        raise KernelError("id_in_use", f"The id {previous.id} cannot change while it is used by "
+                          f"{', '.join(dict.fromkeys(users))}.", id=previous.id, used_by=list(dict.fromkeys(users)))
+
+
+def _folder_path(storage: Storage, instance: Instance, content: InstanceMap, value: str) -> str | None:
+    """Return the normalized path when ``value`` names a folder of the instance."""
+    try:
+        path = relative_path(value)
+    except KernelError:
+        return None
+    if path in content.folders:
+        return path
+    if path == "." or path in content.files or not (instance.folder / path).is_dir():
+        return None
+    return note_path(storage.project, instance, path)
+
+
+def describe(storage: Storage, instance: Instance, target: str,
+             values: Mapping[str, Any]) -> tuple[str, Entry | Folder]:
+    """Change map fields of a note, or describe a folder. A path wins over an equal id."""
+    content = storage.maps.of(instance)
+    folder = _folder_path(storage, instance, content, target)
+    if folder is not None:
+        return folder, _describe_folder(storage, instance, content, folder, values)
+    path = content.locate(target)
+    previous = content.files[path]
+    entry = apply_fields(storage, instance, content, previous, values)
+    check_rename(storage, instance, previous, entry.id)
+    if entry != previous:
+        storage.maps.save(instance, content.with_file(path, entry))
+        if entry.id != previous.id:
+            storage.shadows.rename(instance.address, previous, entry.id)
+        storage.record([change_of(storage, instance, "described", path, entry, previous)])
+    return path, entry
+
+
+def _describe_folder(storage: Storage, instance: Instance, content: InstanceMap, path: str,
+                     values: Mapping[str, Any]) -> Folder:
+    extra = sorted(values.keys() - {"about", "on_change"})
+    if extra:
+        raise KernelError("invalid_request", f"A folder has no {' or '.join(extra)}, only about and on_change.",
+                          path=path, fields=extra)
+    folder = content.folders.get(path, Folder())
+    if "about" in values:
+        folder = replace(folder, about=one_line(values["about"], "about"))
+    if "on_change" in values:
+        folder = replace(folder, on_change=change_rule(instance, values["on_change"]))
+    if folder.about is None:
+        raise KernelError("invalid_request", f"Say what the folder {path} is for with about.", path=path)
+    if folder != content.folders.get(path):
+        storage.maps.save(instance, content.with_folder(path, folder))
+    return folder
+
+
+@dataclass(frozen=True)
+class Forgotten:
+    """What was removed from the map. ``change`` is absent for a folder."""
+
+    path: str
+    change: Change | None
+    editions: tuple[str, ...] = ()
+
+
+def forget(storage: Storage, instance: Instance, target: str) -> Forgotten:
+    """Remove a note or the description of a folder from the map. Files stay."""
+    content = storage.maps.of(instance)
+    folder = target.rstrip("/")
+    if folder in content.folders and folder not in content.files:
+        storage.maps.save(instance, content.without_folder(folder))
+        return Forgotten(folder, None)
+    path = content.locate(target)
+    entry = content.files[path]
+    storage.maps.save(instance, content.without_file(path))
+    storage.shadows.remove(instance.address, entry.id)
+    refs = [parse_ref(text) for targets in entry.links.values() for text in targets]
+    change = change_of(storage, instance, "forgotten", path, entry)
+    storage.record([change])
+    return Forgotten(path, change, tuple(archive.release(storage, instance.address, refs)))

@@ -10,6 +10,7 @@ from typing import Any, Iterable, Mapping
 from .commands import config, context, extensions, hooks, project, search, state, storage, work
 from .commands.base import Command
 from .config import UserConfig
+from .context.entry import default_providers
 from .errors import KernelError
 from .extensions.approvals import Approvals
 from .extensions.checks import load_extension
@@ -20,13 +21,13 @@ from .io.paths import PROJECT_FILE, UserPaths, discover
 from .io.yaml import dump, load_value
 from .project.tree import Project, load_project
 from .schema import json_text, validate
+from .sessions.store import Store
 
 __all__ = ["BUNDLED", "COMMANDS", "Command", "Kernel", "KernelError", "discover", "dispatch", "dump", "load_value"]
 
 BUNDLED = Path(__file__).resolve().parents[1] / "extensions"
-COMMANDS: tuple[Command, ...] = tuple(
-    command for area in (project, extensions, context, storage, state, work, search, hooks, config)
-    for command in area.COMMANDS)
+AREAS = (project, extensions, context, storage, state, work, search, hooks, config)
+COMMANDS: tuple[Command, ...] = tuple(command for area in AREAS for command in area.COMMANDS)
 
 
 def _by_name(commands: Iterable[Command]) -> Mapping[str, Command]:
@@ -52,6 +53,15 @@ class Kernel:
         self.sources = sources or default_sources(bundled)
         self.approvals = Approvals(user.approvals)
         self.config = UserConfig(user.config_file)
+        # Extension points. An area joins in from the optional ``setup(kernel)`` function of its
+        # commands module, so adding or replacing an area never means editing another one.
+        self.providers = default_providers()
+        self.change_observers: list[Any] = []
+        self.reference_sources: list[Any] = []
+        for area in AREAS:
+            setup = getattr(area, "setup", None)
+            if setup is not None:
+                setup(self)
 
     @property
     def has_project(self) -> bool:
@@ -74,6 +84,11 @@ class Kernel:
     def store(self) -> ExtensionStore:
         """Extensions installed for the user."""
         return ExtensionStore(self.user.extensions, self.core)
+
+    @cached_property
+    def database(self) -> Store:
+        """The machine-local database of the project: what sessions, assignments and notices need."""
+        return Store(self.root)
 
     def project(self) -> Project:
         """Load the project as it is on disk now."""

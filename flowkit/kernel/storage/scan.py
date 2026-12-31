@@ -1,0 +1,112 @@
+"""Which files of an instance folder can be notes."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import re
+from typing import Iterable, Iterator
+
+from ..errors import KernelError
+from ..io.paths import PROJECT_FILE, relative_path
+from ..project.instance import INSTANCE_FILE
+from ..project.mapfile import MAP_FILE
+from ..project.tree import Instance, Project
+
+_WILDCARDS = re.compile(r"\*\*/|\*\*|\*|\?")
+_TRANSLATED = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
+
+
+def _translate(pattern: str) -> str:
+    result, position = "", 0
+    for match in _WILDCARDS.finditer(pattern):
+        result += re.escape(pattern[position:match.start()]) + _TRANSLATED[match[0]]
+        position = match.end()
+    return result + re.escape(pattern[position:])
+
+
+class Ignore:
+    """The ``ignore`` globs of a map.
+
+    ``*`` and ``?`` stay within one path segment, ``**`` crosses them. A pattern without ``/``
+    matches a file name in any folder; ``name/`` means everything below that folder.
+    """
+
+    def __init__(self, patterns: Iterable[str]) -> None:
+        full = [pattern + "**" if pattern.endswith("/") else pattern for pattern in patterns]
+        self._files = [re.compile(_translate(item if "/" in item else f"**/{item}"), re.DOTALL) for item in full]
+        self._folders = [re.compile(_translate(item[:-3]), re.DOTALL) for item in full if item.endswith("/**")]
+
+    def file(self, path: str) -> bool:
+        """Tell whether a file is ignored."""
+        return any(pattern.fullmatch(path) for pattern in self._files)
+
+    def folder(self, path: str) -> bool:
+        """Tell whether everything below a folder is ignored, so that it need not be read."""
+        return any(pattern.fullmatch(path) for pattern in self._folders)
+
+
+def _places(project: Project) -> Iterator[Path]:
+    for instance in project.instances.values():
+        yield from instance.places.values()
+
+
+def _nested(project: Project, instance: Instance) -> dict[Path, str]:
+    """Return folders of other instances inside this one with their addresses."""
+    folders = {project.root / path: address for path, address in project.addresses.items()}
+    return {folder: address for folder, address in folders.items()
+            if folder != instance.folder and folder.is_relative_to(instance.folder)}
+
+
+def _own_files(project: Project, instance: Instance) -> set[Path]:
+    return {instance.folder / INSTANCE_FILE, instance.folder / MAP_FILE, project.root / PROJECT_FILE}
+
+
+def scan(project: Project, instance: Instance, ignore: Iterable[str]) -> list[str]:
+    """List the files that may be notes, relative to the instance and sorted.
+
+    Left out are FlowKit's own files and places, nested instances, names starting with a dot,
+    links, ignored files and names that cannot be written as a path in a map.
+    """
+    rules = Ignore(ignore)
+    closed = {*_places(project), *_nested(project, instance)}
+    own = _own_files(project, instance)
+    found: list[str] = []
+
+    def visit(folder: Path, prefix: str) -> None:
+        with os.scandir(folder) as entries:
+            children = [entry for entry in entries if not entry.name.startswith(".")]
+        for child in children:
+            path, target = prefix + child.name, folder / child.name
+            if child.is_dir(follow_symlinks=False):
+                if target not in closed and not rules.folder(path):
+                    visit(target, path + "/")
+            elif child.is_file(follow_symlinks=False) and target not in own and not rules.file(path):
+                if _writable(path):
+                    found.append(path)
+
+    visit(instance.folder, "")
+    return sorted(found)
+
+
+def _writable(path: str) -> bool:
+    try:
+        path.encode("utf-8")
+        return relative_path(path) == path
+    except (KernelError, UnicodeError):
+        return False
+
+
+def note_path(project: Project, instance: Instance, value: str) -> str:
+    """Normalize a path given for a note and refuse files that never are notes of the instance."""
+    path = relative_path(value, "note path")
+    target = instance.folder / path
+    for folder, address in sorted(_nested(project, instance).items(), key=lambda item: -len(item[0].parts)):
+        if target.is_relative_to(folder):
+            raise KernelError("invalid_path", f"{path} belongs to the instance {address}.", path=path, owner=address)
+    if (target == instance.folder or target in _own_files(project, instance)
+            or any(part.startswith(".") for part in path.split("/"))
+            or any(target.is_relative_to(place) for place in _places(project))):
+        raise KernelError("invalid_path", f"{path} is not a note: it is a hidden file or belongs to FlowKit itself.",
+                          path=path)
+    return path

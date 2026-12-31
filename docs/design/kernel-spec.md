@@ -607,11 +607,11 @@ a name, a JSON schema for arguments, an audience (`agent` or `human`) and a func
 
 | Area | Agent commands | Human commands |
 |---|---|---|
-| project | `status` | `init`, `allow`, `revoke`, `allow-path`, `revoke-path`, `setup-git`, `sync` |
+| project | `status` | `init`, `allow`, `revoke`, `allow-path`, `revoke-path`, `sync` |
 | extensions | `extensions`, `validate`, `connect`, `disconnect` | `install`, `uninstall`, `approve`, `unapprove`, `upgrade` |
 | context | `open`, `brief`, `reset`, `ack` | |
 | storage | `check`, `register`, `accept`, `revert`, `describe`, `forget`, `read`, `map`, `types`, `link`, `unlink`, `links`, `problems` | |
-| state | `state`, `set`, `reopen`, `move` | `merge-file` |
+| state | `state`, `set`, `reopen`, `move`, `merge-file`, `setup-git` | |
 | work | `call`, `assignments.{create,get,resume,complete,problem,correct,attachment}` | |
 | search | `search`, `index` (status/rebuild) | |
 | hooks | `wait`, `watchlist`, `changed`, `notices` | |
@@ -656,6 +656,10 @@ Modularity rules:
 - Each `commands/<area>.py` exports `COMMANDS`; `api.py` only concatenates them. An area is
   added or replaced without editing other areas.
 - No module-level mutable state; a `Kernel` object is built from a project root and user paths.
+- An area plugs into the others only through the kernel's extension points, from the optional
+  `setup(kernel)` function of its commands module: `kernel.providers` (entry sections, state
+  reader), `kernel.change_observers` (called for every registered change),
+  `kernel.reference_sources` (who else pins note editions).
 
 ## 14. Quality bar
 

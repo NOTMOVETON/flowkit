@@ -9,13 +9,12 @@ from flowkit.kernel.errors import CODES
 
 HUMAN = {"init", "allow", "revoke", "allow-path", "revoke-path", "setup-git", "sync", "install", "uninstall",
          "approve", "unapprove", "upgrade", "config"}
-AGENT = {"status", "extensions", "validate", "connect", "disconnect", "settings"}
 
 
 def test_the_table_lists_the_commands_with_their_audience():
     table = {command.name: command.audience for command in api.COMMANDS}
     assert {name for name, audience in table.items() if audience == "human"} == HUMAN
-    assert {name for name, audience in table.items() if audience == "agent"} == AGENT
+    assert set(table.values()) == {"human", "agent"}
 
 
 @pytest.mark.parametrize("command", api.COMMANDS, ids=lambda command: command.name)

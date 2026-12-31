@@ -1,0 +1,76 @@
+# What each reader of the project ``lab`` (conftest.py) receives. Every case starts afresh.
+# An answer is confirmed after each successful step.
+- name: An instance entry stops at descriptions
+  steps:
+    - address: code
+      contains: [discuss, architecture, Select a design with supporting evidence]
+      absent: [Compare feasible designs, Reconcile conflicting records, What to decide]
+
+- name: A brief reveals the contract only
+  steps:
+    - command: brief
+      address: research.investigate
+      ordered: [Resolve a factual question, "# Use only the documents listed in scope.", "required: [finding, sources]"]
+      absent: [Reconcile conflicting records, Verify a single claim, Compare the cited wording, Shared evidence]
+
+- name: An attached route shows the contract of the other skill, not its method
+  steps:
+    - address: code.architecture
+      inputs: {question: "Which design keeps the format readable?"}
+      ordered:
+        - "Which design keeps the format readable?"
+        - "required: [design]"
+        - Compare feasible designs
+        - Identify where the design stops working
+        - Resolve a factual question
+        - "# Use only the documents listed in scope."
+        - "required: [finding, sources]"
+      absent: [Compare the options with the user, Reconcile conflicting records, Verify a single claim]
+    - address: code.tools.architecture
+      contains: [Compare feasible designs]
+      absent: [Resolve a factual question]
+
+- name: The investigator sees the contract of the check, each helper its own question
+  steps:
+    - address: research.investigate
+      session: investigator
+      inputs: {question: "Is the field required?", scope: Current reference}
+      ordered: ["Is the field required?", Reconcile conflicting records, Verify a single claim]
+      absent: [Compare the cited wording, Current design work]
+    - address: research.check
+      session: first
+      inputs: {question: "What does the reference say?", scope: Published reference}
+      contains: ["What does the reference say?", Compare the cited wording]
+      absent: ["What did the team decide?", Reconcile conflicting records]
+    - address: research.check
+      session: second
+      inputs: {question: "What did the team decide?", scope: Decision log}
+      contains: ["What did the team decide?", Compare the cited wording]
+      absent: ["What does the reference say?"]
+
+- name: Entries are repeated only when they are missing or changed
+  steps:
+    - address: code.discuss
+      ordered: [Working with FlowKit, The example project publishes, Record decisions in the lab documentation,
+                Treat this checkout as read-only, Compare the options with the user]
+    - address: code.discuss
+      contains: [Compare the options with the user]
+      absent: [Working with FlowKit, The example project publishes, Record decisions, Treat this checkout]
+    - change: {file: src/AGENTS.md, text: Check the latest revision.}
+      address: code.discuss
+      contains: [Check the latest revision., Compare the options with the user]
+      absent: [The example project publishes, Record decisions]
+    - address: code.discuss
+      full: true
+      contains: [Working with FlowKit, Check the latest revision., Record decisions in the lab documentation]
+    - address: code.discuss
+      session: second
+      contains: [Working with FlowKit, Check the latest revision., Record decisions in the lab documentation]
+
+- name: A refused answer leaves the memory of the session untouched
+  steps:
+    - address: code.discuss
+      limit_bytes: 8
+      error: context_overflow
+    - address: code.discuss
+      contains: [The example project publishes, Compare the options with the user]

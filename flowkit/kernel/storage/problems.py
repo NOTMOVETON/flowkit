@@ -1,0 +1,71 @@
+"""Find disorder in the notes of an instance: lost links, files and descriptions."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ..errors import KernelError
+from ..project.tree import Instance
+from . import archive
+from .check import compare
+from .links import edges, resolve
+from .prose_index import ProseIndex
+from .refs import Ref, parse_ref
+from .service import Storage
+
+
+def problems(storage: Storage, instance: Instance, index: ProseIndex) -> dict[str, list[Any]]:
+    """List the problems of one instance by kind; kinds without problems are left out."""
+    content = storage.maps.of(instance)
+    checked = compare(storage.project, instance, content, storage.shadows)
+    prose = {note.entry.id: index.report(instance, note.path) for note in index.notes
+             if note.address == instance.address}
+    found: dict[str, list[Any]] = {
+        "dangling_links": _dangling(storage, instance),
+        "broken_prose": _by_note(prose, "broken_prose"),
+        "unlinked_prose": _by_note(prose, "unlinked_prose"),
+        "isolated": _isolated(storage, instance, index),
+        "changed": list(checked.changed),
+        "missing": list(checked.missing),
+        "moved": [{"id": move.id, "previous_path": move.old, "path": move.new} for move in checked.moved],
+        "unregistered": list(checked.new),
+        "undescribed_folders": sorted(
+            {path.rpartition("/")[0] for path in (*checked.unchanged, *checked.changed, *checked.new)}
+            - {"", *content.folders}),
+        "unpinned_editions": _unpinned(storage, instance),
+    }
+    return {kind: items for kind, items in found.items() if items}
+
+
+def _by_note(prose: dict[str, dict[str, list[dict[str, Any]]]], kind: str) -> list[dict[str, Any]]:
+    return [{"note": note_id, **item} for note_id, report in prose.items() for item in report.get(kind, ())]
+
+
+def _dangling(storage: Storage, instance: Instance) -> list[dict[str, Any]]:
+    result = []
+    for entry in storage.maps.of(instance).files.values():
+        for relation, targets in entry.links.items():
+            for text in targets:
+                try:
+                    resolve(storage, instance, parse_ref(text))
+                except KernelError as exc:
+                    result.append({"note": entry.id, "relation": relation, "target": text, "reason": exc.code})
+    return result
+
+
+def _isolated(storage: Storage, instance: Instance, index: ProseIndex) -> list[str]:
+    """List notes that no link of a map leaves or reaches."""
+    linked = {end for edge in edges(storage)
+              for end in ((edge.address, edge.entry.id), (edge.ref.address, edge.ref.id))}
+    notes = [note for note in index.notes if note.address == instance.address]
+    return [note.entry.id for note in notes if (note.address, note.entry.id) not in linked]
+
+
+def _unpinned(storage: Storage, instance: Instance) -> list[dict[str, Any]]:
+    """List archived editions without a pin, unless a map that cannot be read may hold one."""
+    if storage.maps.errors:
+        return []
+    pinned = archive.pins(storage)
+    return [{"edition": str(Ref(note_id, edition=number)), "file": str(path)}
+            for note_id, number, path in archive.archived(storage, instance)
+            if (instance.address, note_id, number) not in pinned]

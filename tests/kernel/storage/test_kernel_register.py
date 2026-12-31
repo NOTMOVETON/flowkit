@@ -1,0 +1,300 @@
+import json
+
+import pytest
+
+from flowkit.kernel import api
+from flowkit.kernel.commands.storage import open_storage
+
+
+def files(workspace, instance="a"):
+    return workspace.yaml(f"{instance}/map.yaml")["files"]
+
+
+def checked(workspace, instance="a"):
+    return workspace.ok("check", instance=instance)["instances"][0]
+
+
+def test_register_new_changed_and_unchanged(one, note):
+    first = note(one, "a", "reports/First Report.md", "One\n", type="report", about="The first")
+    assert first == {"status": "new", "path": "reports/First Report.md", "id": "first-report", "type": "report",
+                     "about": "The first", "edition": 1}
+    second = note(one, "a", "reports/First Report.md", "Two\n")
+    assert (second["status"], second["edition"], second["about"]) == ("changed", 2, "The first")
+    assert one.read(".flowkit/shadow/a/first-report") == "Two\n"
+    before = one.read("a/map.yaml")
+    again = one.ok("register", instance="a", paths=["reports/First Report.md"])["notes"][0]
+    assert again["status"] == "unchanged" and one.read("a/map.yaml") == before
+    assert one.yaml("a/map.yaml")["folders"]["reports"] == {"about": "Finished reports"}
+
+
+def test_russian_names(one, note):
+    done = note(one, "a", "заметки/Обзор DDS.md", "Текст\n", about="О задержках")
+    assert done["id"] == "обзор-dds"
+    assert "заметки/Обзор DDS.md:" in one.read("a/map.yaml")
+    assert one.ok("read", instance="a", ref="обзор-dds")["file"].endswith("Обзор DDS.md")
+    note(one, "a", "б.md", id="Ключ")
+    linked = one.ok("link", instance="a", note="Ключ", relation="about", targets=["обзор-dds@1"])
+    assert linked["archived_editions"] == ["обзор-dds@1"]
+    assert one.read("a/archive/editions/обзор-dds/1.md") == "Текст\n"
+
+
+def test_any_bytes_can_be_registered(one):
+    (one.root / "a/pic.png").write_bytes(b"\x89PNG\xff\x00")
+    assert one.ok("register", instance="a", paths=["pic.png"])["notes"][0]["id"] == "pic"
+    (one.root / "a/pic.png").write_bytes(b"\xff")
+    one.ok("revert", instance="a", notes=["pic"])
+    assert (one.root / "a/pic.png").read_bytes() == b"\x89PNG\xff\x00"
+
+
+def test_registration_is_all_or_none(one):
+    one.write("a/x.md", "x")
+    before = one.read("a/map.yaml")
+    one.fails("register", "missing_file", instance="a", paths=["x.md", "none.md"])
+    one.fails("register", "invalid_request", instance="a", paths=["x.md", "y.md"], about="Both")
+    one.fails("register", "unknown_type", instance="a", paths=["x.md"], type="claim")
+    one.fails("register", "invalid_name", instance="a", paths=["x.md"], id="a b")
+    one.fails("register", "invalid_value", instance="a", paths=["x.md"], about="a\nb")
+    one.fails("register", "unknown_instance", instance="z", paths=["x.md"])
+    assert one.read("a/map.yaml") == before
+
+
+@pytest.mark.parametrize("path", ["map.yaml", "instance.yaml", "state/works.yaml", "archive/x.md", ".hidden.md", ".",
+                                  "../flowkit.yaml", ".obsidian/x.md"])
+def test_files_that_are_not_notes(one, path):
+    one.write("a/archive/x.md", "x")
+    one.fails("register", "invalid_path", instance="a", paths=[path])
+
+
+def test_ids_are_unique(one, note):
+    note(one, "a", "reports/readme.md")
+    assert note(one, "a", "sources/readme.md")["id"] == "readme-2"
+    one.write("a/x.md", "x")
+    assert one.fails("register", "id_taken", instance="a", paths=["x.md"], id="readme")["details"]["path"] == (
+        "reports/readme.md")
+
+
+def test_check_reports_every_status(one, note):
+    for name in ("same", "edited", "lost", "old"):
+        note(one, "a", f"{name}.md")
+    one.write("a/edited.md", "Edited\n")
+    (one.root / "a/lost.md").unlink()
+    (one.root / "a/reports").mkdir(exist_ok=True)
+    (one.root / "a/old.md").rename(one.root / "a/reports/new name.md")
+    one.write("a/fresh.md", "Fresh\n")
+    assert checked(one) == {
+        "instance": "a", "unchanged": 1, "changed": [{"path": "edited.md", "id": "edited"}],
+        "missing": [{"path": "lost.md", "id": "lost"}],
+        "moved": [{"path": "reports/new name.md", "id": "old", "previous_path": "old.md"}], "new": ["fresh.md"]}
+    assert files(one)["reports/new name.md"]["id"] == "old" and "old.md" not in files(one)
+    assert "moved" not in checked(one)
+    assert one.ok("check")["instances"][0]["instance"] == "a"
+
+
+def test_an_ambiguous_move_is_left_to_the_agent(one, note):
+    note(one, "a", "x.md", "Same\n")
+    (one.root / "a/x.md").rename(one.root / "a/y.md")
+    one.write("a/z.md", "Same\n")
+    result = checked(one)
+    assert "moved" not in result and result["new"] == ["y.md", "z.md"]
+    done = one.ok("register", instance="a", paths=["z.md"])["notes"][0]
+    assert (done["status"], done["id"], done["previous_path"]) == ("moved", "x", "x.md")
+
+
+def test_a_note_moved_and_edited_keeps_the_id_it_is_given(one, note):
+    note(one, "a", "x.md", type="report")
+    (one.root / "a/x.md").unlink()
+    one.write("a/y.md", "Rewritten\n")
+    done = one.ok("register", instance="a", paths=["y.md"], id="x")["notes"][0]
+    assert (done["status"], done["id"], done["edition"], done["type"]) == ("moved", "x", 2, "report")
+    assert list(files(one)) == ["y.md"]
+
+
+def test_an_outside_edit_is_accepted_or_reverted(one, note):
+    note(one, "a", "x.md", "Mine\n")
+    one.write("a/x.md", "Theirs\n")
+    assert one.ok("read", instance="a", ref="x")["status"] == "changed"
+    assert one.ok("revert", instance="a", notes=["x"])["notes"] == [{"path": "x.md", "status": "reverted"}]
+    assert one.read("a/x.md") == "Mine\n" and files(one)["x.md"]["edition"] == 1
+    assert one.ok("revert", instance="a", notes=["x.md"])["notes"][0]["status"] == "unchanged"
+    one.write("a/x.md", "Theirs\n")
+    done = one.ok("accept", instance="a", notes=["x.md"])["notes"][0]
+    assert (done["status"], done["edition"]) == ("accepted", 2)
+    one.write("a/new.md", "New\n")
+    one.fails("accept", "not_registered", instance="a", notes=["new.md"])
+    (one.root / "a/x.md").unlink()
+    one.ok("revert", instance="a", notes=["x"])
+    assert one.read("a/x.md") == "Theirs\n"
+
+
+def test_a_shadow_copy_is_used_only_when_it_is_the_registered_text(one, note):
+    note(one, "a", "x.md", "Mine\n")
+    one.write(".flowkit/shadow/a/x", "Something else\n")
+    one.write("a/x.md", "Theirs\n")
+    one.fails("revert", "no_shadow", instance="a", notes=["x"])
+    one.write("a/x.md", "Mine\n")
+    checked(one)  # an unchanged note gets its copy back
+    one.write("a/x.md", "Theirs\n")
+    one.ok("revert", instance="a", notes=["x"])
+    assert one.read("a/x.md") == "Mine\n"
+
+
+def test_nested_instances_and_ignored_files_are_left_out(one, note):
+    one.ok("connect", extension="sample", folder="a/inner")
+    one.write("a/inner/x.md", "x")
+    one.write("a/build/out.md", "x")
+    one.write("a/debug.log", "x")
+    one.write("a/map.yaml", "format: 1\nignore: ['build/**', '*.log']\nfolders: {}\nfiles: {}\n")
+    assert "new" not in checked(one)
+    assert checked(one, "a.inner")["new"] == ["x.md"]
+    error = one.fails("register", "invalid_path", instance="a", paths=["inner/x.md"])
+    assert error["details"]["owner"] == "a.inner"
+    note(one, "a", "y.md")
+    assert one.yaml("a/map.yaml")["ignore"] == ["build/**", "*.log"]
+
+
+def test_an_instance_at_the_project_root(sample, note):
+    sample.ok("connect", extension="sample", folder=".")
+    sample.ok("connect", extension="sample", folder="deep/inner")
+    sample.write("deep/x.md", "x")
+    assert checked(sample, "sample")["new"] == ["deep/x.md"]
+
+
+def test_describe_notes(one, note):
+    note(one, "a", "x.md")
+    done = one.ok("describe", instance="a", note="x", about="About x", type="core.note", on_change={"hint": "Look"})
+    assert done["about"] == "About x" and done["type"] == "note" and done["on_change"] == {"hint": "Look"}
+    assert one.ok("describe", instance="a", note="x.md", on_change={"operation": "record"})["on_change"]
+    for value in ("run", {"operation": "fly"}, {"hint": ""}, {"hint": "a", "operation": "record"}):
+        one.fails("describe", "invalid_value", instance="a", note="x", on_change=value)
+    done = one.ok("describe", instance="a", note="x", about="", on_change=None)
+    assert "about" not in done and "on_change" not in done and done["edition"] == 1
+    one.fails("describe", "invalid_request", instance="a", note="x")
+    one.fails("describe", "not_registered", instance="a", note="none", about="x")
+
+
+def test_an_id_changes_only_while_nobody_uses_it(one, note):
+    note(one, "a", "x.md", "Mine\n")
+    note(one, "a", "y.md")
+    one.fails("describe", "id_taken", instance="a", note="x", id="y")
+    assert one.ok("describe", instance="a", note="x", id="z")["id"] == "z"
+    one.write("a/x.md", "Theirs\n")
+    one.ok("revert", instance="a", notes=["z"])
+    one.ok("link", instance="a", note="y", relation="about", targets=["z"])
+    assert one.fails("describe", "id_in_use", instance="a", note="z", id="w")["details"]["used_by"] == ["y"]
+
+
+def test_describe_and_forget_folders(one):
+    one.fails("describe", "not_registered", instance="a", note="ideas", about="Ideas")
+    (one.root / "a/ideas").mkdir()
+    one.fails("describe", "invalid_request", instance="a", note="ideas", on_change="notify")
+    one.ok("describe", instance="a", note="ideas/", about="Ideas")
+    one.ok("describe", instance="a", note="ideas", on_change="notify")
+    assert one.yaml("a/map.yaml")["folders"]["ideas"] == {"about": "Ideas", "on_change": "notify"}
+    one.fails("describe", "invalid_request", instance="a", note="ideas", type="note")
+    assert one.ok("forget", instance="a", note="ideas/") == {
+        "ok": True, "instance": "a", "folder": "ideas", "forgotten": True}
+    assert "ideas" not in one.yaml("a/map.yaml")["folders"] and (one.root / "a/ideas").is_dir()
+
+
+def test_forget(two, note):
+    note(two, "a", "x.md")
+    note(two, "b", "y.md")
+    two.ok("link", instance="b", note="y", relation="based_on", targets=["a:x"])
+    done = two.ok("forget", instance="a", note="x")
+    assert done["file_exists"] is True and done["dependents"] == [{"note": "b:y", "relation": "based_on"}]
+    assert files(two) == {} and not (two.root / ".flowkit/shadow/a/x").exists()
+    assert checked(two)["new"] == ["x.md"]
+
+
+def test_sessions_do_not_lose_each_others_changes(one, note):
+    """Two maps read before a change must not overwrite it: every command reads the map again."""
+    one.write("a/x.md", "x")
+    one.write("a/y.md", "y")
+    calls = [("s1", "register", {"paths": ["x.md"]}), ("s2", "register", {"paths": ["y.md"]}),
+             ("s1", "describe", {"note": "x", "about": "By one"}), ("s2", "describe", {"note": "y", "about": "By two"})]
+    for session, command, args in calls:
+        assert api.dispatch(command, {"instance": "a", **args}, session=session, root=one.root)["ok"]
+    assert {path: entry["about"] for path, entry in files(one).items()} == {"x.md": "By one", "y.md": "By two"}
+
+
+def test_parallel_processes_keep_all_registrations(one):
+    from concurrent.futures import ThreadPoolExecutor
+
+    names = [f"n{number}.md" for number in range(12)]
+    for name in names:
+        one.write(f"a/{name}", name)
+    with ThreadPoolExecutor(6) as pool:
+        results = list(pool.map(lambda name: one.call("register", instance="a", paths=[name]), names))
+    assert all(result["ok"] for result in results) and set(files(one)) == set(names)
+
+
+def test_a_broken_map_stops_only_its_instance(two, note):
+    note(two, "a", "x.md")
+    two.write("b/map.yaml", "format: 9\n")
+    two.fails("check", "invalid_map", instance="b")
+    results = {item["instance"]: item for item in two.ok("check")["instances"]}
+    assert results["a"]["unchanged"] == 1 and results["b"]["problem"]["code"] == "invalid_map"
+    assert note(two, "a", "y.md")["status"] == "new"
+
+
+def test_unapproved_projects_give_nothing(one, note):
+    note(one, "a", "x.md")
+    one.ok("revoke")
+    listed = {"check": {}, "problems": {}, "map": {"instance": "a"}, "types": {"instance": "a"},
+              "register": {"instance": "a", "paths": ["x.md"]}, "accept": {"instance": "a", "notes": ["x"]},
+              "revert": {"instance": "a", "notes": ["x"]}, "forget": {"instance": "a", "note": "x"},
+              "describe": {"instance": "a", "note": "x", "about": "y"}, "read": {"instance": "a", "ref": "x"},
+              "links": {"instance": "a", "ref": "x"},
+              "link": {"instance": "a", "note": "x", "relation": "about", "targets": ["y"]},
+              "unlink": {"instance": "a", "note": "x", "relation": "about", "targets": ["y"]}}
+    for command, args in listed.items():
+        one.fails(command, "project_not_approved", human=False, **args)
+
+
+def test_observers_see_changes_after_the_lock_is_released(two, note, monkeypatch):
+    note(two, "a", "x.md")
+    note(two, "b", "y.md")
+    two.ok("link", instance="b", note="y", relation="based_on", targets=["a:x@1"])
+    seen = []
+
+    def observer(change):
+        seen.append(change)
+        inner = two.ok("check", instance="b") if len(seen) == 1 else {}  # would hang inside the lock
+        return {"hint": change.path} if inner else None
+
+    monkeypatch.setattr(api.hooks, "setup", lambda kernel: kernel.change_observers.append(observer), raising=False)
+    two.write("a/x.md", "Edited\n")
+    result = two.ok("register", instance="a", paths=["x.md"])
+    assert result["effects"] == [{"hint": "x.md"}]
+    [change] = seen
+    assert (change.event, change.entry.edition, change.previous.edition) == ("changed", 2, 1)
+    assert [(item.address, item.id, item.edition) for item in change.dependents] == [("b", "y", 1)]
+    two.write("a/x.md", "Again\n")
+    two.ok("check", instance="a")
+    assert seen[-1].event == "found"
+
+
+def test_diff_against_the_registered_text(one, note):
+    note(one, "a", "x.md", "One\nTwo\n")
+    one.write("a/x.md", "One\n2")
+    storage = open_storage(api.Kernel(one.root, api.UserPaths.from_environment()))
+    instance = storage.project.instance("a")
+    assert storage.diff(instance, "x.md") == (
+        "--- registered/x.md\n+++ current/x.md\n@@ -1,2 +1,2 @@\n One\n-Two\n+2\n\\ No newline at end of file\n")
+    (one.root / "a/x.md").write_bytes(b"\xff")
+    assert storage.diff(instance, "x.md") is None
+
+
+def test_large_files_have_no_copy(one, monkeypatch):
+    from flowkit.kernel.storage import content
+    real = content.read_bytes
+    monkeypatch.setattr(content, "read_bytes", lambda root, path: real(root, path, max_bytes=10))
+    one.write("a/big.bin", "x" * 50)
+    assert one.ok("register", instance="a", paths=["big.bin"])["notes"][0]["status"] == "new"
+    assert checked(one)["unchanged"] == 1
+    one.write("a/big.bin", "y" * 50)
+    one.fails("revert", "no_shadow", instance="a", notes=["big"])
+
+
+def test_results_are_json(one, note):
+    json.dumps(note(one, "a", "x.md"))
