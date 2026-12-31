@@ -14,6 +14,7 @@ from typing import Any, Mapping, Sequence
 from ..errors import KernelError
 from ..extensions.assemblies import BUILTIN_PARTS
 from ..extensions.model import CORE_ID, Extension
+from ..extensions.templates import PLACEHOLDER, placeholder_keys
 from ..project.locations import TextSource
 from ..project.tree import Instance
 from ..schema import json_text
@@ -22,7 +23,6 @@ from .sources import Sources
 _MAX_DEPTH = 96
 _MAX_REFERENCES = 4096
 _MISSING = object()
-_PLACEHOLDER = re.compile(r"\{\{\s*([a-zA-Z_][\w-]*(?:\.[\w-]+)+)\s*\}\}")
 
 
 @dataclass(frozen=True)
@@ -118,28 +118,15 @@ def expand(owner: Owner, sections: Sequence[dict], sources: Sources, *, where: s
     return [part for section in sections for part in expander.section(owner.extension, section, where, (), True)]
 
 
-def render(part: Part, values: Mapping[str, Any], schema: dict) -> str:
+def render(part: Part, values: Mapping[str, Any], schema: Mapping[str, Any]) -> str:
     """Fill ``{{task.<field>}}`` in one pass; inserted values are never read as placeholders."""
     if not part.template or "{{" not in part.text:
         return part.text
 
     def substitute(match: re.Match[str]) -> str:
         path = match[1]
-        head, *keys = path.split(".")
-        if head != "task":
-            raise KernelError("invalid_template", f"Unknown placeholder {path!r} in {part.name}. Use task.<field>.",
-                              part=part.name, name=path)
         value: Any = values
-        declared: Any = schema
-        for key in keys:
-            # A closed object reveals a misspelled field even when no value was given.
-            if isinstance(declared, dict):
-                known = declared.get("properties", {})
-                if (declared.get("additionalProperties") is False and key not in known
-                        and not declared.get("patternProperties")):
-                    raise KernelError("invalid_template", f"{part.name} uses {path!r}, which the contract does not "
-                                      "declare.", part=part.name, name=path)
-                declared = known.get(key)
+        for key in placeholder_keys(path, schema, part.name):
             value = value.get(key, _MISSING) if isinstance(value, Mapping) else _MISSING
         if value is _MISSING:
             return f"[{path} not supplied]"
@@ -147,4 +134,4 @@ def render(part: Part, values: Mapping[str, Any], schema: dict) -> str:
             return value
         return json_text(value).replace("`", "\\u0060")
 
-    return _PLACEHOLDER.sub(substitute, part.text)
+    return PLACEHOLDER.sub(substitute, part.text)

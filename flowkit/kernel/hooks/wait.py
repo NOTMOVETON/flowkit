@@ -1,0 +1,130 @@
+"""Notice that a registered file changed: at once for one file, or by waiting for any of several."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import time
+from typing import Any, Sequence
+
+from ..errors import KernelError
+from ..io.paths import contains, join
+from ..project.tree import Instance, Project
+from ..storage.content import read_content, unified_diff
+from ..storage.register import note_status, register
+from ..storage.service import Storage
+from .rules import effective_rule
+
+POLL_SECONDS = 0.3
+_Stamp = tuple[int, int, int, int]
+
+
+@dataclass(frozen=True)
+class Watched:
+    """A note as it was registered when the waiting began. ``source`` is its file in the project."""
+
+    instance: str
+    id: str
+    source: str
+    digest: str
+    before: bytes | None
+
+
+def watch(storage: Storage, instance: Instance, note: str) -> Watched:
+    """Choose a registered note, given by path or id, to wait for."""
+    content = storage.maps.of(instance)
+    path = content.locate(note)
+    entry, source = content.files[path], join(instance.path, path)
+    storage.shadows.refresh(instance.address, entry, source)
+    return Watched(instance.address, entry.id, source, entry.digest, storage.shadows.read(instance.address, entry))
+
+
+def _stamp(path: Path) -> _Stamp | None:
+    try:
+        status = path.lstat()
+    except OSError:
+        return None
+    return status.st_ino, status.st_size, status.st_mtime_ns, status.st_ctime_ns
+
+
+def wait_for_change(root: Path, notes: Sequence[Watched], deadline: float) -> Watched | None:
+    """Return the first note whose file has another text than registered, or ``None`` at the deadline.
+
+    A file is read only after its times changed and then stayed the same for one poll, so that a
+    save in several steps counts once and a file that is being replaced does not look deleted.
+    """
+    unread = object()
+    last: dict[Watched, object] = {note: unread for note in notes}
+    read: dict[Watched, object] = dict(last)
+    while True:
+        for note in notes:
+            stamp = _stamp(root / note.source)
+            if stamp == last[note] and stamp != read[note]:
+                content = read_content(root, note.source)
+                if content is None or content.digest != note.digest:
+                    return note
+                read[note] = stamp
+            last[note] = stamp
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        time.sleep(min(POLL_SECONDS, remaining))
+
+
+def place_of(project: Project, given: str) -> tuple[Instance, str] | None:
+    """Find the instance a path lies in, absolute or relative to the project, and the path there."""
+    target = Path(os.path.abspath(project.root / given))
+    if not target.is_relative_to(project.root):
+        # A watcher may report the real path of a project that is reached through a link, or the reverse.
+        target = Path(os.path.realpath(target.parent)) / target.name
+        if not target.is_relative_to(project.root):
+            return None
+    path = target.relative_to(project.root)
+    owners = [item for item in project.instances.values() if contains(item.path, path.as_posix())]
+    if not owners:
+        return None
+    owner = max(owners, key=lambda item: len(Path(item.path).parts))
+    return owner, path.relative_to(owner.path).as_posix()
+
+
+def nothing(instance: str | None = None, path: str | None = None) -> dict[str, Any]:
+    """The result for a file that did not change or is not a registered note."""
+    return {"changed": False, "instance": instance, "path": path, "id": None, "edition": None, "diff": None,
+            "registered": False}
+
+
+def observe(storage: Storage, instance: Instance, note: str, known: Watched | None = None) -> dict[str, Any]:
+    """Compare a note, given by its id, with its registered text. The caller holds the project lock.
+
+    An edit is registered when the note has a rule: the owner is expected to edit such files.
+    ``known`` reveals an edit that somebody else has registered since the waiting began.
+    """
+    content = storage.maps.of(instance)
+    if note not in content.paths:
+        raise KernelError("not_registered", f"The map of {instance.address} no longer has the note {note!r}.",
+                          note=note)
+    path = content.paths[note]
+    entry, source = content.files[path], join(instance.path, path)
+    seen = {**nothing(instance.address, path), "id": note, "edition": entry.edition}
+    found = read_content(storage.root, source)
+    if found is None:
+        path, status = note_status(storage, instance, note)
+        if status == "moved":
+            return {**seen, "changed": True, "path": path, "previous_path": seen["path"], "diff": "",
+                    "registered": True}
+        return {**seen, "changed": True, "missing": True}
+    if found.digest == entry.digest:
+        if known is None or known.digest == found.digest:
+            return {**seen, "diff": "", "registered": True}
+        texts = known.before is not None and found.data is not None
+        return {**seen, "changed": True, "registered": True,
+                "diff": unified_diff(known.before, found.data, path) if texts else None}
+    seen.update(changed=True, diff=storage.diff(instance, path))
+    if effective_rule(storage.project.core, instance, content, path) is None:
+        return seen
+    [done] = register(storage, instance, [path], {}, accept=True)
+    seen.update(registered=True, edition=done.entry.edition)
+    if done.change is not None and done.change.dependents:
+        seen["dependents"] = [item.seen_from(instance.address) for item in done.change.dependents]
+    return seen

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from ..errors import KernelError
-from ..extensions.approvals import Approvals
+from ..extensions.approvals import Approvals, approval_command
 from ..extensions.contracts import skill_inputs
 from ..extensions.model import CORE_ID, Extension
 from ..extensions.store import ExtensionStore
@@ -49,7 +49,7 @@ def _choose_pin(reference: str, root: Path, config: ProjectConfig, store: Extens
         record = store.index().get(ref)
         if record is None:
             raise KernelError("extension_not_installed", f"{ref} is not installed.", extension=ref)
-        pin = ExtensionPin(identifier, split_ref(ref)[1], _portable(record.source, root))
+        pin = ExtensionPin(identifier, split_ref(ref)[1], portable_source(record.source, root))
     declared = config.extensions.get(identifier)
     if declared is not None and (declared.version != pin.version or (
             pin.path is not None and os.path.abspath(root / str(declared.path)) != os.path.abspath(root / pin.path))):
@@ -59,7 +59,7 @@ def _choose_pin(reference: str, root: Path, config: ProjectConfig, store: Extens
     return declared or pin
 
 
-def _portable(source: str, root: Path) -> str:
+def portable_source(source: str, root: Path) -> str:
     """Write a folder source inside the project relative to it, so that it survives a move."""
     if os.path.isabs(source) and Path(source).is_relative_to(root):
         return Path(source).relative_to(root).as_posix()
@@ -71,9 +71,8 @@ def _notices(instance: Instance, existing: list[str], core: Extension, approvals
     notices = [{"code": warning.code, "message": warning.message} for warning in instance.warnings]
     extension = instance.extension
     if not approvals.code_approved(extension):
-        command = f"--path {extension.root}" if extension.origin == "working" else extension.ref
-        notices.append({"code": "code_not_approved", "message":
-                        f"Operations of {extension.id} will not run until a person approves: flowkit approve {command}"})
+        notices.append({"code": "code_not_approved", "message": f"Operations of {extension.id} will not run until a "
+                        f"person runs: {approval_command(extension)}"})
     for skill in extension.manifest["skills"]:
         contract = skill_inputs(extension, skill, core)
         for name, source in contract.system.items():

@@ -157,6 +157,45 @@ def test_archived_documents_are_searched_on_request(one, note, find, parts):
     assert one.ok("index", action="sync")["documents"] == 2
 
 
+def close(workspace, name, *changes, instance="a", session="s"):
+    from flowkit.kernel import api
+    result = api.dispatch("set", {"instance": instance, "target": f"works.{name}", "changes": list(changes)},
+                          session=session, root=workspace.root)
+    assert result["ok"], result
+
+
+def test_closed_works_are_found_in_the_archive(nested, note, find):
+    note(nested, "a", "n.md", "motor")
+    close(nested, "part", "title=Part", "outcome=The clock is monotonic", "status=done")
+    close(nested, "budget", "title=Budget of the motor", "question=How much current", "open+=Is the fuse enough",
+          "now=Comparing two suppliers", "outcome=Two amperes", "status=done")
+    close(nested, "live", "title=Motor still in work")
+    close(nested, "far", "title=Motor of the other", "status=cancelled", instance="b")
+    assert find(nested, "motor") == ["n"]
+    assert set(find(nested, "motor", archive=True)) == {"n", "works.budget"}
+    assert set(find(nested, "motor", archive=True, project=True)) == {"n", "works.budget", "b:works.far"}
+    for query in ("current", "fuse", "suppliers", "amperes"):
+        assert find(nested, query, archive=True) == ["works.budget"], query
+    [result] = nested.ok("search", instance="a", query="amperes", archive=True)["results"]
+    assert result["type"] == "work" and result["path"] == "a/archive/works.yaml" and result["edition"] is None
+    assert nested.ok("state", instance="a", target=result["ref"])["state"][result["ref"]]["outcome"] == "Two amperes"
+    assert find(nested, "motor", archive=True, type=["work"]) == ["works.budget"]
+    nested.ok("reopen", instance="a", target="works.budget")
+    assert find(nested, "motor", archive=True) == ["n"]
+
+
+def test_a_damaged_archive_does_not_stop_the_search(nested, find):
+    close(nested, "gone", "title=Motor", "status=cancelled")
+    close(nested, "far", "title=Motor", "status=cancelled", instance="b")
+    nested.write("a/archive/works.yaml", "format: 9\n")
+    assert find(nested, "motor", archive=True, instance="b") == ["works.far"]
+
+
+def test_the_parts_exist_in_every_kernel(sample, user):
+    from flowkit.kernel import api
+    assert set(api.Kernel(sample.root, user).search_parts.sources) == {"notes", "works"}
+
+
 def test_an_unreadable_map_is_reported_and_its_documents_wait(nested, note, find):
     note(nested, "a", "n.md", "motor")
     note(nested, "b", "n.md", "motor")

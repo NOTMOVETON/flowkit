@@ -51,6 +51,11 @@ class Store:
     def __init__(self, root: Path) -> None:
         self.root = root
 
+    @property
+    def exists(self) -> bool:
+        """Tell whether anything was stored yet. Reading creates the database, this does not."""
+        return os.path.lexists(self.root / _FOLDER / _DATABASE)
+
     @contextmanager
     def transaction(self, *areas: Area, write: bool = True) -> Iterator[sqlite3.Connection]:
         """Open one transaction that may use the tables of ``areas``.

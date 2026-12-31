@@ -13,6 +13,7 @@ CASES = yaml.safe_load((Path(__file__).parent / "assignment_cases.yaml").read_te
 
 
 def test_a_created_record(lab):
+    lab.work()
     record = lab.create("owner", "r", child_session="worker", work="calc", instructions="Be brief.",
                         **{"from": "code"})
     identifier = record.pop("id")

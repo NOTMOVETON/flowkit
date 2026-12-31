@@ -134,6 +134,4 @@ def test_core_entry_is_not_repeated_for_an_instance_of_core(bare):
 def test_a_placeholder_in_an_entry_is_a_mistake(bare, make_method):
     manifest = {**STUDY, "entry": "start", "assemblies": {"start": {"text": "Do {{task.question}}"}}, "skills": {
         "one": {"description": "One", "instructions": {"text": "Do."}}}}
-    bare.ok("install", source=str(make_method(manifest)))
-    bare.ok("connect", extension="study", folder="a")
-    bare.fails("open", "invalid_template", address="a")
+    bare.fails("install", "invalid_template", source=str(make_method(manifest)))

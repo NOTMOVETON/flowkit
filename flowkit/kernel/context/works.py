@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator
 
 from ..errors import KernelError
@@ -10,7 +11,7 @@ from ..state.closing import read_archive
 from ..state.kinds import read_part
 from ..state.memory import Memory
 from ..state.parts import Part, part_of, parts_of
-from ..state.work_rules import ACTIVE, Works, begin
+from ..state.work_rules import ACTIVE, Works, begin, live_work
 from .document import fenced_value, one_line
 from .providers import Scope, Section
 
@@ -28,6 +29,11 @@ def works_part(instance: Instance) -> Part:
     if name is None:
         raise KernelError("unknown_part", f"{instance.extension.id} keeps no works.", address=instance.address)
     return part_of(instance, name)
+
+
+def require_work(root: Path, instance: Instance, name: str) -> None:
+    """Require a live work of the instance."""
+    live_work(read_part(root, works_part(instance)), read_archive(root, instance.places["archive"]), name)
 
 
 def works_sections(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:

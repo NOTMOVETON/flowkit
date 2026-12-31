@@ -1,88 +1,87 @@
-"""Build an argument parser from ``COMMANDS``, run one command and print its result."""
+"""Run one command of the kernel or of a wrapper from the command line."""
 
 from __future__ import annotations
 
-import argparse
-import json
 import os
-from pathlib import Path
 import sys
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence, TextIO
 
-from flowkit import __version__
 from flowkit.kernel import api
 
+from ..common.agent import Agent, Services
+from ..common.host import Host, run_hook
+from ..hosts import HOSTS
+from ..mcp import serve
+from .approvals import approval_text
+from .parser import COMMAND, build_parser
+from .render import render
 
-def build_parser() -> argparse.ArgumentParser:
-    """Create one subcommand per kernel command."""
-    parser = argparse.ArgumentParser(prog="flowkit", description="Give agents instructions, state and storage.")
-    parser.add_argument("--version", action="version", version=f"FlowKit {__version__}")
-    parser.add_argument("--root", type=Path, help="Project root. By default the nearest folder with flowkit.yaml.")
-    parser.add_argument("--session", default=os.environ.get("FLOWKIT_SESSION"),
-                        help="Key of the agent conversation. Defaults to FLOWKIT_SESSION.")
-    parser.add_argument("--json", action="store_true", help="Print one JSON object.")
-    verbs = parser.add_subparsers(dest="_command", required=True, metavar="COMMAND")
-    for command in api.COMMANDS:
-        note = " (interactive terminal only)" if command.audience == "human" else ""
-        verb = verbs.add_parser(command.name, help=command.description + note, description=command.description + note)
-        _add_arguments(verb, command)
-    return parser
-
-
-def _add_arguments(parser: argparse.ArgumentParser, command: api.Command) -> None:
-    required = command.arguments["required"]
-    for name, schema in command.arguments["properties"].items():
-        kind = schema.get("type")
-        # Suppressed defaults keep arguments that were not given out of the request.
-        options: dict[str, Any] = {"help": schema.get("description"), "default": argparse.SUPPRESS}
-        if kind not in ("string", "boolean", "array"):
-            options["type"] = _yaml
-        if name in command.positional:
-            if kind == "array":
-                options["nargs"] = "+" if name in required else "*"
-            elif name not in required:
-                options["nargs"] = "?"
-            parser.add_argument(name, metavar=name.upper(), **options)
-            continue
-        if kind == "boolean":
-            options["action"] = "store_true"
-        elif kind == "array":
-            options["nargs"] = "+"
-        parser.add_argument("--" + name.replace("_", "-"), dest=name, required=name in required, **options)
-
-
-def _yaml(value: str) -> Any:
-    if value == argparse.SUPPRESS:
-        return argparse.SUPPRESS  # argparse passes the default of an absent positional through its type
-    try:
-        return api.load_value(value)
-    except api.KernelError as exc:
-        raise argparse.ArgumentTypeError(exc.message) from exc
-
-
-def render(result: dict[str, Any], *, machine: bool) -> str:
-    """Format a result: JSON for programs; for readers its text, else YAML."""
-    if machine:
-        return json.dumps(result, ensure_ascii=False, allow_nan=False)
-    if not result["ok"]:
-        return api.dump({"error": result["error"]}).rstrip("\n")
-    if isinstance(result.get("text"), str):
-        return result["text"].rstrip("\n")
-    return api.dump({key: value for key, value in result.items() if key != "ok"}).rstrip("\n")
+__all__ = ["main", "render"]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one command and return the exit code."""
-    options = vars(build_parser().parse_args(argv))
-    root, session, machine = (options.pop(key) for key in ("root", "session", "json"))
-    command = options.pop("_command")
-    human = sys.stdin.isatty() and sys.stdout.isatty()
-    result = api.dispatch(command, options, session=session, human=human, root=root)
-    stream = sys.stdout if result["ok"] or machine else sys.stderr
+    parser, single = build_parser()
+    options = vars(parser.parse_args(argv))
+    command = options.pop(COMMAND)
+    if command == "help":
+        topic = options["topic"]
+        if topic is not None and topic not in single:
+            parser.error(f"there is no command {topic!r}")
+        (single[topic] if topic else parser).print_help()
+        return 0
     try:
-        print(render(result, machine=machine), file=stream, flush=True)
-    except BrokenPipeError:
-        # The reader is gone. Keep the interpreter from failing again while it closes stdout.
-        os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+        if command == "mcp":
+            return _serve(HOSTS.get(options["host"], Host()))
+        if command == "hook":
+            return run_hook(HOSTS[options["host"]], options["event"], Services.of_user(), sys.stdin, sys.stdout,
+                            sys.stderr)
+        root, session, machine = (options.pop(key) for key in ("root", "session", "json"))
+        return _run(command, options, Agent(_dispatch, session, root), machine=machine)
+    except KeyboardInterrupt:
+        return 130
+    except api.KernelError as exc:  # The folders of the user are not usable at all.
+        print(f"flowkit: {exc.message}", file=sys.stderr)
         return 1
+
+
+def _serve(host: Host) -> int:
+    """Run the MCP server. Whatever else the process prints must not mix with its messages."""
+    stdout, sys.stdout = sys.stdout, sys.stderr
+    try:
+        return serve(host, Services.of_user(), os.environ, sys.stdin, stdout)
+    finally:
+        sys.stdout = stdout
+
+
+def _dispatch(command: str, args: dict[str, Any], **where: Any) -> dict[str, Any]:
+    """Run a kernel command; whoever types into a terminal and reads the answer there counts as a person."""
+    return api.dispatch(command, args, human=sys.stdin.isatty() and sys.stdout.isatty(), **where)
+
+
+def _run(command: str, args: Mapping[str, Any], agent: Agent, *, machine: bool) -> int:
+    answer = agent.answer(command, args)
+    result = answer.result
+    text = render(result, machine=machine)
+    if result["ok"] and not machine:
+        approved = approval_text(command, args, result)
+        text = f"{approved}\n\n{text}" if approved else text
+    if not _print(text, sys.stdout if result["ok"] or machine else sys.stderr):
+        return 1
+    if answer.confirm is not None:
+        answer.confirm()
+    if not result["ok"] and result["error"]["code"] == "invalid_session" and agent.key is None:
+        print("Give --session KEY or set FLOWKIT_SESSION. Any text without spaces will do; keep it for the whole "
+              "conversation.", file=sys.stderr)
     return 0 if result["ok"] else 1
+
+
+def _print(text: str, stream: TextIO) -> bool:
+    """Print a text and tell whether a reader was there."""
+    try:
+        print(text, file=stream, flush=True)
+    except BrokenPipeError:
+        # Keep the interpreter from failing again while it closes the stream.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+        return False
+    return True

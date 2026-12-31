@@ -12,6 +12,7 @@ from ..io.files import project_lock, read_text, write_text
 from ..io.paths import PROJECT_FILE
 from ..project.config import ExtensionPin, load_config, new_config
 from ..project.tree import Project, load_pinned
+from ..sessions.notices import Notices
 from .base import Command, arguments, text
 
 if TYPE_CHECKING:
@@ -57,8 +58,7 @@ def describe_instances(project: Project) -> dict[str, list[dict[str, Any]]]:
     return {"instances": instances, "broken": broken}
 
 
-def _overview(kernel: Kernel) -> dict[str, Any]:
-    project = kernel.project()
+def _overview(kernel: Kernel, project: Project) -> dict[str, Any]:
     description = {"description": project.config.description} if project.config.description else {}
     return {**description, "core": kernel.core.ref, **describe_instances(project),
             "extensions": describe_extensions(kernel)}
@@ -68,7 +68,10 @@ def _status(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     if not kernel.approvals.project_allowed(kernel.root):
         return {"root": str(kernel.root), "approved": False,
                 "hint": "A person must review this project and run: flowkit allow"}
-    return {"root": str(kernel.root), "approved": True, **_overview(kernel)}
+    project = kernel.project()
+    notices = sum(Notices(kernel.database).counts(project).values())
+    return {"root": str(kernel.root), "approved": True, **_overview(kernel, project),
+            "counts": {"instances": len(project.instances), "broken": len(project.broken), "notices": notices}}
 
 
 def _init(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -102,7 +105,7 @@ def _ignore_cache(root: Path) -> bool:
 
 
 def _allow(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    overview = _overview(kernel)
+    overview = _overview(kernel, kernel.project())
     kernel.approvals.allow_project(kernel.root)
     return {"root": str(kernel.root), "approved": True, **overview}
 

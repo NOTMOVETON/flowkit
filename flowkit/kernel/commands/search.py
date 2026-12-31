@@ -85,6 +85,7 @@ class _Follower:
 
 def setup(kernel: Kernel) -> None:
     """Join the kernel: the index follows every registered change."""
+    search_parts(kernel)
     kernel.change_observers.append(_Follower(kernel))
 
 

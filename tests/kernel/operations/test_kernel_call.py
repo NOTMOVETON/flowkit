@@ -1,0 +1,211 @@
+"""The command ``call``: approval, state, repeated requests and single calls."""
+
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+from kernel_operations import FILES, MANIFEST, with_handler
+
+from flowkit.kernel import api
+from flowkit.kernel.operations import call as operations
+from flowkit.kernel.operations.handler import run_handler
+
+CASES = yaml.safe_load((Path(__file__).parent / "operation_cases.yaml").read_text(encoding="utf-8"))
+
+
+def arguments(done="Verified", request_id="r", **changes):
+    return {"address": "first", "operation": "progress", "inputs": {"done": done}, "request_id": request_id, **changes}
+
+
+@pytest.fixture
+def runs(monkeypatch):
+    """Record what goes to handlers and comes back."""
+    seen = []
+
+    def run(path, root, request, timeout):
+        answer = run_handler(path, root, request, timeout)
+        seen.append((request, answer, timeout))
+        return answer
+
+    monkeypatch.setattr(operations, "run_handler", run)
+    return seen
+
+
+def test_the_published_cases(lab, runs):
+    for instance, content in CASES["initial"].items():
+        if content:
+            lab.write(f"{instance}/state/progress.yaml", yaml.safe_dump(content))
+    assert lab.call("call", human=False, **CASES["request"]) == CASES["receipt"]
+    [(request, answer, timeout)] = runs
+    system = {"instance": "first", "folder": f"{lab.root}/first", "root": str(lab.root)}
+    empty = {"works": {}, "notes": {}}
+    assert request == {"inputs": CASES["handler_request"]["inputs"], "system": system,
+                       "state": {**empty, **CASES["handler_request"]["state"]}}
+    assert answer == CASES["handler_response"] and timeout == 10
+    for case in CASES["after_first_save"]:
+        runs.clear()
+        result = lab.call("call", **{**CASES["request"], **case["change"]})
+        assert len(runs) == case["handler_runs"]
+        if "error" in case:
+            assert result["error"]["code"] == case["error"]
+        else:
+            assert result == case["expected"]
+
+
+@pytest.mark.parametrize("proposal", CASES["rejected_proposals"])
+def test_rejected_proposals(project, make_extension, proposal):
+    project.ok("install", source=str(make_extension(**with_handler(f"print({json.dumps(proposal)!r})\n"))))
+    project.ok("connect", extension="sample", folder="first")
+    project.fails("call", "invalid_proposal", **arguments())
+    assert not (project.root / "first/state/progress.yaml").exists()
+
+
+@pytest.mark.parametrize(("done", "code"), [
+    ("exit", "handler_failed"), ("reserved", "invalid_proposal"), ("invalid-state", "schema_validation"),
+    ("unknown-part", "unknown_part"), ("invalid-output", "schema_validation"),
+])
+def test_a_failure_changes_nothing_and_leaves_the_request_free(lab, progress, done, code):
+    lab.fails("call", code, **arguments(done))
+    assert progress() == {} and not (lab.root / "first/state/notes.yaml").exists()
+    assert "replayed" not in lab.ok("call", **arguments())
+    assert progress() == {"done": "Verified"}
+
+
+def test_the_time_limit_is_that_of_the_operation(project, make_extension, runs):
+    project.ok("install", source=str(make_extension(**with_handler("import time\ntime.sleep(30)\n", timeout=1))))
+    project.ok("connect", extension="sample", folder="first")
+    assert "within 1 seconds" in project.fails("call", "handler_timeout", **arguments())["message"]
+
+
+def test_refused_requests_run_nothing(lab, runs):
+    for code, changes in (
+            ("schema_validation", {"inputs": {"done": "  "}}), ("schema_validation", {"inputs": {}}),
+            ("schema_validation", {"inputs": {"done": "x", "extra": 1}}),
+            ("unknown_operation", {"operation": "progress.py"}), ("unknown_operation", {"operation": "check"}),
+            ("unknown_instance", {"address": "none"}), ("unknown_instance", {"address": "first.check"}),
+            ("invalid_request_id", {"request_id": "a\nb"})):
+        lab.fails("call", code, **arguments(**changes))
+    assert api.dispatch("call", arguments(), root=lab.root)["error"]["code"] == "invalid_session"
+    lab.ok("revoke")
+    lab.fails("call", "project_not_approved", **arguments())
+    assert runs == []
+
+
+def test_code_needs_the_approval_of_these_very_files(lab, runs, flowkit_home):
+    lab.ok("call", **arguments())
+    lab.ok("unapprove", extension="sample")
+    for request_id in ("r", "new"):  # a repeated request needs the approval too
+        error = lab.fails("call", "code_not_approved", **arguments(request_id=request_id))
+        assert error["details"]["command"] == "flowkit approve sample@1.0.0" in error["message"]
+    lab.ok("approve", extension="sample")
+    assert lab.ok("call", **arguments())["replayed"] is True
+    [script] = flowkit_home.rglob("progress.py")
+    script.write_text(FILES["scripts/progress.py"] + "# changed\n", encoding="utf-8")
+    lab.fails("call", "code_not_approved", **arguments(request_id="tampered"))
+    assert len(runs) == 1
+
+
+def test_a_working_folder_is_approved_once(project, make_extension, runs):
+    folder = make_extension("my source", files=FILES, **MANIFEST)
+    inside = project.root / "my source"
+    folder.rename(inside)
+    project.ok("connect", extension="./my source", folder="first")
+    error = project.fails("call", "code_not_approved", **arguments())
+    assert error["details"]["command"] == f"flowkit approve --path '{inside}'"
+    project.ok("approve", path=str(inside))
+    project.ok("call", **arguments())
+    (inside / "scripts/progress.py").write_text(FILES["scripts/progress.py"] + "# changed\n", encoding="utf-8")
+    project.ok("call", **arguments(request_id="edited"))
+    inside.rename(project.root / "old")
+    make_extension("my source", files=FILES, **MANIFEST).rename(inside)
+    project.fails("call", "code_not_approved", **arguments(request_id="another folder"))
+    assert len(runs) == 2
+
+
+def test_an_operation_sees_all_parts_that_are_switched_on(lab):
+    lab.ok("set", instance="first", target="works.one", changes=["title=One"])
+    lab.write("first/instance.yaml", "format: 1\nextension: sample\nstate: {notes: false}\n")
+    state, system = json.loads(lab.ok("call", **arguments("read"))["done"])
+    assert state["works"]["one"]["title"] == "One" and state["progress"] == {} and "notes" not in state
+    assert system["instance"] == "first"
+    lab.write("first/instance.yaml", "format: 1\nextension: sample\nstate: {progress: false}\n")
+    lab.fails("call", "part_disabled", **arguments(request_id="off"))
+
+
+def test_the_order_of_works_is_a_change(lab):
+    for name in ("one", "two"):
+        lab.ok("set", instance="first", target=f"works.{name}", changes=[f"title={name}"])
+    assert lab.ok("call", **arguments("works"))["saved"] == ["works"]
+    assert list(lab.yaml("first/state/works.yaml")["works"]) == ["two", "one"]
+
+
+def test_a_session_learns_that_an_operation_changed_a_field_it_saw(lab):
+    lab.ok("set", instance="first", target="progress", changes=["done=Mine"])
+    lab.ok("call", **arguments("Theirs"))
+    error = lab.fails("set", "field_changed", instance="first", target="progress", changes=["done=Again"])
+    assert error["details"]["current"] == "Theirs"
+
+
+def test_requests_belong_to_their_session(lab, runs):
+    lab.ok("call", **arguments())
+    other = api.dispatch("call", arguments("Other"), session="s2", root=lab.root)
+    assert other["ok"] and other["done"] == "Other" and len(runs) == 2
+
+
+def test_parallel_calls_run_one_after_another(lab, runs):
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        replies = list(pool.map(lambda request_id: lab.call("call", **arguments("Same", request_id)), "aabb"))
+    assert all(reply["ok"] for reply in replies) and len(runs) == 2
+    assert sum("replayed" in reply for reply in replies) == 2
+    assert sum(reply.get("saved") == ["progress"] and "replayed" not in reply for reply in replies) == 1
+
+
+def test_a_single_call_has_no_state(lab, runs, make_extension, flowkit_home):
+    single = {"address": "ext:sample", "from": "first"}
+    lab.fails("call", "invalid_proposal", **arguments(**single))  # it tried to change state
+    state, system = json.loads(lab.ok("call", **arguments("read", **single))["done"])
+    assert state == {} and system == {"instance": None, "folder": None, "root": str(lab.root)}
+    assert lab.ok("call", **arguments("read", **single))["replayed"] is True
+    lab.fails("call", "invalid_request", **arguments("read", "alone", address="ext:sample"))
+    lab.fails("call", "invalid_request", **arguments("read", "skill", **{**single, "address": "ext:sample.check"}))
+    lab.fails("call", "unknown_operation", **arguments("read", "none", operation="none", **single))
+    lab.ok("install", source=str(make_extension("other-src", id="other", files=FILES, **MANIFEST)))
+    lab.ok("call", **arguments("read", "other", **{**single, "address": "ext:other"}))
+    lab.write("first/instance.yaml", "format: 1\nextension: sample\nextensions: none\n")
+    lab.fails("call", "not_visible", **arguments("read", "hidden", **{**single, "address": "ext:other"}))
+
+
+def test_inputs_may_come_from_flowkit(project, make_extension):
+    contract = ("required: [folder]\nproperties: {folder: Where, depth: How deep, note: {type: string, format: "
+                "reference}}\nsystem: {folder: instance.folder, mode: call.mode}\nsettings: {depth: normal}\n")
+    code = "import json, sys\nprint(json.dumps({'result': {'done': json.load(sys.stdin)['inputs']}}))\n"
+    changes = with_handler(code, inputs="contracts/in.yaml")
+    changes["files"].update({"contracts/in.yaml": contract,
+                             "contracts/done.yaml": "required: [done]\nproperties: {done: Anything}\n"})
+    project.ok("install", source=str(make_extension(**changes)))
+    project.ok("connect", extension="sample", folder="first")
+    done = project.ok("call", **arguments(inputs={}))["done"]
+    assert done == {"folder": f"{project.root}/first", "mode": "human", "depth": "normal"}
+    project.fails("call", "system_input", **arguments(inputs={"mode": "agent"}, request_id="2"))
+    project.fails("call", "unknown_note", **arguments(inputs={"note": "none"}, request_id="3"))
+
+
+def test_helpers_are_found_only_inside_the_extension(project, make_extension, monkeypatch):
+    changes = with_handler("""
+import importlib.util, json, sys
+from fk_shared import combine
+from fk_sibling import label
+assert importlib.util.find_spec('fk_caller_only') is None
+print(json.dumps({'result': {'done': combine(label(), json.load(sys.stdin)['inputs']['done'])}}))
+""")
+    changes["files"].update({"scripts/fk_sibling.py": "def label(): return 'checked '\n",
+                             "fk_shared.py": "def combine(a, b): return a + b\n",
+                             "json.py": "raise RuntimeError('shadowed')\n"})
+    project.write("fk_caller_only.py", "")
+    monkeypatch.setenv("PYTHONPATH", str(project.root))
+    project.ok("install", source=str(make_extension(**changes)))
+    project.ok("connect", extension="sample", folder="first")
+    assert project.ok("call", **arguments("twice"))["done"] == "checked twice"
+    assert project.ok("call", **arguments("twice", "again"))["done"] == "checked twice"  # no bytecode was written

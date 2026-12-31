@@ -1,0 +1,41 @@
+# The life of one operation that saves progress: what goes over the wire and what a caller gets.
+initial:
+  first: {done: Added the parser}
+  second: {}
+request:
+  address: first
+  operation: progress
+  inputs: {done: Verified the parser}
+  request_id: verify
+handler_request:
+  inputs: {done: Verified the parser}
+  state: {progress: {done: Added the parser}}
+handler_response:
+  result: {done: Verified the parser}
+  state: {progress: {done: Verified the parser}}
+receipt:
+  ok: true
+  done: Verified the parser
+  saved: [progress]
+after_first_save:
+  - change: {}
+    expected: {ok: true, done: Verified the parser, saved: [progress], replayed: true}
+    handler_runs: 0
+  - change: {inputs: {done: Changed intent}}
+    error: request_id_conflict
+    handler_runs: 0
+  - change: {request_id: confirm}
+    expected: {ok: true, done: Verified the parser}
+    handler_runs: 1
+  - change: {address: second, request_id: other}
+    expected: {ok: true, done: Verified the parser, saved: [progress]}
+    handler_runs: 1
+rejected_proposals:
+  - {result: {ok: true, done: Verified the parser}}
+  - {result: {replayed: true, done: Verified the parser}}
+  - {result: {saved: [], done: Verified the parser}}
+  - {result: {done: Verified the parser}, state: []}
+  - {result: {done: Verified the parser}, state: {progress: []}}
+  - {result: {done: Verified the parser}, extra: true}
+  - {state: {}}
+  - []

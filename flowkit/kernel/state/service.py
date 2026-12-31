@@ -28,11 +28,15 @@ class State:
         """Write content that has been checked already."""
         write_part(self.storage.root, part, content)
 
-    def replace(self, part: Part, content: Any) -> None:
-        """Check complete new content, for example from an operation, and write it."""
+    def checked(self, part: Part, content: Any) -> dict[str, Any]:
+        """Check complete new content, for example from an operation, and return it normalized."""
         if not isinstance(content, dict):
             raise KernelError("invalid_value", f"The state part {part.name} must be a mapping.", part=part.name)
-        self.write(part, KINDS[part.kind].validate(part, content))
+        return KINDS[part.kind].validate(part, content)
+
+    def replace(self, part: Part, content: Any) -> None:
+        """Check complete new content and write it."""
+        self.write(part, self.checked(part, content))
 
 
 def update(state: State, memory: Memory, part: Part, record: str | None, operations: Sequence[str]) -> dict[str, Any]:

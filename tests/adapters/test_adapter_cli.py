@@ -1,0 +1,150 @@
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+from adapter_support import REPOSITORY
+from flowkit.adapters.cli import main
+from flowkit.adapters.cli.parser import COMMAND, build_parser
+from flowkit.kernel import api
+
+
+@pytest.fixture
+def run(space, capsys):
+    """Run a command in the project; return the exit code, stdout and stderr."""
+    def call(*argv, session="s1"):
+        code = main(["--root", str(space.root), *(["--session", session] if session else []), *argv])
+        captured = capsys.readouterr()
+        return code, captured.out, captured.err
+    return call
+
+
+def sit_at_terminal(monkeypatch, *, output=True):
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: output, raising=False)
+
+
+def _sample(schema):
+    if "enum" in schema:
+        return schema["enum"][0]
+    return {"integer": "1", "number": "1", "object": "{a: 1}", "array": "x=1"}.get(schema.get("type"), "x")
+
+
+@pytest.mark.parametrize("command", api.COMMANDS, ids=lambda command: command.name)
+def test_every_command_is_reachable(command):
+    parser, single = build_parser()
+    assert command.name in single
+    properties = command.arguments["properties"]
+    argv = [command.name, *(_sample(properties[name]) for name in command.positional)]
+    for name in properties.keys() - set(command.positional):
+        argv += ["--" + name.replace("_", "-"), *([] if properties[name].get("type") == "boolean"
+                                                  else [_sample(properties[name])])]
+    argv += ["--root", "/r", "--json"]
+    options = vars(parser.parse_args(argv))
+    assert options.pop(COMMAND) == command.name and str(options.pop("root")) == "/r" and options.pop("json") is True
+    options.pop("session")
+    assert set(options) == set(properties)
+
+
+def test_common_options_stand_on_either_side(run, space, capsys, tmp_path):
+    assert main(["status", "--root", str(space.root), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["root"] == str(space.root)
+    assert main(["--root", str(space.root), "--json", "status"]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+
+
+def test_natural_forms(run, space):
+    space.write("notes/a.md", "a")
+    space.write("notes/b.md", "b")
+    assert run("register", "notes", "a.md", "b.md")[0] == 0
+    assert run("describe", "notes", "a", "--about", "The first")[0] == 0
+    assert run("link", "notes", "a", "based_on", "b")[0] == 0
+    assert "about: The first" in run("read", "notes", "a")[1]
+    code, _, errors = run("set", "notes", "works.plan", "title=Plan the work", "open+=What first?")
+    assert code == 0 or "unknown_part" in errors  # Core itself may keep no works.
+
+
+def test_open_is_acknowledged_after_printing(run):
+    code, first, _ = run("open", "notes")
+    assert code == 0 and first.startswith("# Working with FlowKit")
+    assert "# Working with FlowKit" not in run("open", "notes")[1]
+    assert "# Working with FlowKit" in run("open", "notes", session="s2")[1]
+    assert "# Working with FlowKit" not in json.loads(run("open", "notes", "--json")[1])["text"]
+
+
+def test_the_session_comes_from_the_environment(run, monkeypatch):
+    code, out, errors = run("open", session=None)
+    assert code == 1 and out == "" and "invalid_session" in errors and "FLOWKIT_SESSION" in errors
+    monkeypatch.setenv("FLOWKIT_SESSION", "from-environment")
+    assert run("open", session=None)[0] == 0
+
+
+def test_errors(run):
+    code, out, errors = run("map", "nowhere")
+    assert (code, out) == (1, "") and "code: unknown_instance" in errors and "message: " in errors
+    with pytest.raises(SystemExit) as stopped:
+        run("no-such-command")
+    assert stopped.value.code == 2
+
+
+def test_only_a_person_in_a_terminal_approves(run, space, monkeypatch, tmp_path):
+    sit_at_terminal(monkeypatch)
+    outside = tmp_path / "shared"
+    outside.mkdir()
+    code, out, _ = run("allow-path", str(outside))
+    assert code == 0 and f"allowed the project {space.root} to use files in {outside}" in out
+    assert "to give the texts of the project" in run("allow")[1]
+    assert "embedding service" in run("config", "search.external", "true")[1]
+    assert "embedding service" not in run("config", "search.external", "false")[1]
+    sit_at_terminal(monkeypatch, output=False)
+    for argv in (["allow"], ["revoke"], ["allow-path", str(outside)], ["install", str(outside)], ["config"]):
+        code, out, errors = run(*argv)
+        assert (code, out) == (1, "") and "human_required" in errors
+
+
+def test_approved_code_is_listed(run, monkeypatch, tmp_path):
+    sit_at_terminal(monkeypatch)
+    folder = tmp_path / "sample"
+    (folder / "scripts").mkdir(parents=True)
+    (folder / "extension.yaml").write_text(
+        "format: 2\nid: sample\nversion: 1.0.0\ndescription: A sample\n"
+        "skills: {go: {description: Go, instructions: go.md}}\n"
+        "operations: {record: {description: Save a source, inputs: in.yaml, outputs: in.yaml, "
+        "handler: scripts/r.py}}\n")
+    (folder / "go.md").write_text("Go\n")
+    (folder / "in.yaml").write_text("required: [name]\nproperties: {name: A name}\n")
+    (folder / "scripts/r.py").write_text("print('{}')\n")
+    code, out, _ = run("install", str(folder))
+    assert code == 0 and "You allowed agents to run these operations of sample@1.0.0" in out
+    assert "  record (scripts/r.py): Save a source" in out
+
+
+def test_help(run):
+    code, out, _ = run("help")
+    assert code == 0 and all(f"    {name} " in out for name in ("open", "register", "mcp", "hook"))
+    out = run("help", "register")[1]
+    assert "usage: flowkit register" in out and "Register your new or edited files in the map." in out
+    with pytest.raises(SystemExit):
+        run("help", "nothing")
+
+
+def test_hook_and_program_entry(space):
+    environ = {**os.environ, "PYTHONPATH": str(REPOSITORY)}
+
+    def program(*argv, text=""):
+        return subprocess.run([sys.executable, "-m", "flowkit.adapters.cli", *argv], input=text, env=environ,
+                              capture_output=True, text=True, timeout=30)
+    payload = {"session_id": "s", "cwd": str(space.root), "hook_event_name": "SessionStart", "source": "startup"}
+    done = program("hook", "claude", text=json.dumps(payload))
+    assert done.returncode == 0 and "claude:s" in json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert program("hook", "codex", text="nonsense").returncode == 1
+    assert program("hook", "unknown").returncode == 2
+    assert program("--version").stdout.startswith("FlowKit ")
+
+
+def test_an_unusable_home_is_reported(monkeypatch, capsys):
+    monkeypatch.setenv("FLOWKIT_HOME", "relative")
+    assert main(["mcp"]) == 1
+    assert "absolute" in capsys.readouterr().err

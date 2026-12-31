@@ -1,0 +1,15 @@
+{
+  "name": "flowkit",
+  "description": "FlowKit for Claude Code",
+  "owner": {
+    "name": "NOTMOVETON",
+    "url": "https://github.com/NOTMOVETON"
+  },
+  "plugins": [
+    {
+      "name": "flowkit",
+      "source": "./plugins/claude",
+      "description": "Methods, notes and state of a project for agents"
+    }
+  ]
+}

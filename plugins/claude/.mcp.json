@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "flowkit": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/launch.sh",
+      "args": ["mcp", "claude"]
+    }
+  }
+}

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Iterator
 from ..context.document import one_line
 from ..context.providers import Scope, Section
 from ..errors import KernelError
+from ..hooks.texts import effect_line, effect_text
 from ..io.files import project_lock
 from ..io.paths import contains, join, relative_path
 from ..project.tree import Instance
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
 ATTENTION_ORDER = 300
 _DEFAULT_LIMIT = 100
 _MAX_LIMIT = 1000
+_MAX_EFFECTS = 10
 
 
 def setup(kernel: Kernel) -> None:
@@ -49,7 +51,7 @@ def open_storage(kernel: Kernel) -> Storage:
 
 
 @contextmanager
-def _changing(kernel: Kernel, result: dict[str, Any]) -> Iterator[Storage]:
+def changing(kernel: Kernel, result: dict[str, Any]) -> Iterator[Storage]:
     """Hold the project lock while maps are read and written, then tell the observers."""
     kernel.require_approved()
     with project_lock(kernel.root):
@@ -71,7 +73,7 @@ def _failed(exc: KernelError) -> dict[str, str]:
 def _check(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     checked: list[dict[str, Any]] = []
     result: dict[str, Any] = {"instances": checked}
-    with _changing(kernel, result) as storage:
+    with changing(kernel, result) as storage:
         if "instance" in args:
             checked.append(_check_one(storage, storage.project.instance(args["instance"])))
             return result
@@ -102,7 +104,8 @@ def _attention(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
         return
     entered = scope.project.instances if scope.instance is None else [scope.instance.address]
     lines = []
-    with _changing(kernel, {}) as storage:
+    found_by_hooks: dict[str, Any] = {}
+    with changing(kernel, found_by_hooks) as storage:
         for address in entered:
             try:
                 found, _ = registration.check(storage, storage.project.instance(address))
@@ -117,6 +120,20 @@ def _attention(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
         yield Section("files", "## Files that need attention\n\n`check <instance>` names them. Register your own "
                       "edits and new files; ask the owner about other changes and missing files.\n\n"
                       + "\n".join(lines))
+    effects = [effect for effect in found_by_hooks.get("effects", []) if "action" in effect]
+    if effects:
+        yield Section("hooks", _hook_results(effects, scope.instance is not None))
+
+
+def _hook_results(effects: list[dict[str, Any]], complete: bool) -> str:
+    """Show what the change rules of edited files gave; the entry of an instance shows it completely."""
+    # An operation runs once for a text, so nobody could look its result up later.
+    ran = [effect for effect in effects if effect["action"] == "operation"]
+    shown = [*ran, *[effect for effect in effects if effect["action"] != "operation"][:_MAX_EFFECTS]]
+    more = [f"{len(effects) - len(shown)} more; `check <instance>` shows all."] if len(effects) > len(shown) else []
+    if complete:
+        return "\n\n".join(["## Changes with a rule", *map(effect_text, shown), *more])
+    return "## Changes with a rule\n\n" + "\n".join([*map(effect_line, shown), *(f"- {line}" for line in more)])
 
 
 def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -124,7 +141,7 @@ def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
     if len(args["paths"]) > 1 and values.keys() - {"type"}:
         raise KernelError("invalid_request", "Give id and about to one file at a time.")
     result: dict[str, Any] = {"instance": args["instance"]}
-    with _changing(kernel, result) as storage:
+    with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
         done = registration.register(storage, instance, args["paths"], values)
         result["notes"] = report.registrations(storage, done)
@@ -133,7 +150,7 @@ def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
 
 def _accept(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {"instance": args["instance"]}
-    with _changing(kernel, result) as storage:
+    with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
         done = registration.register(storage, instance, args["notes"], {}, accept=True)
         result["notes"] = report.registrations(storage, done)
@@ -142,7 +159,7 @@ def _accept(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
 
 def _revert(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {"instance": args["instance"]}
-    with _changing(kernel, result) as storage:
+    with changing(kernel, result) as storage:
         done = registration.revert(storage, storage.project.instance(args["instance"]), args["notes"])
         result["notes"] = [{"path": path, "status": "reverted" if written else "unchanged"} for path, written in done]
     return result
@@ -153,7 +170,7 @@ def _describe(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
     if not values:
         raise KernelError("invalid_request", "Give at least one of id, type, about and on_change.")
     result: dict[str, Any] = {"instance": args["instance"]}
-    with _changing(kernel, result) as storage:
+    with changing(kernel, result) as storage:
         path, entry = describe(storage, storage.project.instance(args["instance"]), args["note"], values)
         result.update({"folder": path, **entry.as_dict()} if isinstance(entry, Folder)
                       else {"path": path, **report.entry_view(entry)})
@@ -162,7 +179,7 @@ def _describe(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
 
 def _forget(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {"instance": args["instance"]}
-    with _changing(kernel, result) as storage:
+    with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
         done = forget(storage, instance, args["note"])
         if done.change is None:
@@ -179,7 +196,7 @@ def _forget(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
 
 def _read(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {}
-    with _changing(kernel, result) as storage:
+    with changing(kernel, result) as storage:
         acting = storage.project.instance(args["instance"])
         ref = parse_ref(args["ref"])
         plain = note_links.resolve(storage, acting, Ref(ref.id, ref.address))
@@ -226,7 +243,7 @@ def _types(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
 
 def _link(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {"instance": args["instance"]}
-    with _changing(kernel, result) as storage:
+    with changing(kernel, result) as storage:
         done = note_links.link(storage, storage.project.instance(args["instance"]), args["note"], args["relation"],
                                args["targets"])
         result.update(note=done.entry.id, path=done.path, added=list(done.refs),
@@ -238,7 +255,7 @@ def _link(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
 
 def _unlink(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {"instance": args["instance"]}
-    with _changing(kernel, result) as storage:
+    with changing(kernel, result) as storage:
         done = note_links.unlink(storage, storage.project.instance(args["instance"]), args["note"], args["relation"],
                                  args["targets"])
         result.update(note=done.entry.id, path=done.path, removed=list(done.refs),

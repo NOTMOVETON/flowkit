@@ -63,6 +63,7 @@ class _Step:
     event: Event | None
     previous: Entry | None = None
     previous_path: str | None = None
+    before: bytes | None = None
 
 
 def register(storage: Storage, instance: Instance, paths: Sequence[str], values: Mapping[str, Any], *,
@@ -85,7 +86,8 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
         if step.previous is not None and step.previous.id != step.entry.id:
             storage.shadows.remove(instance.address, step.previous.id)
         storage.shadows.store(instance.address, step.entry.id, step.content)
-    changes = {path: change_of(storage, instance, step.event, path, step.entry, step.previous, step.previous_path)
+    changes = {path: change_of(storage, instance, step.event, path, step.entry, step.previous, step.previous_path,
+                               step.before)
                for path, step in steps.items() if step.event}
     storage.record(changes.values())
     return [Registered(instance, path, step.entry, changes.get(path)) for path, step in steps.items()]
@@ -103,12 +105,14 @@ def _plan(storage: Storage, instance: Instance, content: InstanceMap, path: str,
     entry = apply_fields(storage, instance, content, previous, values)
     check_rename(storage, instance, previous, entry.id)
     event: Event | None = "described" if entry != previous else None
+    before = None
     if previous.digest != found.digest:
         event = "accepted" if accept else "changed"
         entry = replace(entry, edition=previous.edition + 1, digest=found.digest)
+        before = storage.shadows.read(instance.address, previous)
     if old != path:
-        return _Step(found, entry, "moved", previous, old)
-    return _Step(found, entry, event, previous)
+        return _Step(found, entry, "moved", previous, old, before)
+    return _Step(found, entry, event, previous, before=before)
 
 
 def check(storage: Storage, instance: Instance) -> tuple[Check, list[Change]]:
@@ -123,8 +127,12 @@ def check(storage: Storage, instance: Instance) -> tuple[Check, list[Change]]:
     moves = [change_of(storage, instance, "moved", move.new, content.files[move.new], before.files[move.old], move.old)
              for move in result.moved]
     storage.record(moves)
-    storage.record(change_of(storage, instance, "found", path, content.files[path]) for path in result.changed)
+    storage.record(_found(storage, instance, path, content.files[path]) for path in result.changed)
     return result, moves
+
+
+def _found(storage: Storage, instance: Instance, path: str, entry: Entry) -> Change:
+    return change_of(storage, instance, "found", path, entry, before=storage.shadows.read(instance.address, entry))
 
 
 def note_status(storage: Storage, instance: Instance, note: str) -> tuple[str, str]:
@@ -141,7 +149,7 @@ def note_status(storage: Storage, instance: Instance, note: str) -> tuple[str, s
     if digest == entry.digest:
         storage.shadows.refresh(instance.address, entry, source)
         return path, "unchanged"
-    storage.record([change_of(storage, instance, "found", path, entry)])
+    storage.record([_found(storage, instance, path, entry)])
     return path, "changed"
 
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Literal, Sequence
 
@@ -10,7 +10,7 @@ from ..io.paths import join
 from ..project.tree import Instance, Project
 from .content import read_content, unified_diff
 from .digests import Digests
-from .map import Entry
+from .map import Entry, InstanceMap
 from .maps import ProjectMaps
 from .refs import Ref
 from .shadow import Shadows
@@ -20,9 +20,10 @@ Event = Literal["new", "changed", "accepted", "moved", "found", "described", "fo
 
 @dataclass(frozen=True)
 class Dependent:
-    """A note that links to another one. ``edition`` is set when the link is pinned."""
+    """A note that links to another one. ``folder`` is its instance, ``edition`` is set when the link is pinned."""
 
     address: str
+    folder: str
     path: str
     id: str
     relation: str
@@ -41,7 +42,9 @@ class Change:
     ``new``, ``changed``, ``accepted``, ``moved``, ``described`` and ``forgotten`` are already in
     the map. ``found`` tells that a check saw an edit that is not registered; it repeats with every
     check until someone registers or reverts the edit. ``entry`` is the map entry after the change,
-    for ``forgotten`` the last one. A moved note may also have a new edition.
+    for ``forgotten`` the last one. A moved note may also have a new edition. ``map`` is the whole
+    map of the instance after the change. ``before`` is the registered text that an edit replaces,
+    absent when there is no copy of it.
     """
 
     event: Event
@@ -51,6 +54,13 @@ class Change:
     previous: Entry | None = None
     previous_path: str | None = None
     dependents: tuple[Dependent, ...] = ()
+    map: InstanceMap = field(default_factory=InstanceMap, repr=False)
+    before: bytes | None = field(default=None, repr=False)
+
+    @property
+    def grown(self) -> bool:
+        """Tell whether a known note got a new edition."""
+        return self.previous is not None and self.entry.edition > self.previous.edition
 
 
 @dataclass(frozen=True)

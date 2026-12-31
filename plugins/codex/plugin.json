@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "flowkit-v2",
+  "version": "2.0.0",
+  "description": "Methods, notes and state of a project: opens instructions, registers edits and coordinates assignments through FlowKit.",
+  "repository": "https://github.com/NOTMOVETON/flowkit",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "FlowKit 2",
+        "shortDescription": "Methods, notes and state of a project",
+        "category": "Productivity"
+      }
+    }
+  }
+}

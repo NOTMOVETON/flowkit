@@ -3,9 +3,6 @@
 import pytest
 from kernel_work import CODE, INPUTS, PROBLEM, ordered
 
-from flowkit.kernel.commands import state
-from flowkit.kernel.context.providers import Section
-
 ENTRIES = ("Working with FlowKit", "Keep the example reproducible", "Discuss before you design",
            "Current design work", "## Skills", "## Instances")
 
@@ -110,15 +107,36 @@ def test_the_state_of_the_assignment_is_part_of_the_answer(lab):
     ordered(lab.opened("worker", record), "status: needs_output", "actual: vague", "Send it again")
 
 
-def test_a_work_is_passed_to_the_sections(lab, monkeypatch):
-    def setup(kernel):
-        kernel.providers.register("fake", lambda _kernel, session, scope: [
-            Section("work", f"Work of {session}: {scope.work}")] if scope.work else [], order=10, handles_work=True)
+@pytest.mark.parametrize("executor", ["owner", "worker"])
+def test_opening_an_assignment_begins_its_work(lab, executor):
+    lab.work("calc", "question=Why?")
+    record = lab.create("owner", "r", child_session=executor, work="calc")
+    assert lab.works()["calc"]["status"] == "open"
+    ordered(lab.opened(executor, record), "# research.check", "## Work `calc`", "question: Why?", "## Assignment")
+    assert (lab.works()["calc"]["status"], lab.works()["calc"]["skill"]) == ("active", "check")
+    seen = lab.ok("another", "state", instance="research", target="works.calc")
+    assert seen["open_in_another_session"] == ["works.calc"]
+    # The executor was shown the record, so it may replace any field of it.
+    lab.ok(executor, "set", instance="research", target="works.calc", changes=["question=How?"])
 
-    monkeypatch.setattr(state, "setup", setup, raising=False)
-    delegated = lab.create("owner", "a", child_session="worker", work="calc")
-    assert "Work of worker: calc" in lab.opened("worker", delegated)
-    assert "Work of owner: calc" in lab.opened("owner", lab.create("owner", "b", work="calc"))
+
+def test_a_refused_opening_does_not_begin_the_work(lab):
+    lab.work("first")
+    lab.work("next", "after=[first]")
+    record = lab.create("owner", "r", work="first")
+    lab.fails("owner", "open", "context_overflow", assignment=record["id"], limit_bytes=100)
+    waiting = lab.create("owner", "w", work="next")
+    lab.fails("owner", "open", "blocked", assignment=waiting["id"])
+    assert {name: item["status"] for name, item in lab.works().items()} == {"first": "open", "next": "open"}
+
+
+def test_the_work_of_an_assignment_must_be_alive(lab):
+    lab.work("gone", "status=cancelled")
+    for name, code in {"none": "unknown_work", "gone": "work_closed"}.items():
+        lab.fails("owner", "assignments.create", code, address="research.check", inputs=INPUTS, request_id=name,
+                  work=name)
+    lab.fails("owner", "assignments.create", "unknown_part", address="code.discuss", inputs=INPUTS, request_id="x",
+              work="calc")
 
 
 def test_refusals_of_open(lab):

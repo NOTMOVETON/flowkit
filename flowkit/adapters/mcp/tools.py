@@ -1,0 +1,54 @@
+"""Turn the agent commands of the kernel into MCP tools and back."""
+
+from __future__ import annotations
+
+import copy
+from types import MappingProxyType
+from typing import Any, Mapping
+
+from flowkit.kernel import api
+
+from ..common.host import Host
+from ..common.sessions import SESSION_ARGUMENT
+
+PROJECT_ARGUMENT = "project_root"
+_PREFIX = "flowkit_"
+_ADDED: Mapping[str, Any] = MappingProxyType({
+    PROJECT_ARGUMENT: {"type": "string", "description": "Absolute path of the FlowKit project. Needed only when the "
+                       "session was not started inside it."},
+    SESSION_ARGUMENT: {"type": "string", "description": "FlowKit session key of the calling agent. Pass the one this "
+                       "agent got at its start in every call; leave it out when there was none."},
+})
+# Hints for hosts that ask a person before some calls. Commands in neither list replace or remove
+# something, run extension code or use the network, and carry no hint.
+READ_ONLY = frozenset({
+    "status", "extensions", "validate", "brief", "read", "map", "types", "links", "problems", "state",
+    "assignments.get", "assignments.resume", "assignments.attachment", "search", "watchlist",
+})
+ADDITIVE = frozenset({
+    "open", "reset", "ack", "check", "register", "link", "assignments.create", "assignments.complete",
+    "assignments.problem",
+})
+
+
+def agent_tools() -> Mapping[str, api.Command]:
+    """Return the commands an agent may run by tool name. Commands for a person are never offered."""
+    return MappingProxyType({_PREFIX + command.name.replace(".", "_").replace("-", "_"): command
+                             for command in api.COMMANDS if command.audience == "agent"})
+
+
+def describe_tools(host: Host) -> list[dict[str, Any]]:
+    """Describe every tool for ``tools/list``."""
+    return [_describe(name, command, host) for name, command in agent_tools().items()]
+
+
+def _describe(name: str, command: api.Command, host: Host) -> dict[str, Any]:
+    schema = copy.deepcopy(command.arguments)
+    schema["properties"].update(copy.deepcopy(dict(_ADDED)))
+    tool: dict[str, Any] = {"name": name, "description": command.description, "inputSchema": schema}
+    if command.name in READ_ONLY | ADDITIVE:
+        tool["annotations"] = {"readOnlyHint": command.name in READ_ONLY, "destructiveHint": False,
+                               "openWorldHint": False}
+    if command.name in host.tool_meta:
+        tool["_meta"] = dict(host.tool_meta[command.name])
+    return tool

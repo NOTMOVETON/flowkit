@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Iterator
 
 from ..errors import KernelError
@@ -63,6 +64,20 @@ def parse_section(value: object, label: str) -> dict[str, Any]:
     return {selector: string(content, label)}
 
 
+@dataclass(frozen=True)
+class Leaf:
+    """One piece at the end of the references of a section.
+
+    ``uses`` names the assemblies of the extension that lead to it, ``where`` the nearest reference
+    of any owner. ``template`` tells that ``content`` is a text whose placeholders are filled.
+    """
+
+    uses: tuple[str, ...]
+    where: str
+    content: str
+    template: bool
+
+
 class _Walk:
     """Follow every reference from one section of an extension."""
 
@@ -72,18 +87,25 @@ class _Walk:
         self.label = label
         self.names: set[str] = set()
         self.stack: list[tuple[int, str]] = []
+        self.uses: list[str] = []
+        self.leaves: list[Leaf] = []
         self.visits = 0
 
     def fail(self, code: str, message: str, reference: str) -> KernelError:
         return KernelError(code, f"{self.label}: {message}", field=self.label, reference=reference,
                            extension=self.extension.ref)
 
+    def leaf(self, content: str, *, template: bool) -> None:
+        where = self.stack[-1][1] if self.stack else self.label
+        self.leaves.append(Leaf(tuple(self.uses), where, content, template))
+
     def section(self, owner: Extension, spec: dict, scopes: tuple[dict, ...]) -> None:
-        if "file" in spec:
-            owner.read(spec["file"])
+        if "text" in spec or "file" in spec:
+            self.leaf(spec["text"] if "text" in spec else owner.read(spec["file"]), template=True)
         for item in spec.get("state_fields", ()):
             if item.partition(".")[0] not in owner.manifest["state"]:
                 raise self.fail("invalid_assembly", f"unknown state part in {item!r}", item)
+            self.leaf(f"state_fields {item}", template=False)
         if "assemble" in spec:
             local = {key: item for key, item in spec.items() if key != "assemble"}
             for reference in (*spec["assemble"], *local):
@@ -93,9 +115,11 @@ class _Walk:
         self.visits += 1
         if self.visits > _MAX_REFERENCES or len(self.stack) >= _MAX_DEPTH:
             raise self.fail("assembly_limit", "too many or too deep assembly references", reference)
-        if owner is self.extension:
+        own = owner is self.extension
+        if own:
             self.names.add(reference)
         if reference in BUILTIN_PARTS:
+            self.leaf(reference, template=False)
             return
         lookup = reference
         if reference.startswith(CORE_ID + "."):
@@ -108,17 +132,31 @@ class _Walk:
             chain = " -> ".join([*(label for _, label in self.stack), reference])
             raise self.fail("assembly_cycle", f"assemblies refer to each other: {chain}", reference)
         self.stack.append((id(spec), reference))
-        try:
-            self.section(owner, spec, scopes)
-        finally:
-            self.stack.pop()
+        if own:
+            self.uses.append(reference)
+        self.section(owner, spec, scopes)
+        if own:
+            self.uses.pop()
+        self.stack.pop()
 
 
 def used_assemblies(extension: Extension, section: dict, core: Extension, label: str) -> frozenset[str]:
     """Check a normalized section with everything it refers to and return the names it uses."""
+    return frozenset(_walk(extension, section, core, label).names)
+
+
+def section_leaves(extension: Extension, section: dict, core: Extension, label: str) -> list[Leaf]:
+    """Check a normalized section with everything it refers to and return the texts it leads to.
+
+    A text appears once for every reference to it.
+    """
+    return _walk(extension, section, core, label).leaves
+
+
+def _walk(extension: Extension, section: dict, core: Extension, label: str) -> _Walk:
     walk = _Walk(extension, core, label)
     walk.section(extension, section, ())
-    return frozenset(walk.names)
+    return walk
 
 
 def sections(manifest: dict[str, Any]) -> Iterator[tuple[str, dict]]:

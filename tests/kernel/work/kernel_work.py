@@ -32,6 +32,7 @@ DESIGN_FILES = {
 }
 STUDY = {
     "format": 2, "id": "study", "version": "1.0.0", "description": "Answer questions with evidence",
+    "state": {"works": "core.works"},
     "skills": {
         "investigate": {"description": "Resolve a factual question", "inputs": "brief.yaml", "outputs": "report.yaml",
                         "instructions": {"text": "Reconcile conflicting records."}, "use": ["check"]},
@@ -115,6 +116,13 @@ class Lab:
         if "token" in result:
             assert self.ok(session, "ack", token=result["token"])["acknowledged"]
         return result["text"]
+
+    def work(self, name: str = "calc", *changes: str, session: str = "owner") -> None:
+        """Register a work in ``research``, the instance of ``study``."""
+        self.ok(session, "set", instance="research", target=f"works.{name}", changes=[f"title={name}", *changes])
+
+    def works(self) -> dict:
+        return yaml.safe_load((self.root / "research/state/works.yaml").read_text(encoding="utf-8"))["works"]
 
     def write(self, path: str, text: str) -> Path:
         target = self.root / path

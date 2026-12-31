@@ -86,15 +86,17 @@ def incoming(storage: Storage, address: str, note_id: str) -> list[Edge]:
 
 def dependents(storage: Storage, address: str, note_id: str) -> tuple[Dependent, ...]:
     """Collect the notes that rely on a note, with the edition they pinned."""
-    return tuple(Dependent(edge.address, edge.path, edge.entry.id, edge.relation, edge.ref.edition)
+    folders = {owner: path for path, owner in storage.project.addresses.items()}
+    return tuple(Dependent(edge.address, folders[edge.address], edge.path, edge.entry.id, edge.relation,
+                           edge.ref.edition)
                  for edge in incoming(storage, address, note_id))
 
 
 def change_of(storage: Storage, instance: Instance, event: Event, path: str, entry: Entry,
-            previous: Entry | None = None, previous_path: str | None = None) -> Change:
+              previous: Entry | None = None, previous_path: str | None = None, before: bytes | None = None) -> Change:
     """Describe a change that is already in the maps, together with the notes that rely on the note."""
     return Change(event, instance, path, entry, previous, previous_path,
-                  dependents(storage, instance.address, entry.id))
+                  dependents(storage, instance.address, entry.id), storage.maps.of(instance), before)
 
 
 @dataclass(frozen=True)

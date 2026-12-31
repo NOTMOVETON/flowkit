@@ -11,6 +11,7 @@ from ..extensions.checks import load_extension
 from ..extensions.model import CORE_ID, Extension
 from ..extensions.store import fetch_and_install
 from ..io.files import project_lock
+from ..operations.upgrade import upgrade
 from ..project.connect import connect, disconnect
 from .base import Command, arguments, text
 from .project import describe_extensions
@@ -124,7 +125,9 @@ def _unapprove(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dic
 
 
 def _upgrade(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    raise KernelError("not_implemented", "upgrade is not available yet.")
+    kernel.require_approved()
+    with project_lock(kernel.root):
+        return upgrade(kernel, args["extension"], args.get("to"))
 
 
 _INSTALLED = text("Installed extension: id or id@version.")
@@ -154,6 +157,7 @@ COMMANDS: list[Command] = [
     Command("unapprove", "Withdraw the approval of extension code.", _CODE, _unapprove, "human", "optional",
             ("extension",)),
     Command("upgrade", "Switch the instances of an extension to another version.",
-            arguments({"extension": text("Extension id."), "to": text("Target version; by default the newest.")},
+            arguments({"extension": text("Extension id."),
+                       "to": text("Target version; by default the newest installed one.")},
                       ["extension"]), _upgrade, "human", positional=("extension",)),
 ]

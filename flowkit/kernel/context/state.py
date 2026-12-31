@@ -19,7 +19,8 @@ class PartTexts:
         self._kernel = kernel
         self._items: dict[tuple[str, str], Any] = {}
 
-    def text(self, part: Part, instance: Instance | None, values: Mapping[str, Any], schema: dict) -> str:
+    def text(self, part: Part, instance: Instance | None, values: Mapping[str, Any],
+             schema: Mapping[str, Any]) -> str:
         """Fill the placeholders of a part, or show the state it selects as data.
 
         State parts that the instance switched off or does not have are left out.

@@ -11,6 +11,7 @@ from ..context.works import works_part, works_sections
 from ..errors import KernelError
 from ..io.files import project_lock, read_text, write_text
 from ..project.tree import Instance
+from ..search.works import ClosedWorks
 from ..sessions.store import session_key
 from ..state.closing import move, read_archive, reopen
 from ..state.git import setup_git
@@ -23,6 +24,7 @@ from ..state.service import State, update
 from ..state.work_rules import begin
 from ..storage.content import anchored
 from .base import Command, arguments, text
+from .search import search_parts
 from .storage import open_storage
 
 if TYPE_CHECKING:
@@ -32,11 +34,13 @@ WORKS_ORDER = 200
 
 
 def setup(kernel: Kernel) -> None:
-    """Join the entries, the texts that show state, the storage of editions and the opening of skills."""
+    """Join the entries, the texts that show state, the storage of editions, the opening of skills and
+    the search in closed works."""
     kernel.providers.register("state", works_sections, order=WORKS_ORDER, handles_work=True)
     kernel.providers.register_state_reader(_read_for_text)
     kernel.reference_sources.append(held_refs)
     kernel.open_observers.append(_begin_work)
+    search_parts(kernel).sources.setdefault(ClosedWorks.name, ClosedWorks())
 
 
 def _read_for_text(kernel: Kernel, instance: Instance, item: str) -> Any:

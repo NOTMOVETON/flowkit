@@ -44,10 +44,6 @@ def test_project_is_required_and_discovered(project, tmp_path, monkeypatch):
     assert api.dispatch("status", {})["root"] == str(project.root)
 
 
-def test_declared_commands_of_later_phases(project):
-    project.fails("upgrade", "not_implemented", extension="sample")
-
-
 def test_every_raised_code_is_listed():
     raised = set()
     for path in Path(api.__file__).parent.rglob("*.py"):

@@ -66,3 +66,31 @@ def test_used_assemblies_follow_references(make_extension, core):
         core)
     used = used_assemblies(extension, extension.manifest["skills"]["investigate"]["instructions"], core, "x")
     assert used == {"method", "part", "core.flowkit"}
+
+
+BRIEF = {"description": "x", "inputs": "contracts/brief.yaml"}
+
+
+@pytest.mark.parametrize(("changes", "where"), [
+    ({"skills": {"do": {**BRIEF, "instructions": {"text": "On {{task.topic}}"}}}}, "skill do instructions"),
+    ({"skills": {"do": {"description": "x", "instructions": {"text": "On {{task.question}}"}}}}, "skill do"),
+    ({"files": {"instructions/method.md": "On {{ task.topic }}"}}, "skill investigate instructions: method"),
+    ({"skills": {"do": {**BRIEF, "instructions": "method",
+                        "delegation": {"context": {"text": "{{task.topic}}"}}}}}, "skill do delegation"),
+    ({"skills": {"do": {**BRIEF, "instructions": "method", "use": {"again": {
+        "target": "do", "instructions": {"text": "{{task.topic}}"}}}}}}, "skill do use again instructions"),
+    ({"skills": {"do": {**BRIEF, "instructions": {"text": "{{brief.question}}"}}}}, "skill do instructions"),
+    ({"entry": {"text": "On {{task.question}}"}}, "entry"),
+])
+def test_placeholders_must_name_fields_of_the_contract(make_extension, core, changes, where):
+    with pytest.raises(KernelError) as caught:
+        load(make_extension(**{"operations": None, **changes} if "skills" in changes else changes), core)
+    assert caught.value.code == "invalid_template" and caught.value.message.count(where) == 1
+
+
+def test_placeholders_that_can_be_filled_are_accepted(make_extension, core):
+    skills = {"do": {**BRIEF, "instructions": {"text": "{{task.question}} in {{task.folder}}, {{task.depth}}"},
+                     "use": {"other": {"target": "ext:other.do", "instructions": {"text": "{{task.unknown-here}}"}},
+                             "check": {"target": "check", "instructions": {"text": "{{task.task}}"}}}},
+              "check": {"description": "x", "instructions": {"text": "{{task.task}} {{task.context.any}}"}}}
+    load(make_extension(operations=None, skills=skills), core)

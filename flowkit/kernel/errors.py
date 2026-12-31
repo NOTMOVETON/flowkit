@@ -125,6 +125,13 @@ CODES: Mapping[str, str] = MappingProxyType({
     "merge_conflict": "Both sides of a merge changed the same field.",
     "not_a_repository": "The project does not lie in a git repository.",
     "git_failed": "A git command failed.",
+    # Operations
+    "unknown_operation": "An extension has no operation with this name.",
+    "code_not_approved": "The code of an extension has not been approved on this machine.",
+    "handler_failed": "The code of an operation ended with a failure.",
+    "handler_timeout": "The code of an operation did not finish in time.",
+    "invalid_proposal": "The answer of an operation breaks the protocol.",
+    "upgrade_failed": "Instances of an extension cannot move to another version.",
     # Commands
     "unknown_command": "No command has this name.",
     "invalid_request": "Command arguments contradict each other.",

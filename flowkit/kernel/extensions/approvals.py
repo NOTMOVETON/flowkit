@@ -5,6 +5,7 @@ from __future__ import annotations
 from hashlib import sha256
 import os
 from pathlib import Path
+import shlex
 import stat
 
 from ..errors import KernelError
@@ -22,6 +23,12 @@ def _identity(folder: Path) -> dict[str, object]:
     if not stat.S_ISDIR(status.st_mode):
         raise KernelError("invalid_path", "Expected a folder.", path=str(folder))
     return {"path": str(folder), "device": status.st_dev, "inode": status.st_ino}
+
+
+def approval_command(extension: Extension) -> str:
+    """Return the command with which a person approves the code of an extension."""
+    working = f"--path {shlex.quote(str(extension.root))}" if extension.origin == "working" else extension.ref
+    return f"flowkit approve {working}"
 
 
 class Approvals:

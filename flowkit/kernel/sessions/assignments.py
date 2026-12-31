@@ -9,23 +9,23 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from functools import cached_property
-from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
 from typing import TYPE_CHECKING, Any, Literal, Mapping, NamedTuple
 from uuid import uuid4
 
-from ..context.bindings import route_additions
 from ..context.document import Context, Document, fenced_value
 from ..context.parts import Owner
-from ..context.render import _Builder, _check_work, compose_delegated, resolve_inputs
+from ..context.render import compose_delegated, open_context, resolve_inputs
 from ..context.routing import Extensions, ResolvedSkill, Router
+from ..context.works import require_work
 from ..errors import KernelError
 from ..fields import local_name
 from ..project.tree import Project
 from ..schema import json_text, validate
 from .attachments import ATTACHMENTS, DEFAULT_CHUNK, capture, read_attachment
+from .receipts import RECEIPTS, check_request_id, fingerprint, replayed, save_receipt
 from .store import Area, session_key
 
 if TYPE_CHECKING:
@@ -39,11 +39,6 @@ ASSIGNMENTS = Area("assignments", ((
     "CREATE INDEX assignment_executor ON assignments(session)",
     "CREATE INDEX assignment_parent ON assignments(parent_id)",
 ),))
-RECEIPTS = Area("receipts", ((
-    """CREATE TABLE receipts (
-        namespace TEXT NOT NULL, request_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
-        result TEXT NOT NULL, PRIMARY KEY(namespace, request_id))""",
-),))
 _AREAS = (ASSIGNMENTS, ATTACHMENTS, RECEIPTS)
 _SUMMARY = ("id", "address", "work", "parent_id", "owner_session", "session", "delegated", "status", "revision")
 _NEXT_STEP = {
@@ -53,42 +48,6 @@ _NEXT_STEP = {
     "needs_output": "The caller asks to correct the result. Send it again with `assignments.complete`.",
     "completed": "The result was sent. Nothing is left to do unless the caller asks for a correction.",
 }
-
-
-def fingerprint(value: object) -> str:
-    """Hash JSON data independently of the order of keys; sets count as sorted lists."""
-    text = json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"),
-                      default=sorted)
-    return sha256(text.encode("utf-8")).hexdigest()
-
-
-def check_request_id(request_id: str) -> None:
-    """Require a request ID that can be repeated exactly."""
-    if not request_id.strip() or not request_id.isprintable() or len(request_id) > 256:
-        raise KernelError("invalid_request_id", "Supply a request_id of 1 to 256 printable characters.")
-
-
-def replayed(db: sqlite3.Connection, namespace: str, request_id: str, effect: str) -> dict[str, Any] | None:
-    """Return the saved result when a request is repeated, marked with ``replayed: true``.
-
-    ``effect`` is the fingerprint of what the request asks for. The same ID with another effect
-    is refused.
-    """
-    row = db.execute("SELECT fingerprint, result FROM receipts WHERE namespace = ? AND request_id = ?",
-                     (namespace, request_id)).fetchone()
-    if row is None:
-        return None
-    if row["fingerprint"] != effect:
-        raise KernelError("request_id_conflict", "This request_id already belongs to a different request.",
-                          request_id=request_id)
-    return {**json.loads(row["result"]), "replayed": True}
-
-
-def save_receipt(db: sqlite3.Connection, namespace: str, request_id: str, effect: str,
-                 result: Mapping[str, Any]) -> None:
-    """Remember the result of a request in the transaction that carries it out."""
-    db.execute("INSERT INTO receipts (namespace, request_id, fingerprint, result) VALUES (?, ?, ?, ?)",
-               (namespace, request_id, effect, json_text(dict(result))))
 
 
 class _Saved(NamedTuple):
@@ -151,9 +110,11 @@ class Assignments:
             if parent is not None:
                 self._pinned(parent)
             target, definition = self._resolve(address, caller)
-            if work is not None and target.instance is None:
-                raise KernelError("invalid_request", "A single call without an instance has no works.",
-                                  address=address)
+            if work is not None:
+                if target.instance is None:
+                    raise KernelError("invalid_request", "A single call without an instance has no works.",
+                                      address=address)
+                require_work(self._kernel.root, target.instance, work)
             resolve_inputs(self._project, target, inputs, mode="agent")
             record = {
                 "id": uuid4().hex, "address": address,
@@ -220,25 +181,19 @@ class Assignments:
         """
         with self._kernel.database.transaction(*_AREAS, write=False) as db:
             saved = self._load(db, assignment_id, actor="executor")
-        target, record = self._pinned(saved), saved.record
-        work, instructions = record.get("work"), record.get("instructions")
+        self._pinned(saved)
+        record = saved.record
+        fixed = {"inputs": record["inputs"], "instructions": record.get("instructions"), "caller": record.get("from"),
+                 "work": record.get("work"), "cwd": cwd, "limit_bytes": limit_bytes}
         if record["delegated"]:
-            answer = compose_delegated(self._kernel, self._project, self._session, record["address"],
-                                       inputs=record["inputs"], instructions=instructions, caller=record.get("from"),
-                                       work=work, cwd=cwd, limit_bytes=limit_bytes)
+            answer = compose_delegated(self._kernel, self._project, self._session, record["address"], **fixed)
         else:
-            _check_work(self._kernel, target, work)
-            builder = _Builder(self._kernel, self._project, self._session, cwd=cwd, received=received,
-                               limit_bytes=limit_bytes)
-            builder.entries(target.instance, requested=False)
-            builder.skill(target, resolve_inputs(self._project, target, record["inputs"], mode="agent"),
-                          additions=route_additions(target, builder.sources), include_rules=False,
-                          assignment=instructions, work=work)
-            answer = builder.document.finish()
+            answer = open_context(self._kernel, self._project, self._session, record["address"], mode="agent",
+                                  received=received, **fixed)
         document = Document({}, limit_bytes)
         document.add(record["address"], answer.text)
         document.add("assignment", _progress(record))
-        return Context(document.finish().text, answer.delivered)
+        return Context(document.finish().text, answer.delivered, answer.opened)
 
     @property
     def _namespace(self) -> str:

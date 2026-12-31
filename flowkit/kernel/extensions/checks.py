@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any, Mapping
 
 from ..errors import KernelError
 from ..io.files import read_yaml
-from .assemblies import sections, used_assemblies
+from ..schema import Contract
+from .assemblies import section_leaves, sections, used_assemblies
 from .contracts import load_contract, operation_contract, skill_inputs, skill_outputs
 from .manifest import STATE_CONTRACTS, parse_external, parse_manifest, satisfies
 from .model import CORE_ID, MANIFEST_FILE, Extension, Origin
+from .templates import NO_BRIEF, check_template
 
 
 def load_extension(folder: Path, origin: Origin, *, core: Extension | None = None, digest: str | None = None,
@@ -28,7 +31,8 @@ def load_extension(folder: Path, origin: Origin, *, core: Extension | None = Non
 
 def check_extension(extension: Extension, core: Extension) -> None:
     """Check files, contracts, handlers, assemblies and references into Core."""
-    _check_skills(extension, core)
+    inputs = {skill: skill_inputs(extension, skill, core) for skill in extension.manifest["skills"]}
+    _check_skills(extension, core, inputs)
     for operation, node in extension.operations.items():
         operation_contract(extension, operation, "inputs")
         operation_contract(extension, operation, "outputs")
@@ -42,11 +46,11 @@ def check_extension(extension: Extension, core: Extension) -> None:
             extension.read(node["template"])
     for label, section in sections(extension.manifest):
         used_assemblies(extension, section, core, label)
+    _check_placeholders(extension, core, {skill: contract.schema for skill, contract in inputs.items()})
     _check_definitions(extension, core)
 
 
-def _check_skills(extension: Extension, core: Extension) -> None:
-    inputs = {skill: skill_inputs(extension, skill, core) for skill in extension.manifest["skills"]}
+def _check_skills(extension: Extension, core: Extension, inputs: Mapping[str, Contract]) -> None:
     for skill, node in extension.manifest["skills"].items():
         skill_outputs(extension, skill, core)
         for alias, route in node["use"].items():
@@ -57,6 +61,30 @@ def _check_skills(extension: Extension, core: Extension) -> None:
             if unknown:
                 raise KernelError("invalid_use", f"skill {skill} use {alias} requires undeclared inputs: "
                                   f"{', '.join(unknown)}.", field=f"skill {skill} use {alias}", fields=unknown)
+
+
+def _check_placeholders(extension: Extension, core: Extension, inputs: Mapping[str, dict]) -> None:
+    """Check ``{{task.<field>}}`` in every text against the contract it is filled from."""
+    manifest = extension.manifest
+
+    def check(section: dict, schema: Mapping[str, Any], label: str) -> None:
+        for leaf in section_leaves(extension, section, core, label):
+            if leaf.template:
+                check_template(leaf.content, schema, f"{label}: {leaf.where}" if leaf.where != label else label)
+
+    if "entry" in manifest:
+        check(manifest["entry"], NO_BRIEF, "entry")
+    for skill, node in manifest["skills"].items():
+        check(node["instructions"], inputs[skill], f"skill {skill} instructions")
+        if "delegation" in node:
+            check(node["delegation"]["context"], inputs[skill], f"skill {skill} delegation")
+        for alias, route in node["use"].items():
+            label = f"skill {skill} use {alias}"
+            if "assemble" in route:
+                check({"assemble": route["assemble"]}, inputs[skill], label)
+            if "instructions" in route:
+                # The contract of another extension is known only when the route is opened.
+                check(route["instructions"], inputs.get(route["target"], {}), f"{label} instructions")
 
 
 def _check_definitions(extension: Extension, core: Extension) -> None:

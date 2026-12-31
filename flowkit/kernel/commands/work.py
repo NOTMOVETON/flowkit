@@ -1,4 +1,4 @@
-"""Commands that hand work to other agents and take back the results."""
+"""Commands that run operations, hand work to other agents and take back the results."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Mapping
 
 from ..context.document import Context
 from ..errors import KernelError
+from ..operations.call import call_operation
 from ..sessions.assignments import Assignments
 from ..sessions.attachments import DEFAULT_CHUNK, MAX_CHUNK
 from .base import Command, arguments, text
@@ -42,6 +43,12 @@ def open_assignment(kernel: Kernel, session: str, args: dict[str, Any], *, cwd: 
                                               limit_bytes=args.get("limit_bytes"))
 
 
+def _call(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    kernel.require_approved()
+    return call_operation(kernel, session, args["address"], args["operation"], args.get("inputs", {}),
+                          args["request_id"], caller=args.get("from"))
+
+
 def _create(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     return _assignments(kernel, session).create(
         args["address"], args["inputs"], args["request_id"], caller=args.get("from"), parent_id=args.get("parent_id"),
@@ -75,6 +82,14 @@ def _attachment(kernel: Kernel, session: str | None, args: dict[str, Any]) -> di
 
 
 COMMANDS: list[Command] = [
+    Command("call", "Run an operation of an extension. It may change the state of its instance.",
+            arguments({
+                "address": text("Address of the instance, or ext:<extension> for a single call without one."),
+                "operation": text("Name of the operation."),
+                "inputs": {"type": "object", "description": "Inputs of the operation; brief shows the contract."},
+                "request_id": _REQUEST,
+                "from": text("Address of the instance the operation is called from. Needed for ext:<extension>."),
+            }, ["address", "operation", "request_id"]), _call, positional=("address", "operation", "inputs")),
     Command("assignments.create", "Hand a skill with complete inputs to another session, or register it for this one.",
             arguments({
                 "address": text("<instance>.<skill>, a route behind it, or ext:<extension>.<skill>."),

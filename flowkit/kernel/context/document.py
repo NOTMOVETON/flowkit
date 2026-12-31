@@ -63,11 +63,16 @@ class Document:
         return Context("\n\n".join(self._chunks) + ("\n" if self._chunks else ""), self._delivered, self.opened)
 
 
-def fenced_yaml(text: str) -> str:
-    """Put YAML into a code block that no line inside the text can close."""
+def fenced(text: str, language: str) -> str:
+    """Put a text into a code block that no line inside the text can close."""
     longest = max((len(ticks) for ticks in re.findall(r"`+", text)), default=0)
     fence = "`" * max(3, longest + 1)
-    return f"{fence}yaml\n{text}" + ("" if text.endswith("\n") else "\n") + fence
+    return f"{fence}{language}\n{text}" + ("" if text.endswith("\n") else "\n") + fence
+
+
+def fenced_yaml(text: str) -> str:
+    """Show YAML as it was written."""
+    return fenced(text, "yaml")
 
 
 def fenced_value(value: Any) -> str:

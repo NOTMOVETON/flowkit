@@ -141,6 +141,18 @@ def add_instance(text: str, entry: InstanceEntry, pin: ExtensionPin | None) -> s
     return yaml.edit(text, change, source=PROJECT_FILE)
 
 
+def pin_version(text: str, pin: ExtensionPin) -> str:
+    """Declare another version of an extension and where it comes from, keeping everything else."""
+    def change(data: dict[str, Any]) -> None:
+        node = data["extensions"][pin.id]
+        node["version"] = pin.version
+        if pin.source is not None:
+            node["source"] = pin.source
+        else:
+            node.pop("source", None)
+    return yaml.edit(text, change, source=PROJECT_FILE)
+
+
 def remove_instance(text: str, path: str) -> str:
     """Disconnect the instance at ``path``, keeping everything else."""
     def change(data: dict[str, Any]) -> None:

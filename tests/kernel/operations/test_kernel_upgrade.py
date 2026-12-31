@@ -1,0 +1,164 @@
+"""The command ``upgrade``: migrations, the switch, and what a person should compare afterwards."""
+
+from pathlib import Path
+
+import pytest
+from kernel_operations import FILES, MANIFEST
+
+from flowkit.kernel.io import files
+
+MIGRATE = """\
+import json, sys
+request = json.load(sys.stdin)
+state, versions = request["state"], request["inputs"]
+if any(record["text"] == "bad" for record in state["notes"].values()):
+    sys.exit(1)
+cards = {name: {"front": record["text"]} for name, record in state["notes"].items()}
+print(json.dumps({"result": {"moved": len(cards), "folder": request["system"]["folder"], **versions},
+                  "state": {"cards": cards}}))
+"""
+NEXT_FILES = {
+    **FILES, "scripts/migrate.py": MIGRATE, "instructions/method.md": "Another method\n",
+    "contracts/versions.yaml": "required: [from, to]\nproperties: {from: Old, to: New}\n",
+    "contracts/moved.yaml": "properties: {moved: {type: integer}, folder: Where, from: Old, to: New}\n",
+    "contracts/card.yaml": "required: [front]\nproperties: {front: The question}\n",
+}
+STATE = {"works": "core.works", "progress": MANIFEST["state"]["progress"],
+         "cards": {"kind": "records", "fields": "contracts/card.yaml"}}
+SKILLS = {"do": {"description": "Do", "instructions": ["order", "method", "part", "core.flowkit"]}}
+ASSEMBLIES = {"order": "instructions/order.md", "method": "instructions/method.md", "part": ["inner"],
+              "inner": {"text": "Inner"}}
+
+
+def next_version(**changes) -> dict:
+    migrate = {"description": "Move", "inputs": "contracts/versions.yaml", "outputs": "contracts/moved.yaml",
+               "handler": "scripts/migrate.py"}
+    return {"version": "1.1.0", "files": NEXT_FILES, "state": STATE, "skills": SKILLS, "assemblies": ASSEMBLIES,
+            "operations": {**MANIFEST["operations"], "migrate": migrate}, "migrate": "migrate", **changes}
+
+
+@pytest.fixture
+def old(project, make_extension):
+    """Two instances of version 1.0.0, one with replaced assemblies."""
+    changes = {**MANIFEST, "skills": SKILLS, "assemblies": ASSEMBLIES, "files": FILES}
+    project.ok("install", source=str(make_extension(**changes)))
+    for folder in ("first", "second"):
+        project.ok("connect", extension="sample", folder=folder)
+        project.ok("set", instance=folder, target="notes.n", changes=[f"text=Question {folder}"])
+    project.write("first/instance.yaml", "format: 1\nextension: sample\nskills:\n  do:\n    replace:\n"
+                  "      method: {text: Mine}\n      order: {text: Mine}\n      part: {text: Mine}\n")
+    text = project.read("flowkit.yaml")
+    project.write("flowkit.yaml", "# Written by a person\n" + text)
+    return project
+
+
+def snapshot(workspace) -> dict[str, str]:
+    return {str(path.relative_to(workspace.root)): path.read_text() for path in sorted(workspace.root.rglob("*"))
+            if path.is_file() and ".flowkit" not in path.parts}
+
+
+def test_all_instances_move_and_the_project_switches(old, make_extension):
+    old.ok("install", source=str(make_extension("next", **next_version())))
+    result = old.ok("upgrade", extension="sample")
+    assert (result["from"], result["to"], result["status"]) == ("1.0.0", "1.1.0", "upgraded")
+    assert result["instances"][0] == {"instance": "first", "migrated": True, "result": {
+        "moved": 1, "folder": f"{old.root}/first", "from": "1.0.0", "to": "1.1.0"}}
+    assert result["replacements_to_review"] == [{"instance": "first", "skill": "do", "assembly": "method"}]
+    assert "layout_changes" not in result and result["code_approved"] is True
+    for folder in ("first", "second"):
+        assert old.yaml(f"{folder}/state/cards.yaml") == {"n": {"front": f"Question {folder}"}}
+        assert (old.root / folder / "state/notes.yaml").exists()  # nothing is lost
+    text = old.read("flowkit.yaml")
+    assert text.startswith("# Written by a person\n") and "version: 1.1.0" in text and text.count("next") == 1
+    assert {item["extension"] for item in old.status()["instances"]} == {"sample@1.1.0"}
+    assert old.ok("upgrade", extension="sample")["status"] == "unchanged"
+
+
+def test_a_failing_migration_switches_nothing(old, make_extension):
+    old.ok("install", source=str(make_extension("next", **next_version())))
+    old.ok("set", instance="second", target="notes.n", changes=["text=bad"])
+    before = snapshot(old)
+    error = old.fails("upgrade", "upgrade_failed", extension="sample")
+    [failed] = error["details"]["instances"]
+    assert failed["instance"] == "second" and failed["problem"]["code"] == "handler_failed"
+    assert snapshot(old) == before
+
+
+def test_state_that_does_not_fit_the_new_version_stops_the_switch(old, make_extension):
+    contract = {**FILES, "contracts/note.yaml": "required: [title]\nproperties: {title: The title}\n"}
+    old.ok("install", source=str(make_extension("next", version="2.0.0", **{
+        **MANIFEST, "files": contract, "skills": SKILLS, "assemblies": ASSEMBLIES})))
+    error = old.fails("upgrade", "upgrade_failed", extension="sample", to="2.0.0")
+    assert [item["problem"]["code"] for item in error["details"]["instances"]] == ["schema_validation"] * 2
+    assert old.status()["instances"][0]["extension"] == "sample@1.0.0"
+
+
+def test_local_rules_that_do_not_fit_stop_the_switch(old, make_extension):
+    skills = {"do": {"description": "Do", "instructions": ["method"]}}
+    old.ok("install", source=str(make_extension("next", **next_version(skills=skills))))
+    error = old.fails("upgrade", "upgrade_failed", extension="sample")
+    [failed] = error["details"]["instances"]
+    assert (failed["instance"], failed["problem"]["code"]) == ("first", "invalid_replacement")
+
+
+def test_a_failed_write_puts_the_state_back(old, make_extension, monkeypatch):
+    old.ok("install", source=str(make_extension("next", **next_version())))
+    before = snapshot(old)
+    real = files.write_bytes
+
+    def write(root, path, data, **options):
+        if path == "flowkit.yaml":
+            raise OSError(28, "No space left on device")
+        real(root, path, data, **options)
+
+    monkeypatch.setattr(files, "write_bytes", write)
+    old.fails("upgrade", "file_error", extension="sample")
+    assert snapshot(old) == before
+
+
+def test_without_a_migration_the_state_stays(old, make_extension):
+    files = {**FILES, "instructions/method.md": "Another\n"}
+    old.ok("install", source=str(make_extension("next", version="1.0.1", layout={"reports": "Other", "new": "New"}, **{
+        **MANIFEST, "files": files, "skills": SKILLS, "assemblies": ASSEMBLIES})))
+    before = snapshot(old)
+    result = old.ok("upgrade", extension="sample")
+    assert result["instances"] == [{"instance": name, "migrated": False} for name in ("first", "second")]
+    assert result["layout_changes"] == {"new": "New", "reports": "Other", "sources": None}
+    after = snapshot(old)
+    assert {path for path in after if after[path] != before.get(path)} == {"flowkit.yaml"}
+
+
+def test_a_part_that_got_another_file_moves(old, make_extension):
+    state = {**MANIFEST["state"], "notes": {**MANIFEST["state"]["notes"], "file": "other/notes.yaml"}}
+    old.ok("install", source=str(make_extension("next", version="1.0.1", files=FILES, skills=SKILLS,
+                                                assemblies=ASSEMBLIES, state=state,
+                                                operations=MANIFEST["operations"])))
+    old.ok("upgrade", extension="sample")
+    assert old.ok("state", instance="first", target="notes.n")["state"]["notes.n"] == {"text": "Question first"}
+
+
+def test_the_old_version_may_be_gone(old, make_extension):
+    old.ok("install", source=str(make_extension("next", **next_version(migrate=None, state=MANIFEST["state"]))))
+    old.ok("uninstall", extension="sample@1.0.0")
+    assert old.reason("first") == "extension_not_installed"
+    assert old.ok("upgrade", extension="sample")["replacements_to_review"] == []
+    assert old.status()["counts"] == {"instances": 2, "broken": 0, "notices": 0}
+
+
+def test_the_new_code_needs_its_own_approval(old, make_extension):
+    old.ok("install", source=str(make_extension("next", **next_version())))
+    old.ok("unapprove", extension="sample@1.1.0")
+    error = old.fails("upgrade", "upgrade_failed", extension="sample")
+    assert error["details"]["instances"][0]["problem"]["code"] == "code_not_approved"
+
+
+def test_what_cannot_be_upgraded(old, make_extension):
+    old.fails("upgrade", "extension_not_declared", extension="other")
+    old.fails("upgrade", "extension_not_installed", extension="sample", to="9.0.0")
+    old.fails("upgrade", "invalid_version", extension="sample", to="newest")
+    assert old.ok("upgrade", extension="sample", to="1.0.0")["status"] == "unchanged"
+    make_extension("working", id="working").rename(old.root / "working")
+    old.ok("connect", extension="./working", folder="w")
+    old.fails("upgrade", "invalid_request", extension="working")
+    old.ok("revoke")
+    old.fails("upgrade", "project_not_approved", extension="sample")

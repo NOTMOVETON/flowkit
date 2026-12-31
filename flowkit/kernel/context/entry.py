@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Iterator
 
 from ..errors import KernelError
 from ..extensions.model import CORE_ID
+from ..extensions.templates import NO_BRIEF
 from ..project.tree import Instance, Project
 from .document import one_line
 from .maps import folders
@@ -18,8 +19,6 @@ if TYPE_CHECKING:
     from ..api import Kernel
 
 ORDER = 100
-# An entry has no brief, so every {{task.<field>}} in it is a mistake.
-_NO_TASK = {"additionalProperties": False}
 
 
 def default_providers() -> Providers:
@@ -43,7 +42,7 @@ def _assembly(scope: Scope, owner: Owner, slot: str) -> Iterator[Section]:
     parts = expand(owner, [owner.extension.manifest["entry"]], scope.sources, where=f"{owner.address} entry")
     for index, part in enumerate(parts):
         # Separate slots: a changed state part does not repeat the texts around it.
-        yield Section(f"{slot}:{index}", scope.texts.text(part, owner.instance, {}, _NO_TASK))
+        yield Section(f"{slot}:{index}", scope.texts.text(part, owner.instance, {}, NO_BRIEF))
 
 
 def _project(scope: Scope) -> Iterator[Section]:
