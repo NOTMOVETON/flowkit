@@ -7,7 +7,7 @@ import pytest
 from flowkit.kernel import api
 from flowkit.kernel.errors import CODES
 
-HUMAN = {"init", "allow", "revoke", "allow-path", "revoke-path", "setup-git", "sync", "install", "uninstall",
+HUMAN = {"init", "allow", "revoke", "allow-path", "revoke-path", "sync", "install", "uninstall",
          "approve", "unapprove", "upgrade", "config"}
 
 
@@ -45,7 +45,6 @@ def test_project_is_required_and_discovered(project, tmp_path, monkeypatch):
 
 
 def test_declared_commands_of_later_phases(project):
-    project.fails("setup-git", "not_implemented")
     project.fails("upgrade", "not_implemented", extension="sample")
 
 

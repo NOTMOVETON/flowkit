@@ -1,4 +1,4 @@
-"""The bytes of notes: digests, safe copies and differences."""
+"""The bytes of notes: digests, removal and differences."""
 
 from __future__ import annotations
 
@@ -7,11 +7,9 @@ import difflib
 import hashlib
 import os
 from pathlib import Path
-import secrets
-import stat
 
 from ..errors import KernelError
-from ..io.files import checked_path, ensure_dir, read_bytes
+from ..io.files import checked_path, read_bytes
 
 _CHUNK = 1024 * 1024
 
@@ -58,28 +56,6 @@ def anchored(root: Path, path: Path) -> tuple[Path, str]:
     """
     base = root if path.is_relative_to(root) else Path(path.anchor)
     return base, path.relative_to(base).as_posix()
-
-
-def write_bytes(root: Path, path: str, data: bytes, *, durable: bool = True) -> None:
-    """Publish a complete file atomically and keep its mode. A cache need not be ``durable``."""
-    parent, _, name = path.rpartition("/")
-    folder = checked_path(ensure_dir(root, parent or "."), directory=True)
-    target = folder / name
-    try:
-        mode = stat.S_IMODE(target.lstat().st_mode)
-    except FileNotFoundError:
-        mode = 0o600
-    temporary = folder / f".flowkit-write-{secrets.token_hex(16)}"
-    try:
-        with open(os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600), "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fchmod(stream.fileno(), mode)
-            if durable:
-                os.fsync(stream.fileno())
-        os.replace(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def remove_file(root: Path, path: str) -> None:

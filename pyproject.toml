@@ -8,7 +8,10 @@ version = "0.10.0"
 description = "Local process state and context for independent agent extensions"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["PyYAML>=6.0,<7", "jsonschema>=4.23,<5", "referencing>=0.36,<1", "ruamel.yaml>=0.18,<0.20"]
+dependencies = ["PyYAML>=6.0,<7", "jsonschema>=4.23,<5", "referencing>=0.36,<1", "ruamel.yaml>=0.18,<0.20", "snowballstemmer>=2.2,<4"]
+
+[project.optional-dependencies]
+semantic = ["fastembed>=0.9,<1", "numpy>=1.26,<3"]
 
 [project.urls]
 Repository = "https://github.com/NOTMOVETON/flowkit"
@@ -37,7 +40,7 @@ flowkit-engine = "flowkit.engine.cli:main"
 flowkit-codex = "flowkit.codex.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8,<10"]
+dev = ["numpy>=1.26,<3", "pytest>=8,<10"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,25 @@
+# Symbolic ids stand for the values issued at creation. The root executes a1 itself.
+assignments:
+  a1: {session: root,                   address: code.discuss}
+  a2: {session: architect,              address: code.discuss.architecture, parent_id: a1}
+  a3: {session: investigator,           address: research.investigate, parent_id: a2}
+  a4: {session: investigator-docs,      address: research.check, parent_id: a3}
+  a5: {session: investigator-decisions, address: research.check, parent_id: a3}
+  a6: {session: investigator,           address: research.investigate, parent_id: a2}
+  a7: {session: investigator-notes,     address: research.check, parent_id: a6}
+
+# A result is shown only on the assignment it was asked for, also after a restart.
+resume:
+  completed_in_order: [a5, a7]
+  expected:
+    a3: {completed: [a5], open: [a4]}
+    a6: {completed: [a7], open: []}
+
+correction:
+  assignment: a4
+  events:
+    - {actor: investigator-docs, operation: problem,  status: needs_input}
+    - {actor: investigator,      operation: correct,  status: open}
+    - {actor: investigator-docs, operation: complete, status: completed}
+    - {actor: investigator,      operation: problem,  status: needs_output}
+    - {actor: investigator-docs, operation: complete, status: completed}

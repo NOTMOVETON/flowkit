@@ -1,0 +1,188 @@
+"""The replaceable parts of search and the data they exchange.
+
+A part is replaced by registering another object under its name in :class:`SearchParts`; the
+pipeline and the other parts do not change.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Callable, Collection, Mapping, Protocol, Sequence
+
+from ..config import SearchConfig
+from ..storage.service import Storage
+
+if TYPE_CHECKING:
+    from .catalogue import Catalogue
+    from .models import LocalModel
+
+
+@dataclass(frozen=True)
+class Key:
+    """What identifies a document: its source, the address of its instance and its id there."""
+
+    source: str
+    address: str
+    id: str
+
+
+@dataclass(frozen=True)
+class Document:
+    """One text to index.
+
+    ``path`` is relative to the project, ``folder`` to the instance. ``version`` changes whenever
+    anything here does. ``text`` is ``None`` for content that cannot be searched, such as a picture:
+    the index remembers it only to skip it next time.
+    """
+
+    key: Key
+    path: str
+    type: str
+    folder: str
+    title: str
+    text: str | None
+    version: str
+    edition: int | None = None
+    about: str | None = None
+
+
+@dataclass(frozen=True)
+class Chunk:
+    """A part of a document that is found as a whole.
+
+    ``text`` is an exact piece of the document. ``context`` tells what the piece belongs to: the
+    title, the headings above it and, for the first chunk, what the document is about.
+    """
+
+    heading: str
+    context: str
+    text: str
+
+    @property
+    def content(self) -> str:
+        """The text to turn into a vector."""
+        return f"{self.context}\n\n{self.text}".strip()
+
+    @property
+    def digest(self) -> str:
+        """Identifies the content, so that an unchanged chunk keeps its vector."""
+        return hashlib.sha256(self.content.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class IndexedDocument:
+    """A document in the index with the ids of its chunks."""
+
+    id: int
+    document: Document
+    chunks: Mapping[int, Chunk]
+
+
+@dataclass(frozen=True)
+class Hit:
+    """The best chunk of one document. Scores of different retrievers cannot be compared."""
+
+    document: int
+    chunk: int
+    score: float
+
+
+class DocumentSource(Protocol):
+    """Where documents come from. With ``archive`` it is used only when closed material is asked for."""
+
+    name: str
+    archive: bool
+
+    def listing(self, storage: Storage) -> Mapping[str, Mapping[str, str]]:
+        """Return the version of every document by address and id, without reading the texts.
+
+        An instance that cannot be read now is left out, and its documents stay in the index.
+        """
+
+    def load(self, storage: Storage, address: str, document_id: str) -> Document | None:
+        """Read one listed document; ``None`` when it is gone."""
+
+
+class Chunker(Protocol):
+    """Splits documents. ``id`` names the rules; the index is rebuilt when it changes."""
+
+    id: str
+
+    def split(self, document: Document) -> list[Chunk]:
+        """Split a document with text into at least one chunk."""
+
+
+class Embedder(Protocol):
+    """Turns texts into vectors.
+
+    ``id`` covers everything that influences the vectors: backend, model, revision and prefixes.
+    ``dim`` is ``None`` until it is known. Texts longer than ``max_tokens`` are cut by the caller.
+    """
+
+    id: str
+    dim: int | None
+    max_tokens: int
+
+    def embed_documents(self, texts: Sequence[str]) -> Sequence[Sequence[float]]:
+        """Return one vector for each text to be found."""
+
+    def embed_query(self, text: str) -> Sequence[float]:
+        """Return the vector of a question."""
+
+
+class Retriever(Protocol):
+    """One way to find documents. It keeps its own tables or files next to the shared catalogue.
+
+    ``update`` and ``remove`` run inside a transaction of the catalogue and must be quick.
+    Slow work belongs to ``catch_up``. A retriever that can be unavailable misses updates, so it must
+    derive what it lacks from the catalogue there.
+    """
+
+    name: str
+
+    def update(self, document: IndexedDocument) -> None:
+        """Take in a new or changed document. Its previous chunks were removed before."""
+
+    def remove(self, document_id: int) -> None:
+        """Forget a document whose chunks are still in the catalogue."""
+
+    def catch_up(self, documents: Collection[int] | None, seconds: float | None) -> int:
+        """Do delayed work and return how many chunks still wait.
+
+        Work on the given documents, or on all of them and tidy up. Stop soon after ``seconds``.
+        """
+
+    def query(self, text: str, documents: Collection[int], limit: int) -> list[Hit]:
+        """Return at most ``limit`` of the given documents, the best first."""
+
+    def status(self) -> dict[str, Any]:
+        """Describe the retriever for a person."""
+
+
+@dataclass(frozen=True)
+class SearchContext:
+    """What the parts are built from. ``models_folder`` holds downloaded models of the user."""
+
+    config: SearchConfig
+    parts: SearchParts
+    models_folder: Path
+    environ: Mapping[str, str]
+
+
+# A factory raises ``KernelError`` when the part cannot be used now. Search then goes on without it
+# and shows the message together with ``details["enable"]``, the command that helps.
+RetrieverFactory = Callable[["Catalogue", SearchContext], Retriever]
+EmbedderFactory = Callable[[SearchContext], Embedder]
+
+
+@dataclass
+class SearchParts:
+    """The registry of one kernel. ``embedders`` are chosen by ``search.semantic``, ``models`` by ``search.model``."""
+
+    sources: dict[str, DocumentSource]
+    retrievers: dict[str, RetrieverFactory]
+    embedders: dict[str, EmbedderFactory]
+    models: dict[str, LocalModel]
+    chunker: Chunker

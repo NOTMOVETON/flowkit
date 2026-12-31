@@ -123,14 +123,22 @@ def list_entries(root: Path, relative: str) -> list[str]:
 
 
 def write_text(root: Path, path: str, text: str, *, exclusive: bool = False) -> None:
-    """Publish a complete file in the same directory. Exclusive publication never replaces."""
-    parts = _file_parts(path)
+    """Publish a complete UTF-8 file. Exclusive publication never replaces."""
     try:
         payload = text.encode("utf-8")
     except UnicodeError as exc:
         raise KernelError("invalid_utf8", f"Expected UTF-8 text: {path}", path=path) from exc
     if len(payload) > MAX_FILE_BYTES:
         raise KernelError("file_too_large", f"File exceeds {MAX_FILE_BYTES} bytes.", path=path)
+    write_bytes(root, path, payload, exclusive=exclusive)
+
+
+def write_bytes(root: Path, path: str, data: bytes, *, exclusive: bool = False, durable: bool = True) -> None:
+    """Publish a complete file in the same directory atomically and keep the mode of a file it replaces.
+
+    Exclusive publication never replaces. A cache need not be ``durable``.
+    """
+    parts = _file_parts(path)
     try:
         with _directory(root, parts[:-1], create=True) as folder:
             dest = parts[-1]
@@ -147,16 +155,18 @@ def write_text(root: Path, path: str, text: str, *, exclusive: bool = False) -> 
             fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=folder)
             try:
                 with os.fdopen(fd, "wb") as stream:
-                    stream.write(payload)
+                    stream.write(data)
                     stream.flush()
                     os.fchmod(stream.fileno(), mode)
-                    os.fsync(stream.fileno())
+                    if durable:
+                        os.fsync(stream.fileno())
                 if exclusive:
                     os.link(tmp, dest, src_dir_fd=folder, dst_dir_fd=folder, follow_symlinks=False)
                     os.unlink(tmp, dir_fd=folder)
                 else:
                     os.replace(tmp, dest, src_dir_fd=folder, dst_dir_fd=folder)
-                os.fsync(folder)
+                if durable:
+                    os.fsync(folder)
             finally:
                 try:
                     os.unlink(tmp, dir_fd=folder)

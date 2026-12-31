@@ -98,7 +98,8 @@ def test_references_in_inputs_must_name_notes(bare, make_method):
     bare.write("flowkit.yaml", "format: 2\nextensions: {study: {version: 1.0.0}}\ninstances: [a, b]\n")
     bare.instance("a", extension="study")
     bare.instance("b", extension="study")
-    bare.write("a/map.yaml", "format: 1\nfolders: {}\nfiles: {x.md: {id: latency, type: note, edition: 2}}\n")
+    bare.write("a/map.yaml", "format: 1\nfolders: {}\nfiles: {x.md: {id: latency, type: note, edition: 2, "
+               f"digest: 'sha256:{'0' * 64}'}}}}\n")
 
     def check(skill="a.check", **inputs):
         return bare.call("open", address=skill, inputs=inputs)

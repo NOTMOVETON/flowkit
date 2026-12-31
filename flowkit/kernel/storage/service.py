@@ -9,6 +9,7 @@ from typing import Any, Callable, Iterable, Literal, Sequence
 from ..io.paths import join
 from ..project.tree import Instance, Project
 from .content import read_content, unified_diff
+from .digests import Digests
 from .map import Entry
 from .maps import ProjectMaps
 from .refs import Ref
@@ -79,7 +80,8 @@ class Storage:
                  reference_sources: Sequence[ReferenceSource] = ()) -> None:
         self.project = project
         self.maps = ProjectMaps(project)
-        self.shadows = Shadows(project.root)
+        self.digests = Digests(project.root)
+        self.shadows = Shadows(project.root, self.digests)
         self.reference_sources = tuple(reference_sources)
         self._observers = tuple(observers)
         self._pending: list[Change] = []

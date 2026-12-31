@@ -5,6 +5,8 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Iterator
 
+from ..context.document import one_line
+from ..context.providers import Scope, Section
 from ..errors import KernelError
 from ..io.files import project_lock
 from ..io.paths import contains, join, relative_path
@@ -25,8 +27,14 @@ from .project import describe_instances
 if TYPE_CHECKING:
     from ..api import Kernel
 
+ATTENTION_ORDER = 300
 _DEFAULT_LIMIT = 100
 _MAX_LIMIT = 1000
+
+
+def setup(kernel: Kernel) -> None:
+    """Join the entries with the outcome of a check."""
+    kernel.providers.register("storage", _attention, order=ATTENTION_ORDER)
 
 
 def open_storage(kernel: Kernel) -> Storage:
@@ -86,6 +94,29 @@ def _check_one(storage: Storage, instance: Instance) -> dict[str, Any]:
     }
     return {"instance": instance.address, "unchanged": len(found.unchanged),
             **{status: items for status, items in lists.items() if items}}
+
+
+def _attention(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
+    """Check what is being entered and count the files that need attention."""
+    if scope.kind == "skill" or (scope.kind == "project" and not scope.requested):
+        return
+    entered = scope.project.instances if scope.instance is None else [scope.instance.address]
+    lines = []
+    with _changing(kernel, {}) as storage:
+        for address in entered:
+            try:
+                found, _ = registration.check(storage, storage.project.instance(address))
+            except KernelError as exc:
+                lines.append(f"- `{address}` — cannot be checked: {one_line(exc.message)}")
+                continue
+            counts = {"changed": found.changed, "missing": found.missing, "new": found.new}
+            listed = ", ".join(f"{len(paths)} {status}" for status, paths in counts.items() if paths)
+            if listed:
+                lines.append(f"- `{address}` — {listed}")
+    if lines:
+        yield Section("files", "## Files that need attention\n\n`check <instance>` names them. Register your own "
+                      "edits and new files; ask the owner about other changes and missing files.\n\n"
+                      + "\n".join(lines))
 
 
 def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:

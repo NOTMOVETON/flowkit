@@ -66,7 +66,7 @@ def test_a_one_off_call_can_be_delegated(lab, delegated):
 
 @pytest.mark.parametrize(("options", "code"), [
     ({"inputs": {}}, "schema_validation"), ({"inputs": {"question": "x"}}, "schema_validation"),
-    ({"limit_bytes": 100}, "context_overflow"), ({"work": "calc"}, "not_implemented"),
+    ({"limit_bytes": 100}, "context_overflow"), ({"work": "calc"}, "unknown_part"),
 ])
 def test_refusals(delegated, options, code):
     with pytest.raises(KernelError) as caught:

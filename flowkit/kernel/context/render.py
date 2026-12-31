@@ -15,7 +15,7 @@ from .document import Context, Document, fenced_value, fenced_yaml
 from .inputs import Brief, Mode, resolve_brief, system_values
 from .maps import require_notes
 from .parts import Owner, Part, expand
-from .providers import Scope
+from .providers import Opened, Scope
 from .routing import Extensions, ResolvedSkill, Router
 from .sources import Sources, facts_text
 from .state import PartTexts
@@ -73,6 +73,7 @@ class _Builder:
     def skill(self, target: ResolvedSkill, brief: Brief, *, additions: Sequence[Part], include_rules: bool,
               assignment: str | None, work: str | None) -> None:
         """Give everything an executor needs to carry out a skill."""
+        self.document.opened = Opened(target, work)
         self.document.add(target.address, f"# {target.address}\n\n{target.declaration['description']}")
         self.brief(brief)
         self.contracts(target.inputs, target.outputs, required=target.required_inputs)

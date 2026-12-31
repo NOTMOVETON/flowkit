@@ -11,6 +11,7 @@ from .commands import config, context, extensions, hooks, project, search, state
 from .commands.base import Command
 from .config import UserConfig
 from .context.entry import default_providers
+from .context.providers import OpenObserver
 from .errors import KernelError
 from .extensions.approvals import Approvals
 from .extensions.checks import load_extension
@@ -58,6 +59,7 @@ class Kernel:
         self.providers = default_providers()
         self.change_observers: list[Any] = []
         self.reference_sources: list[Any] = []
+        self.open_observers: list[OpenObserver] = []
         for area in AREAS:
             setup = getattr(area, "setup", None)
             if setup is not None:

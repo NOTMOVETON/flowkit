@@ -146,13 +146,25 @@ def _relation(value: object, extension_id: str, types: Mapping[str, Any], label:
     return node
 
 
+def _included_works(value: object, label: str) -> dict[str, Any]:
+    """Read ``core.works`` or ``{include: core.works, fields: {name: description}}``."""
+    declared = {"include": value} if isinstance(value, str) else mapping(value, label)
+    fields(declared, ("include", "fields"), label, required=("include",))
+    if declared["include"] != WORKS_PART:
+        raise KernelError("invalid_manifest", f"{label} can only include {WORKS_PART}.", field=label)
+    extra = {name(key, f"{label} field"): string(about, f"{label} field {key}")
+             for key, about in mapping(declared.get("fields"), f"{label} fields").items()}
+    return {"kind": "works", "include": WORKS_PART, **({"fields": extra} if extra else {})}
+
+
 def _state(value: object, extension_id: str) -> dict[str, dict]:
     parts: dict[str, dict] = {}
     files: dict[str, str] = {}
     for part, declared in mapping(value, "state").items():
         label = f"state part {name(part, 'state part')}"
-        if declared == WORKS_PART and extension_id != CORE_ID:
-            node = {"kind": "works", "include": WORKS_PART}
+        includes = declared == WORKS_PART or (isinstance(declared, dict) and "include" in declared)
+        if includes and extension_id != CORE_ID:
+            node = _included_works(declared, label)
         else:
             node = dict(mapping(declared, label))
             kind = node.get("kind")

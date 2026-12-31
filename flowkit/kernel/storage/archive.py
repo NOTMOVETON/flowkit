@@ -6,10 +6,10 @@ from pathlib import Path, PurePosixPath
 from typing import Iterable, Iterator
 
 from ..errors import KernelError
-from ..io.files import list_entries
+from ..io.files import list_entries, write_bytes
 from ..io.paths import join
 from ..project.tree import Instance
-from .content import anchored, read_content, remove_file, write_bytes
+from .content import anchored, read_content, remove_file
 from .map import Entry
 from .refs import Ref, parse_ref
 from .service import Storage
@@ -84,17 +84,27 @@ def pins(storage: Storage) -> set[Pin]:
     return {(ref.address or address, ref.id, ref.edition) for address, ref in written if ref.edition}
 
 
+def unpinned(storage: Storage, editions: Iterable[Pin]) -> set[Pin]:
+    """Return the editions nothing refers to; none while a map or another store cannot be read."""
+    if storage.maps.errors:
+        return set()
+    try:
+        return set(editions) - pins(storage)
+    except KernelError:
+        return set()
+
+
 def release(storage: Storage, address: str, refs: Iterable[Ref]) -> list[str]:
     """Delete archived editions that lost their last pin and return their references.
 
-    ``refs`` were removed from the instance at ``address``. Nothing is deleted while a map of the
-    project cannot be read, because it may still pin the edition.
+    ``refs`` were removed from the instance at ``address``. Nothing is deleted while a map or
+    another store of the project cannot be read, because it may still pin the edition.
     """
     candidates = {(ref.address or address, ref.id, ref.edition) for ref in refs if ref.edition}
-    if not candidates or storage.maps.errors:
+    if not candidates:
         return []
     released = []
-    for owner, note_id, edition in sorted(candidates - pins(storage)):
+    for owner, note_id, edition in sorted(unpinned(storage, candidates)):
         instance = storage.project.instances.get(owner)
         path = find_edition(storage, instance, note_id, edition) if instance else None
         if path is not None:

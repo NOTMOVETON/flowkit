@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 from .errors import KernelError
 from .io import yaml
@@ -29,6 +30,27 @@ PROJECT_SEARCH_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "properties": {
         "semantic": _SEMANTIC, "model": _TEXT, "external": {"const": False}},
 }
+
+
+@dataclass(frozen=True)
+class SearchConfig:
+    """How to search one project. ``http`` always comes from the user, never from the project."""
+
+    semantic: str = "local"
+    model: str | None = None
+    http: Mapping[str, Any] = field(default_factory=dict)
+    external: bool = False
+
+
+def merge_search(user: Mapping[str, Any], project: Mapping[str, Any]) -> SearchConfig:
+    """Combine the ``search`` settings of the user and of a project.
+
+    The project may choose the kind of semantic search and the local model. It can forbid a remote
+    service but never allow one.
+    """
+    chosen = {**user, **{key: project[key] for key in ("semantic", "model") if key in project}}
+    allowed = user.get("external") is True and project.get("external") is not False
+    return SearchConfig(chosen.get("semantic", "local"), chosen.get("model"), user.get("http", {}), allowed)
 
 
 class UserConfig:

@@ -1,0 +1,83 @@
+"""Search by meaning: the cosine between the vector of the query and those of all chunks."""
+
+from __future__ import annotations
+
+from time import monotonic
+from typing import Any, Collection
+
+from ..errors import KernelError
+from .api import Embedder, Hit, IndexedDocument, Retriever, SearchContext
+from .catalogue import Catalogue
+from .chunk import clip
+from .optional import require_packages
+from .vectors import VectorStore
+
+_BATCH = 16
+# Every document has some similarity to every query. Among more documents than ``_JUDGED`` only
+# those count as found that are closer to the best one than to the average.
+_JUDGED = 10
+_SHARE = 0.5
+
+
+class SemanticRetriever:
+    """Finds documents close in meaning. Vectors are computed on demand, a batch at a time."""
+
+    name = "semantic"
+
+    def __init__(self, catalogue: Catalogue, embedder: Embedder) -> None:
+        self._catalogue = catalogue
+        self._embedder = embedder
+        self._vectors = VectorStore(catalogue, embedder.id)
+
+    def update(self, document: IndexedDocument) -> None:
+        """A changed chunk has a digest without a vector, which is all :meth:`catch_up` needs."""
+
+    def remove(self, document_id: int) -> None:
+        """Vectors stay for a while: the same text may come back, for example with another git branch."""
+
+    def catch_up(self, documents: Collection[int] | None, seconds: float | None) -> int:
+        """Compute missing vectors. Each batch is stored at once, so an interrupted run loses little."""
+        started = monotonic()
+        missing = self._vectors.missing(documents)
+        waiting = list(missing)
+        while waiting:
+            batch, waiting = waiting[:_BATCH], waiting[_BATCH:]
+            texts = [clip(self._catalogue.chunk(missing[digest]).content, self._embedder.max_tokens)
+                     for digest in batch]
+            self._vectors.add(batch, self._embedder.embed_documents(texts))
+            if seconds is not None and monotonic() - started >= seconds:
+                break
+        if documents is None and not waiting:
+            self._vectors.prune()
+        return len(waiting)
+
+    def query(self, text: str, documents: Collection[int], limit: int) -> list[Hit]:
+        """Return the closest documents."""
+        if not documents or not self._vectors.count():
+            return []
+        found = self._vectors.nearest(self._embedder.embed_query(clip(text, self._embedder.max_tokens)), documents)
+        return [Hit(*item) for item in _related(found)[:limit]]
+
+    def status(self) -> dict[str, Any]:
+        """Return the embedder and how far the vectors are."""
+        return {"embedder": self._embedder.id, "embedded_chunks": self._vectors.count()}
+
+
+def _related(found: list[tuple[int, int, float]]) -> list[tuple[int, int, float]]:
+    """Leave out documents whose similarity says nothing; ``found`` is sorted, the best first."""
+    floor = 0.0
+    if len(found) > _JUDGED:
+        best = found[0][2]
+        average = sum(score for _, _, score in found) / len(found)
+        floor = average + _SHARE * (best - average)
+    return [item for item in found if item[2] > 0 and item[2] >= floor]
+
+
+def semantic_retriever(catalogue: Catalogue, context: SearchContext) -> Retriever:
+    """Build the retriever with the configured embedder, or explain why it is not available."""
+    kind = context.config.semantic
+    if kind == "off":
+        raise KernelError("semantic_off", "Semantic search is switched off in the settings.",
+                          enable="flowkit config search.semantic local")
+    require_packages("numpy")
+    return SemanticRetriever(catalogue, context.parts.embedders[kind](context))

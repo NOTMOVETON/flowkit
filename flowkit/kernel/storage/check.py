@@ -5,11 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..io.paths import join
-from ..project.tree import Instance, Project
-from .content import read_content
+from ..project.tree import Instance
 from .map import InstanceMap
 from .scan import scan
-from .shadow import Shadows
+from .service import Storage
 
 
 @dataclass(frozen=True)
@@ -32,26 +31,28 @@ class Check:
     new: tuple[str, ...]
 
 
-def compare(project: Project, instance: Instance, content: InstanceMap, shadows: Shadows) -> Check:
+def compare(storage: Storage, instance: Instance, content: InstanceMap) -> Check:
     """Find out the status of every registered and unregistered file without changing the map."""
     unchanged, changed, missing = [], [], []
     for path, entry in sorted(content.files.items()):
-        found = read_content(project.root, join(instance.path, path))
-        if found is None:
+        source = join(instance.path, path)
+        digest = storage.digests.of(source)
+        if digest is None:
             missing.append(path)
-        elif found.digest == entry.digest:
+        elif digest == entry.digest:
             unchanged.append(path)
-            shadows.refresh(instance.address, entry, found)
+            storage.shadows.refresh(instance.address, entry, source)
         else:
             changed.append(path)
-    new = [path for path in scan(project, instance, content.ignore) if path not in content.files]
-    moved = _moves(project, instance, content, missing, new)
+    new = [path for path in scan(storage.project, instance, content.ignore) if path not in content.files]
+    moved = _moves(storage, instance, content, missing, new)
+    storage.digests.save()
     old_paths, new_paths = {move.old for move in moved}, {move.new for move in moved}
     return Check(tuple(unchanged), tuple(changed), tuple(path for path in missing if path not in old_paths),
                  tuple(moved), tuple(path for path in new if path not in new_paths))
 
 
-def _moves(project: Project, instance: Instance, content: InstanceMap, missing: list[str],
+def _moves(storage: Storage, instance: Instance, content: InstanceMap, missing: list[str],
            new: list[str]) -> list[Move]:
     """Pair missing and new files that alone share a digest."""
     lost: dict[str, list[str]] = {}
@@ -61,8 +62,8 @@ def _moves(project: Project, instance: Instance, content: InstanceMap, missing: 
         return []
     appeared: dict[str, list[str]] = {}
     for path in new:
-        found = read_content(project.root, join(instance.path, path))
-        if found is not None:
-            appeared.setdefault(found.digest, []).append(path)
+        digest = storage.digests.of(join(instance.path, path))
+        if digest is not None:
+            appeared.setdefault(digest, []).append(path)
     return [Move(content.files[old[0]].id, old[0], appeared[digest][0]) for digest, old in lost.items()
             if len(old) == 1 and len(appeared.get(digest, ())) == 1]

@@ -5,18 +5,26 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 import re
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 from ..errors import KernelError
 from ..io import yaml
 
+if TYPE_CHECKING:
+    from .providers import Opened
+
 
 @dataclass(frozen=True)
 class Context:
-    """A complete answer. ``delivered`` maps remembered slots to digests of their texts."""
+    """A complete answer.
+
+    ``delivered`` maps remembered slots to digests of their texts. ``opened`` names the skill the
+    answer gives, if it gives one.
+    """
 
     text: str
     delivered: dict[str, str]
+    opened: Opened | None = None
 
 
 class Document:
@@ -28,6 +36,7 @@ class Document:
         self._delivered: dict[str, str] = {}
         self._chunks: list[str] = []
         self._size = 0
+        self.opened: Opened | None = None
 
     def add(self, source: str, text: str, *, slot: str = "", repeat: bool = False) -> None:
         """Append a fragment. ``repeat`` gives a slot again although the session has its text.
@@ -51,7 +60,7 @@ class Document:
 
     def finish(self) -> Context:
         """Return the collected answer."""
-        return Context("\n\n".join(self._chunks) + ("\n" if self._chunks else ""), self._delivered)
+        return Context("\n\n".join(self._chunks) + ("\n" if self._chunks else ""), self._delivered, self.opened)
 
 
 def fenced_yaml(text: str) -> str:

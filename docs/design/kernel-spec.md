@@ -355,8 +355,9 @@ description, archived editions nobody pins, broken instances.
 An extension declares parts under `state`. Kinds are a registry
 (`flowkit.kernel.state.kinds`): `works`, `records`, `document`.
 
-- `works`: declared by Core as `works`; included by `works: core.works`. File `works.yaml`
-  in the state place.
+- `works`: declared by Core as `works`; included by `works: core.works`, or with extra fields
+  by `works: {include: core.works, fields: {name: description}}`. File `works.yaml` in the
+  state place.
 - `records`: a mapping `name -> fields`, validated per record by `fields` (contract file).
 - `document`: one YAML document validated by `schema`.
 
@@ -582,6 +583,13 @@ by a hook operation do not fire hooks.
 timeout passes (default 600, max 3600), then returns the changed path, a unified diff against
 the shadow copy and the hook result. Wrappers that can watch files ask the kernel for
 `watchlist` (all paths with an effective `on_change`) and call `changed <path>` on an event.
+
+Shapes: `watchlist` → `{paths: [{path, instance, id, on_change}]}` with absolute paths.
+`changed {path}` (absolute or root-relative) → `{changed, instance, id, edition, diff, effects,
+text}` where `text` is the message for the agent. `wait {instance, paths, timeout}` returns the
+same shape plus `timed_out`. A change found by `wait` or `changed` in a file that has an
+effective `on_change` rule is registered automatically (the owner's edit of a watched file is
+expected input).
 
 ### 10.3 Dependents
 

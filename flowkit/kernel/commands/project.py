@@ -150,10 +150,6 @@ def _restore(kernel: Kernel, pin: ExtensionPin) -> dict[str, Any]:
             "code_approved": kernel.approvals.code_approved(extension)}
 
 
-def _setup_git(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    raise KernelError("not_implemented", "setup-git is not available yet.")
-
-
 _PATH = arguments({"path": text("Folder outside the project; relative to the current folder.")}, ["path"])
 COMMANDS: list[Command] = [
     Command("status", "Show the project, its instances and extensions, and what is broken.", arguments({}), _status),
@@ -167,5 +163,4 @@ COMMANDS: list[Command] = [
             positional=("path",)),
     Command("sync", "Install the extensions this project declares from their recorded sources.", arguments({}),
             _sync, "human"),
-    Command("setup-git", "Configure git to merge FlowKit files.", arguments({}), _setup_git, "human"),
 ]

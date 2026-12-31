@@ -17,7 +17,7 @@ from .service import Storage
 def problems(storage: Storage, instance: Instance, index: ProseIndex) -> dict[str, list[Any]]:
     """List the problems of one instance by kind; kinds without problems are left out."""
     content = storage.maps.of(instance)
-    checked = compare(storage.project, instance, content, storage.shadows)
+    checked = compare(storage, instance, content)
     prose = {note.entry.id: index.report(instance, note.path) for note in index.notes
              if note.address == instance.address}
     found: dict[str, list[Any]] = {
@@ -62,10 +62,9 @@ def _isolated(storage: Storage, instance: Instance, index: ProseIndex) -> list[s
 
 
 def _unpinned(storage: Storage, instance: Instance) -> list[dict[str, Any]]:
-    """List archived editions without a pin, unless a map that cannot be read may hold one."""
-    if storage.maps.errors:
-        return []
-    pinned = archive.pins(storage)
+    """List archived editions without a pin."""
+    kept = {(instance.address, note_id, number): path
+            for note_id, number, path in archive.archived(storage, instance)}
+    free = archive.unpinned(storage, kept)
     return [{"edition": str(Ref(note_id, edition=number)), "file": str(path)}
-            for note_id, number, path in archive.archived(storage, instance)
-            if (instance.address, note_id, number) not in pinned]
+            for (address, note_id, number), path in kept.items() if (address, note_id, number) in free]

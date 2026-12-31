@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ..context.providers import Opened
 from ..context.render import brief_context, open_context
 from ..context.sources import working_folder
 from ..sessions.delivery import Delivery
 from ..sessions.store import session_key
 from .base import Command, arguments, flag, text
+from .work import open_assignment
 
 if TYPE_CHECKING:
     from ..api import Kernel
@@ -22,10 +24,16 @@ def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     kernel.require_approved()
     key = session_key(session)
     delivery = Delivery(kernel.database)
-    answer = open_context(
-        kernel, kernel.project(), key, args.get("address"), inputs=args.get("inputs"), caller=args.get("from"),
-        work=args.get("work"), cwd=working_folder(args["cwd"]) if "cwd" in args else None,
-        received={} if args.get("full") else delivery.received(key), limit_bytes=args.get("limit_bytes"))
+    cwd = working_folder(args["cwd"]) if "cwd" in args else None
+    received = {} if args.get("full") else delivery.received(key)
+    if "assignment" in args:
+        answer = open_assignment(kernel, key, args, cwd=cwd, received=received)
+    else:
+        answer = open_context(
+            kernel, kernel.project(), key, args.get("address"), inputs=args.get("inputs"), caller=args.get("from"),
+            work=args.get("work"), cwd=cwd, received=received, limit_bytes=args.get("limit_bytes"))
+    for observer in kernel.open_observers:
+        observer(kernel, key, answer.opened or Opened())
     token = delivery.prepare(key, answer.delivered)
     return {"text": answer.text, **({"token": token} if token else {})}
 
@@ -53,6 +61,7 @@ COMMANDS: list[Command] = [
                 "inputs": {"type": "object", "description": "The brief of the skill; see its input contract."},
                 "from": _FROM,
                 "work": text("Name of the work in the instance that the skill is opened for."),
+                "assignment": text("Id of an assignment to execute, instead of an address, inputs, from and work."),
                 "cwd": text("Absolute working directory of the session. Repository rules that the agent environment "
                             "reads there by itself are left out."),
                 "full": flag("Repeat texts this session already has."),

@@ -4,7 +4,8 @@ import pytest
 from kernel_contexts import STUDY, STUDY_FILES, ordered
 
 from flowkit.kernel.commands.context import COMMANDS
-from flowkit.kernel.context.providers import Section
+from flowkit.kernel.context.entry import default_providers
+from flowkit.kernel.context.providers import Opened, Section
 from flowkit.kernel.errors import KernelError
 from flowkit.kernel.sessions.delivery import Delivery
 
@@ -50,15 +51,38 @@ def test_registered_sections_appear_in_order_and_are_remembered(kernel):
     assert ("s", "skill", True, "code") in seen
 
 
+def test_observers_learn_what_was_opened(kernel):
+    seen = []
+    kernel.open_observers.append(lambda kernel, session, opened: seen.append((session, opened)))
+    opened(kernel)
+    opened(kernel, address="code")
+    opened(kernel, address="code.discuss")
+    assert seen[:2] == [("s", Opened())] * 2
+    assert (seen[2][1].skill.endpoint, seen[2][1].work) == ("code.discuss", None)
+
+    def refuse(kernel, session, opened):
+        raise KernelError("blocked", "Not now")
+
+    kernel.open_observers.append(refuse)
+    assert refusal(kernel) == "blocked"
+
+
 def test_names_of_providers_are_unique(kernel):
     with pytest.raises(ValueError):
         kernel.providers.register("context", lambda *_: [], order=1)
 
 
-def test_work_needs_a_provider(lab, kernel):
-    lab.fails("open", "not_implemented", address="code.discuss", work="calc")
-    lab.fails("open", "invalid_request", address="code", work="calc")
-    lab.fails("open", "invalid_request", work="calc")
+def refusal(kernel, **args):
+    with pytest.raises(KernelError) as caught:
+        opened(kernel, **args)
+    return caught.value.code
+
+
+def test_work_needs_a_provider(kernel):
+    kernel.providers, kernel.open_observers = default_providers(), []
+    assert refusal(kernel, address="code.discuss", work="calc") == "not_implemented"
+    assert refusal(kernel, address="code", work="calc") == "invalid_request"
+    assert refusal(kernel, work="calc") == "invalid_request"
 
     def works(kernel, session, scope):
         if scope.kind == "skill" and scope.work:
@@ -86,8 +110,9 @@ def stateful(bare, make_method):
 
 
 def test_state_fields_show_one_snapshot(stateful):
-    stateful.fails("open", "not_implemented", address="a.resume")
     kernel = stateful.kernel()
+    kernel.providers = default_providers()
+    assert refusal(kernel, address="a.resume") == "not_implemented"
     calls = []
 
     def read(kernel, instance, item):

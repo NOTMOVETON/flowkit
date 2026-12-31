@@ -10,11 +10,12 @@ from dataclasses import dataclass, replace
 from typing import Any, Mapping, Sequence
 
 from ..errors import KernelError
+from ..io.files import write_bytes
 from ..io.paths import join
 from ..project.tree import Instance
 from . import archive
 from .check import Check, compare
-from .content import Content, read_content, write_bytes
+from .content import Content, read_content
 from .describe import apply_fields, check_rename
 from .links import change_of
 from .map import Entry, InstanceMap, default_id
@@ -113,7 +114,7 @@ def _plan(storage: Storage, instance: Instance, content: InstanceMap, path: str,
 def check(storage: Storage, instance: Instance) -> tuple[Check, list[Change]]:
     """Compare files with the map and follow moved files. Return the moves as changes too."""
     before = storage.maps.of(instance)
-    result = compare(storage.project, instance, before, storage.shadows)
+    result = compare(storage, instance, before)
     content = before
     for move in result.moved:
         content = content.with_file(move.new, content.files[move.old], moved_from=move.old)
@@ -130,13 +131,15 @@ def note_status(storage: Storage, instance: Instance, note: str) -> tuple[str, s
     """Check one note by id and return its path and status. A missing file is looked for elsewhere."""
     path = storage.maps.of(instance).paths[note]
     entry = storage.maps.of(instance).files[path]
-    found = read_content(storage.root, join(instance.path, path))
-    if found is None:
+    source = join(instance.path, path)
+    digest = storage.digests.of(source)
+    storage.digests.save()
+    if digest is None:
         result, _ = check(storage, instance)
         moved = next((move.new for move in result.moved if move.id == note), None)
         return (moved, "moved") if moved else (path, "missing")
-    if found.digest == entry.digest:
-        storage.shadows.refresh(instance.address, entry, found)
+    if digest == entry.digest:
+        storage.shadows.refresh(instance.address, entry, source)
         return path, "unchanged"
     storage.record([change_of(storage, instance, "found", path, entry)])
     return path, "changed"

@@ -56,7 +56,18 @@ class Scope:
         return "skill" if self.skill else "instance" if self.instance else "project"
 
 
+@dataclass(frozen=True)
+class Opened:
+    """What an answer of ``open`` was about. ``skill`` and ``work`` are absent for entries."""
+
+    skill: ResolvedSkill | None = None
+    work: str | None = None
+
+
 Provider = Callable[["Kernel", str, Scope], Iterable[Section]]
+# Called with the session once an answer of ``open`` is complete and before it is given out. This is
+# where an area may change state; an error of an observer refuses the answer.
+OpenObserver = Callable[["Kernel", str, Opened], None]
 StateReader = Callable[["Kernel", Instance, str], Any]
 
 
