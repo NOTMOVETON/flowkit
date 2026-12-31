@@ -10,6 +10,7 @@ You do not have to write by hand. The bundled extension `authoring` leads an age
 - [Types, relations, layout](#types-relations-layout)
 - [State](#state)
 - [Operations](#operations)
+- [Secrets](#secrets)
 - [Change rules](#change-rules)
 - [Calling other skills](#calling-other-skills)
 - [New versions and `migrate`](#new-versions-and-migrate)
@@ -334,10 +335,43 @@ The handler reads one JSON object from standard input and writes one to standard
 | `state` | Optional. Each part that changes, complete. Parts that stay the same are left out |
 | `files` | Optional, for an operation of a [change rule](#change-rules). Paths of the notes it wrote, relative to the instance folder |
 
-- The process has isolated Python, no environment variables, the extension folder as its working directory, 10 seconds unless `timeout` says up to 300, and 1 MiB for its output. Use the standard library only.
+- The process has isolated Python, no environment variables but its [secrets](#secrets), the extension folder as its working directory, 10 seconds unless `timeout` says up to 300, and 1 MiB for its output. Use the standard library only.
 - Return an expected refusal in `result`. When the process fails, the caller gets the exit code and the end of standard error.
 - The project is not locked while an operation runs, and other sessions may change the state meanwhile. Changes to different fields are combined; if both changed the same field, the call fails with `state_changed` and nothing is stored.
 - `--request-id` makes a repeated call safe: the same id returns the stored answer with `replayed: true` instead of running again. Files the handler writes itself are not undone when something fails.
+
+## Secrets
+
+If an operation needs a key, a password or a login file, the extension says what it needs, never the value or where a user keeps it:
+
+```yaml
+operations:
+  publish:
+    description: Send a decision to the board of the team
+    inputs: contracts/decision.yaml
+    outputs: contracts/published.yaml
+    handler: operations/publish.py
+    secrets: [board-key, board-login]
+
+secrets:
+  board-key: {description: Key of the board with the right to write}
+  board-login: {description: Login file of the board, as: file, required: false}
+```
+
+The handler finds them in its environment, the only variables that FlowKit puts there:
+
+```python
+key = os.environ["FLOWKIT_SECRET_BOARD_KEY"]              # as: value, the text
+login = os.environ.get("FLOWKIT_SECRET_BOARD_LOGIN_FILE")  # as: file, the absolute path
+```
+
+- `as: file` is for what other programs read as a file: SSH keys, JSON, configurations.
+- Without a required secret the operation does not start, and the error tells the person what to run. Without an optional one the variable is absent.
+- The owner stores the secret, may choose [another name](using.md#secrets) for an instance, and allows it. Name a need after its purpose, and list it only for the operations that use it: when a new version gives it to other operations, the owner is asked again.
+- A call through `ext:` has no instance and gets no secrets; nor does `migrate`.
+- Do not return, print or store a secret or a part of it. FlowKit replaces its exact text in the answer and in the error text by `[secret]`, but it does not see what you write into files or send away.
+
+The smallest working case is the example [`signature`](../examples/extensions/signature/extension.yaml).
 
 ## Change rules
 
@@ -463,9 +497,10 @@ Ask an agent with `authoring` connected to port a folder or file, or do it by th
 | The described form of the answer | The output contract, or an assembly that an instance can replace |
 | Templates | `template` of a note type |
 | Scripts | Operations with contracts |
+| Keys, passwords, environment variables with them | A need under `secrets` |
 | Files with notes or progress | `layout` and types, or a state part |
 
-Remove what belongs to one environment: names of models and tools, slash commands, folders in a home directory. Leave out what Core already says, such as how to frame a task. A script that needs the network, other packages or environment variables may not work as an operation. For a third-party source check its licence and keep its notice.
+Remove what belongs to one environment: names of models and tools, slash commands, folders in a home directory. Leave out what Core already says, such as how to frame a task. A script that needs the network or other packages may not work as an operation. For a third-party source check its licence and keep its notice.
 
 ## Handing it out
 
@@ -475,4 +510,5 @@ Others install the folder or a git address, for example `flowkit install git+htt
 
 - [`minimal`](../examples/extensions/minimal/extension.yaml): a manifest and one instruction.
 - [`reading-list`](../examples/extensions/reading-list/extension.yaml): a brief with a system field and a setting, a `frame` skill, two note types with templates, a relation, a change hint, a layout, works and a queue, an operation and an `initialize` skill.
+- [`signature`](../examples/extensions/signature/extension.yaml): an operation with a secret.
 - [`authoring`](../flowkit/extensions/authoring/README.md): its skills `manifest`, `contracts`, `operations` and `testing` are the same reference in the form agents read.

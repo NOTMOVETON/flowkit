@@ -44,7 +44,8 @@ with `$FLOWKIT_HOME/{config,data,cache}` (tests always set it).
 | Path | Content |
 |---|---|
 | `$XDG_CONFIG_HOME/flowkit/config.yaml` | User settings (search provider, defaults). |
-| `$XDG_CONFIG_HOME/flowkit/approvals/` | Approved projects, approved extension code, approved external paths. One private file per approval, never symlinks. |
+| `$XDG_CONFIG_HOME/flowkit/secrets/` | Secrets of the user for all projects, one file each (8.1). |
+| `$XDG_CONFIG_HOME/flowkit/approvals/` | Approved projects, approved extension code, approved external paths, secrets allowed for code. One private file per approval, never symlinks. |
 | `$XDG_DATA_HOME/flowkit/extensions/<id>/<version>/` | Installed extensions (verbatim copy of the extension folder). |
 | `$XDG_DATA_HOME/flowkit/extensions/index.yaml` | For each `id@version`: source, digest, install time. |
 | `$XDG_CACHE_HOME/flowkit/models/` | Downloaded local search models. |
@@ -60,6 +61,7 @@ with `$FLOWKIT_HOME/{config,data,cache}` (tests always set it).
     state/                  state parts (default place)
     archive/                closed works, pinned old editions (default place)
     ...notes in ordinary folders...
+  .secrets/                 secrets of the project, one file each, if there are any (8.1)
   .flowkit/                 machine-local cache, never in git
     store.sqlite3           sessions, delivery memory, assignments, receipts, notices, presence
     shadow/<address>/<id>   last registered text of each note (for diffs and revert)
@@ -136,6 +138,7 @@ skills:
     replace: {delivery: {file: rules/delivery.md}}   # replace a named assembly used by the skill
     use: {check: research.check}                # attach another skill under an alias
   roadmap: false                 # disable a skill
+secrets: {search-key: service/key}           # names of secrets for needs of the extension; default: the need itself
 types:                           # the instance's own note types
   meeting: {description: Notes of one meeting, when: After each call, template: templates/meeting.md}
 ```
@@ -145,8 +148,8 @@ types and relations, operation code. A `replace` key must name an assembly the s
 uses (error `invalid_replacement` otherwise). Paths that leave the project root require an
 approved external path (section 11).
 
-A place lies inside the instance's own folder or, approved, outside the project; never in `.git` or
-`.flowkit` (`invalid_instance`), and never in the folder or a place of another instance, whose places
+A place lies inside the instance's own folder or, approved, outside the project; never in `.git`,
+`.flowkit` or `.secrets` (`invalid_instance`), and never in the folder or a place of another instance, whose places
 are not shared either (`invalid_location`). Only the instance that reaches into another one is broken.
 
 `description` defaults to that of the extension. An instance of Core without one is listed with the
@@ -180,7 +183,7 @@ files:
   a numeric suffix.
 - `type` defaults to `note`. `about` is one line. Empty `links` and absent `on_change` are omitted.
 - Never scanned as notes: `instance.yaml`, `map.yaml`, the state and archive places, folders of
-  nested connected instances, `.git`, `.flowkit`, dot-files, and `ignore` globs. In a git repository
+  nested connected instances, `.git`, `.flowkit`, `.secrets`, dot-files, and `ignore` globs. In a git repository
   also what git ignores, except for the folder of the instance and the folders its map describes. In a
   folder with an `instance.yaml` that is not connected, FlowKit's own files are left out as well. Nor are
   the files that the configuration names: `instructions` of the project, and `rules`, `add`, `replace` and
@@ -215,7 +218,9 @@ skills:
     delegation: {context: {assemble: [method]}}   # optional
   frame: {description: Turn a short request into a full brief, outputs: contracts/brief.yaml, instructions: instructions/frame.md}
 operations:
-  record: {description: Save a source record, inputs: contracts/record-in.yaml, outputs: contracts/record-out.yaml, handler: scripts/record.py, timeout: 10}
+  record: {description: Save a source record, inputs: contracts/record-in.yaml, outputs: contracts/record-out.yaml, handler: scripts/record.py, timeout: 10, secrets: [search-key]}
+secrets:                         # what operations need, see 8.1
+  search-key: {description: Key of the search service, as: value, required: true}
 types:
   report: {description: Finished answer, when: At the end of an investigation, template: templates/report.md, on_change: {hint: Dependents may need a review}}
 relations:
@@ -243,6 +248,9 @@ Rules:
   extension's definitions are written `id.name` (only `core.*` and own names are allowed).
 - `on_change` on a type is the default for notes of that type (section 10).
 - Handlers are `.py` files inside the extension. `timeout` is 1–300 seconds, default 10.
+- `secrets.<need>` has `description` (required), `as: value | file` (default `value`) and `required` (default
+  `true`). `secrets` of an operation lists the needs it uses. Every listed need is declared, every declared one
+  is used, two needs never share an environment variable, and `migrate` uses none (`invalid_manifest`).
 - `inputs` and `outputs` of a skill or an operation name a contract file of the extension or
   `core.<name>`, a contract that Core shares: `core.brief` and `core.result`. Core lists them under
   `contracts: {name: file}`, a key that no other manifest may have. An unknown name is
@@ -332,6 +340,7 @@ Approvals (per user, outside the project):
 | project | `init` in a terminal, or `allow` | any delivery of project text to an agent |
 | code | `install` in a terminal, or `approve <id>[@version]`; for a working folder `approve --path` once per folder | running operations and `on_change` operations of that extension |
 | external path | `allow-path <folder or file>` | any configured path outside the project root; a file approves only itself |
+| secret | `allow-secret <instance> <need>` | handing a secret to the operations of an instance (8.1) |
 | external service | `config search.external true` | sending note text to a remote embedding service |
 
 Approvals are granted only by commands marked *human* (section 12). Code approval is tied to
@@ -428,15 +437,14 @@ in the instance with their descriptions (Core + extension + instance).
 
 ### 5.4 Problems
 
-`problems [address|--all]` lists: dangling links, broken prose links, prose links without
-relation, notes with no links at all, missing and unregistered files, folders without a
-description, archived editions nobody pins, broken instances, `dead_materials` of live and closed works,
-and `claimed_twice`: files that two maps have, or a map although they lie in another instance, each with
-the command that settles it (`check` lists these too). Dangling references whose target
-address does not exist any more are also grouped: `lost_addresses: [{address, links, materials,
-routes, relink}]`. `relink` is the command that corrects them. It is given only when exactly one
-other instance holds one of the notes, or has the skill of a route, at a plausible new address:
-the same last name, or else the same enclosing address.
+`problems [address|--all]` lists: dangling links, broken prose links, prose links without relation, notes with
+no links at all, missing and unregistered files, folders without a description, archived editions nobody pins,
+broken instances, `secrets` that are not set or allowed (8.1), `dead_materials` of live and closed works, and
+`claimed_twice`: files that two maps have, or a map although they lie in another instance, each with the command
+that settles it (`check` lists these too). Dangling references whose target address does not exist any more are
+also grouped: `lost_addresses: [{address, links, materials, routes, relink}]`. `relink` is the command that
+corrects them. It is given only when exactly one other instance holds one of the notes, or has the skill of a
+route, at a plausible new address: the same last name, or else the same enclosing address.
 
 A map, state or archive file with conflict markers of git breaks its instance with `unresolved_merge`.
 The message gives the two ways out: `flowkit setup-git` and `git checkout --merge -- <file>`, or
@@ -644,7 +652,7 @@ different project than the one bound to the parent session.
 ## 8. Operations and assignments
 
 - Operations keep the engine protocol: separate Python process (`python -I -B -X utf8`), cwd =
-  extension folder, empty environment, stdin JSON, stdout JSON, 1 MiB per stream, process group
+  extension folder, environment empty but for secrets (8.1), stdin JSON, stdout JSON, 1 MiB per stream, process group
   killed on timeout. stdin: `{inputs, state: {<part>: <content>}, system: {instance, folder,
   root}}`. stdout: `{result, state?: {<part>: <new content>}, files?: [<path>]}`. `request_id` replay and
   receipts are kept. Callers no longer pass `expected_revision`. `files` names the notes that the handler
@@ -676,6 +684,54 @@ different project than the one bound to the parent session.
 - An assignment may carry `work` (a work name in the
   target instance) and `instructions` (text, highest priority). Completing validates outputs
   against the skill's output contract.
+
+### 8.1 Secrets
+
+A secret is a file with a name. Extensions declare needs, instances bind needs to names, a person grants the
+binding, and the kernel hands the secret to the process of an operation. Agents get names, purposes and states,
+never a value.
+
+**Stores.** `<project root>/.secrets/` first, then `secrets/` of the user. A name is the normalized relative path of
+the file in its store (`openrouter-api-key`, `glab/config.yml`), anything else is `invalid_path`. A store is a real
+folder, not a link. A link inside it may lead to another file of the same store; one that leads out is
+`invalid_secret`, and the other store is not asked then. `set-secret` writes a file with mode 600. When it creates
+the project store it adds `.secrets/` to `.gitignore`; a folder that exists is left as it is, in git or not, and
+nothing is said about it.
+
+**Needs.** The name bound in `instance.yaml` counts, else the name of the need. The binding is ordinary configuration
+and grants nothing. `status` and `problems` list under `secrets` the needs that are `unbound` (no entry and no file),
+`missing` (an entry without a file), `not_granted` or `invalid`, with the `command` for a person; an optional need only
+if it is bound or its file exists.
+
+**Grants.** `allow-secret` keeps, for the project folder, the folder of the instance and the need, exactly these terms:
+
+- the name of the secret and the store it is found in;
+- the id of the extension and, for a working folder, that folder;
+- the set of operations that use the need.
+
+The grant holds as long as all of them are the same as now. So it ends with another name in `instance.yaml`, a
+file of that name in the project store when the one of the user was allowed, another extension, a change between
+an installed version and a working folder, or a version (or an edit of a working folder) that gives the need to
+one operation more or less. It survives new content of the secret, a new version with the same operations, whose
+code has an approval of its own, and disconnecting. If the old terms return, it holds again; `revoke-secret`
+removes it.
+
+**Delivery.** `call`, and a change rule in the same way, puts each granted need of the operation into the environment
+of the handler process alone: `FLOWKIT_SECRET_<NEED>` (upper case, `-` as `_`) with the text without space around it
+for `as: value`, `FLOWKIT_SECRET_<NEED>_FILE` with the absolute path for `as: file`. A value is UTF-8 text of at most
+64 KiB, not empty; else the secret is `invalid_secret`. A required need that cannot be delivered fails the call before the
+handler starts, with `secret_missing`, `secret_not_granted` or `invalid_secret` and the command for a person; several are
+listed under `problems`. An optional one is absent. An `ext:` call has no instance and so no secrets.
+
+**Masking.** In `result`, `state`, `files` and standard error every occurrence of a delivered value, or of the whole
+text of a delivered file, becomes `[secret]` before anything is checked, stored or returned; forms escaped as in JSON
+and in a Python traceback count too. A part of a secret or another encoding is not recognized. Texts that the
+state had before the call stay. What a handler writes into files or sends away is outside this protection.
+
+**Off limits.** Nothing in `.secrets` is a note, a text or an instance: scan, `register`, `describe`, maps, configured
+paths, places, attachments and working folders refuse it, so entries, `read`, search and watching never see it.
+`secrets` lists needs and the names nothing uses, without sizes; `secrets --path <name>` gives the absolute path for
+another program.
 
 ## 9. Search
 
@@ -750,12 +806,14 @@ User `config.yaml`, overridable by the project file:
 search:
   semantic: local            # off | local | http
   model: <default model>     # for local
-  http: {url: https://openrouter.ai/api/v1/embeddings, model: ..., key_env: OPENROUTER_API_KEY}
+  http: {url: https://openrouter.ai/api/v1/embeddings, model: ..., key_env: OPENROUTER_API_KEY, key_secret: openrouter-api-key}
   external: false            # must be true (set by a human) before `http` is used
 ```
 
 A project may set `search: {external: false}` to forbid remote services, or select a provider.
-Keys are read from the environment or the user config, never from the project.
+Which key is used only the user settings say: the environment variable `key_env`, else the secret `key_secret`, else
+`key`. `key_secret` is looked for in the store of the user first and then in that of the project (8.1), so a project
+cannot replace the key of the user.
 
 ## 10. Change hooks
 
@@ -814,10 +872,12 @@ address changes its name, pending notices name the new one.
 ## 11. Rules the kernel enforces
 
 - Human-only actions (cannot be relaxed by an extension or an instance): approving a project,
-  approving extension code, enabling an external service, approving a path outside the project.
+  approving extension code, giving it a secret, storing a secret, enabling an external service, approving a
+  path outside the project.
 - These commands are not exposed to MCP. In the CLI they require an interactive terminal. Each first shows
-  exactly what is approved or changed: project path; extension id, version, digest and operations with their
-  handler files; outside path; the service and that note texts will be sent to it; the model and where it is
+  exactly what is approved or changed: project path; extension id, version, digest and operations with the
+  secrets they ask for and their handler files; outside path; the instance, operations, name, store and file of
+  a secret, never its text; the service and that note texts will be sent to it; the model and where it is
   downloaded from. Then it reads `yes` from the controlling terminal (`/dev/tty`) and only then acts; anything
   else is `not_confirmed`. There is no option that skips the question. `human_required` gives an agent the
   command line for the person. An installed copy is shown from the files that will be stored.
@@ -846,6 +906,7 @@ a name, a JSON schema for arguments, an audience (`agent`, `human` or `tool`) an
 | search | `search`, `index` (status/sync/rebuild) | `fetch-model` |
 | hooks | `wait`, `watchlist`, `changed`, `notices` | |
 | config | `settings` (show/set instance settings), `rules` | `config` |
+| secrets | `secrets` | `set-secret`, `allow-secret`, `revoke-secret` |
 
 Commands with the audience `tool` are run by programs: `merge-file` by git (6.4), and by wrappers
 `note-status <path> [--before-edit]` → `{instance, path, id, status, candidate, outside}`. The MCP server
@@ -867,7 +928,7 @@ key of the session that started it. Human commands may also be run by an agent's
 without an interactive terminal.
 
 `rules <address>` shows the configuration of an instance in effect: description, visible extensions, places,
-settings, state parts, skills with additions, replacements and routes, own types, local rules and project
+settings, state parts, names of secrets, skills with additions, replacements and routes, own types, local rules and project
 facts. Each has `from`: `instance.yaml`, `extension` or `default`. `rules <address> --check` reads
 `instance.yaml` as it is on disk, also of a broken instance, and returns `valid`, `problems` (a file that is
 missing is named with its field) with everything that is wrong (fields, names, files, settings, routes, and
@@ -904,6 +965,7 @@ flowkit/kernel/
                        moved.py (lost instance folders), pointer.py (the line in AGENTS.md)
   storage/             api.py (public), service.py (default service), model.py (exchanged data); inside: map.py,
                        refs.py, check.py, register.py, links.py, archive.py, problems.py, relink.py, transfer.py ...
+  secrets/             api.py (public: needs, grants, delivery); inside: stores.py, masking.py
   state/               api.py (public), service.py (default service), kinds.py (built-in kinds); inside: works.py,
                        records.py, document.py, changing.py, closing.py, memory.py, merge.py, git.py ...
   search/              api.py (public), service.py (default service), defaults.py (built-in parts); inside:
@@ -914,7 +976,7 @@ flowkit/kernel/
   operations/          handler.py, call.py, upgrade.py
   hooks/               rules.py, effects.py, wait.py, changelog.py, outside.py (edits from outside)
   commands/            project.py, extensions.py, context.py, storage.py, state.py, work.py, search.py, hooks.py,
-                       config.py; helpers: consent.py (what a person is asked), limits.py (pages), folders.py
+                       config.py, secrets.py; helpers: consent.py (what a person is asked), limits.py (pages), folders.py
                        (registering folders), merging.py (merge-file), closed_works.py (closed works as documents
                        for search)
   api.py               Kernel (composition root), Services, COMMANDS table, dispatch
@@ -940,7 +1002,7 @@ in this list; areas on one line do not know each other.
 4. `config`
 5. `extensions`
 6. `project`
-7. `storage`
+7. `storage`, `secrets`
 8. `state`, `search`
 9. `context`
 10. `sessions`
@@ -1001,7 +1063,8 @@ may replace whatever the others registered. Registrations belong to one `Kernel`
   another implementation would be another FlowKit. Other areas import their public names directly. The one
   part of them with variants, extension sources, has a registry.
 - `context`, `sessions`, `operations` and `hooks` have one implementation each, and only higher layers use them,
-  directly. What varies in them is an entry in the tables above. `commands` is replaced by module, in `AREAS`.
+  directly. `secrets` has one too, and other areas use only its `api.py`. What varies in them is an entry in the
+  tables above. `commands` is replaced by module, in `AREAS`.
 
 ### 13.5 The architecture test
 
@@ -1009,7 +1072,7 @@ may replace whatever the others registered. Registrations belong to one `Kernel`
 
 - an area imports from an area that is not above it in the list;
 - a new area has no place in the table;
-- an area other than `api` imports anything but `api.py` from `storage`, `state` or `search`;
+- an area other than `api` imports anything but `api.py` from `storage`, `state`, `search` or `secrets`;
 - the kernel imports another package of FlowKit, or a module imports a name with a leading underscore;
 - a wrapper imports anything but `flowkit.kernel.api` from the kernel, or uses a name it does not export;
 - a module keeps state: `global`, a mutable container at module level, or a change of a module-level value.

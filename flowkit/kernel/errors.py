@@ -50,6 +50,11 @@ CODES: Mapping[str, str] = MappingProxyType({
     "invalid_approvals": "The approval storage is unsafe or damaged.",
     "project_not_approved": "The project has not been approved on this machine.",
     "path_not_approved": "A configured path outside the project has not been approved.",
+    # Secrets
+    "unknown_secret": "An extension declares no need for a secret with this name.",
+    "secret_missing": "No store has a secret with this name.",
+    "secret_not_granted": "A person has not allowed the instance to use a secret.",
+    "invalid_secret": "A secret cannot be handed over as it is, or its store is not a plain folder.",
     # Projects and instances
     "project_not_found": "No flowkit.yaml at the selected location.",
     "already_initialized": "The folder is already a FlowKit project.",

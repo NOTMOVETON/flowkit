@@ -31,8 +31,10 @@ def extension_facts(extension: Extension, source: str | None = None) -> dict[str
 
 
 def operation_lines(extension: Extension) -> list[str]:
-    """Describe the operations of an extension with the files they run."""
-    return [f"{key} ({node['handler']}): {node['description']}" for key, node in extension.operations.items()]
+    """Describe the operations of an extension with the files they run and the secrets they ask for."""
+    return [f"{key} ({node['handler']}): {node['description']}"
+            + (f" Asks for secrets: {', '.join(node['secrets'])}." if node["secrets"] else "")
+            for key, node in extension.operations.items()]
 
 
 def _plain(value: Any) -> str:

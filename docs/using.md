@@ -7,6 +7,7 @@ The example is one wiki used throughout: a project with a section on robotics an
 - [Start a project](#start-a-project)
 - [What you approve](#what-you-approve)
 - [Extensions](#extensions)
+- [Secrets](#secrets)
 - [Instances inside instances](#instances-inside-instances)
 - [What an agent sees](#what-an-agent-sees)
 - [Notes](#notes)
@@ -63,16 +64,17 @@ flowkit sync
 
 ## What you approve
 
-Four things need a person. Such a command works only in an interactive terminal, shows exactly what it is about to allow, and goes on when you type `yes`. An agent that needs one of them tells you the command.
+Five things need a person. Such a command works only in an interactive terminal, shows exactly what it is about to allow, and goes on when you type `yes`. An agent that needs one of them tells you the command.
 
 | You approve | With | It means | Withdraw with |
 |---|---|---|---|
 | a project | `init`, `allow` | Agents may read the texts of this folder through FlowKit, on this machine | `revoke` |
 | code | `install`, `approve <id>`, `approve --path <folder>` | Agents may run the operations of this extension as programs on your computer, with your rights | `unapprove` |
 | an outside path | `allow-path <path>` | This project may use a folder or file outside it | `revoke-path <path>` |
+| a [secret](#secrets) for code | `allow-secret <instance> <need>` | The operations of this instance may use one key or file | `revoke-secret <instance> <need>` |
 | an external service | `config search.external true` | Texts of your notes may be sent to the embedding service you configured | `config search.external false` |
 
-`config`, `sync`, `upgrade`, `uninstall` and `fetch-model`, which downloads the model for [search by meaning](install.md#semantic-search), work only in your terminal too.
+`set-secret`, `config`, `sync`, `upgrade`, `uninstall` and `fetch-model`, which downloads the model for [search by meaning](install.md#semantic-search), work only in your terminal too.
 
 An approval holds for one user on one machine and is never stored in the project. Code approval belongs to the exact files that were installed. A working folder is approved once, and later changes in it run without another question.
 
@@ -178,6 +180,100 @@ path: names
 connected: false
 extension_removed: minimal
 ```
+
+## Secrets
+
+A secret is a file with a name: an API key, a password, an SSH key, a login file. FlowKit looks for it in two folders, in this order:
+
+| Folder | For |
+|---|---|
+| `.secrets/` in the root of the project | This project |
+| `~/.config/flowkit/secrets/` | All your projects |
+
+If you already have a `.secrets/` folder, FlowKit uses it as it is, whether git follows it or not. If FlowKit creates it, it also adds it to `.gitignore`. Nothing in it becomes a note, is searched or shown to an agent.
+
+An extension says which secrets its operations need. The example signs texts with a key:
+
+<!-- run -->
+```sh
+flowkit install ~/flowkit/examples/extensions/signature
+flowkit connect signature signature
+flowkit secrets signature
+```
+
+<!-- output -->
+```
+needs:
+- instance: signature
+  need: signing-key
+  description: The key that the service gave for checking signatures
+  as: value
+  required: true
+  secret: signing-key
+  store: missing
+  granted: false
+  operations:
+  - sign
+  problem: unbound
+  command: flowkit set-secret signing-key && flowkit allow-secret signature signing-key
+```
+
+Run the two commands in your terminal. The first asks for the value and does not show what you type; `--from-file <path>` copies a file instead, `--user` stores it for all your projects.
+
+```sh
+flowkit set-secret signing-key
+```
+
+<!-- setup
+printf 'made-up-key' > ~/key
+flowkit set-secret signing-key --from-file ~/key
+-->
+
+<!-- run -->
+```sh
+flowkit allow-secret signature signing-key
+```
+
+<!-- output -->
+```
+Give a secret to the code of an extension:
+  project: /home/you/wiki
+  instance: signature (signature)
+  extension: signature@1.0.0
+...
+  need: signing-key: The key that the service gave for checking signatures
+  secret: signing-key
+  store: project (/home/you/wiki/.secrets/signing-key)
+  given as: its text, in FLOWKIT_SECRET_SIGNING_KEY
+  operations that receive it:
+    sign: Return the HMAC-SHA256 signature of a text
+
+Type yes to go on: yes
+```
+
+Now an agent can call the operation, and only the program of this operation gets the key:
+
+<!-- run -->
+```sh
+flowkit call signature sign '{text: "Оплачено"}' --request-id first
+```
+
+<!-- output -->
+```
+signature: 88a65ab1ef9168761fe41184a7cceb643460bc19f8ab8036deea06734aa06432
+```
+
+**Another name.** Without an entry the secret has the name of the need. If yours is called differently, or two instances use different accounts, write the name into `instance.yaml`: `secrets: {signing-key: service/second-account}`. An agent may do that; it allows nothing by itself.
+
+**When you are asked again.** What you allowed holds on this machine for this instance until the name, the folder it is found in, the extension or the list of operations that get the secret changes. A new value under the same name and a new version with the same operations need no new answer.
+
+**Other programs.** `flowkit secrets --path <name>` gives an agent the path of a file, so that it can run `ssh -i <path>` without reading the key. Notes name a secret and never contain it.
+
+**What this does not protect from.** FlowKit replaces the exact text of a secret in the answer of an operation by `[secret]`. It cannot stop code you allowed from writing the secret into a file or sending it away, and any program that runs with your rights, a shell of an agent too, can read the files. Allow a secret only for code you trust.
+
+<!-- setup
+flowkit disconnect signature
+-->
 
 ## Instances inside instances
 
@@ -629,6 +725,7 @@ problems:
 | `project_not_approved` | Look at the project, then run `flowkit allow` in its folder |
 | `code_not_approved` | Run the `flowkit approve` command from the message |
 | `sync` fails for a `source_hint` | The project names a folder of another machine. Write a path relative to the project or a `git+` address into `flowkit.yaml` |
+| `secret_missing`, `secret_not_granted` | Run the command from the message, see [Secrets](#secrets) |
 | `extension_not_installed` | `flowkit sync`, or `flowkit install <source>` when the project does not name the source |
 | `path_not_approved` | Run the `flowkit allow-path` command from the message, or correct the path |
 | A broken instance with `invalid_…` or `missing_file` | `flowkit rules <address> --check` lists everything to correct |

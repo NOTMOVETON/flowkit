@@ -25,7 +25,7 @@ LAYERS = (
     {"config"},
     {"extensions"},
     {"project"},
-    {"storage"},
+    {"storage", "secrets"},
     {"state", "search"},
     {"context"},
     {"sessions"},
@@ -123,7 +123,7 @@ def test_the_kernel_knows_nothing_outside_itself():
 
 def test_a_replaceable_area_is_known_only_by_its_public_module():
     wrong = [str(item) for item in KERNEL_IMPORTS if (crossed := crossing(item)) and crossed[0] != ROOT
-             and crossed[1][0] in REPLACEABLE and crossed[1][1:] != ["api"]]
+             and crossed[1][0] in REPLACEABLE | {"secrets"} and crossed[1][1:] != ["api"]]
     assert not wrong
 
 

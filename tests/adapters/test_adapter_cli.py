@@ -1,9 +1,11 @@
+import getpass
 import io
 import json
 import os
 import pty
 import subprocess
 import sys
+import warnings
 
 import pytest
 
@@ -277,6 +279,36 @@ def test_the_answer_comes_from_the_terminal(space, tmp_path):
         os.close(terminal)
         assert os.waitstatus_to_exitcode(os.waitpid(process, 0)[1]) == (0 if allowed else 1)
         assert kernel.approvals.path_allowed(space.root, outside) == allowed
+
+
+def test_a_secret_is_typed_without_being_shown(space):
+    environ = {**os.environ, "PYTHONPATH": str(REPOSITORY)}
+    argv = [sys.executable, "-m", "flowkit.adapters.cli", "--root", str(space.root), "set-secret", "service/key"]
+    process, terminal = pty.fork()
+    if process == 0:
+        os.execve(sys.executable, argv, environ)
+    data = b""
+    for question, answer in ((b"to go on: ", b"yes\n"), (b"Value of service/key: ", b"fake-typed-1\n")):
+        while question not in data:
+            data += os.read(terminal, 1000)
+        os.write(terminal, answer)
+    try:
+        while piece := os.read(terminal, 1000):
+            data += piece
+    except OSError:  # Linux reports the end of a terminal this way.
+        pass
+    os.close(terminal)
+    assert os.waitstatus_to_exitcode(os.waitpid(process, 0)[1]) == 0
+    assert (space.root / ".secrets/service/key").read_text() == "fake-typed-1" and b"fake-typed-1" not in data
+
+
+def test_a_terminal_that_shows_what_is_typed_is_refused(monkeypatch):
+    def warned(prompt):
+        warnings.warn("Can not control echo on the terminal.", getpass.GetPassWarning, stacklevel=1)
+    monkeypatch.setattr(getpass, "getpass", warned)
+    with pytest.raises(api.KernelError) as error:
+        consent.entered("Value: ")
+    assert error.value.code == "human_required"
 
 
 def test_code_is_listed_before_it_is_approved(run, monkeypatch, tmp_path):

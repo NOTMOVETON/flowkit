@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, Any, Iterable
 from ..context.maps import description_of
 from ..errors import KernelError
 from ..extensions.store import fetch_and_install
-from ..io.files import project_lock, read_text, write_text
-from ..io.git import near_repository
+from ..io.files import project_lock, write_text
+from ..io.git import ignore_folder, near_repository
 from ..io.paths import PROJECT_FILE, real_path
 from ..project.config import ExtensionPin, load_config, new_config
 from ..project.locations import Locations
@@ -20,11 +20,13 @@ from ..sessions.notices import Notices
 from ..storage.api import StorageService
 from .base import Command, arguments, flag, text
 from .consent import ask
+from .limits import cut_inside
+from .secrets import secret_problems
 
 if TYPE_CHECKING:
     from ..api import Kernel
 
-_IGNORED = ".flowkit/"
+_CACHE = ".flowkit"
 GIT_HINT = (".gitattributes asks for the merge driver of FlowKit, but git does not know it on this machine, so maps "
             "and state would be merged line by line. Run: flowkit setup-git")
 
@@ -97,7 +99,10 @@ def _status(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     storage = kernel.open_storage()
     project = storage.project
     notices = sum(Notices(kernel.database).counts(project).values())
-    return {"root": str(kernel.root), "approved": True, **_overview(kernel, storage), **_hints(kernel, storage),
+    secrets = [{"instance": item.address, **problem} for item in project.instances.values()
+               for problem in secret_problems(kernel, item)]
+    return {"root": str(kernel.root), "approved": True, **_overview(kernel, storage),
+            **(cut_inside({"secrets": secrets}) if secrets else {}), **_hints(kernel, storage),
             "counts": {"instances": len(project.instances), "broken": len(project.broken), "notices": notices}}
 
 
@@ -128,7 +133,7 @@ def _init(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
         if os.path.lexists(root / PROJECT_FILE):
             raise KernelError("already_initialized", "flowkit.yaml already exists here. To approve it, run: "
                               "flowkit allow", root=str(root))
-        ignored = _ignore_cache(root)
+        ignored = repository and ignore_folder(root, _CACHE)
         write_text(root, PROJECT_FILE, new_config(args.get("description")), exclusive=True)
         pointed = add_pointer(root) if append else []
     kernel.approvals.allow_project(root)
@@ -144,23 +149,6 @@ def _init(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     elif lacking := files_without_pointer(root):
         result["agents_line"] = {"files": lacking, "line": LINE}
     return result
-
-
-def _ignore_cache(root: Path) -> bool:
-    """Keep the machine-local cache out of git when the project lies in a repository."""
-    if not near_repository(root):
-        return False
-    try:
-        current = read_text(root, ".gitignore")
-    except KernelError as exc:
-        if exc.code != "missing_file":
-            raise
-        current = ""
-    if any(line.strip().strip("/") == _IGNORED.strip("/") for line in current.splitlines()):
-        return False
-    separator = "" if not current or current.endswith("\n") else "\n"
-    write_text(root, ".gitignore", f"{current}{separator}{_IGNORED}\n")
-    return True
 
 
 def _allow(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:

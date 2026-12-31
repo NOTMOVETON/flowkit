@@ -14,6 +14,7 @@ from referencing.jsonschema import DRAFT202012
 
 from ..errors import KernelError
 from ..io.files import read_text
+from ..io.paths import PRIVATE_FOLDERS
 from ..io.store import Area
 
 MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
@@ -152,8 +153,8 @@ def _selected(schema: dict, inputs: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def _read(root: Path, path: str) -> str:
-    if any(part in {".flowkit", ".git"} for part in path.split("/")):
-        raise KernelError("invalid_attachment", "Internal files cannot be attached.", path=path)
+    if PRIVATE_FOLDERS & set(path.split("/")):
+        raise KernelError("invalid_attachment", "Internal files and secrets cannot be attached.", path=path)
     return read_text(root, path, max_bytes=MAX_ATTACHMENT_BYTES, reject_hardlinks=True)
 
 

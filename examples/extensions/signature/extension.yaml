@@ -1,0 +1,21 @@
+format: 2
+id: signature
+version: 1.0.0
+description: Sign a text with a key, so that a service which has the same key can check where it came from
+
+skills:
+  prepare:
+    description: Sign a text before it is sent to a service
+    instructions: instructions/prepare.md
+    operations: [sign]
+
+operations:
+  sign:
+    description: Return the HMAC-SHA256 signature of a text
+    inputs: contracts/text.yaml
+    outputs: contracts/signature.yaml
+    handler: operations/sign.py
+    secrets: [signing-key]
+
+secrets:
+  signing-key: {description: The key that the service gave for checking signatures}

@@ -22,6 +22,7 @@ from .base import Command, arguments, flag, text
 from .folders import files_below, split_folders
 from .limits import DEFAULT_LIMIT, cut_groups, cut_inside, page, paging, summary
 from .project import describe_instances
+from .secrets import secret_problems
 
 if TYPE_CHECKING:
     from ..api import Kernel
@@ -368,11 +369,12 @@ def _problems(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
         listed = storage.problems([instance])[instance.address]
         if isinstance(listed, KernelError):
             raise listed
-        return {"instances": [{"instance": instance.address, **_shown_problems(listed, args, _ONE_LIMIT)}]}
+        return {"instances": [{"instance": instance.address, **_shown_problems(
+            {**listed, "secrets": secret_problems(kernel, instance)}, args, _ONE_LIMIT)}]}
     found = []
     for address, listed in storage.problems(project.instances.values()).items():
-        shown = ({"problem": _failed(listed)} if isinstance(listed, KernelError)
-                 else _shown_problems(listed, args, _ALL_LIMIT))
+        shown = ({"problem": _failed(listed)} if isinstance(listed, KernelError) else _shown_problems(
+            {**listed, "secrets": secret_problems(kernel, project.instances[address])}, args, _ALL_LIMIT))
         if shown:
             found.append({"instance": address, **shown})
     broken = describe_instances(storage)["broken"]
@@ -467,7 +469,7 @@ COMMANDS: tuple[Command, ...] = (
             arguments({"old": text("Address that the references still use."),
                        "new": text("Address the same instance has now.")}, ["old", "new"]), _relink,
             positional=("old", "new")),
-    Command("problems", "List lost links and files, missing descriptions and broken instances.",
+    Command("problems", "List lost links and files, missing descriptions and secrets, and broken instances.",
             arguments({"instance": _INSTANCE, "all": flag("Look at every instance; the default without an instance."),
                        **_PAGE}),
             _problems, positional=("instance",)),

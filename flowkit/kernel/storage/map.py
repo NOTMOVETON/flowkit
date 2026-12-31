@@ -10,7 +10,7 @@ import unicodedata
 
 from ..errors import KernelError
 from ..fields import fields, mapping, name, on_change, sequence, string
-from ..io.paths import contains, relative_path
+from ..io.paths import SECRETS_FOLDER, contains, relative_path
 from ..project.mapfile import FORMAT, render_map
 from .refs import NOTE_ID, parse_ref
 
@@ -154,6 +154,8 @@ def free_id(base: str, taken: Iterable[str]) -> str:
 def _path(value: str, label: str) -> str:
     if relative_path(value, label) != value or value == ".":
         raise KernelError("invalid_path", f"Use a normalized path for a {label}, not {value!r}.", path=value)
+    if SECRETS_FOLDER in value.split("/"):
+        raise KernelError("invalid_path", f"{value} is a secret and never a note. Remove the entry.", path=value)
     return value
 
 

@@ -12,7 +12,7 @@ from .. import hosts
 from ..common.agent import Agent, Services
 from ..common.host import Host, run_hook
 from ..mcp import serve
-from .consent import agreed, at_terminal
+from .consent import agreed, at_terminal, entered
 from .parser import COMMAND, build_parser, common_first
 from .render import render
 from .session import default_key, is_shared
@@ -58,7 +58,7 @@ def _serve(host: Host) -> int:
 
 def _dispatch(command: str, args: dict[str, Any], **where: Any) -> dict[str, Any]:
     """Run a kernel command; whoever types into a terminal and reads the answer there counts as a person."""
-    return api.dispatch(command, args, human=at_terminal(), confirm=agreed, **where)
+    return api.dispatch(command, args, human=at_terminal(), confirm=agreed, enter=entered, **where)
 
 
 def _run(command: str, args: Mapping[str, Any], agent: Agent, *, machine: bool) -> int:

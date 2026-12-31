@@ -12,22 +12,22 @@ Lists come in pages: `counts` or `total` says that there is more, `--offset` giv
 ## Find something
 
 - `flowkit search <instance> "<words>"` searches one instance, `flowkit search "<words>"` all. `--tree <address>` adds the instances inside its folder, `--project` takes all that are visible. `--type` and `--folder` narrow it; repeat without them when nothing fits.
-- `--depth 1` adds notes one link away, in other instances too, `--archive` adds closed works.
+- `--depth 1` adds notes one link away, `--archive` adds closed works.
 - `flowkit map <instance> [<folder>]` lists folders and notes, `flowkit links <instance> <ref>` shows what a note links to and what links to it.
 - `flowkit read <instance> <ref>` gives the file of a note, for you to read, and tells whether it changed since it was registered. A `<ref>` is `[<address>:]<id>[@<edition>]`.
 
 ## Keep notes
 
-- New file or your own edit: `flowkit register <instance> <path>... [--type <type>] [--about "<line>"]`. A folder takes all new files in it, `.` the whole instance. The answer names links without a meaning, broken links and notes that rely on this one. Give `--about` for one file at a time. `ignored_path` means that the file is no note here; `--force` registers one that only the map or git ignores.
+- New file or your own edit: `flowkit register <instance> <path>... [--type <type>] [--about "<line>"]`. A folder takes all new files in it, `.` the whole instance. `ignored_path` means that the file is no note here; `--force` registers one that only the map or git ignores.
 - `flowkit ignore <instance> --add "build/**"` keeps files such as build output out of the map, `--remove` undoes it.
 - A file you moved without editing is followed by itself, into another instance too. If you also edited it, register the new path with `--moved-from <old path>`, or `<old address>:<id>` from another instance.
-- `flowkit check <instance>` finds `changed`, `new`, `missing` and `moved` files. `other_unregistered` counts files that do not look like notes.
+- `flowkit check <instance>` finds `changed`, `new`, `missing` and `moved` files.
 - `changed_outside` or `outside: true`: somebody changed the text before you. Show the owner the difference and ask: `flowkit accept` (`--moved-from` if it moved since), `flowkit revert` (drops your edits too) or leave it. Ask about a missing file too: `revert` restores it, `forget` drops a note nothing refers to.
 - `flowkit describe <instance> <note or folder>` changes `--about`, `--type`, `--id` and `--on-change`. A change rule is `notify`, `{hint: <text>}` or `{operation: <name>}`; `null` removes it.
 - `flowkit link <instance> <note> <relation> <target>...` and `flowkit unlink` with the same arguments. `flowkit types <instance>` explains types and relations.
-- `<target>@<edition>` pins a link: FlowKit keeps that text in the archive while something points to it. Pin the current edition when you rely on it; older ones are gone unless pinned.
+- `<target>@<edition>` pins a link: FlowKit keeps that text in the archive while something points to it. Pin the current edition when you rely on it.
 - When a note changes, notes that link to it get a notice. `flowkit notices <instance>` lists them; check them, then run it with `--ack`.
-- `flowkit problems <instance>` lists lost links and materials, notes without links, unregistered files and folders without a description.
+- `flowkit problems <instance>` lists lost links, unregistered files, unmet needs for secrets and what has no link or description.
 
 ## Works
 
@@ -37,7 +37,7 @@ Lists come in pages: `counts` or `total` says that there is more, `--offset` giv
 - Keep current, several fields at once: `now="..."`, `open+="<small question>"`, `open-="<the same text>"`, `materials+=<ref>`, `<field>=` to clear. Give a big question a work of its own.
 - Finish: `status=done outcome="<what came out>"`, or `status=cancelled` if the owner agreed. Close works below it first. The record moves to the archive with the editions of its materials, and the parent keeps the outcome in one line. `flowkit reopen <instance> works.<name>` brings it back.
 - `flowkit state <instance> works.<name>` shows one work, closed ones too.
-- `field_changed` means that this field is not what you last saw: somebody else changed it, or you never looked. The error shows its value. Decide which is right.
+- `field_changed` means that this field is not what you last saw: somebody else changed it, or you never looked. The error shows its value.
 
 Values are plain text, kept as you write them. Only `[a, b]`, `{a: b}`, numbers, `true`, `false`, `null` and a value with quotes of its own are read as YAML; the text 42 is `now='"42"'`. Other parts of the state work the same way: `flowkit set <instance> <part>.<record> <field>=<value>`, and for a single document `flowkit set <instance> <part> <field>.<field>=<value>`. `flowkit set <instance> <part>.<record> --remove` deletes a record that is not a work.
 
@@ -46,6 +46,12 @@ Values are plain text, kept as you write them. Only `[a, b]`, `{a: b}`, numbers,
 - A skill may show routes under `use.<name>`. Open the address given there; the called skill then gets what this skill adds.
 - An extension without an instance: `flowkit open ext:<extension>.<skill>`, with `--from <instance>` when it is about that one. It has no folder and no state, so keep its result yourself. `flowkit extensions` lists what is installed.
 - Extension code runs only through `flowkit call <instance> <operation> '<inputs>' --request-id <key>`. Use a new key for each request and the same one when an answer was lost. After `state_changed` repeat it: others changed the same field meanwhile.
+
+## Use a secret
+
+- `flowkit secrets [<instance>]` shows what methods need, under which names, and the command for the owner when something is missing. `secrets: {<need>: <name>}` in `instance.yaml` chooses another name.
+- An operation gets its secrets by itself. For another program take the path from `flowkit secrets --path <name>`, as in `ssh -i <path>`, and do not open the file.
+- For a new secret ask the owner to run `flowkit set-secret <name>`, never to paste it into the conversation.
 
 ## Hand work to a subagent
 
@@ -57,7 +63,7 @@ It sees the brief, not your conversation. Where a contract asks for an object wi
 
 ## Wait for the owner
 
-`flowkit wait <instance> <note>... --timeout <seconds>` returns when one of these notes is saved, with the difference. It serves when the owner answers in a file. A change of a note with a change rule is registered by itself; otherwise treat it as the owner's edit.
+`flowkit wait <instance> <note>... --timeout <seconds>` returns when one of these notes is saved, with the difference. A change of a note with a change rule is registered by itself; otherwise treat it as the owner's edit.
 
 ## Settings and local rules
 
@@ -67,9 +73,9 @@ It sees the brief, not your conversation. Where a contract asks for an object wi
 
 ## Something is broken
 
-- `flowkit status` names broken instances with the reason; the others keep working. `flowkit rules <instance> --check` lists what is wrong in `instance.yaml`. Do what the reason says.
-- An instance was renamed or moved: `flowkit relink <old> <new>` corrects all references, routes in `instance.yaml` included. `flowkit problems` names the command.
+- `flowkit status` names broken instances with the reason. `flowkit rules <instance> --check` lists what is wrong in `instance.yaml`.
+- An instance was renamed or moved: `flowkit relink <old> <new>` corrects all references.
 - `human_required`, `project_not_approved`, `code_not_approved`: the message names the command for the owner. Continue with what does not need it.
 - `assignment_changed`: the skill or its rules changed. Create a new assignment.
-- `merge_conflict` after a git merge: set the named fields to the right values. `flowkit setup-git` lets git merge maps and state by fields.
+- `merge_conflict` after a git merge: set the named fields to the right values.
 - Search misses a note, or names chunks that wait: `flowkit index sync`, then `flowkit index rebuild`.

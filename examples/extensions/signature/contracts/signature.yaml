@@ -1,0 +1,2 @@
+required: [signature]
+properties: {signature: The signature in hexadecimal digits}

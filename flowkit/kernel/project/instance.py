@@ -15,14 +15,14 @@ from ..extensions.model import Extension
 from ..fields import boolean, distinct_names, fields, is_local_name, mapping, name, string
 from ..io import yaml
 from ..io.files import read_text
-from ..io.paths import PRIVATE_FOLDERS, join
+from ..io.paths import PRIVATE_FOLDERS, join, secret_name
 from ..schema import validate
 from .locations import Locations, TextSource, parse_text_source
 
 FORMAT = 1
 INSTANCE_FILE = "instance.yaml"
 _KEYS = ("format", "extension", "description", "project", "rules", "settings", "extensions", "places", "state",
-         "skills", "types")
+         "skills", "types", "secrets")
 _FACTS = ("code", "docs", "rules")
 _PLACES = ("state", "archive")
 T = TypeVar("T")
@@ -66,6 +66,7 @@ class InstanceConfig:
     state: Mapping[str, bool] = field(default_factory=dict)
     skills: Mapping[str, SkillRules] = field(default_factory=dict)
     types: Mapping[str, dict] = field(default_factory=dict)
+    secrets: Mapping[str, str] = field(default_factory=dict)
 
 
 def _visibility(value: object) -> Visibility:
@@ -158,7 +159,8 @@ def read_instance(text: str, source: str = INSTANCE_FILE) -> tuple[InstanceConfi
         places={**{key: key for key in _PLACES}, **reader.each({"places": places}, "places", "place", string)},
         state=reader.each(data, "state", "state part", boolean),
         skills=reader.each(data, "skills", "skill", _skill_rules),
-        types=reader.each(data, "types", "type name", parse_note_type))
+        types=reader.each(data, "types", "type name", parse_note_type),
+        secrets=reader.each(data, "secrets", "secret", secret_name))
     return config, reader.problems
 
 
@@ -281,6 +283,7 @@ def _checks(config: InstanceConfig, path: str, extension: Extension, core: Exten
     manifest = extension.manifest
     yield partial(_known, config.state, manifest["state"], "state part", extension)
     yield partial(_known, config.skills, manifest["skills"], "skill", extension)
+    yield partial(_known, config.secrets, manifest["secrets"], "secret", extension)
     for setting in config.settings:
         yield partial(_check_setting, config, setting, extension, core)
     if config.rules is not None:

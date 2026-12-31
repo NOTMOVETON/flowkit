@@ -3,7 +3,7 @@ from copy import deepcopy
 import pytest
 
 from flowkit.kernel.errors import KernelError
-from flowkit.kernel.extensions.manifest import parse_external, parse_manifest, satisfies
+from flowkit.kernel.extensions.manifest import parse_external, parse_manifest, satisfies, secret_variable
 from flowkit.kernel.state.kinds import KINDS
 
 FORMS = {name: kind.form for name, kind in KINDS.items()}
@@ -18,6 +18,11 @@ def manifest(**changes):
 
 def skill(**changes):
     return {"do": {**MINIMAL["skills"]["do"], **changes}}
+
+
+def asking(secrets):
+    """An operation that uses all the given secrets."""
+    return {"secrets": secrets, "operations": {"op": {**OPERATION, "secrets": list(secrets)}}}
 
 
 def test_smallest_manifest_gets_defaults():
@@ -97,12 +102,29 @@ def test_operations_state_and_definitions():
     ({"state": {"works": "core.works", "x": {"kind": "records", "fields": "f.yaml", "file": "works.yaml"}}},
      "invalid_manifest"),
     ({"migrate": "none"}, "invalid_manifest"),
+    ({"operations": {"op": {**OPERATION, "secrets": ["key"]}}}, "invalid_manifest"),
+    ({"secrets": {"key": {"description": "K"}}}, "invalid_manifest"),
+    (asking({"key": {}}), "invalid_fields"),
+    (asking({"key": {"description": "K", "as": "text"}}), "invalid_value"),
+    (asking({"key": {"description": "K", "required": "no"}}), "invalid_value"),
+    (asking({"Key": {"description": "K"}}), "invalid_name"),
+    (asking({"a": {"description": "K", "as": "file"}, "a-file": {"description": "K"}}), "invalid_manifest"),
+    ({**asking({"key": {"description": "K"}}), "migrate": "op"}, "invalid_manifest"),
     ({"initialize": "none"}, "invalid_manifest"),
 ])
 def test_rejected_manifests(changes, code):
     with pytest.raises(KernelError) as caught:
         parse_manifest(manifest(**changes), FORMS)
     assert caught.value.code == code
+
+
+def test_secrets_get_their_defaults():
+    parsed = parse_manifest(manifest(**asking({"api-key": {"description": "K"}, "login": {
+        "description": "L", "as": "file", "required": False}})), FORMS)
+    assert parsed["secrets"] == {"api-key": {"description": "K", "as": "value", "required": True},
+                                 "login": {"description": "L", "as": "file", "required": False}}
+    assert secret_variable("api-key", "value") == "FLOWKIT_SECRET_API_KEY"
+    assert secret_variable("login", "file") == "FLOWKIT_SECRET_LOGIN_FILE"
 
 
 @pytest.mark.parametrize("key", ["format", "id", "version", "description", "skills"])

@@ -176,12 +176,14 @@ class Retriever(Protocol):
 
 @dataclass(frozen=True)
 class SearchContext:
-    """What the parts are built from. ``models_folder`` holds downloaded models of the user."""
+    """What the parts are built from. ``models_folder`` holds downloaded models of the user, and ``secret``
+    returns the text of a secret by its name, or ``None`` when it is missing."""
 
     config: SearchConfig
     parts: SearchParts
     models_folder: Path
     environ: Mapping[str, str]
+    secret: Callable[[str], str | None] = lambda name: None
 
 
 # A factory raises ``KernelError`` when the part cannot be used now. Search then goes on without it

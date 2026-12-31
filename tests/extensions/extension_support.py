@@ -12,6 +12,7 @@ FOLDERS = {
     "core": api.BUNDLED / "core", "authoring": api.BUNDLED / "authoring",
     "template": api.BUNDLED / "authoring/template",
     "minimal": EXAMPLES / "minimal", "reading-list": EXAMPLES / "reading-list",
+    "signature": EXAMPLES / "signature",
 }
 
 

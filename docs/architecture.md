@@ -20,13 +20,13 @@ For people and agents who change FlowKit itself. The exact behaviour is in the [
    sessions                            what each session received, assignments, notices
    context                             entries, skills, briefs
    state · search                      works and records · finding notes
-   storage                             notes, map, links, editions
+   storage · secrets                   notes, map, links, editions · keys for the code of extensions
    project                             flowkit.yaml, instances, addresses
    extensions                          manifests, contracts, sources, approvals
    config, schema, fields, io, errors
 ```
 
-An area imports only from areas below it in this picture. What a lower area must learn from a higher one reaches it through an [extension point](#extension-points). `storage`, `state` and `search` are used only through their `api.py`. A test holds these rules: `tests/kernel/test_kernel_architecture.py`.
+An area imports only from areas below it in this picture. What a lower area must learn from a higher one reaches it through an [extension point](#extension-points). `storage`, `state`, `search` and `secrets` are used only through their `api.py`. A test holds these rules: `tests/kernel/test_kernel_architecture.py`.
 
 `flowkit/extensions/core` is an extension like any other: all texts that every agent gets are there, not in the code.
 

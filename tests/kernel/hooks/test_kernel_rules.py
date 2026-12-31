@@ -182,10 +182,10 @@ def meanwhile(monkeypatch):
     """Do something as other sessions while the next operation is running."""
     planned = []
 
-    def run(path, root, request, timeout):
+    def run(path, root, request, timeout, secrets):
         if planned:
             planned.pop()()
-        return run_handler(path, root, request, timeout)
+        return run_handler(path, root, request, timeout, secrets)
     monkeypatch.setattr(operations, "run_handler", run)
     return planned.append
 

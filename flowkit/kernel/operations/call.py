@@ -78,10 +78,12 @@ def propose(kernel: Kernel, project: Project, owner: Owner, operation: str, inpu
     brief = resolve_brief(contract, inputs, system=system_values(project.root, instance, caller, mode),
                           settings=instance.config.settings if instance else {}, label=f"{operation} inputs")
     require_notes(kernel.open_storage(project), contract, brief.of("caller"), caller or instance)
+    secrets = kernel.secrets.deliver(extension, instance, operation)
     system = {"instance": instance.address if instance else None, "folder": str(instance.folder) if instance else None,
               "root": str(project.root)}
-    answer = run_handler(extension.root / declaration["handler"], extension.root,
-                         {"inputs": brief.values, "state": dict(state), "system": system}, declaration["timeout"])
+    request = {"inputs": brief.values, "state": dict(state), "system": system}
+    answer = run_handler(extension.root / declaration["handler"], extension.root, request, declaration["timeout"],
+                         secrets)
     result = answer["result"]
     if RESERVED & result.keys():
         raise KernelError("invalid_proposal", f"The result of {operation} uses names of FlowKit: "

@@ -96,11 +96,12 @@ After the download nothing uses the network. In a project of a FlowKit checkout 
 flowkit config search.semantic http
 flowkit config search.http.url https://openrouter.ai/api/v1/embeddings
 flowkit config search.http.model <model>
-flowkit config search.http.key_env OPENROUTER_API_KEY
+flowkit set-secret openrouter-api-key --user
+flowkit config search.http.key_secret openrouter-api-key
 flowkit config search.external true
 ```
 
-`key_env` names the environment variable with the key. A project can forbid external services with `search: {external: false}` in `flowkit.yaml`; it can never allow one. All values: [`config.yaml`](reference/formats.md#configyaml).
+`key_secret` names a [secret](using.md#secrets) with the key; `key_env` can name an environment variable instead. A project can forbid external services with `search: {external: false}` in `flowkit.yaml`; it can never allow one. All values: [`config.yaml`](reference/formats.md#configyaml).
 
 When the way of indexing changes, the index is rebuilt. If semantic search cannot be used, the search by words goes on and says so.
 

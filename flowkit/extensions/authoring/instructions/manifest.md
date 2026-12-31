@@ -25,7 +25,7 @@ skills:
 initialize: setup              # only if the skill has another name than initialize
 ```
 
-`format`, `id`, `version`, `description` and one skill with `description` and `instructions` are required. The rest is optional. `types`, `relations` and `layout` are explained below; `state`, `operations` and `migrate` in the `operations` skill; contract files in the `contracts` skill. `inputs` and `outputs` also accept the contracts of Core, `core.brief` and `core.result`.
+`format`, `id`, `version`, `description` and one skill with `description` and `instructions` are required. The rest is optional. `types`, `relations` and `layout` are explained below; `state`, `operations`, `secrets` and `migrate` in the `operations` skill; contract files in the `contracts` skill. `inputs` and `outputs` also accept the contracts of Core, `core.brief` and `core.result`.
 
 ## Descriptions
 

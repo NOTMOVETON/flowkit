@@ -32,7 +32,7 @@ def test_a_session_starts_with_the_project_entry(space, services):
 
 def test_the_budget_counts_bytes(space, services):
     space.write("flowkit.yaml", (space.root / "flowkit.yaml").read_text() + "instructions: {file: rules.md}\n")
-    space.write("rules.md", "слово " * 1090)
+    space.write("rules.md", "слово " * 1050)
     text = context(hook("codex", services, start(space.root))[0])
     assert "слово" in text and len(text) < 10_000 < len(text.encode()) <= 15_000
     space.write("rules.md", "слово " * 2000)

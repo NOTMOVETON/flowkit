@@ -9,7 +9,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Callable, Iterable, Mapping
 
-from .commands import config, context, extensions, hooks, project, search, state, storage, work
+from .commands import config, context, extensions, hooks, project, search, secrets, state, storage, work
 from .commands.base import Command, command_line
 from .config import UserConfig, merge_search
 from .context.entry import default_providers
@@ -31,6 +31,7 @@ from .schema import json_text, validate
 from .search.api import SearchContext, SearchFactory, SearchService
 from .search.defaults import default_parts
 from .search.service import Search
+from .secrets.api import Secrets
 from .state.api import Kind, StateFactory, StateService
 from .state.kinds import KINDS
 from .state.service import State
@@ -41,7 +42,7 @@ __all__ = ["BUNDLED", "COMMANDS", "Command", "Kernel", "KernelError", "Services"
            "dispatch", "dump", "load_value", "text_size"]
 
 BUNDLED = Path(__file__).resolve().parents[1] / "extensions"
-AREAS = (project, extensions, context, storage, state, work, search, hooks, config)
+AREAS = (project, extensions, context, storage, state, work, search, hooks, config, secrets)
 COMMANDS: tuple[Command, ...] = tuple(command for area in AREAS for command in area.COMMANDS)
 
 
@@ -86,13 +87,15 @@ class Kernel:
 
     def __init__(self, root: Path | None, user: UserPaths, *, bundled: Path = BUNDLED,
                  sources: Sources | None = None, cancelled: Callable[[], bool] | None = None,
-                 confirm: Callable[[str], bool] | None = None, setup: Setup | None = None) -> None:
+                 confirm: Callable[[str], bool] | None = None, enter: Callable[[str], str] | None = None,
+                 setup: Setup | None = None) -> None:
         self._root = root
         self.user = user
         self.bundled = bundled
         self.sources = sources or default_sources(bundled)
         self._cancelled = cancelled
         self._confirm = confirm
+        self._enter = enter
         self.approvals = Approvals(user.approvals, (user.config, user.data, user.cache))
         self.config = UserConfig(user.config_file)
         # Extension points. An area joins in from the optional ``setup(kernel)`` function of its
@@ -132,6 +135,13 @@ class Kernel:
         if self._confirm is not None and not self._confirm(text):
             raise KernelError("not_confirmed", "Not confirmed. Nothing was changed.")
 
+    def enter(self, prompt: str) -> str:
+        """Let a person type something that must not be seen."""
+        if self._enter is None:
+            raise KernelError("human_required", "Only a person in an interactive terminal can type a value that is not "
+                              "shown. A file can be given instead with --from-file.")
+        return self._enter(prompt)
+
     @cached_property
     def core(self) -> Extension:
         """The bundled Core."""
@@ -170,6 +180,11 @@ class Kernel:
         return self.services.state(storage, kinds=self.state_kinds, store=Store(storage.root))
 
     @cached_property
+    def secrets(self) -> Secrets:
+        """The secrets of the project and of the user."""
+        return Secrets(self._root, self.user.secrets, self.approvals)
+
+    @cached_property
     def search(self) -> SearchService:
         """The search of the project."""
         return self.services.search(self.root, self.search_context)
@@ -178,7 +193,7 @@ class Kernel:
         """What search is built from now; outside a project only the settings of the user count."""
         project = load_config(self.root).search if self.has_project else {}
         settings = merge_search(self.config.load().get("search", {}), project)
-        return SearchContext(settings, self.search_parts, self.user.models, os.environ)
+        return SearchContext(settings, self.search_parts, self.user.models, os.environ, self.secrets.value)
 
     def require_approved(self) -> None:
         """Refuse to give project content to an agent before a person approved the project."""
@@ -206,14 +221,15 @@ def _project_root(command: Command, root: Path | None) -> Path | None:
 
 def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, human: bool = False,
              root: Path | None = None, cancelled: Callable[[], bool] | None = None,
-             confirm: Callable[[str], bool] | None = None, setup: Setup | None = None) -> dict[str, Any]:
+             confirm: Callable[[str], bool] | None = None, enter: Callable[[str], str] | None = None,
+             setup: Setup | None = None) -> dict[str, Any]:
     """Run a command and return ``{ok: true, ...}`` or ``{ok: false, error: ...}``.
 
     Without ``root`` the project is looked for from the current folder upwards. ``human`` may be
     true only when a person runs the command in an interactive terminal; ``confirm`` then shows them a
     text that says exactly what will be allowed or changed, and returns whether they agree. Without it
-    the caller has taken care of that. ``cancelled`` tells whether
-    the caller has given the call up; commands that wait or tell something only once ask it.
+    the caller has taken care of that. ``enter`` shows them a prompt and returns what they type without
+    showing it. ``cancelled`` tells whether the caller has given the call up; commands that wait or tell something only once ask it.
     ``setup`` may replace or add parts of the kernel before the command runs.
     """
     try:
@@ -225,7 +241,7 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
                               f"{command_line(spec, args)}", command=command)
         validate(spec.arguments, args, label=command)
         kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
-                        confirm=confirm, setup=setup)
+                        confirm=confirm, enter=enter, setup=setup)
         result = {"ok": True, **spec.run(kernel, session, args)}
         json_text(result)
         return result

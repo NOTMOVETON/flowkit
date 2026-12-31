@@ -11,8 +11,10 @@ from typing import Mapping
 from ..errors import KernelError
 
 PROJECT_FILE = "flowkit.yaml"
+# Secrets of a project lie in such a folder at its root; the notes and texts of FlowKit never come from one.
+SECRETS_FOLDER = ".secrets"
 # Never part of an instance, whatever a configuration says.
-PRIVATE_FOLDERS = frozenset({".git", ".flowkit"})
+PRIVATE_FOLDERS = frozenset({".git", ".flowkit", SECRETS_FOLDER})
 
 
 def relative_path(value: object, label: str = "path") -> str:
@@ -24,6 +26,20 @@ def relative_path(value: object, label: str = "path") -> str:
     if path.is_absolute() or ".." in path.parts:
         raise KernelError("invalid_path", f"The {label} must stay inside its owner: {value!r}.", path=value)
     return path.as_posix()
+
+
+def secret_name(value: object, label: str = "name of a secret") -> str:
+    """Require the name of a secret: the normalized path of its file inside a store."""
+    if relative_path(value, label) != value or value == ".":
+        raise KernelError("invalid_path", f"Write the {label} as a plain relative path such as api-key or "
+                          f"service/key.json, not {value!r}.", path=value)
+    return value  # type: ignore[return-value]
+
+
+def among_secrets(root: Path, path: Path) -> bool:
+    """Tell whether an absolute path lies in a folder for secrets, of the project at ``root`` or of another one."""
+    inner = path.relative_to(root) if path.is_relative_to(root) else path
+    return SECRETS_FOLDER in inner.parts
 
 
 def join(base: str, name: str) -> str:
@@ -86,6 +102,11 @@ class UserPaths:
     def approvals(self) -> Path:
         """Private approval records."""
         return self.config / "approvals"
+
+    @property
+    def secrets(self) -> Path:
+        """Secrets of the user, for all projects."""
+        return self.config / "secrets"
 
     @property
     def extensions(self) -> Path:

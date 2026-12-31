@@ -35,6 +35,8 @@ def describe_rules(project: Project, instance: Instance, extensions: Extensions)
                    for key, place in instance.places.items()},
         "settings": _settings(project, instance),
         "state": {part: _switch(config.state.get(part, True)) for part in extension.manifest["state"]},
+        "secrets": {need: {"name": config.secrets.get(need, need), "from": LOCAL if need in config.secrets else DEFAULT}
+                    for need in extension.manifest["secrets"]},
         "skills": {skill: _skill(instance, skill) for skill in extension.manifest["skills"]},
     }
     if config.rules is not None:

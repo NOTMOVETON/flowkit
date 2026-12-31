@@ -49,13 +49,32 @@ json.dump(answer, sys.stdout)
 - Input: `inputs` as resolved from the contract, `state` with every part of the instance, `system` with `instance`, `folder` and `root`. In a call through `ext:` there is no instance: `state` is empty, `instance` and `folder` are null.
 - Output: `result`, checked by the output contract, and `state` with the parts that change. Return a part completely; it is checked. Leave out parts that stay as they are. Others may work meanwhile: their changes to other fields are kept, and a field that both changed fails the call with `state_changed`. The names `ok`, `saved` and `replayed` are taken.
 - `files`: an operation of a change rule that writes notes lists them here, as paths relative to the instance folder. They are then registered. Other notes that changed during the run count as somebody else's edits.
-- The process runs with isolated Python, no environment variables, the extension folder as working directory, a time limit of 10 seconds unless `timeout` says up to 300, and 1 MiB of output. Rely on the standard library only. Modules next to the handler and in the extension folder can be imported.
+- The process runs with isolated Python, no environment variables but the secrets below, the extension folder as working directory, a time limit of 10 seconds unless `timeout` says up to 300, and 1 MiB of output. Rely on the standard library only. Modules next to the handler and in the extension folder can be imported.
 - Expected refusals belong in `result`, for example as a field `problem`. When the process fails, the caller gets the exit code and the last 4 KB of standard error, so print there what helps and nothing secret.
 - What an operation changed counts as seen by the session that called it, so return in `result` what the agent has to know about it. Other sessions get `field_changed` once when they set such a field.
 - The project is not locked while an operation runs. The state it got is a copy from the moment of the call, and what it returns is merged field by field after it ends. So read state only from the input, return only what this step changes, and expect that a call can fail with `state_changed` and be made again. Never call `flowkit` from an operation.
 - Effects outside the state, such as written files, are not undone when something fails later. Check first, write last, and let a repeated call with the same inputs do no harm.
 - List an operation under `operations` of a skill to show its contract there. It can be called without that too: `flowkit call <instance> next '{}' --request-id <key>`.
 - A person approves code: with `flowkit install` for installed versions, with `flowkit approve --path <folder>` once for a working folder.
+
+## Secrets
+
+An extension never contains a key, a password or the name of a secret of one user. It says what it needs, and each operation lists what it uses:
+
+```yaml
+secrets:
+  service-key: {description: Key of the search service}
+  login: {description: Login file of the service, as: file, required: false}
+operations:
+  fetch:
+    ...
+    secrets: [service-key, login]
+```
+
+- `as: value`, the default, gives the text of the secret in the environment variable `FLOWKIT_SECRET_SERVICE_KEY`; `as: file` the absolute path of its file in `FLOWKIT_SECRET_LOGIN_FILE`. Use a file for key files, JSON and configurations.
+- A `required` need, the default, stops the call before the handler starts. Without an optional one the variable is absent, so read it with `os.environ.get`.
+- The owner stores the secret, may bind another name under `secrets` in `instance.yaml`, and allows it for each instance with `flowkit allow-secret <instance> <need>`. If a new version gives a need to other operations, they are asked again, so list it only where it is used. A call through `ext:` and `migrate` get no secrets.
+- Never return, print, store or write to a note any part of a secret, and pass it to other programs through their input or a file, not as an argument. FlowKit masks the exact text in the answer, but not a part of it, another encoding or a file that you write.
 
 ## Change rules
 

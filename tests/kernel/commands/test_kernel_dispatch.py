@@ -8,7 +8,8 @@ from flowkit.kernel import api
 from flowkit.kernel.errors import CODES
 
 HUMAN = {"init", "allow", "revoke", "allow-path", "revoke-path", "sync", "install", "uninstall",
-         "approve", "unapprove", "upgrade", "config", "fetch-model"}
+         "approve", "unapprove", "upgrade", "config", "fetch-model",
+         "set-secret", "allow-secret", "revoke-secret"}
 
 
 def test_the_table_lists_the_commands_with_their_audience():

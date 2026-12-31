@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+
 from extension_support import EXAMPLES
 
 
@@ -21,6 +24,22 @@ def test_the_minimal_example_opens(place):
     place.ok("connect", extension=folder, folder="names")
     text = place.text("names.name", inputs={"task": "Name the queue"})
     assert "# Name a thing" in text and "task: Name the queue" in text
+
+
+def test_the_signature_is_made_with_a_secret(place, tmp_path):
+    folder, key = str(EXAMPLES / "signature"), "fake-signing-key-1"
+    place.ok("approve", path=folder)
+    place.ok("connect", extension=folder, folder="signature")
+    call = {"address": "signature", "operation": "sign", "request_id": "1", "inputs": {"text": "Paid"}}
+    assert place.fails("call", **call) == "secret_missing"
+    (tmp_path / "key").write_text(key + "\n")
+    place.ok("set-secret", name="service/signing", from_file=str(tmp_path / "key"))
+    file = place.root / "signature/instance.yaml"
+    file.write_text(file.read_text(encoding="utf-8") + "secrets: {signing-key: service/signing}\n", encoding="utf-8")
+    assert place.fails("call", **call) == "secret_not_granted"
+    place.ok("allow-secret", instance="signature", need="signing-key")
+    signature = place.ok("call", human=False, **call)["signature"]
+    assert signature == hmac.new(key.encode(), b"Paid", hashlib.sha256).hexdigest()
 
 
 def test_the_reading_list_is_connected_complete(reading):

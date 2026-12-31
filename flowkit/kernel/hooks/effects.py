@@ -20,7 +20,8 @@ if TYPE_CHECKING:
 
 _FIRING = frozenset({"new", "changed", "accepted", "found"})
 # Failures that go away without a change of the note, so the operation is tried again.
-_TRY_AGAIN = frozenset({"code_not_approved", "unknown_operation", "state_changed"})
+_TRY_AGAIN = frozenset({"code_not_approved", "unknown_operation", "state_changed", "secret_missing",
+                        "secret_not_granted", "invalid_secret"})
 
 
 class HookObserver:

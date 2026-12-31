@@ -19,7 +19,7 @@ USER_SCHEMA: dict[str, Any] = {
             "semantic": _SEMANTIC,
             "model": _TEXT,
             "http": {"type": "object", "additionalProperties": False, "properties": {
-                "url": _TEXT, "model": _TEXT, "key_env": _TEXT, "key": _TEXT}},
+                "url": _TEXT, "model": _TEXT, "key_env": _TEXT, "key_secret": _TEXT, "key": _TEXT}},
             "external": {"type": "boolean"},
         }},
     },

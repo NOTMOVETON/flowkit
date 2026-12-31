@@ -103,6 +103,8 @@ skills:
       overview: robotics.frame        # offer a skill of another instance
   frame: false                        # switch a skill off
 
+secrets: {archive-key: archive/lab}   # which secret meets a need of the extension
+
 types:
   meeting:
     description: Notes of one meeting
@@ -129,6 +131,7 @@ printf 'format: 1\nextension: core\n' > robotics/instance.yaml
 | `skills.<name>.add` | text or file | Added to this skill |
 | `skills.<name>.replace.<assembly>` | `{text}`, `{file}` or names of assemblies | Takes the place of a named text that this skill uses |
 | `skills.<name>.use.<alias>` | `<address>.<skill>` or `ext:<id>.<skill>` | Offers one more skill to call |
+| `secrets.<need>` | name | The [secret](../using.md#secrets) for this need: a path inside `.secrets/`. Default: the name of the need. It allows nothing by itself |
 | `types.<name>` | as in [`extension.yaml`](#extensionyaml) | A note type of this instance |
 
 ## `extension.yaml`
@@ -172,11 +175,15 @@ operations:
     outputs: contracts/report.yaml
     handler: operations/count.py
     timeout: 20
+    secrets: [archive-key]
   migrate:
     description: Bring old state into the form of this version
     inputs: contracts/versions.yaml
     outputs: contracts/report.yaml
     handler: operations/migrate.py
+
+secrets:
+  archive-key: {description: Key of the archive of samples, as: value, required: false}
 
 types:
   report:
@@ -209,6 +216,7 @@ initialize: frame
 | `assemblies.<name>` | section | A text with a name. An instance can replace it |
 | `skills` | at least one | See below |
 | `operations` | | See below |
+| `secrets.<need>` | `description` (required), `as`, `required` | What operations need, see below |
 | `types.<name>` | `description` (required), `when`, `template`, `on_change` | Kinds of notes |
 | `relations.<name>` | `description` (required), `from`, `to` | Meaning of a link, and which types it may join: own ones and `core.note` |
 | `layout.<folder>` | text | First folders with descriptions, copied into the map when an instance is connected |
@@ -244,7 +252,9 @@ A name is an own assembly, `core.<name>` for one of Core, or one of `instance.me
 | `operations` | names | Operations shown with the skill |
 | `delegation.context` | section | Texts for an executor in another session |
 
-**Operations.** `description`, `inputs`, `outputs` and `handler` (a `.py` file) are required. `timeout` is 1 to 300 seconds, 10 by default. A skill and an operation cannot have the same name. The messages of a handler are described [here](../extensions.md#operations).
+**Operations.** `description`, `inputs`, `outputs` and `handler` (a `.py` file) are required. `timeout` is 1 to 300 seconds, 10 by default. `secrets` lists the needs it uses. A skill and an operation cannot have the same name. The messages of a handler are described [here](../extensions.md#operations).
+
+**Secrets.** `as` is `value` (default), the text of the secret, or `file`, the path of its file. `required` is `true` by default: without the secret the operation does not start. Each need is used by at least one operation, and `migrate` uses none. How a handler gets them is described [here](../extensions.md#secrets).
 
 **State parts.**
 
@@ -441,7 +451,7 @@ search:
   http:
     url: https://openrouter.ai/api/v1/embeddings
     model: <model of the service>
-    key_env: OPENROUTER_API_KEY                      # environment variable with the key
+    key_secret: openrouter-api-key                   # name of the secret with the key
   external: true                                     # allow sending texts to the service
 ```
 
@@ -450,8 +460,9 @@ search:
 | `search.semantic` | `local` (default), `http`, `off` | How to search by meaning |
 | `search.model` | name | Another local model |
 | `search.http.url`, `search.http.model` | text | Address and model of an external service |
-| `search.http.key_env` | text | Name of the environment variable with the key |
-| `search.http.key` | text | The key itself. Commands show it as `(hidden)` |
+| `search.http.key_env` | text | Name of the environment variable with the key. It comes first |
+| `search.http.key_secret` | name | Name of the [secret](../using.md#secrets) with the key, looked for in your own folder and then in the project |
+| `search.http.key` | text | The key itself, if neither of these has one. Commands show it as `(hidden)` |
 | `search.external` | `true` or `false` (default) | Whether texts may be sent to the service |
 
 ## Other files
@@ -460,5 +471,6 @@ search:
 |---|---|
 | `.flowkit/` in a project | Memory of this machine: sessions, assignments, notices, copies of registered notes, the search index. Not in git, not meant for reading |
 | `.gitattributes` | A list between two comment lines that lets git merge maps and state with FlowKit. `flowkit setup-git` keeps it |
+| `.secrets/` in a project, `~/.config/flowkit/secrets/` | [Secrets](../using.md#secrets), one file each. The path inside the folder is the name |
 | `~/.config/flowkit/approvals/` | What you approved. Change it only with the commands |
 | `~/.local/share/flowkit/extensions/<id>/<version>/` | Installed extensions |

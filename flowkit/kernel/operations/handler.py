@@ -11,9 +11,11 @@ import signal
 import subprocess
 import sys
 import time
+from typing import Any
 
 from ..errors import KernelError
 from ..schema import json_text
+from ..secrets.api import Delivery, Mask, texts_in
 
 MAX_OUTPUT_BYTES = 1024 * 1024
 SHOWN_DIAGNOSTICS_BYTES = 4096
@@ -50,29 +52,38 @@ def _finite_number(text: str) -> float:
 
 
 class _Diagnostics:
-    """What a handler wrote to standard error. Only the end is kept: a traceback has its cause there."""
+    """What a handler wrote to standard error. Only the end is shown: a traceback has its cause there."""
 
-    def __init__(self) -> None:
-        self.size = 0
-        self._tail = b""
+    def __init__(self, mask: Mask) -> None:
+        self._mask = mask
+        self._written = bytearray()
+
+    @property
+    def size(self) -> int:
+        """How many bytes there are."""
+        return len(self._written)
 
     def add(self, chunk: bytes) -> None:
         """Take the next piece of the output."""
-        self.size += len(chunk)
-        self._tail = (self._tail + chunk)[-SHOWN_DIAGNOSTICS_BYTES:]
+        self._written += chunk
 
-    def details(self) -> dict[str, object]:
-        """Return the fields that tell the caller about it, none when nothing was written."""
-        shown = self._tail.decode("utf-8", errors="replace").strip()
-        cut = {"stderr_cut": f"The last {len(self._tail)} of {self.size} bytes."} if self.size > len(self._tail) else {}
+    def details(self, *, complete: bool = True) -> dict[str, object]:
+        """Return the fields that tell the caller about it, none when nothing was written.
+
+        Secrets are masked before the end is cut off, because half of one would not be recognized.
+        """
+        text = self._mask.text(self._written.decode("utf-8", errors="replace"), complete=complete).encode("utf-8")
+        tail = text[-SHOWN_DIAGNOSTICS_BYTES:]
+        shown = tail.decode("utf-8", errors="replace").strip()
+        cut = {"stderr_cut": f"The last {len(tail)} of {len(text)} bytes."} if len(text) > len(tail) else {}
         return {"stderr": shown, **cut} if shown else {}
 
 
-def _exchange(process: subprocess.Popen, payload: bytes, timeout: float) -> bytes:
+def _exchange(process: subprocess.Popen, payload: bytes, timeout: float, mask: Mask) -> bytes:
     """Read both pipes while writing the input, and apply the limits before keeping the output."""
     deadline = time.monotonic() + timeout
     output = bytearray()
-    diagnostics = _Diagnostics()
+    diagnostics = _Diagnostics(mask)
     offset = 0
     with selectors.DefaultSelector() as selector:
         for stream, event in ((process.stdin, selectors.EVENT_WRITE),
@@ -112,7 +123,7 @@ def _exchange(process: subprocess.Popen, payload: bytes, timeout: float) -> byte
                     diagnostics.add(chunk)
                     if diagnostics.size > MAX_OUTPUT_BYTES:
                         raise KernelError("handler_failed", "The operation wrote more than 1 MiB of diagnostics.",
-                                          **diagnostics.details())
+                                          **diagnostics.details(complete=False))
     try:
         code = process.wait(timeout=max(0, deadline - time.monotonic()))
     except subprocess.TimeoutExpired as exc:
@@ -125,28 +136,30 @@ def _exchange(process: subprocess.Popen, payload: bytes, timeout: float) -> byte
 
 def _timeout(seconds: float, diagnostics: _Diagnostics) -> KernelError:
     return KernelError("handler_timeout", f"The operation did not finish within {seconds:g} seconds.",
-                       **diagnostics.details())
+                       **diagnostics.details(complete=False))
 
 
-def run_handler(path: Path, root: Path, request: dict, timeout: float) -> dict:
+def run_handler(path: Path, root: Path, request: dict[str, Any], timeout: float,
+                secrets: Delivery = Delivery()) -> dict:
     """Give a request to a handler as JSON and return its checked proposal.
 
     ``root`` is the folder of the extension. The proposal has ``result`` and maybe ``state`` with
-    the new content of parts by name, and ``files`` with the paths of the files it wrote.
+    the new content of parts by name, and ``files`` with the paths of the files it wrote. ``secrets`` are the
+    only variables in the environment of the process, and their texts are masked in all that comes back.
     """
     payload = json_text(request).encode("utf-8")
     try:
         with subprocess.Popen(
             [sys.executable, "-I", "-B", "-X", "utf8", "-c", _RUN_SCRIPT, str(path)],
             cwd=root,
-            env={},
+            env=dict(secrets.environment),
             start_new_session=True,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         ) as process:
             try:
-                response = _exchange(process, payload, timeout)
+                response = _exchange(process, payload, timeout, secrets.mask)
             finally:
                 if process.returncode is None:
                     # A handler can leave a descendant that holds an output pipe. Stop its group
@@ -157,7 +170,11 @@ def run_handler(path: Path, root: Path, request: dict, timeout: float) -> dict:
                         pass
     except OSError as exc:
         raise KernelError("handler_failed", "The operation could not be started.") from exc
-    return _proposal(response)
+    proposal = _proposal(response)
+    # Texts of the state that the operation was given are not from it, even if they look like a secret.
+    known = texts_in(request.get("state", {}))
+    return {key: secrets.mask.value(content, known if key == "state" else frozenset())
+            for key, content in proposal.items()}
 
 
 def _proposal(response: bytes) -> dict:

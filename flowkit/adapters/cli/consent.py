@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import getpass
 import sys
 from typing import TextIO
+import warnings
+
+from flowkit.kernel import api
 
 _TERMINAL = "/dev/tty"
 _ANSWER = "yes"
@@ -29,6 +33,18 @@ def agreed(text: str) -> bool:
             return keyboard.readline().strip() == _ANSWER
     except (OSError, KeyboardInterrupt):
         return False
+
+
+def entered(prompt: str) -> str:
+    """Read one line from the controlling terminal without showing what is typed."""
+    try:
+        with warnings.catch_warnings():
+            # Python would go on and show the text when it cannot switch the echo off.
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            return getpass.getpass(prompt)
+    except (OSError, EOFError, UnicodeError, getpass.GetPassWarning) as exc:
+        raise api.KernelError("human_required", "This terminal cannot take a value without showing it. Nothing was "
+                              "stored; use --from-file.") from exc
 
 
 def open_terminal(mode: str) -> TextIO:

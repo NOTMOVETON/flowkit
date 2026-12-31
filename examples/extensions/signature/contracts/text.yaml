@@ -1,0 +1,2 @@
+required: [text]
+properties: {text: The exact text to sign}

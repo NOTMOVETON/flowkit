@@ -24,7 +24,8 @@ AUDIENCES = {"agent": "agents and people", "human": "a person in a terminal", "t
 # Titles of the areas, by the last part of the module that declares their commands.
 TITLES = {"project": "Project", "extensions": "Extensions and instances", "context": "What an agent gets",
           "storage": "Notes", "state": "Works and other state", "work": "Operations and assignments",
-          "search": "Search", "hooks": "Changes", "config": "Settings and rules"}
+          "search": "Search", "hooks": "Changes", "config": "Settings and rules",
+          "secrets": "Secrets"}
 
 
 def _cell(text: str) -> str:

@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 
 from ..errors import KernelError
+from .files import read_text, write_text
 
 _TIMEOUT = 30
 
@@ -30,6 +31,21 @@ def run_git(root: Path, *arguments: str) -> str:
 def near_repository(root: Path) -> bool:
     """Tell without running git whether a folder seems to lie in a repository."""
     return any(os.path.lexists(folder / ".git") for folder in (root, *root.parents))
+
+
+def ignore_folder(root: Path, folder: str) -> bool:
+    """Add a folder to ``.gitignore`` of the project; return whether the line was missing."""
+    try:
+        current = read_text(root, ".gitignore")
+    except KernelError as exc:
+        if exc.code != "missing_file":
+            raise
+        current = ""
+    if any(line.strip().strip("/") == folder for line in current.splitlines()):
+        return False
+    separator = "" if not current or current.endswith("\n") else "\n"
+    write_text(root, ".gitignore", f"{current}{separator}{folder}/\n")
+    return True
 
 
 def ignored_by_git(root: Path) -> frozenset[str]:

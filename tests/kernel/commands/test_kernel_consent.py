@@ -23,6 +23,15 @@ def prepared(sample, make_extension, tmp_path, monkeypatch):
     outside, approved = tmp_path / "elsewhere", tmp_path / "approved"
     approved.mkdir()
     sample.ok("allow-path", path=str(approved))
+    keyed = make_extension("keyed-src", id="keyed", secrets={"api-key": {"description": "Key of the service"}},
+                           operations={"record": {
+                               "description": "Save a source", "inputs": "contracts/record.yaml", "secrets": ["api-key"],
+                               "outputs": "contracts/record.yaml", "handler": "scripts/record.py"}})
+    sample.ok("install", source=str(keyed))
+    sample.ok("connect", extension="keyed", folder="k")
+    (tmp_path / "key").write_text("fake-value-1")
+    sample.ok("set-secret", name="api-key", from_file=str(tmp_path / "key"))
+    sample.ok("allow-secret", instance="k", need="api-key")
     # A model without files is complete once its folder is there, so nothing is downloaded.
     model = LocalModel("tiny", "0123456789abcdef", "https://example.org/", {}, "", 3, 512)
     monkeypatch.setattr(LocalModel, "is_fetched", lambda self, models: self.folder(models).is_dir())
@@ -40,6 +49,13 @@ def prepared(sample, make_extension, tmp_path, monkeypatch):
         "unapprove": ({"extension": "sample@1.0.0"}, ["sample@1.0.0"]),
         "upgrade": ({"extension": "sample"}, ["from: sample@1.0.0", "extension: sample@1.1.0", "digest: "]),
         "fetch-model": ({}, ["Download the search model", model.name, model.url]),
+        "set-secret": ({"name": "other", "from_file": str(tmp_path / "key")},
+                       ["Store a secret", "secret: other", "project, for this project", str(tmp_path / "key")]),
+        "allow-secret": ({"instance": "k", "need": "api-key"},
+                         [root, "k (k)", "keyed@1.0.0", "digest: ", "api-key: Key of the service", "secret: api-key",
+                          f"project ({root}/.secrets/api-key)", "its text, in FLOWKIT_SECRET_API_KEY",
+                          "record: Save a source"]),
+        "revoke-secret": ({"instance": "k", "need": "api-key"}, [root, "k (k)", "need: api-key"]),
         "config": ({"key": "search.external", "value": True}, ["search.external", "external service"]),
     }
 

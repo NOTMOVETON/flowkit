@@ -137,6 +137,34 @@ def test_the_service_must_be_configured(remote, note, service, monkeypatch):
     assert reason(remote) == "embedding_not_configured"
 
 
+def test_the_key_can_be_a_secret(remote, note, service, monkeypatch, tmp_path):
+    monkeypatch.delenv("MY_KEY", raising=False)
+    note(remote, "a", "n.md", "latency")
+    remote.ok("config", key="search.external", value=True)
+    remote.ok("config", key="search.http.key_secret", value="embedding/key")
+    missing = remote.ok("search", instance="a", query="delay")["unavailable"][0]
+    assert (missing["code"], missing["enable"]) == ("embedding_not_configured",
+                                                    "flowkit set-secret embedding/key --user")
+    file = tmp_path / "typed"
+
+    def store(value, **where):
+        file.write_text(value)
+        remote.ok("set-secret", name="embedding/key", from_file=str(file), **where)
+        remote.ok("search", instance="a", query="delay")
+    store("two\nlines")
+    assert reason(remote) == "embedding_not_configured" and service.requests == []
+    store("fake-project\n")
+    assert set(service.keys) == {"Bearer fake-project"}
+    service.keys.clear()
+    store("fake-user", user=True)
+    # A project cannot put its own key in the place of the one of the user.
+    assert set(service.keys) == {"Bearer fake-user"}
+    service.keys.clear()
+    monkeypatch.setenv("MY_KEY", "of-the-environment")
+    remote.ok("search", instance="a", query="delay")
+    assert set(service.keys) == {"Bearer of-the-environment"}
+
+
 def test_a_project_can_choose_and_forbid_but_not_allow():
     http = {"url": "https://example.org", "model": "m"}
     user = {"semantic": "http", "external": True, "http": http, "model": "mine"}

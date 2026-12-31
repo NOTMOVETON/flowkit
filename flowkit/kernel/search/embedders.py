@@ -5,6 +5,7 @@ from __future__ import annotations
 from http.client import HTTPException
 import json
 from pathlib import Path
+import shlex
 from typing import Any, Sequence
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -140,7 +141,16 @@ def http_embedder(context: SearchContext) -> Embedder:
     if not url or not name or urlsplit(url).scheme not in ("http", "https"):
         raise KernelError("embedding_not_configured", "Set search.http.url and search.http.model in the user "
                           "settings.", enable="flowkit config search.http.url <address>")
-    key = context.environ.get(variable) if variable else None
+    key, secret = context.environ.get(variable) if variable else None, config.http.get("key_secret")
+    if not key and secret:
+        key = context.secret(secret)
+        if key is None:
+            command = f"flowkit set-secret {shlex.quote(secret)} --user"
+            raise KernelError("embedding_not_configured", f"The secret {secret} with the key of the embedding service "
+                              f"is missing. A person can store it in a terminal with: {command}", enable=command)
+        if not (key.isascii() and key.isprintable()):
+            raise KernelError("embedding_not_configured", f"The secret {secret} is not a key of one line, so the "
+                              "embedding service cannot get it.", secret=secret)
     if variable and not key and not config.http.get("key"):
         raise KernelError("embedding_not_configured", f"The environment variable {variable} with the key of the "
                           "embedding service is not set.", variable=variable)

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import shlex
 import stat
-from typing import Sequence
+from typing import Any, Mapping, Sequence
 
 from ..errors import KernelError
 from ..io import yaml
@@ -48,8 +48,14 @@ def approval_command(extension: Extension) -> str:
     return f"flowkit approve {working}"
 
 
+def code_origin(extension: Extension) -> dict[str, Any]:
+    """Tell apart whose code an extension id stands for: the installed one, or that of one working folder."""
+    return {"extension": extension.id,
+            **({"folder": _identity(extension.root)} if extension.origin == "working" else {})}
+
+
 class Approvals:
-    """Approved projects, extension code and external paths of one user.
+    """Approved projects, extension code, secrets for it and external paths of one user.
 
     ``private`` are FlowKit's own folders: no project may use them, whatever was approved.
     """
@@ -165,6 +171,24 @@ class Approvals:
             return self.folder_approved(extension.root)
         return self._read(self._file("code", extension.ref)) == {
             "extension": extension.ref, "digest": extension.digest}
+
+    # Secrets for the code of an extension
+
+    def allow_secret(self, root: Path, instance: str, need: str, terms: Mapping[str, Any]) -> None:
+        """Let an instance, given by its folder, use a secret for one need as long as the terms stay the same."""
+        self._outside(root)
+        self._grant(self._file("secret", str(root), instance, need),
+                    {"project": _identity(root), "instance": instance, "need": need, "terms": dict(terms)})
+
+    def revoke_secret(self, root: Path, instance: str, need: str) -> bool:
+        """Forget what was allowed for a need; return whether there was anything."""
+        return self._revoke(self._file("secret", str(root), instance, need))
+
+    def secret_terms(self, root: Path, instance: str, need: str) -> Mapping[str, Any] | None:
+        """Return the terms a person agreed to for this very project folder, if any."""
+        self._outside(root)
+        record = self._read(self._file("secret", str(root), instance, need))
+        return record["terms"] if record is not None and record.get("project") == _identity(root) else None
 
     # Paths outside a project
 

@@ -55,6 +55,7 @@ def test_parts_and_limits(lab):
 
 @pytest.mark.parametrize(("name", "code"), [
     (".flowkit/lock", "invalid_attachment"), (".git/config", "invalid_attachment"), ("../outside", "invalid_path"),
+    (".secrets/key", "invalid_attachment"), ("a/.secrets/key", "invalid_attachment"),
     ("link.md", "invalid_path"), ("missing.md", "missing_file"),
 ])
 def test_forbidden_files_leave_no_assignment(lab, name, code):

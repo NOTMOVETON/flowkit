@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from pathlib import Path
 
 from ..errors import KernelError
 from ..extensions.approvals import Approvals, allow_path_command
 from ..fields import fields, mapping, string
 from ..io.files import checked_path, read_text
-from ..io.paths import real_path
+from ..io.paths import SECRETS_FOLDER, among_secrets, real_path
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,10 @@ class Locations:
             raise KernelError("invalid_path", f"Invalid path in {label}.", path=path, field=label)
         target = real_path(self.root / base, path)
         self.approvals.refuse_private(target)
+        # The path as written counts too: the folder itself may be a link to another place.
+        if any(among_secrets(self.root, item) for item in (target, Path(os.path.abspath(self.root / base / path)))):
+            raise KernelError("invalid_path", f"{label} names a file in {SECRETS_FOLDER}. Its content would be given "
+                              "to agents, so no configured path may lead there.", path=path, field=label)
         if not target.is_relative_to(self.root) and not self.approvals.path_allowed(self.root, target):
             raise KernelError("path_not_approved", f"{label} points outside the project: {target}. A person can "
                               f"approve it with: {allow_path_command(self.root, target)}", path=str(target),

@@ -135,10 +135,12 @@ def write_text(root: Path, path: str, text: str, *, exclusive: bool = False) -> 
     write_bytes(root, path, payload, exclusive=exclusive)
 
 
-def write_bytes(root: Path, path: str, data: bytes, *, exclusive: bool = False, durable: bool = True) -> None:
+def write_bytes(root: Path, path: str, data: bytes, *, exclusive: bool = False, durable: bool = True,
+                private: bool = False) -> None:
     """Publish a complete file in the same directory atomically and keep the mode of a file it replaces.
 
-    Exclusive publication never replaces. A cache need not be ``durable``.
+    Exclusive publication never replaces. A cache need not be ``durable``. A ``private`` file can be read by the
+    user alone, whatever the mode of the one it replaces.
     """
     parts = _file_parts(path)
     try:
@@ -152,7 +154,7 @@ def write_bytes(root: Path, path: str, data: bytes, *, exclusive: bool = False, 
                 _require_regular(info, path)
                 if exclusive:
                     raise KernelError("already_exists", f"File already exists: {path}", path=path)
-                mode = info.st_mode & 0o777
+                mode = 0o600 if private else info.st_mode & 0o777
             tmp = ".flowkit-write-" + secrets.token_hex(16)
             fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=folder)
             try:

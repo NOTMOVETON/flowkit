@@ -574,7 +574,7 @@ For agents and people.
 
 ### `problems`
 
-List lost links and files, missing descriptions and broken instances.
+List lost links and files, missing descriptions and secrets, and broken instances.
 
 ```
 flowkit problems [<instance>]
@@ -986,3 +986,68 @@ For agents and people.
 |---|---|---|
 | `<instance>`, required | text | Instance address. |
 | `--check` | switch | Report everything that is wrong in instance.yaml, also of a broken instance. |
+
+## Secrets
+
+### `secrets`
+
+List the secrets that instances need, whether they are set and allowed, and the names nothing uses. Never shows a value.
+
+```
+flowkit secrets [<instance>]
+```
+
+For agents and people.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<instance>` | text | Address of one instance; without it all of them. |
+| `--path` | text | Name of a secret: give the absolute path of its file, to pass to a program. |
+| `--limit` | number, 1 to 1000 | At most this many entries of each list; 50 by default. |
+| `--offset` | number, at least 0 | Leave out this many entries of each list first. |
+
+### `set-secret`
+
+Store a secret for this project, typed without being shown or taken from a file.
+
+```
+flowkit set-secret <name>
+```
+
+For a person in a terminal.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<name>`, required | text | Its name: a relative path such as api-key or service/key.json. |
+| `--from-file` | text | Copy this file, relative to the current folder, instead of asking for a value. |
+| `--user` | switch | Store it for all your projects, outside of them. |
+
+### `allow-secret`
+
+Let the operations of an instance use the secret bound to a need, on this machine.
+
+```
+flowkit allow-secret <instance> <need>
+```
+
+For a person in a terminal.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<instance>`, required | text | Address of the instance. |
+| `<need>`, required | text | The need, as its extension names it; see secrets. |
+
+### `revoke-secret`
+
+Withdraw what allow-secret allowed.
+
+```
+flowkit revoke-secret <instance> <need>
+```
+
+For a person in a terminal.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<instance>`, required | text | Address of the instance. |
+| `<need>`, required | text | The need, as its extension names it; see secrets. |

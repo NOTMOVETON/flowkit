@@ -52,13 +52,14 @@ One extension can have many instances, and an instance keeps its data when the m
 | change rule | What happens when a certain file changes (`on_change`) |
 | session | One conversation of an agent with a project, known by its key |
 | assignment | A task that one agent hands to another |
+| secret | A file with a name, such as a key or a login file, that only the code of an operation gets and no agent sees |
 | working mode | An extension read directly from its folder while you develop it |
 
 A process is not a thing of its own. It consists of the skills, what each needs as input, and a text about their order that agents get when they enter the instance.
 
 ## Where things live
 
-In the project, all in git except `.flowkit/`:
+In the project, all in git except `.flowkit/` and, unless you decide otherwise, `.secrets/`:
 
 ```
 wiki/
@@ -70,6 +71,7 @@ wiki/
     state/works.yaml      live works
     archive/              closed works and named old editions
     arm/                  a nested instance, address robotics.arm
+  .secrets/               keys and login files for code, if there are any
   .flowkit/               memory of this machine: sessions, copies, search index
 ```
 
@@ -77,7 +79,7 @@ Per user, outside any project:
 
 | Folder | Content |
 |---|---|
-| `~/.config/flowkit/` | `config.yaml` with your settings, and `approvals/` |
+| `~/.config/flowkit/` | `config.yaml` with your settings, `secrets/` for all your projects, and `approvals/` |
 | `~/.local/share/flowkit/` | Installed extensions, and which project each session works in |
 | `~/.cache/flowkit/` | Downloaded search models |
 
@@ -116,7 +118,7 @@ FlowKit remembers what each session has received and does not repeat it. It does
 
 | The agent does by itself | The agent asks first | Only a person can do |
 |---|---|---|
-| What can be undone inside an instance: edit, register and link notes, keep the state, create works, close finished ones, choose a skill, use another extension once | Accept or revert a text changed outside the session, handle a missing file, delete notes or archive, cancel a work, change rules, settings, layout or visible extensions, connect or disconnect, start a big job from a short request | Approve a project or code, let texts go to an external service, download a search model, use a path outside the project |
+| What can be undone inside an instance: edit, register and link notes, keep the state, create works, close finished ones, choose a skill, use another extension once | Accept or revert a text changed outside the session, handle a missing file, delete notes or archive, cancel a work, change rules, settings, layout or visible extensions, connect or disconnect, start a big job from a short request | Approve a project or code, store a [secret](using.md#secrets) or give it to code, let texts go to an external service, download a search model, use a path outside the project |
 
 The first two columns are the default from Core, and an instance can move things between them. The third is enforced by the kernel.
 

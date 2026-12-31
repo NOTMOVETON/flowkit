@@ -63,7 +63,7 @@ def _available(extension: Extension) -> dict[str, str]:
 def _validate(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     folder = Path(os.path.abspath(args["folder"]))
     extension = kernel.store.read_folder(folder)
-    counted = ("skills", "operations", "types", "relations", "state")
+    counted = ("skills", "operations", "secrets", "types", "relations", "state")
     return {"valid": True, "extension": extension.ref, "description": extension.description,
             **{group: list(extension.manifest[group]) for group in counted}}
 

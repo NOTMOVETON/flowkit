@@ -13,7 +13,7 @@ from typing import Any, Callable, Mapping
 
 from ..errors import KernelError
 from ..fields import (
-    distinct_names, fields, is_name, mapping, name, on_change, sequence, string, version, version_key,
+    boolean, distinct_names, fields, is_name, mapping, name, on_change, sequence, string, version, version_key,
 )
 from ..io.paths import relative_path
 from .assemblies import parse_section
@@ -25,11 +25,12 @@ DEFAULT_TIMEOUT = 10
 MAX_TIMEOUT = 300
 
 _KEYS = ("format", "id", "version", "description", "requires", "entry", "assemblies", "skills", "operations",
-         "types", "relations", "layout", "state", "migrate", "initialize")
+         "secrets", "types", "relations", "layout", "state", "migrate", "initialize")
 # Contracts that other extensions may name as core.<name>.
 _CORE_KEYS = ("contracts",)
 _SKILL_KEYS = ("description", "inputs", "outputs", "instructions", "use", "operations", "delegation")
 _OPERATION_KEYS = ("description", "inputs", "outputs", "handler")
+_SECRET_FORMS = ("value", "file")
 _ROUTE_KEYS = ("target", "instructions", "required_inputs", "assemble")
 _COMPARISONS: Mapping[str, Callable[[Any, Any], bool]] = MappingProxyType({
     ">=": operator.ge, "<=": operator.le, "==": operator.eq, ">": operator.gt, "<": operator.lt})
@@ -102,7 +103,8 @@ def _skill(value: object, label: str) -> dict[str, Any]:
 
 
 def _operation(value: object, label: str) -> dict[str, Any]:
-    node = fields(dict(mapping(value, label)), (*_OPERATION_KEYS, "timeout"), label, required=_OPERATION_KEYS)
+    node = fields(dict(mapping(value, label)), (*_OPERATION_KEYS, "timeout", "secrets"), label,
+                  required=_OPERATION_KEYS)
     for key in _OPERATION_KEYS:
         string(node[key], f"{label} {key}")
     if not node["handler"].endswith(".py"):
@@ -110,7 +112,46 @@ def _operation(value: object, label: str) -> dict[str, Any]:
     timeout = node.setdefault("timeout", DEFAULT_TIMEOUT)
     if type(timeout) is not int or not 1 <= timeout <= MAX_TIMEOUT:
         raise KernelError("invalid_value", f"timeout of {label} must be 1 to {MAX_TIMEOUT} seconds.", field=label)
+    node["secrets"] = distinct_names(node.get("secrets"), f"{label} secrets")
     return node
+
+
+def _secret(value: object, label: str) -> dict[str, Any]:
+    """Check the need for one secret and fill in its defaults."""
+    node = fields(dict(mapping(value, label)), ("description", "as", "required"), label, required=("description",))
+    string(node["description"], f"{label} description")
+    if node.setdefault("as", "value") not in _SECRET_FORMS:
+        raise KernelError("invalid_value", f"Use {' or '.join(_SECRET_FORMS)} for as of {label}.", field=label)
+    boolean(node.setdefault("required", True), f"{label} required")
+    return node
+
+
+def secret_variable(need: str, form: str) -> str:
+    """Name the environment variable in which a handler finds a secret: its text or the path of its file."""
+    return f"FLOWKIT_SECRET_{need.upper().replace('-', '_')}" + ("_FILE" if form == "file" else "")
+
+
+def _check_secrets(manifest: dict[str, Any]) -> None:
+    """Check that operations and the needs for secrets fit together."""
+    needs, operations = manifest["secrets"], manifest["operations"]
+    for key, node in operations.items():
+        for need in node["secrets"]:
+            if need not in needs:
+                raise KernelError("invalid_manifest", f"operation {key} uses the secret {need!r}, which is not "
+                                  "declared in secrets.", field=f"operation {key} secrets")
+    unused = sorted(needs.keys() - {need for node in operations.values() for need in node["secrets"]})
+    if unused:
+        raise KernelError("invalid_manifest", f"No operation lists the secret {', '.join(unused)} under secrets.",
+                          field="secrets", names=unused)
+    variables: dict[str, str] = {}
+    for need, node in needs.items():
+        other = variables.setdefault(secret_variable(need, node["as"]), need)
+        if other != need:
+            raise KernelError("invalid_manifest", f"The secrets {other} and {need} would share one environment "
+                              "variable. Rename one.", field="secrets", names=[other, need])
+    if "migrate" in manifest and operations[manifest["migrate"]]["secrets"]:
+        # Nobody could grant it: grants belong to the version an instance has, and this runs before the switch.
+        raise KernelError("invalid_manifest", "The operation migrate cannot use secrets.", field="migrate")
 
 
 def parse_note_type(value: object, label: str) -> dict[str, Any]:
@@ -207,6 +248,8 @@ def parse_manifest(data: dict[str, Any], forms: Forms) -> dict[str, Any]:
         raise KernelError("invalid_manifest", "Declare at least one skill.", field="skills")
     manifest["operations"] = {name(key, "operation name"): _operation(value, f"operation {key}")
                               for key, value in mapping(declared.get("operations"), "operations").items()}
+    manifest["secrets"] = {name(key, "secret name"): _secret(value, f"secret {key}")
+                           for key, value in mapping(declared.get("secrets"), "secrets").items()}
     overlapping = sorted(manifest["skills"].keys() & manifest["operations"].keys())
     if overlapping:
         raise KernelError("invalid_manifest", "Skill and operation names must differ.", names=overlapping)
@@ -226,4 +269,5 @@ def parse_manifest(data: dict[str, Any], forms: Forms) -> dict[str, Any]:
     elif "initialize" in manifest["skills"]:
         manifest["initialize"] = "initialize"
     _check_internal_names(manifest)
+    _check_secrets(manifest)
     return manifest

@@ -15,7 +15,7 @@ from ..extensions.store import ExtensionStore
 from ..fields import is_local_name
 from ..io import yaml
 from ..io.files import checked_path, list_entries, read_text
-from ..io.paths import contains, join, real_path
+from ..io.paths import SECRETS_FOLDER, among_secrets, contains, join, real_path
 from .config import ExtensionPin, ProjectConfig, load_config
 from .instance import InstanceConfig, check_instance, load_instance, resolve_facts, resolve_places
 from .locations import Locations
@@ -138,6 +138,8 @@ class Project:
 def load_working(folder: Path, root: Path, store: ExtensionStore, approvals: Approvals) -> Extension:
     """Load a working folder; when it really lies outside the project it must have been approved."""
     folder = checked_path(real_path(root, folder), directory=True)
+    if among_secrets(root, folder):
+        raise KernelError("invalid_path", f"An extension cannot lie in {SECRETS_FOLDER}.", path=str(folder))
     if not (folder.is_relative_to(root) or approvals.folder_approved(folder) or approvals.path_allowed(root, folder)):
         raise KernelError("path_not_approved", f"The working folder {folder} lies outside the project. A person can "
                           f"approve it with: flowkit approve --path {shlex.quote(str(folder))}", path=str(folder))
