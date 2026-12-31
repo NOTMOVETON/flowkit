@@ -7,7 +7,8 @@ from typing import Any
 
 from flowkit.kernel import api
 
-EXAMPLES = Path(__file__).resolve().parents[2] / "examples/extensions"
+REPOSITORY = Path(__file__).resolve().parents[2]
+EXAMPLES = REPOSITORY / "examples/extensions"
 FOLDERS = {
     "core": api.BUNDLED / "core", "authoring": api.BUNDLED / "authoring",
     "template": api.BUNDLED / "authoring/template",

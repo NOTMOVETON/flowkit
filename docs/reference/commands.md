@@ -872,27 +872,39 @@ flowkit fetch-model
 
 For a person in a terminal.
 
-## Changes
+## What a session hears of
 
-### `wait`
+### `follow`
 
-Wait until somebody changes one of the notes, and get the difference. Every session that waits for a note or watches it is told about an edit.
+Hear of what others do in an instance: changes of files with a change rule, new files in folders with one, and works. Without an instance, list what this session is bound to and why.
 
 ```
-flowkit wait <instance> <paths>...
+flowkit follow [<instance>]
 ```
 
 For agents and people.
 
 | Argument | Value | Meaning |
 |---|---|---|
-| `<instance>`, required | text | Address of the instance with the notes. |
-| `<paths>`, required | one or more texts | Registered notes: paths in the instance, or ids. |
-| `--timeout` | number | Seconds to wait; 600 by default. |
+| `<instance>` | text | Address of the instance. |
+
+### `unfollow`
+
+End everything that binds this session to an instance.
+
+```
+flowkit unfollow <instance>
+```
+
+For agents and people.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<instance>`, required | text | Address of the instance. |
 
 ### `watchlist`
 
-List the files that have a change rule and the files that declare such rules. Wrappers watch them while a session is open.
+List the files that tell of what this session is bound to, and those that declare it. Wrappers watch them while a session is open.
 
 ```
 flowkit watchlist
@@ -908,7 +920,7 @@ For agents and people.
 
 ### `changed`
 
-Tell that a file was saved: get the difference and what its change rule does.
+Tell that a file was saved: get everything new that this session is bound to. An edit of a file with a change rule is registered, whoever asks.
 
 ```
 flowkit changed <path>
@@ -919,6 +931,24 @@ For agents and people.
 | Argument | Value | Meaning |
 |---|---|---|
 | `<path>`, required | text | The file, absolute or relative to the project. |
+
+## Changes
+
+### `wait`
+
+Wait for the next change of the named notes, or without names for the next event the session is bound to, and get what happened.
+
+```
+flowkit wait [<instance>] [<paths>...]
+```
+
+For agents and people.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<instance>` | text | Address of the instance with the notes, or whose events count; without it all that the session is bound to. |
+| `<paths>` | one or more texts | Registered notes: paths in the instance, or ids. |
+| `--timeout` | number | Seconds to wait; 600 by default. |
 
 ### `notices`
 
@@ -1024,7 +1054,7 @@ For a person in a terminal.
 
 ### `allow-secret`
 
-Let the operations of an instance use the secret bound to a need, on this machine.
+Let the operations and programs of an instance use the secret bound to a need, on this machine.
 
 ```
 flowkit allow-secret <instance> <need>
@@ -1051,3 +1081,65 @@ For a person in a terminal.
 |---|---|---|
 | `<instance>`, required | text | Address of the instance. |
 | `<need>`, required | text | The need, as its extension names it; see secrets. |
+
+## Programs
+
+### `programs`
+
+List the programs of extensions that a person can start, whether they run, where to see them, and the command that starts each.
+
+```
+flowkit programs [<instance>]
+```
+
+For agents and people.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<instance>` | text | Address of one instance; without it all of them. |
+
+### `run`
+
+Run a program of an extension here until it ends or you stop it. Its exit code is that of the command.
+
+```
+flowkit run <instance> <program> [<arguments>...]
+```
+
+For a person in a terminal.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<instance>`, required | text | Address of the instance. |
+| `<program>`, required | text | Name of the program; see programs. |
+| `<arguments>` | one or more texts | Words for the program, after `--`. |
+
+### `service-enable`
+
+Let the service manager of your system keep a program running.
+
+```
+flowkit service-enable <instance> <program>
+```
+
+For a person in a terminal.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<instance>`, required | text | Address of the instance. |
+| `<program>`, required | text | Name of the program; see programs. |
+
+### `service-disable`
+
+Stop such a program and remove its service.
+
+```
+flowkit service-disable <instance> <program>
+```
+
+For a person in a terminal.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<instance>`, required | text | Address of the instance, or the folder it had. |
+| `<program>`, required | text | Name of the program; see programs. |

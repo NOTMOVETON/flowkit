@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from ..errors import KernelError
-from ..io.files import read_text
+from ..io.files import checked_path, read_text
 from ..io.paths import relative_path
 
 CORE_ID = "core"
@@ -52,10 +52,27 @@ class Extension:
         """Declared operations by name."""
         return self.manifest["operations"]
 
+    @property
+    def programs(self) -> dict[str, dict]:
+        """Declared programs by name."""
+        return self.manifest["programs"]
+
+    @property
+    def has_code(self) -> bool:
+        """Whether anything in the extension runs on the computer, so that a person has to approve it."""
+        return bool(self.operations or self.programs)
+
     def read(self, relative: str) -> str:
         """Read a text file that belongs to the extension."""
+        return read_text(self.root, self._own(relative))
+
+    def file(self, relative: str) -> Path:
+        """Return the full path of a file that belongs to the extension."""
+        return checked_path(self.root / self._own(relative), directory=False)
+
+    def _own(self, relative: str) -> str:
         path = relative_path(relative, "extension file")
         if any(excluded(part) for part in path.split("/")):
             raise KernelError("invalid_path", f"{relative} cannot belong to an extension.",
                               path=relative, extension=self.ref)
-        return read_text(self.root, path)
+        return path

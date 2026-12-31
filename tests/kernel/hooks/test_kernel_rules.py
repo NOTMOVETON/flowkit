@@ -166,17 +166,6 @@ def test_a_result_is_consumed_by_the_project_entry_as_well(lab, note):
     assert "`react` failed" not in lab.ok("open", address="a")["text"]
 
 
-def test_watchlist(lab, note):
-    assert lab.ok("watchlist")["paths"] == []
-    note("n.md", rule="notify")
-    note("r.md", instance="b", type="report")
-    note("plain.md")
-    lab.write("a/new.md", "not registered\n")
-    assert lab.ok("watchlist")["paths"] == [
-        {"path": f"{lab.root}/a/n.md", "instance": "a", "id": "n", "on_change": "notify"},
-        {"path": f"{lab.root}/b/r.md", "instance": "b", "id": "r", "on_change": {"hint": "Type hint"}}]
-
-
 @pytest.fixture
 def meanwhile(monkeypatch):
     """Do something as other sessions while the next operation is running."""

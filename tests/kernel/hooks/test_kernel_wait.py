@@ -7,7 +7,7 @@ import time
 import pytest
 
 from flowkit.kernel import api
-from flowkit.kernel.hooks.changelog import ChangeLog
+from flowkit.kernel.hooks.changelog import ChangeLog, Event
 from flowkit.kernel.io.store import Store
 
 SHAPE = {"ok", "changed", "instance", "id", "edition", "diff", "effects", "text"}
@@ -105,12 +105,12 @@ def test_what_wait_refuses(lab, note, code, changes):
 def test_changed_registers_a_watched_file(lab, note, absolute):
     note("n.md", rule={"hint": "Look again"})
     given = f"{lab.root}/a/n.md" if absolute else "a/n.md"
-    same = lab.ok("changed", path=given)
-    assert (same["changed"], same["id"], same["text"], same["effects"]) == (False, "n", "", [])
+    assert lab.ok("changed", path=given) == {"ok": True, "changed": False, "reports": [], "text": ""}
     lab.write("a/n.md", "two\n")
     result = told(lab, "s1", path=given)
-    assert SHAPE <= result.keys() and "timed_out" not in result
-    assert (result["changed"], result["instance"], result["id"], result["edition"]) == (True, "a", "n", 2)
+    [report] = result["reports"]
+    assert SHAPE - {"ok"} <= report.keys() and "timed_out" not in result
+    assert (report["instance"], report["id"], report["edition"]) == ("a", "n", 2)
     assert "+two" in result["text"] and "Look again" in result["text"] and "edition 2" in result["text"]
     assert lab.ok("changed", path=given)["changed"] is False
 
@@ -118,11 +118,9 @@ def test_changed_registers_a_watched_file(lab, note, absolute):
 def test_changed_leaves_other_files_alone(lab, note, tmp_path):
     note("n.md")
     lab.write("a/n.md", "two\n")
-    result = lab.ok("changed", path="a/n.md")
-    assert result["changed"] is True and result["registered"] is False and result["edition"] == 1
-    for path in ("a/new.md", "outside.md", str(tmp_path / "elsewhere/x.md")):
-        result = lab.ok("changed", path=path)
-        assert result["changed"] is False and result["id"] is None and result["text"] == ""
+    for path in ("a/n.md", "a/new.md", "outside.md", str(tmp_path / "elsewhere/x.md")):
+        assert lab.ok("changed", path=path)["changed"] is False
+    assert lab.yaml("a/map.yaml")["files"]["n.md"]["edition"] == 1
 
 
 def test_changed_finds_the_nearest_instance(lab, note):
@@ -131,14 +129,14 @@ def test_changed_finds_the_nearest_instance(lab, note):
     lab.write("a/inner/n.md", "one\n")
     lab.ok("register", instance=address, paths=["n.md"], type="report")
     lab.write("a/inner/n.md", "two\n")
-    assert lab.ok("changed", path="a/inner/n.md")["instance"] == address
+    assert lab.ok("changed", path="a/inner/n.md")["reports"][0]["instance"] == address
 
 
 def test_an_operation_result_reaches_the_message(lab, note):
     note("n.md", rule={"operation": "react"})
     lab.write("a/n.md", "edit\n")
     result = told(lab, "s1")
-    [effect] = result["effects"]
+    [effect] = result["reports"][0]["effects"]
     assert effect["result"]["seen"]["event"] == "accepted" and "n.md" in effect["registered"]
     assert "The operation `react` ran" in result["text"]
     assert lab.ok("changed", path="a/n.md")["changed"] is False
@@ -156,60 +154,59 @@ def told(lab, session, command="changed", *, path="a/n.md", **args):
 
 def test_an_answer_that_was_not_confirmed_comes_again(lab, note):
     note("n.md", rule="notify")
-    lab.ok("watchlist")
     lab.write("a/n.md", "two\n")
     waiting = {"instance": "a", "paths": ["n"], "timeout": 0.4}
-    lost = [lab.ok("changed", path="a/n.md"), lab.ok("wait", **waiting)]
-    assert all(answer["changed"] and "+two" in answer["diff"] for answer in lost)
+    lost = [lab.ok("changed", path="a/n.md"), lab.ok("wait", instance="a", timeout=0.4), lab.ok("wait", **waiting)]
+    assert all(answer["changed"] and "+two" in answer["text"] for answer in lost)
     assert lab.yaml("a/map.yaml")["files"]["n.md"]["edition"] == 2, "It is registered once all the same"
     assert api.dispatch("ack", {"token": lost[1]["token"]}, session="other", root=lab.root)["acknowledged"] is False
     assert lab.ok("ack", token=lost[1]["token"])["acknowledged"] is True
     assert lab.ok("ack", token=lost[1]["token"])["acknowledged"] is False
-    assert lab.ok("wait", **waiting)["timed_out"] is True
+    assert lab.ok("wait", **waiting)["timed_out"] is True and not lab.ok("changed", path="a/n.md")["changed"]
 
 
-def test_every_session_is_told_once(lab, note):
+def test_every_bound_session_is_told_once(lab, note):
     note("n.md", rule={"operation": "react"})
     for session in ("one", "two"):
-        told(lab, session, "watchlist")
+        told(lab, session, "follow", instance="a")
+    told(lab, "three", "open", address="a")
     lab.write("a/n.md", "two\n")
     first, second = told(lab, "one"), told(lab, "two")
-    assert first["changed"] and second == first and first["effects"][0]["result"]["run"] == 1
-    assert [told(lab, session)["changed"] for session in ("one", "two")] == [False, False]
+    assert first["changed"] and second == first and first["reports"][0]["effects"][0]["result"]["run"] == 1
+    assert [told(lab, session)["changed"] for session in ("one", "two", "three")] == [False, False, False]
     assert lab.yaml("a/map.yaml")["files"]["n.md"]["edition"] == 2  # registered once
 
 
 def test_edits_a_session_missed_come_together(lab, note):
     note("n.md", rule={"hint": "Look again"})
-    told(lab, "two", "watchlist")
+    for session in ("one", "two"):
+        told(lab, session, "follow", instance="a")
     for text in ("two\n", "three\n"):
         lab.write("a/n.md", text)
-        assert told(lab, "one")["edition"]
+        assert told(lab, "one")["changed"]
     lab.write("a/n.md", "four\n")
     result = told(lab, "two")
-    assert result["edition"] == 4 and len(result["effects"]) == 3
-    assert all(line in result["diff"] and line in result["text"] for line in ("+two", "+three", "+four"))
-    assert told(lab, "one")["edition"] == 4
+    assert [report["edition"] for report in result["reports"]] == [2, 3, 4]
+    assert all(line in result["text"] for line in ("+two", "+three", "+four"))
+    assert [report["edition"] for report in told(lab, "one")["reports"]] == [4]
 
 
 def test_a_session_is_not_told_about_what_was_before_it(lab, note):
     note("n.md", rule="notify")
     lab.write("a/n.md", "two\n")
-    assert told(lab, "one")["changed"]
-    told(lab, "late", "watchlist")
-    opened = told(lab, "later", "open", address="a")
-    assert opened["text"]
-    assert not told(lab, "late")["changed"] and not told(lab, "later")["changed"]
+    assert told(lab, "one", "follow", instance="a")["bound"] and told(lab, "one")["changed"]
+    told(lab, "late", "follow", instance="a")
+    assert not told(lab, "late")["changed"]
 
 
 def test_wait_and_changed_report_the_same_edit(lab, note):
     note("n.md", rule="notify")
-    told(lab, "hook", "watchlist")
+    told(lab, "hook", "follow", instance="a")
     timer = later(lambda: lab.write("a/n.md", "two\n"))
     waited = told(lab, "waiting", "wait", instance="a", paths=["n"], timeout=20)
     timer.join()
-    changed = told(lab, "hook")
-    assert waited.pop("timed_out") is False and changed == waited and changed["changed"]
+    [report] = told(lab, "hook")["reports"]
+    assert waited.pop("timed_out") is False and waited.pop("ok") and report == waited
     assert not told(lab, "waiting")["changed"]
 
 
@@ -218,7 +215,7 @@ def test_wait_reports_what_another_session_noticed_first(lab, note):
 
     def edit():
         lab.write("a/n.md", "two\n")
-        assert told(lab, "hook")["changed"]
+        assert not told(lab, "hook")["changed"], "it is bound to nothing, but registers the edit for the others"
 
     timer = later(edit)
     result = told(lab, "waiting", "wait", instance="a", paths=["n"], timeout=20)
@@ -250,37 +247,33 @@ def test_wait_ends_when_somebody_else_registered_a_move(lab, note):
     assert (result["changed"], result["path"], result["previous_path"]) == (True, "moved.md", "n.md")
 
 
-def test_edits_of_agents_are_no_news_to_others(lab, note):
+def test_edits_of_agents_are_news_only_to_those_bound(lab, note):
     note("n.md", rule="notify")
     told(lab, "two", "watchlist")
+    told(lab, "three", "follow", instance="a")
     lab.write("a/n.md", "two\n")
     lab.ok("register", instance="a", paths=["n.md"])
-    assert not told(lab, "two")["changed"]
+    assert [told(lab, session)["changed"] for session in ("s1", "two", "three")] == [False, False, True]
 
 
 def test_old_events_are_pruned(lab, note, monkeypatch):
     note("n.md", rule="notify")
     log = ChangeLog(Store(lab.root))
-    for number in range(205):
-        log.add("a", "n.md", "n", {"number": number})
+
+    def add(number):
+        log.add(Event("a", "note", "n.md", "n", {"number": number}))
+    for number in range(505):
+        add(number)
     unseen = log.unseen("two", "a", "n.md", None)
-    assert [item["number"] for item in unseen.values()] == list(range(5, 205))
+    assert [item["number"] for item in unseen.values()] == list(range(5, 505))
     assert log.acknowledge("two", log.prepare("two", unseen))
     now = time.time()
     monkeypatch.setattr("flowkit.kernel.hooks.changelog.time.time", lambda: now + 2 * 24 * 3600)
-    log.add("a", "n.md", "n", {"number": "new"})
+    add("new")
     unseen = log.unseen("three", "a", "n.md", None)
     assert list(unseen.values()) == [{"number": "new"}] and log.acknowledge("three", log.prepare("three", unseen))
     with sqlite3.connect(lab.root / ".flowkit/store.sqlite3") as db:
         assert db.execute("SELECT COUNT(*) FROM change_seen").fetchone() == (1,)
-
-
-def test_the_watchlist_names_the_files_that_declare_rules(lab, note):
-    note("n.md", rule="notify")
-    result = lab.ok("watchlist")
-    assert [item["id"] for item in result["paths"]] == ["n"]
-    assert result["declared_in"] == sorted(str(lab.root / name) for name in (
-        "flowkit.yaml", "a/instance.yaml", "a/map.yaml", "b/instance.yaml", "b/map.yaml"))
 
 
 def cancel_when(ready):

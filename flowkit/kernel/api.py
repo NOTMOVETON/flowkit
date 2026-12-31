@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from functools import cached_property
 import os
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, Callable, ContextManager, Iterable, Iterator, Mapping
 
-from .commands import config, context, extensions, hooks, project, search, secrets, state, storage, work
+from .commands import (
+    config, context, extensions, following, hooks, programs, project, search, secrets, state, storage, work,
+)
 from .commands.base import Command, command_line
 from .config import UserConfig, merge_search
 from .context.entry import default_providers
@@ -25,8 +28,10 @@ from .extensions.store import ExtensionStore
 from .io.paths import PROJECT_FILE, UserPaths, discover
 from .io.store import Store
 from .io.yaml import dump, load_value
+from .programs.services import ServiceManager
+from .programs.systemd import SystemdUser
 from .project.config import load_config
-from .project.tree import Project, load_project
+from .project.tree import Instance, Project, load_project
 from .schema import json_text, validate
 from .search.api import SearchContext, SearchFactory, SearchService
 from .search.defaults import default_parts
@@ -42,7 +47,7 @@ __all__ = ["BUNDLED", "COMMANDS", "Command", "Kernel", "KernelError", "Services"
            "dispatch", "dump", "load_value", "text_size"]
 
 BUNDLED = Path(__file__).resolve().parents[1] / "extensions"
-AREAS = (project, extensions, context, storage, state, work, search, hooks, config, secrets)
+AREAS = (project, extensions, context, storage, state, work, search, following, hooks, config, secrets, programs)
 COMMANDS: tuple[Command, ...] = tuple(command for area in AREAS for command in area.COMMANDS)
 
 
@@ -76,6 +81,8 @@ def default_services() -> Services:
 
 
 Setup = Callable[["Kernel"], None]
+# Sees the state of an instance right before and after a change of it.
+StateGuard = Callable[[StateService, Instance], ContextManager[None]]
 
 
 class Kernel:
@@ -88,7 +95,7 @@ class Kernel:
     def __init__(self, root: Path | None, user: UserPaths, *, bundled: Path = BUNDLED,
                  sources: Sources | None = None, cancelled: Callable[[], bool] | None = None,
                  confirm: Callable[[str], bool] | None = None, enter: Callable[[str], str] | None = None,
-                 setup: Setup | None = None) -> None:
+                 setup: Setup | None = None, session: str | None = None) -> None:
         self._root = root
         self.user = user
         self.bundled = bundled
@@ -96,6 +103,8 @@ class Kernel:
         self._cancelled = cancelled
         self._confirm = confirm
         self._enter = enter
+        # The session whose work the changes of this command are; nobody's when it only notices an edit.
+        self.author = session
         self.approvals = Approvals(user.approvals, (user.config, user.data, user.cache))
         self.config = UserConfig(user.config_file)
         # Extension points. An area joins in from the optional ``setup(kernel)`` function of its
@@ -107,8 +116,10 @@ class Kernel:
         self.reference_sources: list[ReferenceSource] = []
         self.reference_rewriters: list[Rewriter] = []
         self.open_observers: list[OpenObserver] = []
+        self.state_guards: list[StateGuard] = []
         self.state_kinds: dict[str, Kind] = dict(KINDS)
         self.search_parts = default_parts()
+        self.service_managers: list[ServiceManager] = [SystemdUser(os.environ)]
         for join in (*(getattr(area, "setup", None) for area in AREAS), setup):
             if join is not None:
                 join(self)
@@ -124,6 +135,23 @@ class Kernel:
         if self._root is None:
             raise KernelError("project_not_found", "No FlowKit project here. Choose its root or run flowkit init.")
         return self._root
+
+    @contextmanager
+    def unattributed(self) -> Iterator[None]:
+        """Take changes that are found now for the work of somebody else, not of the session."""
+        author, self.author = self.author, None
+        try:
+            yield
+        finally:
+            self.author = author
+
+    @contextmanager
+    def changing_state(self, state: StateService, instance: Instance) -> Iterator[None]:
+        """Surround a change of the state of an instance, inside the project lock, for those who follow it."""
+        with ExitStack() as held:
+            for guard in self.state_guards:
+                held.enter_context(guard(state, instance))
+            yield
 
     def stop_if_cancelled(self) -> None:
         """End a command whose caller will not hear its answer, before anything is noted as told to them."""
@@ -219,6 +247,11 @@ def _project_root(command: Command, root: Path | None) -> Path | None:
     return found
 
 
+def _needs_a_person(command: Command, args: Mapping[str, Any]) -> KernelError:
+    return KernelError("human_required", f"Only a person can run {command.name}, in an interactive terminal: "
+                       f"{command_line(command, args)}", command=command.name)
+
+
 def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, human: bool = False,
              root: Path | None = None, cancelled: Callable[[], bool] | None = None,
              confirm: Callable[[str], bool] | None = None, enter: Callable[[str], str] | None = None,
@@ -236,12 +269,20 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
         spec = _TABLE.get(command)
         if spec is None:
             raise KernelError("unknown_command", f"Unknown command {command!r}.", known=sorted(_TABLE))
-        if spec.audience == "human" and not human:
-            raise KernelError("human_required", f"Only a person can run {command}, in an interactive terminal: "
-                              f"{command_line(spec, args)}", command=command)
-        validate(spec.arguments, args, label=command)
-        kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
-                        confirm=confirm, enter=enter, setup=setup)
+        refused = spec.audience == "human" and not human
+        if refused and spec.standing is None:
+            raise _needs_a_person(spec, args)
+        try:
+            validate(spec.arguments, args, label=command)
+            kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
+                            confirm=confirm, enter=enter, setup=setup, session=session)
+            allowed = not refused or (spec.standing is not None and spec.standing(kernel, args))
+        except KernelError as exc:
+            if refused:
+                raise _needs_a_person(spec, args) from exc
+            raise
+        if not allowed:
+            raise _needs_a_person(spec, args)
         result = {"ok": True, **spec.run(kernel, session, args)}
         json_text(result)
         return result

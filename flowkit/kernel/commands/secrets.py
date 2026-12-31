@@ -29,7 +29,7 @@ def _describe(need: Need) -> dict[str, Any]:
     return {"instance": need.instance.address, "need": need.name, "description": need.declared["description"],
             "as": need.declared["as"], "required": need.declared["required"], "secret": need.secret,
             "store": need.file.place if need.file is not None else "missing", "granted": need.granted,
-            "operations": need.operations, **{key: value for key, value in problem.items() if value is not None}}
+            **need.users, **{key: value for key, value in problem.items() if value is not None}}
 
 
 def secret_problems(kernel: Kernel, instance: Instance) -> list[dict[str, Any]]:
@@ -91,11 +91,11 @@ def _allow_secret(kernel: Kernel, session: str | None, args: dict[str, Any]) -> 
          "need": f"{need.name}: {need.declared['description']}", "secret": need.secret,
          "store": f"{need.file.place} ({need.file.path})",
          "given as": f"{'its text' if form == 'value' else 'the path of its file'}, in {variable}"},
-        {"operations that receive it": (f"{key}: {extension.operations[key]['description']}"
-                                        for key in need.operations)})
+        {f"{group} that receive it": [f"{key}: {extension.manifest[group][key]['description']}" for key in keys]
+         for group, keys in need.users.items()})
     kernel.secrets.allow(need)
     return {"instance": instance.address, "need": need.name, "secret": need.secret, "store": need.file.place,
-            "operations": need.operations, "granted": True}
+            **need.users, "granted": True}
 
 
 def _revoke_secret(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -120,7 +120,8 @@ COMMANDS: tuple[Command, ...] = (
                                          "value."),
                        "user": flag("Store it for all your projects, outside of them.")}, ["name"]),
             _set_secret, "human", "optional", positional=("name",)),
-    Command("allow-secret", "Let the operations of an instance use the secret bound to a need, on this machine.",
+    Command("allow-secret", "Let the operations and programs of an instance use the secret bound to a need, on this "
+            "machine.",
             _GRANT, _allow_secret, "human", positional=("instance", "need")),
     Command("revoke-secret", "Withdraw what allow-secret allowed.", _GRANT, _revoke_secret, "human",
             positional=("instance", "need")),

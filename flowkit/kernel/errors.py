@@ -137,14 +137,21 @@ CODES: Mapping[str, str] = MappingProxyType({
     "merge_conflict": "Both sides of a merge changed the same field.",
     "not_a_repository": "The project does not lie in a git repository.",
     "git_failed": "A git command failed.",
-    # Operations
+    # Operations and programs
     "unknown_operation": "An extension has no operation with this name.",
     "changed_outside": "A note was edited outside the session, and the owner has not decided about it.",
     "code_not_approved": "The code of an extension has not been approved on this machine.",
+    "unknown_program": "An extension has no program with this name.",
+    "program_running": "The program runs already and may run only once.",
+    "program_failed": "A program could not be started.",
+    "service_unavailable": "The machine has no service manager that FlowKit can use.",
+    "service_failed": "The service manager refused a request.",
     "handler_failed": "The code of an operation ended with a failure.",
     "handler_timeout": "The code of an operation did not finish in time.",
     "invalid_proposal": "The answer of an operation breaks the protocol.",
     "upgrade_failed": "Instances of an extension cannot move to another version.",
+    # Events
+    "nothing_followed": "The session is bound to nothing whose events it could wait for.",
     # Commands
     "unknown_command": "No command has this name.",
     "invalid_request": "Command arguments contradict each other.",

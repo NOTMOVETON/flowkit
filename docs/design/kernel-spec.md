@@ -26,12 +26,14 @@ copy and adapt what is needed.
 | brief | The single input of a skill. |
 | setting | A value taken from the assignment, else the instance, else the extension default. |
 | operation | Extension code run only through a FlowKit command. |
+| program | Extension code that keeps running and that only a person starts (8.2). |
 | note | An ordinary file in an instance folder. No front matter. |
 | map | `map.yaml`: folders with descriptions and files with id, type, links, edition. |
 | edition | Number of a registered version of a note. |
 | state | Memory of the course of work; made of parts declared by the extension. |
 | work | A record in the `works` state part. |
 | session | One conversation of an agent with a project, identified by a session key. |
+| binding | What makes events reach a session: it follows an instance, carries a work or wrote a note with a change rule (10.4). |
 | assignment | A task one agent hands to another. |
 
 ## 2. Where things live
@@ -63,10 +65,12 @@ with `$FLOWKIT_HOME/{config,data,cache}` (tests always set it).
     ...notes in ordinary folders...
   .secrets/                 secrets of the project, one file each, if there are any (8.1)
   .flowkit/                 machine-local cache, never in git
-    store.sqlite3           sessions, delivery memory, assignments, receipts, notices, presence
+    store.sqlite3           sessions, delivery memory, assignments, receipts, notices, presence, events and
+                            bindings (10.4), running programs (8.2)
     shadow/<address>/<id>   last registered text of each note (for diffs and revert)
     index/                  search index
     lock                    project lock file
+    signals/                one small file per session that changes with its news (10.4)
     tasks/                  one lock file for each operation or report that is running
 ```
 
@@ -219,7 +223,9 @@ skills:
   frame: {description: Turn a short request into a full brief, outputs: contracts/brief.yaml, instructions: instructions/frame.md}
 operations:
   record: {description: Save a source record, inputs: contracts/record-in.yaml, outputs: contracts/record-out.yaml, handler: scripts/record.py, timeout: 10, secrets: [search-key]}
-secrets:                         # what operations need, see 8.1
+programs:                        # what a person may start, see 8.2
+  board: {description: A page with the works, run: [python3, programs/board.py], url: "http://127.0.0.1:8321/", secrets: [search-key]}
+secrets:                         # what operations and programs need, see 8.1
   search-key: {description: Key of the search service, as: value, required: true}
 types:
   report: {description: Finished answer, when: At the end of an investigation, template: templates/report.md, on_change: {hint: Dependents may need a review}}
@@ -249,8 +255,12 @@ Rules:
 - `on_change` on a type is the default for notes of that type (section 10).
 - Handlers are `.py` files inside the extension. `timeout` is 1–300 seconds, default 10.
 - `secrets.<need>` has `description` (required), `as: value | file` (default `value`) and `required` (default
-  `true`). `secrets` of an operation lists the needs it uses. Every listed need is declared, every declared one
+  `true`). `secrets` of an operation or a program lists the needs it uses. Every listed need is declared, every declared one
   is used, two needs never share an environment variable, and `migrate` uses none (`invalid_manifest`).
+- `programs.<name>` has `description`, `run` (the words of a command line), and optional `secrets`, `url` and `several`
+  (default `false`). A word of `run` with a slash or the ending `.py` names a file of the extension, which must exist,
+  unless it begins with `/` or `-` or contains `://`; another word does so only if there is such a file. `url` may
+  contain `{{settings.<name>}}` for a setting that a skill declares.
 - `inputs` and `outputs` of a skill or an operation name a contract file of the extension or
   `core.<name>`, a contract that Core shares: `core.brief` and `core.result`. Core lists them under
   `contracts: {name: file}`, a key that no other manifest may have. An unknown name is
@@ -338,14 +348,14 @@ Approvals (per user, outside the project):
 | Approval | Granted by | Needed for |
 |---|---|---|
 | project | `init` in a terminal, or `allow` | any delivery of project text to an agent |
-| code | `install` in a terminal, or `approve <id>[@version]`; for a working folder `approve --path` once per folder | running operations and `on_change` operations of that extension |
+| code | `install` in a terminal, or `approve <id>[@version]`; for a working folder `approve --path` once per folder | running operations and `on_change` operations of that extension, and starting its programs |
 | external path | `allow-path <folder or file>` | any configured path outside the project root; a file approves only itself |
-| secret | `allow-secret <instance> <need>` | handing a secret to the operations of an instance (8.1) |
+| secret | `allow-secret <instance> <need>` | handing a secret to the operations and programs of an instance (8.1) |
 | external service | `config search.external true` | sending note text to a remote embedding service |
 
 Approvals are granted only by commands marked *human* (section 12). Code approval is tied to
 the digest: a changed digest without reinstall needs approval again (working folders are
-approved by path identity instead). An extension without operations needs no code approval.
+approved by path identity instead). An extension without operations and programs needs no code approval.
 
 ## 5. Storage
 
@@ -688,7 +698,7 @@ different project than the one bound to the parent session.
 ### 8.1 Secrets
 
 A secret is a file with a name. Extensions declare needs, instances bind needs to names, a person grants the
-binding, and the kernel hands the secret to the process of an operation. Agents get names, purposes and states,
+binding, and the kernel hands the secret to the process of an operation or a program. Agents get names, purposes and states,
 never a value.
 
 **Stores.** `<project root>/.secrets/` first, then `secrets/` of the user. A name is the normalized relative path of
@@ -707,12 +717,12 @@ if it is bound or its file exists.
 
 - the name of the secret and the store it is found in;
 - the id of the extension and, for a working folder, that folder;
-- the set of operations that use the need.
+- the set of operations and the set of programs that use the need.
 
 The grant holds as long as all of them are the same as now. So it ends with another name in `instance.yaml`, a
 file of that name in the project store when the one of the user was allowed, another extension, a change between
 an installed version and a working folder, or a version (or an edit of a working folder) that gives the need to
-one operation more or less. It survives new content of the secret, a new version with the same operations, whose
+one operation or program more or less. It survives new content of the secret, a new version with the same ones, whose
 code has an approval of its own, and disconnecting. If the old terms return, it holds again; `revoke-secret`
 removes it.
 
@@ -722,6 +732,7 @@ for `as: value`, `FLOWKIT_SECRET_<NEED>_FILE` with the absolute path for `as: fi
 64 KiB, not empty; else the secret is `invalid_secret`. A required need that cannot be delivered fails the call before the
 handler starts, with `secret_missing`, `secret_not_granted` or `invalid_secret` and the command for a person; several are
 listed under `problems`. An optional one is absent. An `ext:` call has no instance and so no secrets.
+A program gets its needs in the same way when it starts. Its output is not masked: it goes to the person's terminal.
 
 **Masking.** In `result`, `state`, `files` and standard error every occurrence of a delivered value, or of the whole
 text of a delivered file, becomes `[secret]` before anything is checked, stored or returned; forms escaped as in JSON
@@ -732,6 +743,32 @@ state had before the call stay. What a handler writes into files or sends away i
 paths, places, attachments and working folders refuse it, so entries, `read`, search and watching never see it.
 `secrets` lists needs and the names nothing uses, without sizes; `secrets --path <name>` gives the absolute path for
 another program.
+
+### 8.2 Programs
+
+`run <instance> <program> [-- arguments]` runs a program of the instance's extension in the foreground. It is for a
+person in a terminal and asks no question, because starting it is the consent; the code must be approved.
+
+- The working directory is the folder of the instance. The environment is that of the person without variables
+  `FLOWKIT_SECRET_*`, plus `FLOWKIT_PROJECT_ROOT`, `FLOWKIT_INSTANCE`, `FLOWKIT_INSTANCE_FOLDER`,
+  `FLOWKIT_EXTENSION_FOLDER`, `FLOWKIT_SETTINGS` (JSON), `FLOWKIT_BIN`, `FLOWKIT_SESSION` and the granted secrets (8.1).
+- The session key is `program:<address>.<name>`. What the program does with `flowkit` commands is attributed to it, merged
+  by field and told to bound sessions (10.4) like the work of an agent.
+- Signals are passed on, and the exit code of the command is that of the program (128 and the number of a signal). The
+  command line prints nothing of its own.
+- While it runs, the project database holds its process id, start time and the identity of the process, so a record
+  whose process is gone, or whose number belongs to another one now, is ignored. A second start is `program_running` unless
+  the manifest says `several`.
+
+`programs [<instance>]` lists for agents `{instance, program, description, url?, running: [{process, since}], service,
+start, problem?}`; `start` is the command for the person. The instance entry names the programs in one line if there are any.
+
+`service-enable <instance> <program>` gives `flowkit run ... --root <root>` to the service manager of the user, and
+`service-disable` takes it away, also for an instance that is gone, named by its folder. Both are for a person in a terminal. Enabling is
+remembered among the approvals: exactly this program without arguments may then be started without a terminal, by the
+service manager. The unit holds `PATH` and `FLOWKIT_HOME` at most and no secret. Managers are objects in
+`kernel.service_managers`; built in is systemd with units of the user. Without one that answers the error
+`service_unavailable` names `flowkit run`. There are no timers: schedules are not part of extensions.
 
 ## 9. Search
 
@@ -821,7 +858,8 @@ cannot replace the key of the user.
 
 `on_change` may be set on a type (extension), a folder or a file (map). The most specific
 wins: file, then nearest folder, then type. Values: `notify`, `{hint: text}`,
-`{operation: name}` (inputs `{path, id, event, edition}`; needs code approval).
+`{operation: name}` (inputs `{path, id, event, edition}`; needs code approval). The last two may also have `urgent: true`
+(10.4).
 
 ### 10.2 When they fire
 
@@ -834,25 +872,15 @@ it. Otherwise they stay unregistered and the effect lists them under `unregister
 during the run and are not named are never taken for work of the operation, because somebody may have edited
 them at the same time. They are listed under `changed_meanwhile` and handled like any other edit.
 
-`wait <path...> [--timeout seconds]` blocks until one of the files changes on disk or the
-timeout passes (default 600, max 3600), then returns the changed path, a unified diff against
-the shadow copy and the hook result. Wrappers that can watch files ask the kernel for
-`watchlist` (all paths with an effective `on_change`) and call `changed <path>` on an event.
+A change found by `wait` or `changed` in a file that has an effective `on_change` rule is registered automatically
+(the owner's edit of a watched file is expected input), without an author. It is registered once, by whoever notices it
+first, its hooks fire once, and the report goes to every session it concerns (10.4).
 
-Shapes: `watchlist` → `{paths: [{path, instance, id, on_change}], declared_in: [path]}` with absolute paths
-(wrappers ask for `all`); `declared_in` are the files whose change can change the list. `changed {path}`
-(absolute or root-relative) → `{changed, watched, instance, id, edition, diff, effects, text}` where `text` is
-the message for the agent and `watched` tells whether the file has a rule. `wait {instance, paths, timeout}`
-returns the same shape plus `timed_out`. Both add `token` when the answer holds reports that the session has
-not seen. A change found by `wait` or `changed` in a file that has an effective `on_change` rule is registered
-automatically (the owner's edit of a watched file is expected input).
-
-Such an edit is registered once and reported once to every session. The first `wait` or
-`changed` that notices it registers it, fires its hooks and keeps the report in the project
-database; the same report then goes to each other session that asks about the file. Several
-missed reports are joined. A session follows changes from its first `open`, `watchlist` or
-`wait`; one that did none of these gets everything still kept. Reports are kept for a day, at
-most 200. What agents register themselves is not reported to other sessions this way.
+`wait <instance> <note...> [--timeout seconds]` blocks until one of the files changes on disk or the timeout passes
+(default 600, max 3600), then returns the changed path, a unified diff against the shadow copy and the hook result:
+`{changed, watched, instance, id, edition, diff, effects, text, timed_out}`, where `text` is the message for the agent
+and `watched` tells whether the file has a rule. It also returns at once with what others did to these notes and the
+session has not seen, since its first `open`, `follow`, `watchlist` or `wait`; several missed reports are joined.
 
 A report counts as seen only when the wrapper confirms with `ack <token>` that the answer was written, as
 for `open`. An answer that got lost, or was dropped because the call was cancelled, comes again.
@@ -869,17 +897,76 @@ When a note's edition grows, every note that links to it gets a notice in its ow
 project store and shown in the instance entry until acknowledged by `notices --ack`. When a note or an
 address changes its name, pending notices name the new one.
 
+### 10.4 Which session hears of what
+
+A session is pushed nothing by default. Pushed is what reaches it without a question: the wake of a host, the reports
+of `changed` and of `wait` without notes, and the files of `watchlist`. Opening, reading, searching, `check` and
+`notices` bind to nothing and show what is there to anybody.
+
+**Bindings.** They are kept per session and instance folder in the project database. There are three kinds:
+
+| `why` | Begins | Hears of | Ends |
+|---|---|---|---|
+| `follow` | `follow <instance>` | every event of the instance: changes of files with an effective rule, new files in folders with a rule, works | `unfollow` |
+| `work` | the session makes a work `active`: with `set ... status=active`, also when it is active already, or through an operation it calls. It is then the only carrier. A skill opened with `--work` that leaves the work active makes the session a carrier too, without ending that of others | changes of this work, and of the notes among its `materials`, with a rule or without, in other instances too | the work closes or leaves `active`, which is still told; another session makes it active by `set`; `unfollow` |
+| `wrote` | the session registers a text of a note | changes of this note while it has an effective rule | `unfollow`; without a rule it is dormant |
+
+`unfollow <instance>` ends all three for the instance. A session that was not there for 30 days is forgotten with its
+bindings; `reset` keeps them. A binding counts from the moment it begins: what is there already is no news, neither for
+`follow` nor when a folder gets its rule. Bindings to notes follow a new address or id; `follow` belongs to the folder.
+A subagent has a session of its own, so what it writes binds only itself.
+
+**Events.** Each has an author: the session that registered or set something, or none when a file was saved outside. It
+is told to every bound session but its author, once each. Two sessions bound to the same thing both hear of it.
+
+- *A note*: registered as new, changed, accepted or moved. A move without a change of the text is told, but binds
+  nobody.
+- *A file*: new in a folder with a rule and not registered. It is told once; registering the same text later is not
+  news. Folders whose names begin with a dot, ignored files and folders of other instances do not count.
+- *A work*: `new`, `changed` with the `fields`, `closed` or `gone`. A state file that was edited outside is compared with
+  its last known content, by the next command that changes the state of the instance or the next bound session that
+  asks.
+- An edit of a material without a rule, or the loss of a file, is told and stays unregistered.
+
+Events are kept for a day, at most 500.
+
+**Urgency.** `news_text` ends with a paragraph of its own that tells the agent to go on with what waited for this, or
+else to tell the person in one line and continue its task. When the rule has `urgent: true` or the work is `urgent`, it
+says to handle these now and names them. Wrappers that shorten a message keep this paragraph.
+
+**Commands.** `follow [<instance>]` → `{bound: [{instance, why, work? | note?, path?}]}`; without an instance it only
+lists. `unfollow <instance>` → the same and `changed`. `changed <path>` (absolute or root-relative) looks at this file and
+at everything the session is bound to → `{changed, reports: [<report>], text}`. A session bound to nothing gets nothing,
+but the edit of a file with a rule is registered and logged for the others. `wait [<instance>]` without notes blocks
+until there is such news in the instance or anywhere, and returns the same with `timed_out`; a session bound to nothing
+there gets `nothing_followed`. Answers with reports have a `token`.
+
+`watchlist` → `{paths: [{path, instance, why, id?, on_change?, folder?}], declared_in: [path]}` with absolute paths
+(wrappers ask for `all`). `paths` are the notes, the state files of works and, marked `folder`, the folders with a rule that a
+session is bound to. `declared_in` are the files whose change can change this list: the signal file of the session,
+always, and for a followed instance `flowkit.yaml`, `instance.yaml` and `map.yaml`.
+
+**Signals.** `.flowkit/signals/<hash of the key>` changes whenever there is an event for the session or its bindings
+change. For a session bound to nothing it is the only file on the list, so other work in the project causes no
+event of the host at all, and it brings what touches no watched file, such as a new note that a program registered.
+
+**Claude Code.** `FileChanged` gives the new watch list and wakes the agent (`asyncRewake`) with the text of `changed`.
+Hooks of one session take turns, so that two events at once do not tell the same. The documentation of Claude Code does
+not say whether a folder may be watched. If it cannot, a new file that nobody registers is found at the next event or
+`wait`. Hosts that cannot wake use `wait`.
+
 ## 11. Rules the kernel enforces
 
 - Human-only actions (cannot be relaxed by an extension or an instance): approving a project,
-  approving extension code, giving it a secret, storing a secret, enabling an external service, approving a
+  approving extension code, starting its programs, giving it a secret, storing a secret, enabling an external service, approving a
   path outside the project.
 - These commands are not exposed to MCP. In the CLI they require an interactive terminal. Each first shows
-  exactly what is approved or changed: project path; extension id, version, digest and operations with the
-  secrets they ask for and their handler files; outside path; the instance, operations, name, store and file of
+  exactly what is approved or changed: project path; extension id, version, digest, operations and programs with the
+  secrets they ask for and their files; outside path; the instance, operations, programs, name, store and file of
   a secret, never its text; the service and that note texts will be sent to it; the model and where it is
   downloaded from. Then it reads `yes` from the controlling terminal (`/dev/tty`) and only then acts; anything
-  else is `not_confirmed`. There is no option that skips the question. `human_required` gives an agent the
+  else is `not_confirmed`. There is no option that skips the question. Only `run`,
+  `service-enable` and `service-disable` (8.2) need the terminal but no `yes`. `human_required` gives an agent the
   command line for the person. An installed copy is shown from the files that will be stored.
 - Every configured or given path is resolved through symbolic links before it is checked, so a link in
   the project that leads out needs the same approval as the place it leads to. FlowKit's own per-user
@@ -904,9 +991,11 @@ a name, a JSON schema for arguments, an audience (`agent`, `human` or `tool`) an
 | state | `state`, `set`, `reopen`, `move`, `setup-git` | |
 | work | `call`, `assignments.{create,get,resume,complete,problem,correct,attachment}` | |
 | search | `search`, `index` (status/sync/rebuild) | `fetch-model` |
-| hooks | `wait`, `watchlist`, `changed`, `notices` | |
+| following | `follow`, `unfollow`, `watchlist`, `changed` | |
+| hooks | `wait`, `notices` | |
 | config | `settings` (show/set instance settings), `rules` | `config` |
 | secrets | `secrets` | `set-secret`, `allow-secret`, `revoke-secret` |
+| programs | `programs` | `run`, `service-enable`, `service-disable` |
 
 Commands with the audience `tool` are run by programs: `merge-file` by git (6.4), and by wrappers
 `note-status <path> [--before-edit]` → `{instance, path, id, status, candidate, outside}`. The MCP server
@@ -960,7 +1049,7 @@ flowkit/kernel/
   schema.py            JSON Schema validation, short contract form
   config.py            settings of the user
   extensions/          manifest.py, state_parts.py (how state is declared), checks.py, store.py, sources.py,
-                       approvals.py, contracts.py, assemblies.py
+                       approvals.py, contracts.py, assemblies.py, programs.py (command line and address of a program)
   project/             config.py (flowkit.yaml), instance.py, tree.py (addresses, visibility), connect.py,
                        moved.py (lost instance folders), pointer.py (the line in AGENTS.md)
   storage/             api.py (public), service.py (default service), model.py (exchanged data); inside: map.py,
@@ -974,9 +1063,12 @@ flowkit/kernel/
                        fitting.py, inputs.py, entry.py, rules.py (local rules in effect and their check)
   sessions/            delivery.py, assignments.py, attachments.py, receipts.py, notices.py, outside.py
   operations/          handler.py, call.py, upgrade.py
-  hooks/               rules.py, effects.py, wait.py, changelog.py, outside.py (edits from outside)
-  commands/            project.py, extensions.py, context.py, storage.py, state.py, work.py, search.py, hooks.py,
-                       config.py, secrets.py; helpers: consent.py (what a person is asked), limits.py (pages), folders.py
+  programs/            launch.py (run one), runs.py (which run), services.py (protocol), systemd.py
+  hooks/               rules.py, effects.py, wait.py, outside.py (edits from outside), changelog.py (events),
+                       following.py (bindings), recorder.py, works.py, arrivals.py, noticed.py (what becomes an event),
+                       news.py (whom it concerns), signals.py, feed.py (what one session hears), texts.py
+  commands/            project.py, extensions.py, context.py, storage.py, state.py, work.py, search.py,
+                       following.py, hooks.py, config.py, secrets.py, programs.py; helpers: consent.py (what a person is asked), limits.py (pages), folders.py
                        (registering folders), merging.py (merge-file), closed_works.py (closed works as documents
                        for search)
   api.py               Kernel (composition root), Services, COMMANDS table, dispatch
@@ -1006,7 +1098,7 @@ in this list; areas on one line do not know each other.
 8. `state`, `search`
 9. `context`
 10. `sessions`
-11. `operations`
+11. `operations`, `programs`
 12. `hooks`
 13. `commands`
 14. `api`, the composition root, the only module of the kernel that wrappers import
@@ -1039,6 +1131,7 @@ section 3: a hook, git and the text index read the files of notes themselves.
 | kind of extension source | `SourceKind` in `extensions/sources.py` | `kernel.sources.register(kind)`; asked before the present ones |
 | document source, retriever, chunker, embedder, local model | `search/api.py` | `kernel.search_parts` |
 | entry sections, reader of state for texts | `context/providers.py` | `kernel.providers` |
+| service manager | `ServiceManager` in `programs/services.py` | `kernel.service_managers`; the first one available is used |
 | agent environment | `Host`, described in `flowkit/adapters/hosts.py` | `HOSTS` in the same module |
 
 A kind derives from `Kind` and overrides what differs from a part that is one document: `form` (what a manifest
@@ -1047,7 +1140,8 @@ says about it, a `PartForm`), `record`, `nested`, `removable`, `references`, `cl
 
 Areas also tell each other what happens through lists of the kernel: `change_observers` (called once for each
 command with all changes it registered), `rename_observers` (called with the old and new names when an address, an
-id or the instance of a note changes), `open_observers` (called for every `open`), `reference_sources` (who else keeps
+id or the instance of a note changes), `open_observers` (called for every `open`), `state_guards` (context managers around every change of the state of
+an instance), `reference_sources` (who else keeps
 references to notes and pins editions) and `reference_rewriters` (correct them when an address or a note
 changes).
 
@@ -1062,7 +1156,7 @@ may replace whatever the others registered. Registrations belong to one `Kernel`
   codes, safe file access, and the formats of section 3 as values. Everything is written in their terms, so
   another implementation would be another FlowKit. Other areas import their public names directly. The one
   part of them with variants, extension sources, has a registry.
-- `context`, `sessions`, `operations` and `hooks` have one implementation each, and only higher layers use them,
+- `context`, `sessions`, `operations`, `programs` and `hooks` have one implementation each, and only higher layers use them,
   directly. `secrets` has one too, and other areas use only its `api.py`. What varies in them is an entry in the
   tables above. `commands` is replaced by module, in `AREAS`.
 

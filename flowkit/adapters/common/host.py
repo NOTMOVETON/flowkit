@@ -22,12 +22,14 @@ class Reply:
     """The answer to one hook event.
 
     ``output`` is the JSON object for the host. ``wake`` is a text that must reach an agent that is
-    not working at the moment. ``confirm`` is called after the answer was written.
+    not working at the moment. ``confirm`` is called after the answer was written, ``finish`` at the end, also
+    when it could not be written.
     """
 
     output: Mapping[str, Any] | None = None
     wake: str = ""
     confirm: Callable[[], None] | None = None
+    finish: Callable[[], None] | None = None
 
 
 class Host:
@@ -79,19 +81,27 @@ def refuse_once(reason: str) -> Reply:
                                          "permissionDecisionReason": f"{reason}\n\n{_REPEAT}"}})
 
 
+def _write(reply: Reply, stdout: TextIO, stderr: TextIO) -> None:
+    if reply.output is not None:
+        stdout.write(json.dumps(reply.output) + "\n")
+        stdout.flush()
+    if reply.wake:
+        stderr.write(reply.wake + "\n")
+        stderr.flush()
+    if reply.confirm is not None:
+        reply.confirm()
+
+
 def run_hook(host: Host, event: str | None, services: Services, stdin: TextIO, stdout: TextIO, stderr: TextIO) -> int:
     """Handle one event and return the exit code. A failure is reported and never blocks the host."""
     try:
         payload = read_object(stdin.read())
         reply = host.hook(event or str(payload.get("hook_event_name", "")), payload, services)
-        if reply.output is not None:
-            stdout.write(json.dumps(reply.output) + "\n")
-            stdout.flush()
-        if reply.wake:
-            stderr.write(reply.wake + "\n")
-            stderr.flush()
-        if reply.confirm is not None:
-            reply.confirm()
+        try:
+            _write(reply, stdout, stderr)
+        finally:
+            if reply.finish is not None:
+                reply.finish()
     except Exception as exc:  # The host shows it to the person; the work of the agent goes on.
         print(f"flowkit hook: {exc}", file=stderr)
         return 1

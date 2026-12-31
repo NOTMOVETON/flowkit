@@ -22,7 +22,8 @@ class Command:
     ``audience`` tells who may run it: an agent, a person in a terminal, or a ``tool`` such as git,
     whose commands agents are not told about. ``project`` tells whether it needs an existing project,
     can use one, or creates a new one. ``positional`` orders the arguments that a command line
-    accepts without a flag.
+    accepts without a flag. ``standing`` tells of a command for a person whether they allowed this very
+    call beforehand, so that it may run without them.
     """
 
     name: str
@@ -32,6 +33,7 @@ class Command:
     audience: Literal["agent", "human", "tool"] = "agent"
     project: Literal["required", "optional", "new"] = "required"
     positional: tuple[str, ...] = ()
+    standing: Callable[["Kernel", dict[str, Any]], bool] | None = None
 
 
 _SECRET_KEY = re.compile(r"key|token|secret|password", re.IGNORECASE)
@@ -46,7 +48,10 @@ def command_line(command: Command, args: Mapping[str, Any]) -> str:
     known = {name: value for name, value in args.items() if name in command.arguments["properties"]}
     if "value" in known and _SECRET_KEY.search(str(known.get("key", ""))):
         known["value"] = "<value>"
-    words = [_word(known.pop(name)) for name in command.positional if name in known]
+    words = []
+    for value in (known.pop(name) for name in command.positional if name in known):
+        # The words of a list go to a program, so its options must not be taken for those of the command.
+        words += ["--", *map(_word, value)] if isinstance(value, list) else [_word(value)]
     for name, value in known.items():
         option = "--" + name.replace("_", "-")
         words += [option] if value is True else [option, _word(value)] if value is not False else []

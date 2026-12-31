@@ -9,9 +9,12 @@ from typing import TYPE_CHECKING, Any, Iterator
 from ..context.document import one_line
 from ..context.providers import Scope, Section
 from ..errors import KernelError
+from ..hooks.arrivals import notice_arrivals, settle_arrivals
 from ..hooks.effects import repeats
+from ..hooks.following import Following
 from ..hooks.log import HookLog
 from ..hooks.outside import file_status, outside_edits, refuse_outside
+from ..hooks.signals import signal
 from ..hooks.texts import effect_line, effect_text
 from ..io.files import project_lock
 from ..io.paths import contains, join, relative_path
@@ -240,9 +243,17 @@ def _describe(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
         raise KernelError("invalid_request", "Give at least one of id, type, about and on_change.")
     result: dict[str, Any] = {"instance": args["instance"]}
     with changing(kernel, result) as storage:
-        path, entry = storage.describe(storage.project.instance(args["instance"]), args["note"], values)
+        instance = storage.project.instance(args["instance"])
+        if "on_change" in values:
+            notice_arrivals(kernel, storage, instance)
+        path, entry = storage.describe(instance, args["note"], values)
+        if "on_change" in values and isinstance(entry, Folder):
+            settle_arrivals(kernel, storage, instance, path)
         result.update({"folder": path, **entry.as_dict()} if isinstance(entry, Folder)
                       else {"path": path, **entry.shown()})
+    if values.keys() & {"on_change", "type"}:
+        # Whoever wrote these notes hears of them only while they have a rule.
+        signal(kernel.root, (item.session for item in Following(kernel.database).of_instance(instance.path)))
     return result
 
 

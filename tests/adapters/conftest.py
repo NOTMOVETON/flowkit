@@ -16,6 +16,7 @@ def flowkit_home(tmp_path, monkeypatch) -> Path:
     home = tmp_path / "flowkit-home"
     monkeypatch.setenv("FLOWKIT_HOME", str(home))
     monkeypatch.setenv("HOME", str(tmp_path / "user-home"))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)  # Units of services go there.
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     for name in ("FLOWKIT_SESSION", "FLOWKIT_BIN", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PROJECT_DIR"):
         monkeypatch.delenv(name, raising=False)

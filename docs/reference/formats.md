@@ -31,6 +31,7 @@ printf 'properties:\n  last: The last step that was finished\n' > $E/contracts/p
 printf 'properties:\n  from: Old version\n  to: New version\n' > $E/contracts/versions.yaml
 printf 'import json, sys\njson.dump({"result": {"found": "nothing"}}, sys.stdout)\n' > $E/operations/count.py
 cp $E/operations/count.py $E/operations/migrate.py
+mkdir -p $E/programs && echo 'print("samples")' > $E/programs/chart.py
 mkdir -p rules robotics/arm/firmware robotics/arm/rules
 echo "Answer in Russian." > rules/project.md
 echo "Follow the style of the firmware." > robotics/arm/firmware/AGENTS.md
@@ -182,6 +183,13 @@ operations:
     outputs: contracts/report.yaml
     handler: operations/migrate.py
 
+programs:
+  chart:
+    description: A page with the samples
+    run: [python3, programs/chart.py]
+    secrets: [archive-key]
+    url: http://127.0.0.1:8400/
+
 secrets:
   archive-key: {description: Key of the archive of samples, as: value, required: false}
 
@@ -216,7 +224,8 @@ initialize: frame
 | `assemblies.<name>` | section | A text with a name. An instance can replace it |
 | `skills` | at least one | See below |
 | `operations` | | See below |
-| `secrets.<need>` | `description` (required), `as`, `required` | What operations need, see below |
+| `programs` | | See below |
+| `secrets.<need>` | `description` (required), `as`, `required` | What operations and programs need, see below |
 | `types.<name>` | `description` (required), `when`, `template`, `on_change` | Kinds of notes |
 | `relations.<name>` | `description` (required), `from`, `to` | Meaning of a link, and which types it may join: own ones and `core.note` |
 | `layout.<folder>` | text | First folders with descriptions, copied into the map when an instance is connected |
@@ -254,7 +263,17 @@ A name is an own assembly, `core.<name>` for one of Core, or one of `instance.me
 
 **Operations.** `description`, `inputs`, `outputs` and `handler` (a `.py` file) are required. `timeout` is 1 to 300 seconds, 10 by default. `secrets` lists the needs it uses. A skill and an operation cannot have the same name. The messages of a handler are described [here](../extensions.md#operations).
 
-**Secrets.** `as` is `value` (default), the text of the secret, or `file`, the path of its file. `required` is `true` by default: without the secret the operation does not start. Each need is used by at least one operation, and `migrate` uses none. How a handler gets them is described [here](../extensions.md#secrets).
+**Programs.** What a person starts with `flowkit run`. How to write one is described [here](../extensions.md#programs).
+
+| Field | Value | Meaning |
+|---|---|---|
+| `description` | text, required | What it is good for |
+| `run` | list of texts, required | The command line. A word with a slash or the ending `.py` is a file of the extension, unless it begins with `/` or `-` or has `://` |
+| `secrets` | names | The needs it uses |
+| `url` | text | Where to see it. `{{settings.<name>}}` inserts a setting that a skill declares |
+| `several` | `true` or `false` (default) | Whether it may run more than once at a time for one instance |
+
+**Secrets.** `as` is `value` (default), the text of the secret, or `file`, the path of its file. `required` is `true` by default: without the secret the operation or program does not start. Each need is used by at least one of them, and `migrate` uses none. How a handler gets them is described [here](../extensions.md#secrets).
 
 **State parts.**
 
@@ -266,7 +285,7 @@ A name is an own assembly, `core.<name>` for one of Core, or one of `instance.me
 
 `file` gives the last two another name than `<part>.yaml` in the state folder.
 
-**Change rules.** `on_change` here and in `map.yaml` is `notify`, `{hint: <text>}` or `{operation: <name>}`. The operation has to accept `path`, `id`, `event` and `edition`.
+**Change rules.** `on_change` here and in `map.yaml` is `notify`, `{hint: <text>}` or `{operation: <name>}`. The operation has to accept `path`, `id`, `event` and `edition`. `urgent: true` beside `hint` or `operation` tells the agent to handle the change now.
 
 ## Contracts
 
@@ -428,7 +447,7 @@ works:
 | `parent` | work | The work it belongs to. A parent closes after its children |
 | `after` | list of works | What has to be closed before it can start |
 | `status` | `open`, `active`, `paused`, `done`, `cancelled` | `done` and `cancelled` close it |
-| `urgent` | `true` | Ahead of the queue |
+| `urgent` | `true` | Ahead of the queue; sessions that hear of it are told to handle it now |
 | `skill` | address of a skill | The skill it is done with. Filled by `open --work` |
 | `question` | text | What has to be found out |
 | `open` | list of texts | Questions that are left |
@@ -469,8 +488,9 @@ search:
 
 | File | Content |
 |---|---|
-| `.flowkit/` in a project | Memory of this machine: sessions, assignments, notices, copies of registered notes, the search index. Not in git, not meant for reading |
+| `.flowkit/` in a project | Memory of this machine: sessions and what they are bound to, assignments, notices, running programs, copies of registered notes, the search index. Not in git, not meant for reading |
 | `.gitattributes` | A list between two comment lines that lets git merge maps and state with FlowKit. `flowkit setup-git` keeps it |
 | `.secrets/` in a project, `~/.config/flowkit/secrets/` | [Secrets](../using.md#secrets), one file each. The path inside the folder is the name |
 | `~/.config/flowkit/approvals/` | What you approved. Change it only with the commands |
 | `~/.local/share/flowkit/extensions/<id>/<version>/` | Installed extensions |
+| `~/.config/systemd/user/flowkit-*.service` | Programs that `service-enable` keeps running. `service-disable` removes the file |

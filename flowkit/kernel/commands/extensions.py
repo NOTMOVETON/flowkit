@@ -18,7 +18,7 @@ from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance
 from ..storage.api import NoteMove, StorageService, Transferred
 from .base import Command, arguments, flag, text
-from .consent import ask, extension_facts, operation_lines
+from .consent import ask, code_lists, extension_facts
 from .project import describe_extensions
 from .storage import open_storage
 
@@ -26,9 +26,13 @@ if TYPE_CHECKING:
     from ..api import Kernel
 
 
-def _operations(extension: Extension) -> list[dict[str, str]]:
-    return [{"name": key, "description": node["description"], "handler": node["handler"]}
-            for key, node in extension.operations.items()]
+def _approved(extension: Extension) -> dict[str, list[dict[str, Any]]]:
+    """List the code that an approval covers."""
+    programs = [{"name": key, "description": node["description"], "run": node["run"]}
+                for key, node in extension.programs.items()]
+    return {"approved_operations": [{"name": key, "description": node["description"], "handler": node["handler"]}
+                                    for key, node in extension.operations.items()],
+            **({"approved_programs": programs} if programs else {})}
 
 
 def _list(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -63,7 +67,7 @@ def _available(extension: Extension) -> dict[str, str]:
 def _validate(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     folder = Path(os.path.abspath(args["folder"]))
     extension = kernel.store.read_folder(folder)
-    counted = ("skills", "operations", "secrets", "types", "relations", "state")
+    counted = ("skills", "operations", "programs", "secrets", "types", "relations", "state")
     return {"valid": True, "extension": extension.ref, "description": extension.description,
             **{group: list(extension.manifest[group]) for group in counted}}
 
@@ -171,11 +175,11 @@ def _install(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
         kernel.store, kernel.sources, args["source"], base=Path.cwd(),
         agree=lambda found, source: ask(
             kernel, "Install this extension for all your projects and let agents run its operations as programs on "
-            "this computer", extension_facts(found, source), {"operations": operation_lines(found)}))
+            "this computer", extension_facts(found, source), code_lists(found)))
     kernel.approvals.approve_code(extension)
     record = kernel.store.index()[extension.ref]
     return {"extension": extension.ref, "description": extension.description, "status": status,
-            "source": record.source, "digest": record.digest, "approved_operations": _operations(extension)}
+            "source": record.source, "digest": record.digest, **_approved(extension)}
 
 
 def _uninstall(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -199,16 +203,16 @@ def _approve(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     if folder is not None:
         extension = kernel.store.load_folder(folder)
         ask(kernel, "Let agents run the operations of this folder as programs on this computer, now and after any "
-            "change in it", extension_facts(extension), {"operations": operation_lines(extension)})
+            "change in it", extension_facts(extension), code_lists(extension))
         kernel.approvals.approve_folder(folder)
         return {"path": str(folder), "extension": extension.ref, "approved": True,
-                "approved_operations": _operations(extension)}
+                **_approved(extension)}
     extension = kernel.store.load(kernel.store.resolve(args["extension"]))
     ask(kernel, "Let agents run these operations as programs on this computer", extension_facts(extension),
-        {"operations": operation_lines(extension)})
+        code_lists(extension))
     kernel.approvals.approve_code(extension)
     return {"extension": extension.ref, "digest": extension.digest, "approved": True,
-            "approved_operations": _operations(extension)}
+            **_approved(extension)}
 
 
 def _unapprove(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -227,7 +231,7 @@ def _upgrade(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     if target.version != pin.version:
         ask(kernel, "Switch the instances of an extension in this project to another version; its operation migrate "
             "may change their state", {"project": kernel.root, "from": pin.ref, **extension_facts(target)},
-            {"operations": operation_lines(target)})
+            code_lists(target))
     with project_lock(kernel.root):
         return upgrade(kernel, args["extension"], target.version)
 

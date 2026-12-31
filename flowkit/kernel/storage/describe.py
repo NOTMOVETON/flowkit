@@ -41,7 +41,7 @@ def apply_fields(storage: Storage, instance: Instance, content: InstanceMap, ent
     return replace(entry, **changes)
 
 
-def change_rule(instance: Instance, value: Any) -> str | dict[str, str] | None:
+def change_rule(instance: Instance, value: Any) -> str | dict[str, Any] | None:
     """Check an ``on_change`` rule; ``None`` removes it."""
     if value is None:
         return None

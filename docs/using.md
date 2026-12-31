@@ -8,12 +8,14 @@ The example is one wiki used throughout: a project with a section on robotics an
 - [What you approve](#what-you-approve)
 - [Extensions](#extensions)
 - [Secrets](#secrets)
+- [Programs of extensions](#programs-of-extensions)
 - [Instances inside instances](#instances-inside-instances)
 - [What an agent sees](#what-an-agent-sees)
 - [Notes](#notes)
 - [Works](#works)
 - [Search](#search)
 - [React to changes and answer in a file](#react-to-changes-and-answer-in-a-file)
+- [Which session hears of what](#which-session-hears-of-what)
 - [Settings and local rules](#settings-and-local-rules)
 - [Use a method once](#use-a-method-once)
 - [Subagents](#subagents)
@@ -69,12 +71,12 @@ Five things need a person. Such a command works only in an interactive terminal,
 | You approve | With | It means | Withdraw with |
 |---|---|---|---|
 | a project | `init`, `allow` | Agents may read the texts of this folder through FlowKit, on this machine | `revoke` |
-| code | `install`, `approve <id>`, `approve --path <folder>` | Agents may run the operations of this extension as programs on your computer, with your rights | `unapprove` |
+| code | `install`, `approve <id>`, `approve --path <folder>` | Agents may run the operations of this extension as programs on your computer, with your rights, and you may start its [programs](#programs-of-extensions) | `unapprove` |
 | an outside path | `allow-path <path>` | This project may use a folder or file outside it | `revoke-path <path>` |
-| a [secret](#secrets) for code | `allow-secret <instance> <need>` | The operations of this instance may use one key or file | `revoke-secret <instance> <need>` |
+| a [secret](#secrets) for code | `allow-secret <instance> <need>` | The code of this instance may use one key or file | `revoke-secret <instance> <need>` |
 | an external service | `config search.external true` | Texts of your notes may be sent to the embedding service you configured | `config search.external false` |
 
-`set-secret`, `config`, `sync`, `upgrade`, `uninstall` and `fetch-model`, which downloads the model for [search by meaning](install.md#semantic-search), work only in your terminal too.
+`set-secret`, `config`, `sync`, `upgrade`, `uninstall` and `fetch-model`, which downloads the model for [search by meaning](install.md#semantic-search), work only in your terminal too. So do `run`, `service-enable` and `service-disable`, but these ask nothing: starting a program by hand is your consent.
 
 An approval holds for one user on one machine and is never stored in the project. Code approval belongs to the exact files that were installed. A working folder is approved once, and later changes in it run without another question.
 
@@ -98,6 +100,8 @@ Install this extension for all your projects and let agents run its operations a
   digest: 8b3d1a0599bb3c30113a0741754fb74492ab1e44da125791ebda6592fc738a4d
   operations:
     next (operations/next.py): Return the item that is being read, or start the next waiting one, by priority and then in order
+  programs, which only you start:
+    board (python3 programs/board.py): A page in the browser with the works and the queue
 
 Type yes to go on: yes
 ```
@@ -192,7 +196,7 @@ A secret is a file with a name: an API key, a password, an SSH key, a login file
 
 If you already have a `.secrets/` folder, FlowKit uses it as it is, whether git follows it or not. If FlowKit creates it, it also adds it to `.gitignore`. Nothing in it becomes a note, is searched or shown to an agent.
 
-An extension says which secrets its operations need. The example signs texts with a key:
+An extension says which secrets its operations and programs need. The example signs texts with a key:
 
 <!-- run -->
 ```sh
@@ -265,7 +269,7 @@ signature: 88a65ab1ef9168761fe41184a7cceb643460bc19f8ab8036deea06734aa06432
 
 **Another name.** Without an entry the secret has the name of the need. If yours is called differently, or two instances use different accounts, write the name into `instance.yaml`: `secrets: {signing-key: service/second-account}`. An agent may do that; it allows nothing by itself.
 
-**When you are asked again.** What you allowed holds on this machine for this instance until the name, the folder it is found in, the extension or the list of operations that get the secret changes. A new value under the same name and a new version with the same operations need no new answer.
+**When you are asked again.** What you allowed holds on this machine for this instance until the name, the folder it is found in, the extension or the list of operations and programs that get the secret changes. A new value under the same name and a new version with the same list need no new answer.
 
 **Other programs.** `flowkit secrets --path <name>` gives an agent the path of a file, so that it can run `ssh -i <path>` without reading the key. Notes name a secret and never contain it.
 
@@ -274,6 +278,42 @@ signature: 88a65ab1ef9168761fe41184a7cceb643460bc19f8ab8036deea06734aa06432
 <!-- setup
 flowkit disconnect signature
 -->
+
+## Programs of extensions
+
+An extension can bring a program that keeps running, such as a page that shows your tasks. You start it yourself; agents only see that it exists. The reading list has one:
+
+<!-- run -->
+```sh
+flowkit programs robotics.reading
+```
+
+<!-- output -->
+```
+programs:
+- instance: robotics.reading
+  program: board
+  description: A page in the browser with the works and the queue
+  url: http://127.0.0.1:8321/
+  running: []
+  service: false
+  start: flowkit run robotics.reading board
+```
+
+In your terminal:
+
+```sh
+flowkit run robotics.reading board
+flowkit run robotics.reading board -- --port 9000    # what follows -- goes to the program
+```
+
+It runs until you press Ctrl-C. Meanwhile `programs` shows since when it runs, and a second start is refused unless the extension allows several.
+
+**Keep it running.** `flowkit service-enable robotics.reading board` hands it to the service manager of your system, which starts it now and with each of your sessions, and again after a crash. The answer names the unit and the command that shows its log. `flowkit service-disable robotics.reading board` ends that. FlowKit knows systemd; elsewhere the command says so, and you use `flowkit run`. The unit holds no secret: the program gets it at each start.
+
+**What it does in the project** goes through the same commands as the work of an agent, under a name of its own, `program:robotics.reading.board`. So its notes are registered, its changes are merged field by field, and [the sessions bound to them](#which-session-hears-of-what) hear of them.
+
+**Schedules** are not part of extensions. Code that you run on a schedule of your own uses the `flowkit` command like an agent without a plugin, with a `--session` key of its own.
 
 ## Instances inside instances
 
@@ -519,12 +559,14 @@ A change rule says what happens when a file changes. Set it for a folder or a no
 | `{hint: <text>}` | The agent gets the difference and this advice |
 | `{operation: <name>}` | An operation of the extension runs |
 
+A hint or an operation can also have `urgent: true`. The agent is then told to handle the change now; without it, to tell you in a line and go on with its task.
+
 <!-- run -->
 ```sh
 flowkit describe robotics.arm решения --on-change '{hint: "Проверь расчёты, которые опираются на это решение."}'
 ```
 
-You can use this to answer an agent in a file: it writes questions into a note, you write your answers under them and save. In Claude Code the plugin watches files with a rule and wakes the agent while its session is open. In any environment an agent can wait by itself:
+You can use this to answer an agent in a file: it writes questions into a note with a rule, you write your answers under them and save. In Claude Code this wakes the agent while its session is open. In any environment an agent can wait by itself:
 
 ```sh
 flowkit wait robotics.arm бюджет-задержки --timeout 600
@@ -549,6 +591,45 @@ It returns when the file is saved:
 ````
 
 Without an open session nothing happens until the next one enters the instance; it then sees the change. FlowKit has no process in the background.
+
+## Which session hears of what
+
+You can work on several subjects in one project at the same time. A session is told nothing by itself; opening an instance, reading and searching do not change that. Only three things bind it:
+
+| Bound by | It hears of |
+|---|---|
+| `follow <instance>`. Say "work with my mail" and the agent runs it | Changes of files with a change rule, new files in folders with one, and works that somebody else creates, changes or closes |
+| Carrying a work: it was the last to make it `active` | Changes of this work and of the notes among its materials |
+| Having written a note with a change rule | Your answer in it |
+
+The answer of `follow` shows all three:
+
+<!-- run -->
+```sh
+flowkit follow robotics.reading
+```
+
+<!-- output -->
+```
+bound:
+- instance: robotics.arm
+  why: work
+  work: works.расчёт
+- instance: robotics.arm
+  why: wrote
+  note: бюджет-задержки
+  path: решения/Бюджет задержки.md
+- instance: robotics.reading
+  why: follow
+```
+
+"Somebody else" is you, a program or another session, never the session itself. Two sessions bound to the same thing both hear of it, each once.
+
+`flowkit follow` without an instance shows what a session is bound to. `unfollow <instance>` ends all of it for that instance. Carrying a work ends when the work closes or is no longer active, or when another session makes it active. A session that was not used for 30 days is forgotten.
+
+What nobody is bound to is not lost: the entry of the instance shows changed and new files, notices and works to whoever opens it. Reports for bound sessions are kept for a day.
+
+How the news arrives depends on [the environment](install.md#what-each-environment-can-do). Where nothing can wake the agent, it calls `flowkit wait <instance>` for the next event there, or `flowkit wait` for any it is bound to.
 
 ## Settings and local rules
 
@@ -652,7 +733,7 @@ The executor works and sends the result with `assignments.complete`; `assignment
 
 ## Several sessions and git branches
 
-Several agents, in different environments too, can work in one project at the same time. Changes are made field by field, so different works and different fields never collide. When a session sets a field that another one has changed meanwhile, it gets `field_changed` with the current value and decides again. A work that is open elsewhere is marked "also open in another session"; nothing is locked.
+Several agents, in different environments too, can work in one project at the same time. Changes are made field by field, so different works and different fields never collide. When a session sets a field that another one has changed meanwhile, it gets `field_changed` with the current value and decides again. A work that is open elsewhere is marked "also open in another session"; nothing is locked. What one session does reaches another only if that one is [bound to it](#which-session-hears-of-what).
 
 Every session has a key by which FlowKit knows what it has already been told. The plugins take care of it. On the command line agents pass `--session <key>`; [Commands](reference/commands.md#session-keys) has the details.
 

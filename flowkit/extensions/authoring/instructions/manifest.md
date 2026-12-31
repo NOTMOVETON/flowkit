@@ -25,7 +25,7 @@ skills:
 initialize: setup              # only if the skill has another name than initialize
 ```
 
-`format`, `id`, `version`, `description` and one skill with `description` and `instructions` are required. The rest is optional. `types`, `relations` and `layout` are explained below; `state`, `operations`, `secrets` and `migrate` in the `operations` skill; contract files in the `contracts` skill. `inputs` and `outputs` also accept the contracts of Core, `core.brief` and `core.result`.
+`format`, `id`, `version`, `description` and one skill with `description` and `instructions` are required. The rest is optional. `types`, `relations` and `layout` are explained below; `state`, `operations`, `programs`, `secrets` and `migrate` in the `operations` skill; contract files in the `contracts` skill. `inputs` and `outputs` also accept the contracts of Core, `core.brief` and `core.result`.
 
 ## Descriptions
 
@@ -77,6 +77,7 @@ layout:
   reports: Finished reports
 ```
 
+- `on_change` is explained in the `operations` skill. A change reaches only sessions that follow the instance or wrote the note, so if a method lives on events, let a skill or the entry say when to run `flowkit follow <instance>`.
 - A type says what a note is, when to write one and how it looks. It says nothing about the folder. Add a type only if agents search for such notes, link them by rule or treat them differently; otherwise `note` is enough.
 - Core has `based_on`, `part_of`, `requires`, `refines`, `illustrates` and `about`. Add a relation only for a meaning they lack, and say in its description which way it points. `from` and `to` accept types of this extension and `core.note`.
 - `layout` is the first set of folders. It is copied into the map when an instance is connected and never applied again; from then on the owner decides.

@@ -25,11 +25,12 @@ DEFAULT_TIMEOUT = 10
 MAX_TIMEOUT = 300
 
 _KEYS = ("format", "id", "version", "description", "requires", "entry", "assemblies", "skills", "operations",
-         "secrets", "types", "relations", "layout", "state", "migrate", "initialize")
+         "programs", "secrets", "types", "relations", "layout", "state", "migrate", "initialize")
 # Contracts that other extensions may name as core.<name>.
 _CORE_KEYS = ("contracts",)
 _SKILL_KEYS = ("description", "inputs", "outputs", "instructions", "use", "operations", "delegation")
 _OPERATION_KEYS = ("description", "inputs", "outputs", "handler")
+_PROGRAM_KEYS = ("description", "run")
 _SECRET_FORMS = ("value", "file")
 _ROUTE_KEYS = ("target", "instructions", "required_inputs", "assemble")
 _COMPARISONS: Mapping[str, Callable[[Any, Any], bool]] = MappingProxyType({
@@ -116,6 +117,22 @@ def _operation(value: object, label: str) -> dict[str, Any]:
     return node
 
 
+def _program(value: object, label: str) -> dict[str, Any]:
+    """Check a program that a person starts and fill in its defaults."""
+    node = fields(dict(mapping(value, label)), (*_PROGRAM_KEYS, "secrets", "url", "several"), label,
+                  required=_PROGRAM_KEYS)
+    for key in ("description", "url"):
+        if key in node:
+            string(node[key], f"{label} {key}")
+    words = sequence(node["run"], f"{label} run")
+    if not words:
+        raise KernelError("invalid_value", f"run of {label} must list the words of a command line.", field=label)
+    node["run"] = [string(word, f"{label} run") for word in words]
+    node["secrets"] = distinct_names(node.get("secrets"), f"{label} secrets")
+    boolean(node.setdefault("several", False), f"{label} several")
+    return node
+
+
 def _secret(value: object, label: str) -> dict[str, Any]:
     """Check the need for one secret and fill in its defaults."""
     node = fields(dict(mapping(value, label)), ("description", "as", "required"), label, required=("description",))
@@ -127,22 +144,24 @@ def _secret(value: object, label: str) -> dict[str, Any]:
 
 
 def secret_variable(need: str, form: str) -> str:
-    """Name the environment variable in which a handler finds a secret: its text or the path of its file."""
+    """Name the environment variable in which code finds a secret: its text or the path of its file."""
     return f"FLOWKIT_SECRET_{need.upper().replace('-', '_')}" + ("_FILE" if form == "file" else "")
 
 
 def _check_secrets(manifest: dict[str, Any]) -> None:
-    """Check that operations and the needs for secrets fit together."""
+    """Check that the code of an extension and its needs for secrets fit together."""
     needs, operations = manifest["secrets"], manifest["operations"]
-    for key, node in operations.items():
+    users = {**{f"operation {key}": node for key, node in operations.items()},
+             **{f"program {key}": node for key, node in manifest["programs"].items()}}
+    for label, node in users.items():
         for need in node["secrets"]:
             if need not in needs:
-                raise KernelError("invalid_manifest", f"operation {key} uses the secret {need!r}, which is not "
-                                  "declared in secrets.", field=f"operation {key} secrets")
-    unused = sorted(needs.keys() - {need for node in operations.values() for need in node["secrets"]})
+                raise KernelError("invalid_manifest", f"{label} uses the secret {need!r}, which is not "
+                                  "declared in secrets.", field=f"{label} secrets")
+    unused = sorted(needs.keys() - {need for node in users.values() for need in node["secrets"]})
     if unused:
-        raise KernelError("invalid_manifest", f"No operation lists the secret {', '.join(unused)} under secrets.",
-                          field="secrets", names=unused)
+        raise KernelError("invalid_manifest", f"No operation or program lists the secret {', '.join(unused)} under "
+                          "secrets.", field="secrets", names=unused)
     variables: dict[str, str] = {}
     for need, node in needs.items():
         other = variables.setdefault(secret_variable(need, node["as"]), need)
@@ -248,6 +267,8 @@ def parse_manifest(data: dict[str, Any], forms: Forms) -> dict[str, Any]:
         raise KernelError("invalid_manifest", "Declare at least one skill.", field="skills")
     manifest["operations"] = {name(key, "operation name"): _operation(value, f"operation {key}")
                               for key, value in mapping(declared.get("operations"), "operations").items()}
+    manifest["programs"] = {name(key, "program name"): _program(value, f"program {key}")
+                            for key, value in mapping(declared.get("programs"), "programs").items()}
     manifest["secrets"] = {name(key, "secret name"): _secret(value, f"secret {key}")
                            for key, value in mapping(declared.get("secrets"), "secrets").items()}
     overlapping = sorted(manifest["skills"].keys() & manifest["operations"].keys())

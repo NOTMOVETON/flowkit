@@ -41,6 +41,7 @@ One extension can have many instances, and an instance keeps its data when the m
 | brief | The single input of a skill. Only its main field is required |
 | setting | A value taken from the brief, else from the instance, else from the extension |
 | operation | Code of an extension, run only through a command |
+| program | Code of an extension that keeps running, such as a web page. Only a person starts it |
 | type, relation | Descriptions of kinds of notes and of what a link between notes means |
 | note | An ordinary file in the folder of an instance, without a header |
 | map | `map.yaml`: folders with descriptions, and files with id, type, links and edition |
@@ -51,8 +52,9 @@ One extension can have many instances, and an instance keeps its data when the m
 | local rules | How an instance changes the behaviour of its extension for itself |
 | change rule | What happens when a certain file changes (`on_change`) |
 | session | One conversation of an agent with a project, known by its key |
+| binding | What makes events reach a session: it follows an instance, carries a work, or wrote a note with a change rule |
 | assignment | A task that one agent hands to another |
-| secret | A file with a name, such as a key or a login file, that only the code of an operation gets and no agent sees |
+| secret | A file with a name, such as a key or a login file, that only the code of an extension gets and no agent sees |
 | working mode | An extension read directly from its folder while you develop it |
 
 A process is not a thing of its own. It consists of the skills, what each needs as input, and a text about their order that agents get when they enter the instance.
@@ -118,13 +120,15 @@ FlowKit remembers what each session has received and does not repeat it. It does
 
 | The agent does by itself | The agent asks first | Only a person can do |
 |---|---|---|
-| What can be undone inside an instance: edit, register and link notes, keep the state, create works, close finished ones, choose a skill, use another extension once | Accept or revert a text changed outside the session, handle a missing file, delete notes or archive, cancel a work, change rules, settings, layout or visible extensions, connect or disconnect, start a big job from a short request | Approve a project or code, store a [secret](using.md#secrets) or give it to code, let texts go to an external service, download a search model, use a path outside the project |
+| What can be undone inside an instance: edit, register and link notes, keep the state, create works, close finished ones, choose a skill, use another extension once | Accept or revert a text changed outside the session, handle a missing file, delete notes or archive, cancel a work, change rules, settings, layout or visible extensions, connect or disconnect, start a big job from a short request | Approve a project or code, start a [program](using.md#programs-of-extensions), store a [secret](using.md#secrets) or give it to code, let texts go to an external service, download a search model, use a path outside the project |
 
 The first two columns are the default from Core, and an instance can move things between them. The third is enforced by the kernel.
 
 **Meaning is stated, not guessed.** FlowKit notices changed files, links in prose and lost references. It does not invent what a link means or decide whether your edit was intended.
 
-**Nothing runs in the background.** Changes are found when an instance is entered, when a note is read and when somebody waits for them. A plugin only makes the same things happen sooner.
+**Nothing runs in the background unless you start it.** Changes are found when an instance is entered, when a note is read and when somebody waits for them. A plugin only makes the same things happen sooner. Programs of extensions run when you start them.
+
+**A session hears only of what it is bound to.** Work on one subject is not disturbed by events of another. See [Which session hears of what](using.md#which-session-hears-of-what).
 
 **An instance fails alone.** If an extension is missing or a file is wrong, that instance is switched off with the reason, and the others go on.
 

@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING, Any, Iterator, Mapping
 from ..context.providers import Opened, Scope, Section
 from ..context.works import works_sections
 from ..errors import KernelError
+from ..hooks.works import take_up
 from ..io.files import project_lock, read_text, write_text
 from ..io.store import session_key
 from ..project.tree import Instance, Project, load_project
-from ..state.api import Part, SessionMemory, StateService, find_part, parts_of
+from ..state.api import ACTIVE, Part, SessionMemory, StateService, find_part, parts_of
 from .base import Command, arguments, flag, text
 from .closed_works import ClosedWorks
 from .limits import page, paging
@@ -59,7 +60,10 @@ def _begin_work(kernel: Kernel, session: str, opened: Opened) -> None:
     with project_lock(kernel.root):
         state = kernel.open_state(open_storage(kernel))
         part = state.works_part(opened.skill.instance, opened.work)
-        state.begin(part, opened.work, opened.skill.name)
+        with kernel.changing_state(state, part.instance):
+            state.begin(part, opened.work, opened.skill.name)
+            if state.live_work(part, opened.work)["status"] == ACTIVE:
+                take_up(kernel, session, part.instance.path, f"{part.name}.{opened.work}", alone=False)
     state.memory(session).enter(part, opened.work)
 
 
@@ -120,10 +124,14 @@ def _set(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str,
     with project_lock(kernel.root):
         state = kernel.open_state(open_storage(kernel))
         part, record = find_part(state.storage.project.instance(args["instance"]), args["target"])
-        result = (state.update(key, part, record or None, args["changes"]) if "changes" in args
-                  else state.remove(key, part, record or None))
         holds_works = state.kinds[part.kind].closes
-        works = state.read(part) if holds_works else {}
+        with kernel.changing_state(state, part.instance):
+            result = (state.update(key, part, record or None, args["changes"]) if "changes" in args
+                      else state.remove(key, part, record or None))
+            works = state.read(part) if holds_works else {}
+            if record in works and works[record]["status"] == ACTIVE and any(
+                    change.partition("=")[0] == "status" for change in args.get("changes", ())):
+                take_up(kernel, key, part.instance.path, f"{part.name}.{record}", alone=True)
     memory = state.memory(key)
     if holds_works:
         (memory.enter if record in works else memory.leave)(part, record)
@@ -152,7 +160,8 @@ def _reopen(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     _check_session(session)
     with project_lock(kernel.root):
         state, part, name = _work_of(kernel, args)
-        record, released = state.reopen(part, name)
+        with kernel.changing_state(state, part.instance):
+            record, released = state.reopen(part, name)
     memory = state.memory(session)
     memory.show(part, {(name,): record})
     memory.enter(part, name)

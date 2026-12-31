@@ -30,11 +30,25 @@ def extension_facts(extension: Extension, source: str | None = None) -> dict[str
     return {**facts, **({"folder": extension.root} if extension.origin == "working" else {"digest": extension.digest})}
 
 
-def operation_lines(extension: Extension) -> list[str]:
-    """Describe the operations of an extension with the files they run and the secrets they ask for."""
-    return [f"{key} ({node['handler']}): {node['description']}"
-            + (f" Asks for secrets: {', '.join(node['secrets'])}." if node["secrets"] else "")
+def _operation_lines(extension: Extension) -> list[str]:
+    return [f"{key} ({node['handler']}): {node['description']}" + _asks(node)
             for key, node in extension.operations.items()]
+
+
+def _program_lines(extension: Extension) -> list[str]:
+    return [f"{key} ({' '.join(node['run'])}): {node['description']}" + _asks(node)
+            for key, node in extension.programs.items()]
+
+
+def code_lists(extension: Extension) -> dict[str, list[str]]:
+    """List everything in an extension that runs on the computer: what it runs and the secrets it asks for."""
+    programs = _program_lines(extension)
+    return {"operations": _operation_lines(extension),
+            **({"programs, which only you start": programs} if programs else {})}
+
+
+def _asks(node: Mapping[str, Any]) -> str:
+    return f" Asks for secrets: {', '.join(node['secrets'])}." if node["secrets"] else ""
 
 
 def _plain(value: Any) -> str:

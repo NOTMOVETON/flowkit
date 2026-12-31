@@ -117,13 +117,18 @@ def fields(node: dict, allowed: Iterable[str], label: str, *, required: Iterable
     return node
 
 
-def on_change(value: object, label: str) -> str | dict[str, str]:
-    """Require a change rule: ``notify``, ``{hint: text}`` or ``{operation: name}``."""
+def on_change(value: object, label: str) -> str | dict[str, Any]:
+    """Require a change rule: ``notify``, ``{hint: text}`` or ``{operation: name}``.
+
+    The last two may have ``urgent: true`` too. What the rule does is always the first key of the result.
+    """
     if value == "notify":
         return "notify"
-    if isinstance(value, dict) and len(value) == 1:
+    if isinstance(value, dict) and len(value.keys() - {"urgent"}) == 1:
+        urgent = {"urgent": True} if boolean(value.get("urgent", False), f"{label} urgent") else {}
         if "hint" in value:
-            return {"hint": string(value["hint"], f"{label} hint")}
+            return {"hint": string(value["hint"], f"{label} hint"), **urgent}
         if "operation" in value:
-            return {"operation": name(value["operation"], f"{label} operation")}
-    raise KernelError("invalid_value", f"Use notify, {{hint: text}} or {{operation: name}} in {label}.", field=label)
+            return {"operation": name(value["operation"], f"{label} operation"), **urgent}
+    raise KernelError("invalid_value", f"Use notify, {{hint: text}} or {{operation: name}} in {label}; the last two may "
+                      "have urgent: true.", field=label)

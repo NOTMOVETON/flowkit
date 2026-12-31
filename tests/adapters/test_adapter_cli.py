@@ -387,3 +387,26 @@ def test_the_whole_project_is_searched_without_an_instance(run, space):
     space.ok("register", instance="notes", paths=["."])
     code, out, _ = run("search", "задержки")
     assert code == 0 and "ref: notes:n" in out
+
+
+def test_a_program_runs_in_the_terminal_and_its_exit_code_comes_through(run, space, monkeypatch, tmp_path):
+    folder = tmp_path / "sample"
+    folder.mkdir()
+    (folder / "extension.yaml").write_text(
+        "format: 2\nid: sample\nversion: 1.0.0\ndescription: A sample\n"
+        "skills: {go: {description: Go, instructions: go.md}}\n"
+        "programs: {say: {description: Repeat words, run: [python3, say.py]}}\n")
+    (folder / "go.md").write_text("Go\n")
+    (folder / "say.py").write_text("import sys\nopen('said', 'w').write(str(sys.argv[1:]))\n"
+                                   "raise SystemExit(len(sys.argv))\n")
+    space.ok("install", source=str(folder))
+    space.ok("connect", extension="sample", folder="s")
+    code, out, errors = run("run", "s", "say", "--", "--port", "1")
+    assert (code, out) == (1, "") and "flowkit run s say -- --port 1" in errors
+    sit_at_terminal(monkeypatch)
+    # Nothing is asked: starting it by hand is the consent.
+    assert run("run", "s", "say", "--", "--port", "1") == (3, "", "")
+    assert (space.root / "s/said").read_text() == "['--port', '1']"
+    assert run("run", "s", "say")[0] == 1
+    code, out, _ = run("--json", "run", "s", "say", "--", "x")
+    assert code == 2 and json.loads(out)["exit_code"] == 2

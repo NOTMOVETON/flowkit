@@ -9,7 +9,7 @@ from flowkit.kernel.errors import CODES
 
 HUMAN = {"init", "allow", "revoke", "allow-path", "revoke-path", "sync", "install", "uninstall",
          "approve", "unapprove", "upgrade", "config", "fetch-model",
-         "set-secret", "allow-secret", "revoke-secret"}
+         "set-secret", "allow-secret", "revoke-secret", "run", "service-enable", "service-disable"}
 
 
 def test_the_table_lists_the_commands_with_their_audience():

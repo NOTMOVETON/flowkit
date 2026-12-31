@@ -11,6 +11,7 @@ You do not have to write by hand. The bundled extension `authoring` leads an age
 - [State](#state)
 - [Operations](#operations)
 - [Secrets](#secrets)
+- [Programs](#programs)
 - [Change rules](#change-rules)
 - [Calling other skills](#calling-other-skills)
 - [New versions and `migrate`](#new-versions-and-migrate)
@@ -368,14 +369,50 @@ login = os.environ.get("FLOWKIT_SECRET_BOARD_LOGIN_FILE")  # as: file, the absol
 - `as: file` is for what other programs read as a file: SSH keys, JSON, configurations.
 - Without a required secret the operation does not start, and the error tells the person what to run. Without an optional one the variable is absent.
 - The owner stores the secret, may choose [another name](using.md#secrets) for an instance, and allows it. Name a need after its purpose, and list it only for the operations that use it: when a new version gives it to other operations, the owner is asked again.
+- A [program](#programs) lists its needs in the same way and finds them in the same variables.
 - A call through `ext:` has no instance and gets no secrets; nor does `migrate`.
 - Do not return, print or store a secret or a part of it. FlowKit replaces its exact text in the answer and in the error text by `[secret]`, but it does not see what you write into files or send away.
 
 The smallest working case is the example [`signature`](../examples/extensions/signature/extension.yaml).
 
+## Programs
+
+An operation answers one call and ends. Something that keeps running, such as a page that shows the works of an instance or a program that fetches mail, is a program:
+
+```yaml
+programs:
+  board:
+    description: A page in the browser with the works and the queue
+    run: [python3, programs/board.py]
+    url: http://127.0.0.1:8321/
+```
+
+A person starts it with `flowkit run <instance> board`, or keeps it running [as a service](using.md#programs-of-extensions). Agents see it in `flowkit programs` and cannot start it. An extension has no schedules.
+
+The program runs in the folder of the instance, with the terminal and the environment of the person, any packages of theirs, and no time limit. In addition it gets:
+
+| Variable | Content |
+|---|---|
+| `FLOWKIT_PROJECT_ROOT` | Folder of the project |
+| `FLOWKIT_INSTANCE`, `FLOWKIT_INSTANCE_FOLDER` | Address and folder of the instance |
+| `FLOWKIT_EXTENSION_FOLDER` | Folder of the extension |
+| `FLOWKIT_SETTINGS` | The settings in effect, as a JSON object |
+| `FLOWKIT_BIN` | Full path of the `flowkit` program |
+| `FLOWKIT_SESSION` | Its own session key, `program:<address>.<name>` |
+| `FLOWKIT_SECRET_...` | Its [secrets](#secrets) |
+
+- Read and change the project only with `$FLOWKIT_BIN <command> --root "$FLOWKIT_PROJECT_ROOT" --json`. The key in the environment marks this as work of the program. A note it saves becomes known with `register`, and sessions that [follow the instance](using.md#which-session-hears-of-what) hear of it.
+- To hand something to an agent, register a note in a folder with a change rule, or create a work with `set`. Say in your `entry` or a skill when to run `flowkit follow`.
+- End on Ctrl-C and SIGTERM. The exit code reaches the shell.
+- A page that listens on `127.0.0.1` can be opened by every user and program of the machine. Show there nothing you would not show them.
+
+The complete case is [`board.py`](../examples/extensions/reading-list/programs/board.py) of the reading list.
+
 ## Change rules
 
-`on_change` of a type says what happens when a note of this type changes: `notify` shows the difference, `{hint: <text>}` adds advice, `{operation: <name>}` runs an operation with the inputs `path`, `id`, `event` and `edition`, all of which its contract must declare. The owner can set another rule for a folder or note. Prefer a hint: it needs no approval.
+`on_change` of a type says what happens when a note of this type changes: `notify` shows the difference, `{hint: <text>}` adds advice, `{operation: <name>}` runs an operation with the inputs `path`, `id`, `event` and `edition`, all of which its contract must declare. The owner can set another rule for a folder or note. Prefer a hint: it needs no approval. `urgent: true` beside a hint or an operation tells the agent to handle the change now; use it only for what cannot wait.
+
+A change reaches only the sessions [bound to it](using.md#which-session-hears-of-what).
 
 If the operation of a rule writes notes, it names them under `files` in its answer. FlowKit then registers them without setting off their rules. A note that changed during the run and is not named counts as somebody else's edit: it stays unregistered and the agent is told.
 
@@ -497,6 +534,7 @@ Ask an agent with `authoring` connected to port a folder or file, or do it by th
 | The described form of the answer | The output contract, or an assembly that an instance can replace |
 | Templates | `template` of a note type |
 | Scripts | Operations with contracts |
+| Servers and other programs that keep running | [Programs](#programs) |
 | Keys, passwords, environment variables with them | A need under `secrets` |
 | Files with notes or progress | `layout` and types, or a state part |
 
@@ -504,11 +542,11 @@ Remove what belongs to one environment: names of models and tools, slash command
 
 ## Handing it out
 
-Others install the folder or a git address, for example `flowkit install git+https://example.org/methods.git@v2.0.0#decisions`. Installing shows a person the operations and approves them. Projects keep their version until somebody runs `flowkit upgrade`.
+Others install the folder or a git address, for example `flowkit install git+https://example.org/methods.git@v2.0.0#decisions`. Installing shows a person the operations and programs and approves them. Projects keep their version until somebody runs `flowkit upgrade`.
 
 ## Examples to read
 
 - [`minimal`](../examples/extensions/minimal/extension.yaml): a manifest and one instruction.
-- [`reading-list`](../examples/extensions/reading-list/extension.yaml): a brief with a system field and a setting, a `frame` skill, two note types with templates, a relation, a change hint, a layout, works and a queue, an operation and an `initialize` skill.
+- [`reading-list`](../examples/extensions/reading-list/extension.yaml): a brief with a system field and a setting, a `frame` skill, two note types with templates, a relation, a change hint, a layout, works and a queue, an operation, a program and an `initialize` skill.
 - [`signature`](../examples/extensions/signature/extension.yaml): an operation with a secret.
 - [`authoring`](../flowkit/extensions/authoring/README.md): its skills `manifest`, `contracts`, `operations` and `testing` are the same reference in the form agents read.

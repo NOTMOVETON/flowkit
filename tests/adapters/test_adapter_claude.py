@@ -1,5 +1,7 @@
 """Claude Code hooks, with payloads in the shape of https://code.claude.com/docs/en/hooks.md."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from adapter_support import context, hook
@@ -221,23 +223,22 @@ def _watching(space, **changed):
             "open": {"text": "entry"},
             "watchlist": {"paths": [{"path": file, "instance": "notes", "id": "plan", "on_change": "notify"}],
                           "declared_in": [str(space.root / name) for name in ("flowkit.yaml", "notes/map.yaml")]},
-            "changed": {"changed": True, "watched": True, "instance": "notes", "id": "plan", "edition": 2, "diff": "",
-                        "effects": [], "token": "t",
-                        "text": "The owner changed plan.", **changed}}
+            "changed": {"changed": True, "reports": [{"instance": "notes", "id": "plan"}], "token": "t",
+                        "text": "The owner changed plan.\n\nGo on.", **changed}}
 
 
 def saved(space, path):
     return event("FileChanged", space.root, file_path=str(space.root / path), event="change")
 
 
-def test_a_session_watches_files_with_a_rule_and_the_maps(space, fake):
+def test_a_session_watches_what_the_kernel_names(space, fake):
     _, prepared = fake(**_watching(space))
     answer = hook("claude", prepared, start(space.root))[0]
     assert answer["hookSpecificOutput"]["watchPaths"] == [
         str(space.root / name) for name in ("flowkit.yaml", "notes/map.yaml", "notes/plan.md")]
 
 
-def test_a_changed_map_renews_the_watch_list(space, fake):
+def test_a_changed_declaration_renews_the_watch_list(space, fake):
     _, prepared = fake(**_watching(space))
     renewed = hook("claude", prepared, saved(space, "notes/map.yaml"))[0]["hookSpecificOutput"]
     assert renewed["hookEventName"] == "FileChanged" and len(renewed["watchPaths"]) == 3
@@ -246,16 +247,22 @@ def test_a_changed_map_renews_the_watch_list(space, fake):
 
 def test_a_saved_file_wakes_the_agent(space, fake):
     kernel, prepared = fake(**_watching(space))
-    assert hook("claude", prepared, saved(space, "notes/plan.md"), "wake") == (None, "The owner changed plan.\n", 2)
+    assert hook("claude", prepared, saved(space, "notes/plan.md"), "wake") == (
+        None, "The owner changed plan.\n\nGo on.\n", 2)
     assert kernel.named("changed") == [{"path": str(space.root / "notes/plan.md")}] and kernel.pauses
     assert kernel.named("ack") == [{"token": "t"}]
 
 
-def test_other_files_and_known_edits_do_not_wake(space, fake):
-    for fields in ({"changed": False, "text": ""}, {"watched": False}):
-        kernel, prepared = fake(**_watching(space, **fields))
-        assert hook("claude", prepared, saved(space, "notes/plan.md"), "wake") == (None, "", 0)
-        assert kernel.named("ack") == [], "What was not told is not confirmed"
+def test_what_the_kernel_does_not_tell_wakes_nobody(space, fake):
+    kernel, prepared = fake(**_watching(space, changed=False, text="", reports=[]))
+    assert hook("claude", prepared, saved(space, "notes/plan.md"), "wake") == (None, "", 0)
+    assert kernel.named("ack") == [], "What was not told is not confirmed"
+
+
+def test_a_long_message_keeps_its_last_paragraph(space, fake):
+    _, prepared = fake(**_watching(space, text="line\n" * 5000 + "\nGo on."))
+    text = hook("claude", prepared, saved(space, "notes/plan.md"), "wake")[1]
+    assert len(text) <= 9_501 and text.endswith("The message was cut here.\n\nGo on.\n")
 
 
 def test_unreadable_events_never_block(space, services):
@@ -266,31 +273,106 @@ def test_unreadable_events_never_block(space, services):
     assert hook("claude", services, event("Stop", space.root)) == (None, "", 0)
 
 
-def test_the_real_kernel_wakes_for_the_owner_but_not_for_the_agent(space, services):
+def as_session(name, payload):
+    return {**payload, "session_id": name}
+
+
+def watched(answer) -> set[str]:
+    """The watch list in an answer, without the file that signals news to the session."""
+    paths = answer["hookSpecificOutput"]["watchPaths"]
+    assert sum("/.flowkit/signals/" in path for path in paths) == 1
+    return {path for path in paths if "/.flowkit/signals/" not in path}
+
+
+def signal_of(space, name):
+    """The event for the file that changes when there is news for a session."""
+    listed = api.dispatch("watchlist", {}, session=f"claude:{name}", root=space.root)["declared_in"]
+    [path] = [path for path in listed if "/.flowkit/signals/" in path]
+    return as_session(name, event("FileChanged", space.root, file_path=path, event="change"))
+
+
+def test_an_idle_agent_wakes_when_the_owner_answers_in_a_file(space, services):
+    """The agent writes questions into a file with a rule and stops; nothing else is needed."""
+    space.write("notes/questions/.keep", "")
+    space.ok("describe", instance="notes", note="questions", about="Questions", on_change="notify")
+    for name in ("asking", "other"):
+        assert watched(hook("claude", services, as_session(name, start(space.root)))[0]) == set()
+    file = space.write("notes/questions/bus.md", "# Which bus?\n")
+    assert hook("claude", services, as_session("asking", written(space.root, file)))[2] == 0
+    # The signal of the session has changed, so Claude Code asks for a new list.
+    renewed = hook("claude", services, signal_of(space, "asking"))[0]
+    assert renewed["hookSpecificOutput"]["hookEventName"] == "FileChanged" and watched(renewed) == {str(file)}
+    assert hook("claude", services, signal_of(space, "asking"), "wake") == (None, "", 0), "its own edit is no news"
+    file.write_text("# Which bus?\n\nCAN, please.\n")
+    save = saved(space, "notes/questions/bus.md")
+    assert hook("claude", services, as_session("asking", save)) == (None, "", 0)
+    _, text, code = hook("claude", services, as_session("asking", save), "wake")
+    assert code == 2 and "`notes:bus` (questions/bus.md) changed. It is registered as edition 2." in text
+    assert "+CAN, please." in text and "If you were waiting for this, continue with it." in text.splitlines()[-1]
+    # Told once, and the session on another subject hears nothing even if its host reports the file.
+    assert hook("claude", services, as_session("asking", save), "wake") == (None, "", 0)
+    assert hook("claude", services, as_session("other", save), "wake") == (None, "", 0)
+    assert watched(hook("claude", services, signal_of(space, "other"))[0]) == set()
+
+
+def test_an_edit_by_the_agent_does_not_wake_it(space, services):
     file = space.write("notes/plan.md", "one\n")
-    space.ok("register", instance="notes", paths=["plan.md"])
-    space.ok("describe", instance="notes", note="plan", on_change="notify")
-    assert str(file) in hook("claude", services, start(space.root))[0]["hookSpecificOutput"]["watchPaths"]
-    file.write_text("two\n")
-    _, errors, code = hook("claude", services, saved(space, "notes/plan.md"), "wake")
-    assert code == 2 and "-one" in errors and "+two" in errors
-    file.write_text("three\n")
+    hook("claude", services, start(space.root))
     hook("claude", services, written(space.root, file))
+    space.ok("describe", instance="notes", note="plan", on_change="notify")
+    file.write_text("two\n")
+    hook("claude", services, written(space.root, file, tool="Edit"))
     assert hook("claude", services, saved(space, "notes/plan.md"), "wake") == (None, "", 0)
 
 
-def test_every_session_is_woken_once_by_an_edit_of_the_owner(space, services):
+def test_a_note_of_a_program_wakes_the_follower_only(space, services):
+    space.write("notes/mail/.keep", "")
+    space.ok("describe", instance="notes", note="mail", about="Mail", on_change={"hint": "Answer it", "urgent": True})
+    for name in ("mail", "robots"):
+        hook("claude", services, as_session(name, start(space.root)))
+    call = {"instance": "notes"}
+    assert api.dispatch("follow", call, session="claude:mail", root=space.root)["ok"]
+    listed = watched(hook("claude", services, signal_of(space, "mail"))[0])
+    assert {str(space.root / name) for name in ("notes/mail", "notes/map.yaml", "notes/state/works.yaml")} <= listed
+    space.write("notes/mail/first.md", "Hello\n")
+    done = api.dispatch("register", {**call, "paths": ["mail/first.md"]}, session="program:notes.fetch", root=space.root)
+    assert done["ok"]
+    for payload in (saved(space, "notes/map.yaml"), signal_of(space, "robots")):
+        assert hook("claude", services, as_session("robots", payload), "wake") == (None, "", 0)
+    _, text, code = hook("claude", services, signal_of(space, "mail"), "wake")
+    assert code == 2 and "`notes:first` (mail/first.md) is new" in text and "Answer it" in text
+    assert text.endswith("This is urgent, handle it now: `notes:first`.\n")
+    # The map that changed at the same time wakes nobody again.
+    assert hook("claude", services, as_session("mail", saved(space, "notes/map.yaml")), "wake") == (None, "", 0)
+
+
+def test_two_sessions_on_the_same_subject_are_both_woken_once(space, services):
     file = space.write("notes/plan.md", "one\n")
     space.ok("register", instance="notes", paths=["plan.md"])
     space.ok("describe", instance="notes", note="plan", on_change="notify")
     for name in ("first", "second"):
-        hook("claude", services, {**start(space.root), "session_id": name})
+        hook("claude", services, as_session(name, start(space.root)))
+        assert api.dispatch("follow", {"instance": "notes"}, session=f"claude:{name}", root=space.root)["ok"]
     file.write_text("two\n")
     for name in ("first", "second"):
-        event_of = {**saved(space, "notes/plan.md"), "session_id": name}
-        _, errors, code = hook("claude", services, event_of, "wake")
+        _, errors, code = hook("claude", services, as_session(name, saved(space, "notes/plan.md")), "wake")
         assert code == 2 and "+two" in errors
-        assert hook("claude", services, event_of, "wake") == (None, "", 0)
+        assert hook("claude", services, as_session(name, saved(space, "notes/plan.md")), "wake") == (None, "", 0)
+
+
+def test_hooks_that_run_together_do_not_tell_the_same_twice(space, services):
+    """Several watched files change at once, and each starts a process of its own."""
+    files = [space.write(f"notes/{name}.md", "one\n") for name in "abcd"]
+    space.ok("register", instance="notes", paths=["."])
+    for name in "abcd":
+        space.ok("describe", instance="notes", note=name, on_change="notify")
+    hook("claude", services, start(space.root))
+    assert api.dispatch("follow", {"instance": "notes"}, session="claude:abc123", root=space.root)["ok"]
+    for file in files:
+        file.write_text("two\n")
+    with ThreadPoolExecutor() as pool:
+        told = list(pool.map(lambda name: hook("claude", services, saved(space, f"notes/{name}.md"), "wake")[1], "abcd"))
+    assert sum(text.count("+two") for text in told) == 4
 
 
 def editing(cwd, path, tool="Edit", **fields):

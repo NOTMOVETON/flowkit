@@ -15,8 +15,8 @@ For people and agents who change FlowKit itself. The exact behaviour is in the [
  flowkit/kernel/
    api                                 COMMANDS · dispatch · Kernel
    commands                            one module for each group of commands
-   hooks                               change rules, waiting
-   operations                          code of extensions
+   hooks                               change rules, events, bindings of sessions, waiting
+   operations · programs               code of extensions: called by agents · started by a person
    sessions                            what each session received, assignments, notices
    context                             entries, skills, briefs
    state · search                      works and records · finding notes
@@ -42,6 +42,7 @@ A command is declared once, as an entry of the command table:
 | `audience` | `agent`, `human` or `tool` |
 | `project` | `required`, `optional` or `new` |
 | `positional` | Arguments the command line takes without a flag |
+| `standing` | For a human command: tells whether a person allowed exactly this call for good, as for a service |
 
 `dispatch(name, args, session=..., human=..., root=...)` finds the entry, refuses a human command without `human=True`, checks the arguments, builds a `Kernel` for the project and runs it. It returns `{"ok": True, ...}` or `{"ok": False, "error": {code, message, details}}`.
 
@@ -60,11 +61,13 @@ Each `Kernel` has its own registries. A commands module fills them in its option
 | `kernel.services` | The services for storage, state and search. Each can be replaced as a whole |
 | `kernel.state_kinds` | Kinds of state parts |
 | `kernel.sources` | Kinds of extension sources |
+| `kernel.service_managers` | Service managers that can keep a program running |
 | `kernel.search_parts` | Document sources, retrievers, embedders, local models, the chunker |
 | `kernel.providers` | Sections of what `open` prints |
 | `kernel.open_observers` | Called when an answer of `open` is ready |
 | `kernel.change_observers` | Called once for each command with all changes of notes it registered |
 | `kernel.rename_observers` | Called with old and new names when a note or an instance gets another one |
+| `kernel.state_guards` | Context managers around every change of the state of an instance |
 | `kernel.reference_sources` | Who else refers to notes, so that they are not forgotten and their editions are kept |
 | `kernel.reference_rewriters` | Correct these references when an address or note changes |
 
@@ -105,6 +108,8 @@ A hook and a tool call of the same agent must get the same key. What every envir
 | `listed` | Whether entries list the records, chosen by `overview` |
 
 **A source of extensions.** Write a class with `name`, `accepts(source)` and `fetch(source, base, extension_id)`, a context manager that provides a folder, and pass an object to `kernel.sources.register`. It is asked before the present ones. Checking, copying and approving stay the same for all sources.
+
+**A service manager.** Write a class with `name`, `available()`, `enable(service)`, `disable(id)` and `enabled(id)`, the protocol `ServiceManager` in `flowkit/kernel/programs/services.py`, and add an object to `kernel.service_managers`. The first one that is available is used.
 
 `tests/kernel/test_kernel_replacement.py` and `tests/adapters/test_adapter_new_host.py` do most of this and are good examples to start from.
 

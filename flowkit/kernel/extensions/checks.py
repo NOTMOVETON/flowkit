@@ -12,6 +12,7 @@ from .assemblies import section_leaves, sections, used_assemblies
 from .contracts import load_contract, operation_contract, skill_inputs, skill_outputs
 from .manifest import parse_external, parse_manifest, satisfies
 from .model import CORE_ID, MANIFEST_FILE, Extension, Origin
+from .programs import check_program
 from .state_parts import Forms
 from .templates import NO_BRIEF, check_template
 
@@ -34,13 +35,15 @@ def load_extension(folder: Path, origin: Origin, *, forms: Forms, core: Extensio
 
 
 def check_extension(extension: Extension, core: Extension, forms: Forms) -> None:
-    """Check files, contracts, handlers, assemblies and references into Core."""
+    """Check files, contracts, handlers, programs, assemblies and references into Core."""
     inputs = {skill: skill_inputs(extension, skill, core) for skill in extension.manifest["skills"]}
     _check_skills(extension, core, inputs)
     for operation, node in extension.operations.items():
         operation_contract(extension, operation, "inputs", core)
         operation_contract(extension, operation, "outputs", core)
         extension.read(node["handler"])
+    for program in extension.programs:
+        check_program(extension, program, core)
     for node in extension.manifest["state"].values():
         contract = forms[node["kind"]].contract
         if contract:

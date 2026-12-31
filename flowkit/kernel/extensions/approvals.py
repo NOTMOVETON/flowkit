@@ -143,7 +143,7 @@ class Approvals:
     # Extension code
 
     def approve_code(self, extension: Extension) -> None:
-        """Allow running the operations of these exact installed files."""
+        """Allow running the code of these exact installed files."""
         self._grant(self._file("code", extension.ref), {"extension": extension.ref, "digest": extension.digest})
 
     def revoke_code(self, ref: str) -> bool:
@@ -151,7 +151,7 @@ class Approvals:
         return self._revoke(self._file("code", ref))
 
     def approve_folder(self, folder: Path) -> None:
-        """Allow a working folder: reading it from any project and running its operations."""
+        """Allow a working folder: reading it from any project and running its code."""
         self._grant(self._file("folder", str(folder)), {"folder": _identity(checked_path(folder, directory=True))})
 
     def revoke_folder(self, folder: Path) -> bool:
@@ -164,13 +164,41 @@ class Approvals:
         return record is not None and record == {"folder": _identity(folder)}
 
     def code_approved(self, extension: Extension) -> bool:
-        """Tell whether operations of the extension may run."""
-        if extension.origin == "bundled" or not extension.operations:
+        """Tell whether the operations and programs of the extension may run."""
+        if extension.origin == "bundled" or not extension.has_code:
             return True
         if extension.origin == "working":
             return self.folder_approved(extension.root)
         return self._read(self._file("code", extension.ref)) == {
             "extension": extension.ref, "digest": extension.digest}
+
+    def require_code(self, extension: Extension) -> None:
+        """Refuse to run anything of an extension whose code a person has not approved."""
+        if not self.code_approved(extension):
+            command = approval_command(extension)
+            raise KernelError("code_not_approved", f"The code of {extension.ref} is not approved on this machine. A "
+                              f"person must review it and run: {command}", extension=extension.ref, command=command)
+
+    # Programs that a service manager may start without a person
+
+    def allow_service(self, root: Path, instance: str, program: str, extension: Extension) -> None:
+        """Let a program of an instance, given by its folder, be started without a person at a terminal."""
+        self._outside(root)
+        self._grant(self._file("service", str(root), instance, program), self._service(root, program, extension))
+
+    def revoke_service(self, root: Path, instance: str, program: str) -> bool:
+        """Forget that a program may be started without a person; return whether it was allowed."""
+        return self._revoke(self._file("service", str(root), instance, program))
+
+    def service_allowed(self, root: Path, instance: str, program: str, extension: Extension) -> bool:
+        """Tell whether a person let this program of this very project folder start by itself."""
+        self._outside(root)
+        return self._read(self._file("service", str(root), instance, program)) == self._service(
+            root, program, extension)
+
+    @staticmethod
+    def _service(root: Path, program: str, extension: Extension) -> dict[str, Any]:
+        return {"project": _identity(root), "program": program, **code_origin(extension)}
 
     # Secrets for the code of an extension
 

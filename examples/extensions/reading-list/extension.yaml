@@ -36,6 +36,12 @@ operations:
     outputs: contracts/item.yaml
     handler: operations/next.py
 
+programs:
+  board:
+    description: A page in the browser with the works and the queue
+    run: [python3, programs/board.py]
+    url: http://127.0.0.1:8321/
+
 types:
   source:
     description: One text that was read, with where to find it and how far to trust it

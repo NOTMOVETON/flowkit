@@ -60,11 +60,13 @@ An environment that speaks MCP but has no plugin can start `flowkit mcp` as a st
 | Edits made with the editing tools are registered by themselves | yes | yes, those made with `apply_patch` | no, the agent runs `register` |
 | An edit is stopped once when you changed the note before | yes | yes, with `apply_patch` | `register` refuses instead |
 | Subagents get a session key of their own | yes, filled in by the plugin | yes, told at their start | no, each needs a `--session` key of its own |
-| Files with a change rule are watched while a session is open | yes | no | no |
-| An idle agent is woken when you save such a file | yes | no | no |
-| `flowkit wait` returns when a file is saved | up to about 30 minutes for one call | up to 50 seconds for one call, then the agent calls again | up to an hour |
+| What a session [is bound to](using.md#which-session-hears-of-what) is watched while it is open | yes | no | no |
+| An idle agent is woken by it | yes | no | no |
+| `flowkit wait` returns at the next event or when a file is saved | up to about 30 minutes for one call | up to 50 seconds for one call, then the agent calls again | up to an hour |
 
 Files changed by shell commands are not registered by themselves in any environment.
+
+Claude Code watches files, and for each session only those that tell of what it is bound to. A new file that a program or another session registers wakes the agent. One that was only saved into a folder with a change rule does so if Claude Code reports changes of folders, which its documentation leaves open; otherwise it is reported with the next event or `wait`.
 
 The table describes what the plugins are built for. They have been tested against the documented messages of both environments, not inside the running programs.
 

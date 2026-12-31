@@ -57,9 +57,27 @@ json.dump(answer, sys.stdout)
 - List an operation under `operations` of a skill to show its contract there. It can be called without that too: `flowkit call <instance> next '{}' --request-id <key>`.
 - A person approves code: with `flowkit install` for installed versions, with `flowkit approve --path <folder>` once for a working folder.
 
+## Programs
+
+Code that keeps running, such as a page with the works or a program that fetches mail, is a program and not an operation:
+
+```yaml
+programs:
+  board:
+    description: A page in the browser with the works
+    run: [python3, programs/board.py]     # a word with a slash or ending in .py is a file of the extension
+    url: http://127.0.0.1:8321/           # optional, {{settings.<name>}} inserts a setting
+    secrets: [service-key]                # optional
+```
+
+- Only a person starts it, with `flowkit run <instance> board` or as a service with `flowkit service-enable`. Agents see it in `flowkit programs`. There are no schedules in an extension.
+- It runs in the folder of the instance with the environment of the person and finds `FLOWKIT_PROJECT_ROOT`, `FLOWKIT_INSTANCE`, `FLOWKIT_INSTANCE_FOLDER`, `FLOWKIT_EXTENSION_FOLDER`, `FLOWKIT_SETTINGS` (JSON), `FLOWKIT_BIN`, `FLOWKIT_SESSION` and its secrets, named as for operations.
+- Unlike an operation it works in the project with commands: `$FLOWKIT_BIN <command> --root "$FLOWKIT_PROJECT_ROOT" --json`. It never edits maps and state itself. A note that it registers in a folder with a change rule, or a work that it creates, reaches the sessions that follow the instance.
+- End on SIGTERM. A second start is refused unless the program says `several: true`.
+
 ## Secrets
 
-An extension never contains a key, a password or the name of a secret of one user. It says what it needs, and each operation lists what it uses:
+An extension never contains a key, a password or the name of a secret of one user. It says what it needs, and each operation or program lists what it uses:
 
 ```yaml
 secrets:
@@ -73,12 +91,12 @@ operations:
 
 - `as: value`, the default, gives the text of the secret in the environment variable `FLOWKIT_SECRET_SERVICE_KEY`; `as: file` the absolute path of its file in `FLOWKIT_SECRET_LOGIN_FILE`. Use a file for key files, JSON and configurations.
 - A `required` need, the default, stops the call before the handler starts. Without an optional one the variable is absent, so read it with `os.environ.get`.
-- The owner stores the secret, may bind another name under `secrets` in `instance.yaml`, and allows it for each instance with `flowkit allow-secret <instance> <need>`. If a new version gives a need to other operations, they are asked again, so list it only where it is used. A call through `ext:` and `migrate` get no secrets.
+- The owner stores the secret, may bind another name under `secrets` in `instance.yaml`, and allows it for each instance with `flowkit allow-secret <instance> <need>`. If a new version gives a need to other operations or programs, they are asked again, so list it only where it is used. A call through `ext:` and `migrate` get no secrets.
 - Never return, print, store or write to a note any part of a secret, and pass it to other programs through their input or a file, not as an argument. FlowKit masks the exact text in the answer, but not a part of it, another encoding or a file that you write.
 
 ## Change rules
 
-`on_change` of a type acts when a note of this type is registered or found changed; `on_change` that the owner sets on a folder or file wins. `notify` shows the difference, `{hint: ...}` a short advice, `{operation: ...}` runs an operation with the inputs `path`, `id`, `event` and `edition`; its input contract must declare all four. Prefer a hint: it costs no approval. Changes made by such an operation set off no further rules.
+`on_change` of a type acts when a note of this type is registered or found changed; `on_change` that the owner sets on a folder or file wins. `notify` shows the difference, `{hint: ...}` a short advice, `{operation: ...}` runs an operation with the inputs `path`, `id`, `event` and `edition`; its input contract must declare all four. Prefer a hint: it costs no approval. `urgent: true` beside a hint or an operation tells the agent to handle the change now instead of mentioning it. Changes made by such an operation set off no further rules.
 
 ## Moving state to a new version
 

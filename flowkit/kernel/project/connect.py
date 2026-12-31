@@ -106,7 +106,7 @@ def _notices(instance: Instance, existing: list[str], content: list[str], core: 
     notices = [{"code": warning.code, "message": warning.message} for warning in instance.warnings]
     extension = instance.extension
     if not approvals.code_approved(extension):
-        notices.append({"code": "code_not_approved", "message": f"Operations of {extension.id} will not run until a "
+        notices.append({"code": "code_not_approved", "message": f"The code of {extension.id} will not run until a "
                         f"person runs: {approval_command(extension)}"})
     for skill in extension.manifest["skills"]:
         contract = skill_inputs(extension, skill, core)

@@ -24,7 +24,7 @@ class Folder:
     """What a folder is for."""
 
     about: str | None = None
-    on_change: str | Mapping[str, str] | None = None
+    on_change: str | Mapping[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Return the written form without empty values."""
@@ -41,7 +41,7 @@ class Entry:
     about: str | None = None
     links: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     edition: int = 1
-    on_change: str | Mapping[str, str] | None = None
+    on_change: str | Mapping[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Return the written form without empty values."""

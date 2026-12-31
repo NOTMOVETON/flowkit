@@ -29,7 +29,7 @@ LAYERS = (
     {"state", "search"},
     {"context"},
     {"sessions"},
-    {"operations"},
+    {"operations", "programs"},
     {"hooks"},
     {"commands"},
     {"api"},

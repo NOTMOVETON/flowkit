@@ -10,14 +10,14 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 from ..common.agent import Services
-from ..common.budget import Budget, fit_lines
+from ..common.budget import Budget, fit_lines, fit_message
 from ..common.edits import edited_file
 from ..common.entry import Message, Seat, session_entry, worker_entry
 from ..common.host import Host, Reply, context_reply, refuse_once
 from ..common.payload import InvalidPayload, folder_field, text_field
 from ..common.registration import register_edits, warn_before_edits
 from ..common.sessions import SESSION_ARGUMENT, agent_key
-from ..common.watching import change_result, watch_paths, watched_agent
+from ..common.watching import news_after, watch_paths, watched_agent
 
 TOOL_PREFIX = "mcp__plugin_flowkit_flowkit__"
 # Claude Code replaces hook texts above 10,000 characters with a short preview.
@@ -112,23 +112,23 @@ def _after_edit(payload: Mapping[str, Any], services: Services) -> Reply:
 
 
 def _refresh_watching(payload: Mapping[str, Any], services: Services) -> Reply:
-    """Answer in time with a new watch list when a file that declares change rules was saved."""
+    """Answer in time with a new watch list when the session may be bound to something else than before."""
     path = Path(text_field(payload, "file_path"))
     agent = watched_agent(services, _key(payload), folder_field(payload))
     return context_reply("FileChanged", Message(), watchPaths=watch_paths(agent, path) if agent else None)
 
 
 def _wake(payload: Mapping[str, Any], services: Services) -> Reply:
-    """Wake the agent when the owner saved a watched file. The text of this handler reaches the model."""
+    """Wake the agent when something happened that it is bound to. The text of this handler reaches the model."""
     path = Path(text_field(payload, "file_path"))
     agent = watched_agent(services, _key(payload), folder_field(payload))
     if agent is None:
         return Reply()
-    answer = change_result(services, agent, path)
+    answer, finish = news_after(services, agent, path)
     result = answer.result
     if not result["ok"]:
+        finish()
         raise RuntimeError(result["error"]["message"])
-    # Only the files of the watch list may wake: a changed declaration is watched for the list alone.
-    if not result["watched"] or not result["changed"]:
-        return Reply()
-    return Reply(wake=fit_lines(result["text"], _BUDGET, _CUT), confirm=answer.confirm)
+    if not result["changed"]:
+        return Reply(finish=finish)
+    return Reply(wake=fit_message(result["text"], _BUDGET, _CUT), confirm=answer.confirm, finish=finish)

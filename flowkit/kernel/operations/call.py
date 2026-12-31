@@ -11,7 +11,6 @@ from ..context.maps import require_notes
 from ..context.parts import Owner
 from ..context.routing import Extensions, Router
 from ..errors import KernelError
-from ..extensions.approvals import approval_command
 from ..extensions.contracts import operation_contract
 from ..io.content import read_content
 from ..io.files import project_lock, task_lock
@@ -58,10 +57,7 @@ def authorize(kernel: Kernel, owner: Owner, operation: str) -> dict[str, Any]:
     if declaration is None:
         raise KernelError("unknown_operation", f"{owner.address} has no operation {operation!r}.",
                           address=owner.address, operation=operation, known=sorted(extension.operations))
-    if not kernel.approvals.code_approved(extension):
-        command = approval_command(extension)
-        raise KernelError("code_not_approved", f"The code of {extension.ref} is not approved on this machine. A person "
-                          f"must review it and run: {command}", extension=extension.ref, command=command)
+    kernel.approvals.require_code(extension)
     return declaration
 
 
@@ -207,7 +203,7 @@ def _finish(kernel: Kernel, session: str | None, known: Instance, given: Content
     with project_lock(kernel.root):
         state = kernel.open_state(kernel.open_storage())
         instance = current_instance(state.storage.project, known)
-        with kernel.database.transaction(RECEIPTS) as db:
+        with kernel.changing_state(state, instance), kernel.database.transaction(RECEIPTS) as db:
             before = save_parts(state, instance, given, outcome.contents)
             reply = {**outcome.result, **({"saved": sorted(before)} if before else {})}
             receipt(db, reply)

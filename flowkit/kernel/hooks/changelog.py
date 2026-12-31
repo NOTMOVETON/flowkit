@@ -1,22 +1,24 @@
-"""Edits that ``wait`` or ``changed`` registered, kept for the other sessions that watch the same files.
+"""What happened to notes, files and works, kept until every session it concerns was told.
 
-An edit is registered once, by the session that notices it first. The log lets every other session
-learn about it as well. A report counts as seen by a session only when its wrapper has confirmed that
-the answer was written, so an answer that got lost comes again.
+An edit is registered once, by whoever notices it first. The log lets every session that waits for the
+file or is bound to it learn about it. A report counts as seen by a session only when its wrapper has
+confirmed that the answer was written, so an answer that got lost comes again.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 import time
-from typing import Any, Collection
+from typing import Any, Collection, Literal, Mapping
 from uuid import uuid4
 
-from ..schema import json_text
 from ..io.store import Area, Store
+from ..schema import json_text
 
+EventKind = Literal["note", "file", "work"]
 _KEEP_SECONDS = 24 * 3600
-_KEEP_EVENTS = 200
+_KEEP_EVENTS = 500
 _KEEP_WATCHERS = 30 * 24 * 3600
 _TABLES = Area("changes", ((
     """CREATE TABLE change_events (
@@ -30,35 +32,71 @@ _TABLES = Area("changes", ((
 ), (
     """CREATE TABLE change_told (
         token TEXT PRIMARY KEY, session TEXT NOT NULL, events TEXT NOT NULL, at REAL NOT NULL) WITHOUT ROWID""",
+), (
+    "ALTER TABLE change_events ADD COLUMN kind TEXT NOT NULL DEFAULT 'note'",
+    "ALTER TABLE change_events ADD COLUMN author TEXT",
+    "ALTER TABLE change_events ADD COLUMN ruled INTEGER NOT NULL DEFAULT 1",
 )))
 
 
+@dataclass(frozen=True)
+class Event:
+    """One thing that happened in the instance of a folder.
+
+    ``name`` is the id of a note, ``<part>.<name>`` of a work, and empty for a file that is no note yet;
+    ``path`` is empty for a work. ``author`` is the session that did it, absent when it was somebody
+    outside. ``ruled`` tells whether a change rule covers the file; a work always counts.
+    """
+
+    instance: str
+    kind: EventKind
+    path: str
+    name: str
+    report: Mapping[str, Any]
+    author: str | None = None
+    ruled: bool = True
+
+
 class ChangeLog:
-    """Reports about registered edits. Instances are told apart by their folder."""
+    """Reports about events. Instances are told apart by their folder."""
 
     def __init__(self, store: Store) -> None:
         self._store = store
 
-    def begin(self, session: str) -> None:
-        """Note that a session follows changes from now on. Later calls do not skip anything."""
+    def begin(self, session: str) -> list[str]:
+        """Note that a session is there and may wait for notes from now on; later calls do not skip anything.
+
+        Return the sessions that are forgotten, because they were not there for a long time.
+        """
         with self._store.transaction(_TABLES) as db:
             now = time.time()
             db.execute("""INSERT INTO change_watchers
                           VALUES (?, (SELECT COALESCE(MAX(seq), 0) FROM change_events), ?)
                           ON CONFLICT(session) DO UPDATE SET at=excluded.at""", (session, now))
-            db.execute("DELETE FROM change_watchers WHERE at < ?", (now - _KEEP_WATCHERS,))
+            old = [row["session"] for row in db.execute("SELECT session FROM change_watchers WHERE at < ?",
+                                                        (now - _KEEP_WATCHERS,)).fetchall()]
+            db.executemany("DELETE FROM change_watchers WHERE session = ?", [(item,) for item in old])
+        return old
 
-    def add(self, instance: str, path: str, note: str, report: dict[str, Any]) -> None:
-        """Keep a report. ``path`` is where the file was looked for."""
+    def last(self) -> int:
+        """Return the number of the last event."""
+        with self._store.transaction(_TABLES, write=False) as db:
+            return db.execute("SELECT COALESCE(MAX(seq), 0) FROM change_events").fetchone()[0]
+
+    def add(self, event: Event) -> int:
+        """Keep an event and return its number."""
         now = time.time()
         with self._store.transaction(_TABLES) as db:
-            db.execute("INSERT INTO change_events (instance, path, note, report, at) VALUES (?, ?, ?, ?, ?)",
-                       (instance, path, note, json_text(report), now))
-            seq = db.execute("SELECT MAX(seq) FROM change_events").fetchone()[0]
+            seq = db.execute("INSERT INTO change_events (instance, path, note, report, at, kind, author, ruled) "
+                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                             (event.instance, event.path, event.name, json_text(event.report), now, event.kind,
+                              event.author, event.ruled)).lastrowid
+            assert seq is not None
             db.execute("DELETE FROM change_events WHERE at < ? OR seq <= ?", (now - _KEEP_SECONDS, seq - _KEEP_EVENTS))
+        return seq
 
     def unseen(self, session: str | None, instance: str, path: str, note: str | None) -> dict[int, dict[str, Any]]:
-        """Return the reports about a file that the session has not seen by number, oldest first.
+        """Return what others did to one note and the session has not seen, by number, oldest first.
 
         A session that was never announced with :meth:`begin` gets everything that is still kept.
         """
@@ -66,11 +104,22 @@ class ChangeLog:
             return {}
         with self._store.transaction(_TABLES, write=False) as db:
             rows = db.execute(
-                """SELECT seq, report FROM change_events AS event WHERE instance = ? AND (path = ? OR note = ?)
+                """SELECT seq, report FROM change_events AS event WHERE instance = ? AND kind = 'note'
+                   AND (path = ? OR note = ?) AND author IS NOT ?
                    AND seq > COALESCE((SELECT since FROM change_watchers WHERE session = ?), 0)
                    AND NOT EXISTS (SELECT 1 FROM change_seen WHERE seq = event.seq AND session = ?) ORDER BY seq""",
-                (instance, path, note, session, session)).fetchall()
+                (instance, path, note, session, session, session)).fetchall()
         return {row["seq"]: json.loads(row["report"]) for row in rows}
+
+    def news(self, session: str, since: int) -> dict[int, Event]:
+        """Return everything others did after an event and the session has not seen, by number, oldest first."""
+        with self._store.transaction(_TABLES, write=False) as db:
+            rows = db.execute(
+                """SELECT * FROM change_events AS event WHERE seq > ? AND author IS NOT ?
+                   AND NOT EXISTS (SELECT 1 FROM change_seen WHERE seq = event.seq AND session = ?) ORDER BY seq""",
+                (since, session, session)).fetchall()
+        return {row["seq"]: Event(row["instance"], row["kind"], row["path"], row["note"], json.loads(row["report"]),
+                                  row["author"], bool(row["ruled"])) for row in rows}
 
     def prepare(self, session: str, events: Collection[int]) -> str:
         """Note which reports an answer gives and return the token that confirms it."""

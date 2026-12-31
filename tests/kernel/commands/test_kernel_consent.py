@@ -60,7 +60,11 @@ def prepared(sample, make_extension, tmp_path, monkeypatch):
     }
 
 
-@pytest.mark.parametrize("command", sorted(HUMAN))
+# Starting a program by hand is the consent.
+UNASKED = {"run", "service-enable", "service-disable"}
+
+
+@pytest.mark.parametrize("command", sorted(HUMAN - UNASKED))
 def test_every_command_for_people_asks_first(prepared, tmp_path, flowkit_home, command):
     project, cases = prepared
     args, expected = cases[command]

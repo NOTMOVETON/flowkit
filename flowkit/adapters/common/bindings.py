@@ -7,12 +7,14 @@ one small private file per session in the user's FlowKit data folder and the ser
 from __future__ import annotations
 
 from dataclasses import dataclass
+import fcntl
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import tempfile
 import time
+from typing import Callable
 
 from flowkit.kernel import api
 
@@ -59,6 +61,21 @@ class Bindings:
             os.replace(name, self._file(key))
         except OSError:
             pass
+
+    def turn(self, key: str) -> Callable[[], None]:
+        """Wait until no other process is telling this session something; return what ends the turn.
+
+        Several watched files may change at once, and each starts a process. Without turns two of them would
+        tell the same before either is confirmed. A process that ends gives its turn up by itself.
+        """
+        try:
+            self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            place = os.open(self._file(key).with_suffix(".turn"), os.O_CREAT | os.O_RDWR, 0o600)
+        except OSError:
+            return lambda: None
+        os.utime(place)
+        fcntl.flock(place, fcntl.LOCK_EX)
+        return lambda: os.close(place)
 
     def _forget_old(self) -> None:
         limit = time.time() - _KEEP_SECONDS

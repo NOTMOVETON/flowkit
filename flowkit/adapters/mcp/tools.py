@@ -24,11 +24,11 @@ _ADDED: Mapping[str, Any] = MappingProxyType({
 # something, run extension code or use the network, and carry no hint.
 READ_ONLY = frozenset({
     "status", "extensions", "validate", "brief", "read", "map", "types", "links", "problems", "state", "rules",
-    "assignments.get", "assignments.resume", "assignments.attachment", "search", "secrets",
+    "assignments.get", "assignments.resume", "assignments.attachment", "search", "secrets", "programs",
 })
 ADDITIVE = frozenset({
     "open", "reset", "ack", "check", "register", "link", "assignments.create", "assignments.complete",
-    "assignments.problem", "watchlist",
+    "assignments.problem", "watchlist", "follow",
 })
 
 

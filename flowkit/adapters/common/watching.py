@@ -1,8 +1,10 @@
-"""Which files a host should watch and what to tell an agent when one of them changes."""
+"""Which files a host should watch for a session and what to tell its agent when one of them changes."""
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Callable
+
 from .agent import Agent, Answer, Services
 from .projects import is_approved, session_root
 
@@ -17,8 +19,9 @@ def watched_agent(services: Services, key: str, folder: Path) -> Agent | None:
 
 
 def watch_paths(agent: Agent, changed: Path | None = None) -> list[str] | None:
-    """List the files to watch: those with a change rule and those that declare such rules.
+    """List the files to watch: those that tell of what the session is bound to, and those that declare it.
 
+    One of the latter is there for every session, so that the list grows once the session is bound to something.
     ``None`` when they are unknown, or when the list cannot be another one because of ``changed``.
     """
     result = agent.run("watchlist", {"all": True})
@@ -27,7 +30,15 @@ def watch_paths(agent: Agent, changed: Path | None = None) -> list[str] | None:
     return sorted({*(item["path"] for item in result["paths"]), *result["declared_in"]})
 
 
-def change_result(services: Services, agent: Agent, path: Path) -> Answer:
-    """Report a saved file to the kernel once the editor has finished with it."""
+def news_after(services: Services, agent: Agent, path: Path) -> tuple[Answer, Callable[[], None]]:
+    """Report a saved file to the kernel once the editor has finished with it, and get what the session has to hear.
+
+    The second value ends the turn of this process; call it once the answer is confirmed.
+    """
     services.pause(_SETTLE_SECONDS)
-    return agent.answer("changed", {"path": str(path)})
+    finish = services.bindings.turn(str(agent.key))
+    try:
+        return agent.answer("changed", {"path": str(path)}), finish
+    except BaseException:
+        finish()
+        raise

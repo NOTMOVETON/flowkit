@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
+import signal
+import subprocess
+import sys
+from urllib.request import urlopen
 
-from extension_support import EXAMPLES
+from extension_support import EXAMPLES, REPOSITORY
 
 
 def add(place, name: str, **fields: str) -> None:
@@ -84,6 +89,27 @@ def test_the_operation_works_through_the_queue(reading):
     assert again["name"] == "paxos" and "saved" not in again
     reading.ok("set", instance="reading", target="queue.paxos", changes=["status=read"])
     assert take(reading, "3")["name"] == "raft"
+
+
+def test_the_board_shows_the_works_and_the_queue(reading):
+    reading.ok("set", instance="reading", target="queue.raft", changes=["title=Raft & Paxos", "status=waiting"])
+    [board] = reading.ok("programs", instance="reading", human=False)["programs"]
+    assert board["url"] == "http://127.0.0.1:8321/" and board["start"] == "flowkit run reading board"
+    assert reading.fails("run", instance="reading", program="board", human=False) == "human_required"
+    code = ("import sys\nfrom flowkit.kernel import api\ndone = api.dispatch('run', {'instance': 'reading', "
+            f"'program': 'board', 'arguments': ['--port', '0']}}, human=True, root={str(reading.root)!r})\n"
+            "sys.exit(done.get('exit_code', 99))\n")
+    with subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": str(REPOSITORY)},
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True) as process:
+        try:
+            address = process.stdout.readline().strip()
+            reading.ok("set", instance="reading", target="works.thesis", changes=["title=Read for the thesis"])
+            with urlopen(address, timeout=60) as answer:
+                page = answer.read().decode()
+        finally:
+            process.send_signal(signal.SIGINT)
+    assert "<li>Raft &amp; Paxos: waiting" in page and "<li>Read for the thesis: open" in page
+    assert process.returncode == 0
 
 
 def test_the_operation_needs_the_approval_of_a_person(reading):

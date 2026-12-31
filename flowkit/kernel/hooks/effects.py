@@ -13,6 +13,7 @@ from ..project.tree import Instance
 from ..state.api import StateService
 from ..storage.api import Change, StorageService
 from .log import HookLog
+from .recorder import Recorder
 from .rules import effective_rule
 
 if TYPE_CHECKING:
@@ -29,7 +30,8 @@ class HookObserver:
 
     An answer, an effect, has ``instance``, ``path``, ``id``, ``event``, ``edition`` and ``action``.
     ``notify`` adds ``diff``, ``hint`` adds ``hint``, ``operation`` adds the name as ``operation`` and
-    either ``result`` or ``problem``. Nothing is raised, because the change is already made.
+    either ``result`` or ``problem``. Nothing is raised, because the change is already made. Then the
+    change is written down for the sessions that are bound to the note.
     """
 
     def __init__(self, kernel: Kernel) -> None:
@@ -37,8 +39,10 @@ class HookObserver:
 
     def __call__(self, changes: Sequence[Change]) -> Iterator[dict[str, Any]]:
         """Observe the changes of one command."""
+        recorder = Recorder(self._kernel)
         for change in changes:
             effect = self._observe(change)
+            recorder.registered(change, effect)
             if effect is not None:
                 yield effect
 
@@ -104,7 +108,8 @@ class HookObserver:
             with project_lock(kernel.root):
                 state, instance = self._state(change.instance)
                 try:
-                    saved = save_parts(state, instance, given, outcome.contents)
+                    with kernel.changing_state(state, instance):
+                        saved = save_parts(state, instance, given, outcome.contents)
                 except KernelError as exc:
                     answer = {"operation": name, "problem": exc.as_dict()}
                 else:

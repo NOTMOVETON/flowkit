@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import time
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from ..errors import KernelError
 from ..io.content import Content, read_content, unified_diff
@@ -75,6 +75,31 @@ def wait_for_change(root: Path, notes: Sequence[Watched], deadline: float,
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return None
+        time.sleep(min(POLL_SECONDS, remaining))
+
+
+def stamps(paths: Iterable[str]) -> dict[str, _Stamp | None]:
+    """Return the times of files and, for folders, of every folder in them, where a new file leaves a trace."""
+    found = {}
+    for path in paths:
+        inner = [place for place, _, _ in os.walk(path)] if os.path.isdir(path) else []
+        found.update({item: _stamp(Path(item)) for item in (path, *inner)})
+    return found
+
+
+def wait_for_stir(paths: Sequence[str], before: dict[str, _Stamp | None], deadline: float,
+                  stop: Callable[[], None]) -> bool:
+    """Return once something in ``paths`` is not as it was and has settled, or ``False`` at the deadline."""
+    last = before
+    while True:
+        stop()
+        now = stamps(paths)
+        if now != before and now == last:
+            return True
+        last = now
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
         time.sleep(min(POLL_SECONDS, remaining))
 
 

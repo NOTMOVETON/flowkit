@@ -22,7 +22,7 @@ from .masking import Mask, texts_in
 from .stores import PLACES, Place, SecretFile, Stores, set_command
 
 __all__ = ["PLACES", "Delivery", "Mask", "Need", "Place", "SecretFile", "Secrets", "bound_name", "set_command",
-           "texts_in", "users_of"]
+           "texts_in"]
 
 # An answer of an operation cannot hold more, so a larger file is not looked for in it.
 _MAX_HIDDEN_BYTES = 1024 * 1024
@@ -33,9 +33,9 @@ def bound_name(instance: Instance, need: str) -> str:
     return instance.config.secrets.get(need, need)
 
 
-def users_of(extension: Extension, need: str) -> list[str]:
-    """Return the operations of an extension that get the secret for a need."""
-    return sorted(key for key, node in extension.operations.items() if need in node["secrets"])
+def _users_of(code: Mapping[str, Mapping[str, Any]], need: str) -> list[str]:
+    """Return which of the operations or programs of an extension get the secret for a need."""
+    return sorted(key for key, node in code.items() if need in node["secrets"])
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,17 @@ class Need:
     @property
     def operations(self) -> list[str]:
         """The operations that get the secret."""
-        return users_of(self.instance.extension, self.name)
+        return _users_of(self.instance.extension.operations, self.name)
+
+    @property
+    def programs(self) -> list[str]:
+        """The programs that get the secret."""
+        return _users_of(self.instance.extension.programs, self.name)
+
+    @property
+    def users(self) -> dict[str, list[str]]:
+        """All code that gets the secret. ``programs`` is there only when there are any."""
+        return {"operations": self.operations, **({"programs": self.programs} if self.programs else {})}
 
     @cached_property
     def terms(self) -> dict[str, Any] | None:
@@ -78,7 +88,7 @@ class Need:
         if self.file is None:
             return None
         return {"secret": self.secret, "store": self.file.place, **code_origin(self.instance.extension),
-                "operations": self.operations}
+                **self.users}
 
     @property
     def granted(self) -> bool:
@@ -120,7 +130,7 @@ class Need:
                                f"{self.command}{other}", **details)
         if self.granted:
             return None
-        ended = (" What was allowed before had another name, store, extension or list of operations."
+        ended = (" What was allowed before had another name, store, extension or list of operations and programs."
                  if self.agreed is not None else "")
         return KernelError("secret_not_granted", f"A person has not allowed {address} to use the secret {self.secret} "
                            f"for {self.name}.{ended} They can do it in a terminal with: {self.command}", **details)
@@ -128,7 +138,7 @@ class Need:
 
 @dataclass(frozen=True)
 class Delivery:
-    """What the process of a handler gets, and what takes it out of the answer again."""
+    """What the process of an operation or a program gets, and what takes it out of an answer again."""
 
     environment: Mapping[str, str] = field(default_factory=dict)
     mask: Mask = field(default_factory=Mask)
@@ -181,14 +191,22 @@ class Secrets:
 
     def deliver(self, extension: Extension, instance: Instance | None, operation: str) -> Delivery:
         """Prepare what an operation gets. A required secret that it cannot have stops the call."""
-        names = extension.operations[operation]["secrets"]
+        return self._deliver(extension, instance, "operation", operation, extension.operations[operation]["secrets"])
+
+    def deliver_to_program(self, instance: Instance, program: str) -> Delivery:
+        """Prepare what a program of an instance gets, by the same rules as for an operation."""
+        extension = instance.extension
+        return self._deliver(extension, instance, "program", program, extension.programs[program]["secrets"])
+
+    def _deliver(self, extension: Extension, instance: Instance | None, kind: str, user: str,
+                 names: list[str]) -> Delivery:
         required = [name for name in names if extension.manifest["secrets"][name]["required"]]
         if instance is None:
             if required:
-                raise KernelError("secret_not_granted", f"{operation} needs the secret {', '.join(required)}, which "
+                raise KernelError("secret_not_granted", f"{user} needs the secret {', '.join(required)}, which "
                                   f"only an instance can have. Connect one of {extension.id} and call the "
                                   "operation there.",
-                                  extension=extension.ref, operation=operation, needs=required)
+                                  extension=extension.ref, needs=required, **{kind: user})
             return Delivery()
         environment, hidden, problems = {}, [], []
         for need in (self.need(instance, name) for name in names):
@@ -206,8 +224,8 @@ class Secrets:
         if problems:
             first, *others = problems
             raise first if not others else KernelError(
-                first.code, " ".join(problem.message for problem in problems), operation=operation,
-                problems=[problem.as_dict() for problem in problems])
+                first.code, " ".join(problem.message for problem in problems),
+                problems=[problem.as_dict() for problem in problems], **{kind: user})
         return Delivery(environment, Mask(hidden))
 
     def value(self, name: str) -> str | None:

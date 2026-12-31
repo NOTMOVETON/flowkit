@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from ..context.document import fenced, fenced_value, one_line
 from ..schema import json_text
@@ -10,6 +10,8 @@ from ..storage.api import Ref
 
 _DIFF_LINES = 80
 _RESULT_LENGTH = 1000
+_WHEN_READY = ("If you were waiting for this, continue with it. Otherwise tell the person about it in one line and go on "
+               "with your current task.")
 _EVENTS = {"new": "is new", "changed": "changed", "accepted": "changed", "moved": "moved and changed",
            "found": "changed, not registered"}
 
@@ -39,6 +41,49 @@ def _outcome(effect: Mapping[str, Any]) -> str:
             if key in effect]
         return f"The operation `{effect['operation']}` ran" + (f"; {'; '.join(files)}" if files else "") + "."
     return ""
+
+
+def work_text(report: Mapping[str, Any], record: Mapping[str, Any]) -> str:
+    """Write the message about a work that somebody else created, changed or closed."""
+    title = f" ({one_line(record['title'])})" if record.get("title") else ""
+    name = f"Work `{report['work']}` of `{report['instance']}`{title}"
+    if report["event"] == "gone":
+        return f"{name} is not there any more."
+    if report["event"] == "closed":
+        outcome = f": {one_line(record['outcome'], _RESULT_LENGTH)}" if record.get("outcome") else "."
+        return f"{name} is {report['status']}{outcome}"
+    if report["event"] == "new":
+        shown = {key: record[key] for key in ("status", "urgent", "question", "now") if key in record}
+        return "\n".join([f"{name} is new.", *_field_lines(shown)])
+    return "\n".join([f"{name} changed.", *_field_lines(report["fields"])])
+
+
+def _field_lines(values: Mapping[str, Any]) -> list[str]:
+    return [f"- {key}: " + ("cleared" if value is None else one_line(
+        value if isinstance(value, str) else json_text(value), _RESULT_LENGTH)) for key, value in values.items()]
+
+
+def arrival_text(report: Mapping[str, Any], hint: str | None) -> str:
+    """Write the message about a new file that nobody has registered yet."""
+    instance, path = report["instance"], report["path"]
+    return "\n\n".join([f"{path} is new in `{instance}` and not registered. Read the file; `register {instance} "
+                        f"{path}` makes it a note.", *([hint] if hint else [])])
+
+
+def news_text(reports: Sequence[Mapping[str, Any]]) -> str:
+    """Join reports that reach a session without a question, and say in the last paragraph what to do about them."""
+    urgent = list(dict.fromkeys(_subject(report) for report in reports if report.get("urgent")))
+    last = _WHEN_READY
+    if urgent:
+        others = " Tell the person about the rest in one line." if any(not item.get("urgent") for item in reports) else ""
+        last = f"This is urgent, handle it now: {', '.join(urgent)}.{others}"
+    return "\n\n".join([*(report["text"] for report in reports), last])
+
+
+def _subject(report: Mapping[str, Any]) -> str:
+    if "work" in report:
+        return f"`{report['work']}` of `{report['instance']}`"
+    return f"`{Ref(report['id'], report['instance'])}`" if report.get("id") else f"`{report['path']}`"
 
 
 def effect_line(effect: Mapping[str, Any]) -> str:
@@ -77,6 +122,8 @@ def change_text(seen: Mapping[str, Any]) -> str:
     if seen.get("missing"):
         parts = [f"The file of {name} is gone. Ask the owner whether to restore it with `revert {command}` or to "
                  f"`forget {command}`."]
+    elif seen.get("new"):
+        parts = [f"{name} is new and registered. {_no_diff('new')}"]
     elif "previous_path" in seen:
         parts = [f"{name} moved here from {seen['previous_path']}. Its text is the same."]
     else:

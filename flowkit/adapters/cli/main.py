@@ -64,6 +64,9 @@ def _dispatch(command: str, args: dict[str, Any], **where: Any) -> dict[str, Any
 def _run(command: str, args: Mapping[str, Any], agent: Agent, *, machine: bool) -> int:
     answer = agent.answer(command, args)
     result = answer.result
+    if "exit_code" in result and not machine:
+        # A program ran here in the foreground. What there was to say, it has said itself.
+        return result["exit_code"]
     if not _print(render(result, machine=machine), sys.stdout if result["ok"] or machine else sys.stderr):
         return 1
     if answer.confirm is not None:
@@ -71,7 +74,7 @@ def _run(command: str, args: Mapping[str, Any], agent: Agent, *, machine: bool) 
     if command == "open" and result["ok"] and is_shared(agent.key):
         print("flowkit: no --session was given, so texts that any conversation received under the shared key "
               f"{agent.key} are left out. Pass --session KEY, or --full to get everything.", file=sys.stderr)
-    return 0 if result["ok"] else 1
+    return result.get("exit_code", 0) if result["ok"] else 1
 
 
 def _print(text: str, stream: TextIO) -> bool:
