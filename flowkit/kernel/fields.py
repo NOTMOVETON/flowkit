@@ -10,6 +10,7 @@ from .errors import KernelError
 
 _NAME = re.compile(r"[a-z][a-z0-9_-]*")
 _LOCAL_NAME = re.compile(r"[^\W_][\w-]*")
+_NOT_IN_NAME = re.compile(r"[^\w-]+")
 _VERSION = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 
 
@@ -33,9 +34,16 @@ def is_local_name(value: object) -> bool:
 def local_name(value: object, label: str) -> str:
     """Require a name given inside a project; letters of any alphabet are allowed."""
     if not isinstance(value, str) or not is_local_name(value):
-        raise KernelError("invalid_name", f"Use letters, digits, '_' and '-' for {label}, not {value!r}.",
-                          field=label)
+        fitting = _fitting_name(value)
+        raise KernelError("invalid_name", f"Use letters, digits, '_' and '-' for {label}, not {value!r}"
+                          + (f"; {fitting!r} would do." if fitting else "."),
+                          field=label, **({"suggestion": fitting} if fitting else {}))
     return value
+
+
+def _fitting_name(value: object) -> str:
+    """Make a valid name from what was given, or nothing when no letter or digit is left."""
+    return _NOT_IN_NAME.sub("-", value).strip("-_") if isinstance(value, str) else ""
 
 
 def version(value: object, label: str) -> str:

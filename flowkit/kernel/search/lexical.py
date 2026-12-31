@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Collection
+from collections import Counter
+from typing import Any, Collection, Mapping, Sequence
 
 from .api import Hit, IndexedDocument, Retriever, SearchContext
 from .catalogue import Catalogue
@@ -12,6 +13,11 @@ _TABLE = ("CREATE VIRTUAL TABLE IF NOT EXISTS lexical "
           "USING fts5(context, body, tokenize = 'unicode61 remove_diacritics 0')")
 # A word in the title or headings tells more than one in the text.
 _RANK = "bm25(lexical, 2.0, 1.0)"
+# A name is rare when at most this many documents, or this share of all, have it.
+_FEW = 3
+_RARE = 0.02
+# Enough to stay ahead of the best match by meaning that also has some of the other words.
+_NAMED = 1.1
 
 
 class LexicalRetriever:
@@ -46,18 +52,43 @@ class LexicalRetriever:
             return []
         rows = self._db.execute(
             f"SELECT chunks.id AS chunk, document, {_RANK} AS rank FROM lexical "
-            "JOIN chunks ON chunks.id = lexical.rowid WHERE lexical MATCH ? ORDER BY rank, chunk", (" OR ".join(f'"{term}"' for term in terms),))
+            "JOIN chunks ON chunks.id = lexical.rowid WHERE lexical MATCH ? ORDER BY rank, chunk",
+            (" OR ".join(map(_quoted, terms)),)).fetchall()
+        coverage = self._coverage(text, terms, {row["chunk"]: row["document"] for row in rows})
         best: dict[int, Hit] = {}
         for row in rows:
             if row["document"] in documents and row["document"] not in best:
-                best[row["document"]] = Hit(row["document"], row["chunk"], -row["rank"])
+                best[row["document"]] = Hit(row["document"], row["chunk"], -row["rank"], coverage[row["document"]])
                 if len(best) == limit:
                     break
         return list(best.values())
 
+    def _coverage(self, text: str, terms: Sequence[str], owners: Mapping[int, int]) -> dict[int, float]:
+        """Return the largest share of the words of the query that one chunk of each document has.
+
+        ``owners`` maps the found chunks to their documents. A rare name covers more than the whole query:
+        whoever writes one wants the documents that have it, whatever else the query says.
+        """
+        chunks = {term: {row["rowid"] for row in self._db.execute(
+            "SELECT rowid FROM lexical WHERE lexical MATCH ?", (_quoted(term),))} for term in terms}
+        matched = Counter(chunk for found in chunks.values() for chunk in found)
+        result: dict[int, float] = {}
+        for chunk, document in owners.items():
+            result[document] = max(result.get(document, 0.0), matched[chunk] / len(terms))
+        total = self._db.execute("SELECT count(*) FROM documents").fetchone()[0]
+        for name in self._normalizer.query_names(text):
+            having = {owners[chunk] for chunk in set.intersection(*(chunks.get(stem, set()) for stem in name))}
+            if len(having) <= max(_FEW, total * _RARE):
+                result.update(dict.fromkeys(having, _NAMED))
+        return result
+
     def status(self) -> dict[str, Any]:
         """There is nothing to report beyond the counts of the catalogue."""
         return {}
+
+
+def _quoted(term: str) -> str:
+    return f'"{term}"'
 
 
 def lexical_retriever(catalogue: Catalogue, context: SearchContext) -> Retriever:

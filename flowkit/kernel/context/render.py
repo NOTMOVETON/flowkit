@@ -13,6 +13,7 @@ from ..schema import Contract
 from ..storage.api import StorageService
 from .bindings import PRIORITY, instruction_layers, route_additions, route_guidance
 from .document import Context, Document, fenced_value, fenced_yaml
+from .entry import EntryText, entry_texts
 from .inputs import Brief, Mode, resolve_brief, system_values
 from .maps import require_notes
 from .parts import Owner, Part, expand
@@ -57,13 +58,19 @@ class _Builder:
         self.router = Router(project, self.extensions)
         self.texts = PartTexts(kernel.providers, self.state)
         self.document = Document(received, limit_bytes)
+        # Texts of entries that an answer without entries may give in another place.
+        self.known: dict[str, EntryText] = {}
+
+    def _scope(self, instance: Instance | None, skill: ResolvedSkill | None = None, work: str | None = None, *,
+               requested: bool) -> Scope:
+        return Scope(self.project, self.storage, self.state, self.sources, self.extensions, self.texts,
+                     instance, skill, work, requested)
 
     def provide(self, *, instance: Instance | None = None, skill: ResolvedSkill | None = None,
                 work: str | None = None, requested: bool = True) -> None:
         """Let every registered area add its sections for a scope."""
-        scope = Scope(self.project, self.storage, self.state, self.sources, self.extensions, self.texts,
-                      instance, skill, work, requested)
-        self.kernel.providers.add_to(self.document, self.kernel, self.session, scope)
+        self.kernel.providers.add_to(self.document, self.kernel, self.session,
+                                     self._scope(instance, skill, work, requested=requested))
 
     def entries(self, instance: Instance | None, *, requested: bool) -> None:
         """Give the project entry and, when there is one, the entry of the instance."""
@@ -71,9 +78,38 @@ class _Builder:
         if instance is not None:
             self.provide(instance=instance, requested=requested)
 
+    def recognise_entries(self, instance: Instance | None) -> None:
+        """Get to know the texts of the entries, so that those this answer gives count as delivered."""
+        for place in (None, instance) if instance else (None,):
+            try:
+                found = entry_texts(self._scope(place, requested=False))
+            except KernelError:
+                continue  # The entry cannot be read now. The skill may do without it; at worst a text comes twice.
+            for text, entry in found.items():
+                self.known.setdefault(text, entry)
+
+    def delegation(self, parts: Sequence[Part], target: ResolvedSkill, brief: Brief) -> None:
+        """Give an executor the context its skill asks for, but for texts of entries that it has."""
+        for part in parts:
+            text = self.texts.text(part, target.instance, brief.values, target.inputs.schema)
+            entry = self.known.get(text.strip("\n"))
+            if entry is None:
+                self.document.add(part.name, text)
+            else:
+                self.document.add(part.name, entry.section, slot=entry.slot)
+
     def parts(self, parts: Sequence[Part], owner: Owner, values: Mapping[str, Any], schema: dict) -> None:
         for part in parts:
-            self.document.add(part.name, self.texts.text(part, owner.instance, values, schema))
+            entry = self._entry(part)
+            self.document.add(part.name, self.texts.text(part, owner.instance, values, schema),
+                              slot=entry.slot if entry else "", stands_for=entry.section if entry else "")
+
+    def _entry(self, part: Part) -> EntryText | None:
+        return self.known.get(part.text.strip("\n")) if part.shared else None
+
+    def _is_told(self, part: Part) -> bool:
+        entry = self._entry(part)
+        return entry is not None and self.document.has(entry.slot, entry.section)
 
     def skill(self, target: ResolvedSkill, brief: Brief, *, additions: Sequence[Part], include_rules: bool,
               assignment: str | None, work: str | None) -> None:
@@ -85,6 +121,8 @@ class _Builder:
         self.document.add("instructions", f"## Instructions\n\n{PRIORITY}")
         for layer in instruction_layers(target, self.sources, additions=additions, include_rules=include_rules,
                                         assignment=assignment):
+            if all(map(self._is_told, layer.parts)):
+                continue
             self.document.add(layer.title, f"### {layer.title}")
             self.parts(layer.parts, target.owner, brief.values, target.inputs.schema)
         for alias in (*target.declaration["use"], *target.rules.use):
@@ -204,27 +242,30 @@ def brief_context(kernel: Kernel, project: Project, session: str, address: str, 
 def compose_delegated(kernel: Kernel, project: Project, session: str, address: str, *, inputs: Mapping[str, Any],
                       instructions: str | None = None, caller: str | None = None,
                       caller_additions: Sequence[Part] | None = None, caller_facts: Mapping[str, str] | None = None,
-                      work: str | None = None, cwd: Path | None = None, limit_bytes: int | None = None) -> Context:
+                      work: str | None = None, cwd: Path | None = None, received: Mapping[str, str] | None = None,
+                      limit_bytes: int | None = None) -> Context:
     """Build everything the executor of an assignment gets in a session of its own.
 
     The executor has none of the entries its caller has seen, so the answer holds the
     ``delegation.context`` of the skill, the facts about the project the caller works on, and
-    the skill with all rules that apply to it. Nothing is remembered as delivered.
+    the skill with all rules that apply to it. Texts that entries hold too are remembered as parts of
+    these and left out when the session has ``received`` them.
 
     ``inputs`` and ``instructions`` come from the assignment. ``caller`` is the instance that
     gave it. ``caller_additions`` are the instructions its route adds and ``caller_facts`` its
     ``project`` facts (``code``, ``docs``, ``rules``); by default both are taken from the route
     in ``address`` (:func:`route_additions`) and the calling instance as they are now.
     """
-    builder = _Builder(kernel, project, session, cwd=cwd, received={}, limit_bytes=limit_bytes)
+    builder = _Builder(kernel, project, session, cwd=cwd, received=received or {}, limit_bytes=limit_bytes)
     target = builder.router.resolve(address, project.instance(caller) if caller else None)
     _check_work(kernel, target, work)
     brief = resolve_inputs(builder.storage, target, inputs, mode="agent")
+    builder.recognise_entries(target.instance)
     delegation = target.declaration.get("delegation")
     if delegation:
         parts = expand(target.owner, [delegation["context"]], builder.sources,
                        where=f"{target.endpoint} delegation context")
-        builder.parts(parts, target.owner, brief.values, target.inputs.schema)
+        builder.delegation(parts, target, brief)
     if caller_facts is None:
         caller_facts = {key: str(path) for key, path in target.caller.facts.items()} if target.caller else {}
     if caller_facts:

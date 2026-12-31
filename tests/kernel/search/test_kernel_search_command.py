@@ -57,6 +57,24 @@ def test_scopes(nested, note, find):
     nested.fails("search", "unknown_instance", instance="c", query="motor")
 
 
+def test_without_an_instance_the_whole_project_is_searched(nested, note):
+    for instance in ("a", "a.inner", "b"):
+        note(nested, instance, "n.md", "motor")
+    nested.ok("link", instance="b", note="n", relation="about", targets=["a:n"])
+    nested.write("a/instance.yaml", nested.read("a/instance.yaml") + "extensions: {except: [second]}\n")
+
+    def search(**args):
+        return nested.ok("search", human=False, query="motor", **args)
+    result = search()
+    assert set(by_ref(result)) == {"a:n", "a.inner:n", "b:n"} and "instance" not in result
+    assert result["searched"] == ["a", "a.inner", "b"]
+    assert set(by_ref(search(project=True))) == set(by_ref(result))
+    assert set(by_ref(search(tree="a"))) == {"a:n", "a.inner:n"}
+    assert set(by_ref(search(depth=1, **{"in": "b"}))) == {"b:n", "a:n"}
+    # An instance still sees only what is visible from it.
+    assert set(by_ref(search(instance="a", project=True))) == {"n", "a.inner:n"}
+
+
 def test_a_tree_from_the_project_root_holds_everything(sample, note, find):
     sample.ok("connect", extension="sample", folder=".", name="wiki")
     sample.ok("connect", extension="sample", folder="part")

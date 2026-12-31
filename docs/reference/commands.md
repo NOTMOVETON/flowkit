@@ -275,7 +275,7 @@ For agents and people.
 | `--inputs` | YAML | The brief of the skill; see its input contract. |
 | `--from` | text | Address of the instance the skill is called from. A single call with ext: works without it too. |
 | `--work` | text | Name of the work in the instance that the skill is opened for. |
-| `--assignment` | text | Id of an assignment to execute, instead of an address, inputs, from and work. |
+| `--assignment` | text | Id of an assignment to execute, instead of an address, inputs, from and work. One made with delegate gets this session as its executor. |
 | `--cwd` | text | Absolute working directory of the session. Repository rules that the agent environment reads there by itself are left out. |
 | `--full` | switch | Repeat texts this session already has. |
 | `--limit-bytes` | number, at least 1 | Refuse an answer above this many bytes instead of cutting it. |
@@ -342,7 +342,7 @@ For agents and people.
 
 ### `register`
 
-Register your new or edited files in the map.
+Register your new or edited files, or all in a folder, in the map.
 
 ```
 flowkit register <instance> <paths>...
@@ -353,7 +353,7 @@ For agents and people.
 | Argument | Value | Meaning |
 |---|---|---|
 | `<instance>`, required | text | Address of the instance you work in. |
-| `<paths>`, required | one or more texts | Files, relative to the instance folder. |
+| `<paths>`, required | one or more texts | Files or folders, relative to the instance folder. Of a folder all files are taken that nothing ignores; . is the whole instance. |
 | `--id` | text | Short permanent name, unique in the instance. |
 | `--type` | text | Note type; see types. |
 | `--about` | text | What it is about, in one line. Empty text removes it from a note. |
@@ -720,7 +720,8 @@ For agents and people.
 | `--request-id`, required | text | Your own key of this request. Repeat it with the same arguments when an answer was lost. |
 | `--from` | text | Address of the instance the skill is called from, if any; a route that leaves an instance has that instance as its caller. |
 | `--parent-id` | text | Id of the assignment this session executes and needs the result for. |
-| `--child-session` | text | Session key of the executor. Without it this session executes the assignment. |
+| `--delegate` | switch | For a subagent: the first other session that opens the assignment by its id becomes its executor. Without this and child_session the assignment is for this session. |
+| `--child-session` | text | Session key of the executor, instead of delegate, when it is known already. |
 | `--work` | text | Name of the work in the instance of the skill. |
 | `--instructions` | text | Instructions for this assignment only. They have the highest priority. |
 
@@ -826,14 +827,14 @@ For agents and people.
 Find notes by words and, when it is switched on, by meaning.
 
 ```
-flowkit search <instance> <query>
+flowkit search [<instance>] <query>
 ```
 
 For agents and people.
 
 | Argument | Value | Meaning |
 |---|---|---|
-| `<instance>`, required | text | Address of the instance you work in; by default only its notes are searched. |
+| `<instance>` | text | Address of the instance you work in; by default only its notes are searched. Without it every instance of the project is searched. |
 | `<query>`, required | text | What to find, in your own words. |
 | `--in` | text | Search in the instance with this address instead. |
 | `--tree` | text | Search in the instance with this address and all instances inside its folder. |
@@ -846,7 +847,7 @@ For agents and people.
 
 ### `index`
 
-Show the state of the search index, update or rebuild it.
+Show the state of the search index, update or rebuild it, with the vectors for search by meaning.
 
 ```
 flowkit index [<action>]
@@ -857,6 +858,7 @@ For agents and people.
 | Argument | Value | Meaning |
 |---|---|---|
 | `<action>` | `status`, `sync`, `rebuild` | status (default), sync: index everything now, rebuild: start from nothing. |
+| `--seconds` | number, at least 1 | Stop computing vectors for search by meaning after this time; another sync goes on. Without it everything is computed. |
 
 ### `fetch-model`
 

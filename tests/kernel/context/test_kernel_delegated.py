@@ -32,11 +32,12 @@ skills: {architecture: {add: Keep it local.}}
             "### From the calling skill", "Hand over a single paragraph.",
             "### Rules of the instance `code`", "Record decisions in the lab documentation.", "Keep it local.",
             "### From the assignment", "Answer {{literally}} today.")
-    # Nothing of the entries or of the calling skill, and nothing to remember.
+    # Nothing more of the entries and nothing of the calling skill.
     for absent in ("Working with FlowKit", "Keep the example reproducible", "Discuss before you design",
                    "Compare the options with the user", "## Skills", "Use it when the direction"):
         assert absent not in context.text
-    assert context.delivered == {}
+    # What the entries give as well is remembered under their slots.
+    assert set(context.delivered) == {":context:description", "code:context:repository", "code:context:rules"}
 
 
 def test_the_caller_in_another_instance_supplies_its_facts(lab, delegated):

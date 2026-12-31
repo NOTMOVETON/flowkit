@@ -28,6 +28,7 @@ def scope_of(project: Project, request: Request) -> Scope:
 
 def _instances(project: Project, request: Request) -> list[Instance]:
     """Return the instances to search in: the acting one, another one, one with all nested in its folder, or all.
+    Without an acting one these are all unless one is chosen.
 
     Only instances whose extension is visible from the acting one are returned; one that is asked
     for by name must be visible.
@@ -46,14 +47,14 @@ def _instances(project: Project, request: Request) -> list[Instance]:
         folder = project.path_of(tree)
         chosen = [item for item in project.instances.values() if contains(folder, item.path)]
     else:
-        chosen = list(project.instances.values()) if request.whole else [acting]
+        chosen = list(project.instances.values()) if request.whole or acting is None else [acting]
     return [item for item in chosen if _visible(project, acting, item)]
 
 
-def reachable(project: Project, acting: Instance) -> set[str]:
+def reachable(project: Project, acting: Instance | None) -> set[str]:
     """Return the addresses that links may lead to from the acting instance: all that are visible from it."""
     return {item.address for item in project.instances.values() if _visible(project, acting, item)}
 
 
-def _visible(project: Project, acting: Instance, other: Instance) -> bool:
-    return other.address == acting.address or project.visible(acting, other.extension.id)
+def _visible(project: Project, acting: Instance | None, other: Instance) -> bool:
+    return acting is None or other.address == acting.address or project.visible(acting, other.extension.id)

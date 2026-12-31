@@ -38,8 +38,8 @@ def agent_tools() -> Mapping[str, api.Command]:
                              for command in api.COMMANDS if command.audience == "agent"})
 
 
-def longest_wait(host: Host) -> int | None:
-    """Return how long ``wait`` may take, in seconds, so that it answers before the host gives up."""
+def longest_call(host: Host) -> int | None:
+    """Return how long a call may take, in seconds, so that it answers before the host gives up."""
     return None if host.call_seconds is None else host.call_seconds - _SPARE_SECONDS
 
 
@@ -51,7 +51,7 @@ def describe_tools(host: Host) -> list[dict[str, Any]]:
 def _describe(name: str, command: api.Command, host: Host) -> dict[str, Any]:
     schema = copy.deepcopy(command.arguments)
     schema["properties"].update(copy.deepcopy(dict(_ADDED)))
-    about, longest = command.description, longest_wait(host)
+    about, longest = command.description, longest_call(host)
     if command.name == "wait" and longest is not None:
         about += f" One call waits for at most {longest} seconds here. When the time ran out, call the tool again."
     tool: dict[str, Any] = {"name": name, "description": about, "inputSchema": schema}

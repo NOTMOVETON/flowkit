@@ -51,8 +51,10 @@ class _Section:
 
 def _sections(context: Context) -> list[_Section]:
     """Divide an answer. The parts of a skill stay together: half of its instructions would mislead."""
-    entries = [_Section(item.slot.lstrip(":"), _title(item), (item,)) for item in context.fragments if item.slot]
-    rest = tuple(item for item in context.fragments if not item.slot)
+    # Entries come first. A text of an entry that stands among the instructions of a skill belongs to these.
+    first = next((index for index, item in enumerate(context.fragments) if not item.slot), len(context.fragments))
+    entries = [_Section(item.slot.lstrip(":"), _title(item), (item,)) for item in context.fragments[:first]]
+    rest = context.fragments[first:]
     if not rest:
         return entries
     skill = context.opened.skill if context.opened else None

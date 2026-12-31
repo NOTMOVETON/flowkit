@@ -278,6 +278,8 @@ flowkit register robotics.arm "решения/Бюджет задержки.md" 
     line: 3
 ```
 
+A folder can be registered at once, for example when you bring in notes you already have: `flowkit register robotics обзоры` takes every file below it that nothing ignores, `flowkit register robotics .` the whole instance. The answer counts them and names only those that need attention. Notes that somebody else has edited are counted, not accepted.
+
 With a plugin the edits an agent makes with its editing tools are registered by themselves, in folders where notes are kept.
 
 **Links.** The prose has an ordinary link to the file. The map records what the link means. FlowKit never invents a meaning; it only points out links that have none, as above.
@@ -409,7 +411,7 @@ flowkit search robotics.arm "задержки сообщений" --project
   path: robotics/обзоры/Обзор DDS.md
 ```
 
-Search by words always works, for Russian and English word forms. Search by meaning is [an optional part](install.md#semantic-search). By default one instance is searched. `--tree robotics` adds the instances inside it, `--project` takes everything, `--type` and `--folder` narrow it, `--depth 1` adds notes one link away, `--archive` adds closed works.
+Search by words always works, for Russian and English word forms. Search by meaning is [an optional part](install.md#semantic-search). Matches in words count more the more of your query they cover; a rare name or identifier always counts fully. With an instance only its notes are searched, without one, as in `flowkit search "задержки сообщений"`, those of the whole project. `--tree robotics` adds the instances inside it, `--project` takes all that the instance may see, `--type` and `--folder` narrow it, `--depth 1` adds notes one link away, `--archive` adds closed works.
 
 ## React to changes and answer in a file
 
@@ -529,13 +531,13 @@ There is no folder, map or state behind such a call, and settings have the defau
 
 ## Subagents
 
-Ask the agent to give a part of the work to a subagent. It then creates an assignment: a skill, a filled brief and the session of the executor. FlowKit gives the executor the texts it needs and checks the form of the result.
+Ask the agent to give a part of the work to a subagent. It then creates an assignment: a skill and a filled brief. FlowKit gives the executor the texts it needs and checks the form of the result.
 
 <!-- run -->
 ```sh
 flowkit assignments.create robotics.reading.read \
   --inputs '{source: "https://www.omg.org/spec/DDS/", question: "От чего зависит задержка?"}' \
-  --instructions "Только раздел про QoS." --child-session worker-1 --request-id read-dds
+  --instructions "Только раздел про QoS." --delegate --request-id read-dds
 ```
 
 <!-- output -->
@@ -548,7 +550,9 @@ instructions: Только раздел про QoS.
 status: open
 ```
 
-The executor opens the assignment by its id, works, and sends the result with `assignments.complete`; `assignments.get` shows it to the one who asked. If the brief is unusable the executor says so with `assignments.problem` instead of guessing. FlowKit starts no agents itself: that is up to the environment.
+The agent puts the id from the answer into the task of the subagent. The first other session that opens the assignment, with `flowkit open --assignment <id>`, becomes its executor; a later one is refused with `assignment_claimed`. The id is a secret between the two. An environment that knows the session key of the executor in advance can name it with `--child-session` instead.
+
+The executor works and sends the result with `assignments.complete`; `assignments.get` shows it to the one who asked. If the brief is unusable the executor says so with `assignments.problem` instead of guessing. FlowKit starts no agents itself: that is up to the environment.
 
 ## Several sessions and git branches
 
@@ -631,7 +635,7 @@ problems:
 | `unresolved_merge` | A map or state file has conflict markers of git. The message names the two ways to finish the merge |
 | Links or works point to an old address | `flowkit problems --all`, then the `relink` command it names |
 | Files listed under `claimed_twice` | Two maps have the same file. The entry names the command that settles it |
-| A note is not found | `flowkit index sync`, then `flowkit index rebuild` |
+| A note is not found, or a search says that chunks are waiting | `flowkit index sync`, then `flowkit index rebuild` |
 | An agent does not know what it was told before | Start a new session, or tell it to run `flowkit reset` and `flowkit open` |
 
 `.flowkit/` holds only what this machine remembers: which texts sessions received, assignments, notices, copies for `revert` and the search index. Do not delete it while a session is working. Without it notes, maps and state are intact, but sessions get all texts again, assignments and notices are lost, and a note that was edited before the next `flowkit check` cannot be reverted.

@@ -10,7 +10,7 @@ from ..errors import KernelError
 from ..operations.call import call_operation
 from ..sessions.assignments import Assignments
 from ..sessions.attachments import DEFAULT_CHUNK, MAX_CHUNK
-from .base import Command, arguments, text
+from .base import Command, arguments, flag, text
 from .limits import cut, paging
 
 if TYPE_CHECKING:
@@ -29,7 +29,8 @@ _PROBLEM = {
 }
 
 
-def _assignments(kernel: Kernel, session: str | None) -> Assignments:
+def assignments(kernel: Kernel, session: str | None) -> Assignments:
+    """Give access to the assignments of an approved project."""
     kernel.require_approved()
     return Assignments(kernel, session)
 
@@ -40,8 +41,8 @@ def open_assignment(kernel: Kernel, session: str, args: dict[str, Any], *, cwd: 
     fixed = sorted(args.keys() & {"address", "inputs", "from", "work"})
     if fixed:
         raise KernelError("invalid_request", f"The assignment already fixes {', '.join(fixed)}.", arguments=fixed)
-    return _assignments(kernel, session).open(args["assignment"], received=received, cwd=cwd,
-                                              limit_bytes=args.get("limit_bytes"))
+    return assignments(kernel, session).open(args["assignment"], received=received, cwd=cwd,
+                                             limit_bytes=args.get("limit_bytes"))
 
 
 def _call(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -51,35 +52,36 @@ def _call(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
 
 
 def _create(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    return _assignments(kernel, session).create(
+    return assignments(kernel, session).create(
         args["address"], args["inputs"], args["request_id"], caller=args.get("from"), parent_id=args.get("parent_id"),
-        child_session=args.get("child_session"), work=args.get("work"), instructions=args.get("instructions"))
+        child_session=args.get("child_session"), delegate=args.get("delegate", False), work=args.get("work"),
+        instructions=args.get("instructions"))
 
 
 def _get(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    return _assignments(kernel, session).get(args["id"])
+    return assignments(kernel, session).get(args["id"])
 
 
 def _resume(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    found = _assignments(kernel, session)
+    found = assignments(kernel, session)
     return found.resume(args["id"]) if "id" in args else cut(
         "assignments", found.listed(), args)
 
 
 def _complete(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    return _assignments(kernel, session).complete(args["id"], args["outputs"], args["request_id"])
+    return assignments(kernel, session).complete(args["id"], args["outputs"], args["request_id"])
 
 
 def _problem(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    return _assignments(kernel, session).problem(args["id"], args["problem"], args["request_id"])
+    return assignments(kernel, session).problem(args["id"], args["problem"], args["request_id"])
 
 
 def _correct(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    return _assignments(kernel, session).correct(args["id"], args["inputs"], args["request_id"])
+    return assignments(kernel, session).correct(args["id"], args["inputs"], args["request_id"])
 
 
 def _attachment(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    return _assignments(kernel, session).attachment(
+    return assignments(kernel, session).attachment(
         args["id"], args["pointer"], args.get("offset", 0), args.get("limit", DEFAULT_CHUNK))
 
 
@@ -100,7 +102,9 @@ COMMANDS: tuple[Command, ...] = (
                 "from": text("Address of the instance the skill is called from, if any; "
                              "a route that leaves an instance has that instance as its caller."),
                 "parent_id": text("Id of the assignment this session executes and needs the result for."),
-                "child_session": text("Session key of the executor. Without it this session executes the assignment."),
+                "delegate": flag("For a subagent: the first other session that opens the assignment by its id becomes "
+                                 "its executor. Without this and child_session the assignment is for this session."),
+                "child_session": text("Session key of the executor, instead of delegate, when it is known already."),
                 "work": text("Name of the work in the instance of the skill."),
                 "instructions": text("Instructions for this assignment only. They have the highest priority."),
             }, ["address", "inputs", "request_id"]), _create, positional=("address",)),

@@ -286,7 +286,8 @@ def test_help(run):
     assert code == 0 and all(f"    {name} " in out for name in ("open", "register", "mcp", "hook"))
     out = run("help", "register")[1]
     assert "FLOWKIT_SESSION" in run("help")[1] and "one terminal window share one" in " ".join(run("help")[1].split())
-    assert "usage: flowkit register" in out and "Register your new or edited files in the map." in out
+    assert "usage: flowkit register" in out
+    assert "Register your new or edited files, or all in a folder, in the map." in out
     # Whoever passes the common options with every command may do so here as well.
     assert run("help", "register", "--session", "s", "--json")[1] == run("help", "--root", "/r", "register")[1] == out
     with pytest.raises(SystemExit):
@@ -311,3 +312,31 @@ def test_an_unusable_home_is_reported(monkeypatch, capsys):
     monkeypatch.setenv("FLOWKIT_HOME", "relative")
     assert main(["mcp"]) == 1
     assert "absolute" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("words", "expected"), [
+    (["motor"], {"query": "motor"}), (["notes", "motor"], {"instance": "notes", "query": "motor"}),
+    (["--limit", "5", "motor"], {"query": "motor", "limit": 5}),
+    (["--limit", "5", "notes", "motor"], {"instance": "notes", "query": "motor", "limit": 5}),
+    (["notes", "--limit", "5", "motor"], {"instance": "notes", "query": "motor", "limit": 5}),
+    (["motor", "--in", "notes"], {"query": "motor", "in": "notes"}),
+])
+def test_search_takes_the_query_alone(words, expected):
+    parser, _ = build_parser()
+    options = vars(parser.parse_args(["search", *words]))
+    common = (COMMAND, "root", "session", "json")
+    assert {name: value for name, value in options.items() if name not in common} == expected
+
+
+def test_search_needs_a_query(run, capsys):
+    with pytest.raises(SystemExit):
+        run("search", "--limit", "5")
+    assert "the following arguments are required: QUERY" in capsys.readouterr().err
+    assert "[INSTANCE] QUERY" in run("help", "search")[1]
+
+
+def test_the_whole_project_is_searched_without_an_instance(run, space):
+    space.write("notes/n.md", "задержка")
+    space.ok("register", instance="notes", paths=["."])
+    code, out, _ = run("search", "задержки")
+    assert code == 0 and "ref: notes:n" in out

@@ -12,7 +12,7 @@ from .api import Key, Request, SearchContext
 from .catalogue import discard
 from .index import SearchIndex, open_index
 from .notes import NOTES, note_document
-from .pipeline import search
+from .pipeline import search, unfinished
 from .scope import scope_of
 
 # A registration does not wait long for a busy index: the next search finds what was missed.
@@ -66,16 +66,18 @@ class Search:
             found = index.outdated(storage, list(self._context.parts.sources.values()))
             return {"outdated": len(found.changed) + len(found.removed), **_described(index)}
 
-    def update(self, storage: StorageService, *, rebuild: bool = False) -> dict[str, Any]:
-        """Index everything now, with ``rebuild`` from nothing, and describe the result."""
+    def update(self, storage: StorageService, *, rebuild: bool = False, seconds: float | None = None) -> dict[str, Any]:
+        """Index everything now, with ``rebuild`` from nothing, and describe the result.
+
+        The texts are read in any case; computing vectors stops soon after ``seconds``, and the next call goes on.
+        """
         context = self._context
         if rebuild:
             discard(self._root)
         with open_index(self._root, context) as index:
             updated = index.refresh(storage, list(context.parts.sources.values()))
-            for name in list(index.retrievers):
-                index.catch_up(name, None, None)
-            return {**updated, **_described(index)}
+            waiting = sum(index.catch_up(name, None, seconds) or 0 for name in list(index.retrievers))
+            return {**updated, **_described(index), **unfinished(waiting)}
 
 
 def _described(index: SearchIndex) -> dict[str, Any]:

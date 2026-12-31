@@ -70,6 +70,11 @@ class Opened:
     work: str | None = None
 
 
+def slot_name(scope: Scope, provider: str, slot: str) -> str:
+    """Name a slot in the whole project: by the instance, the provider and the part."""
+    return f"{scope.instance.address if scope.instance else ''}:{provider}:{slot}"
+
+
 Provider = Callable[["Kernel", str, Scope], Iterable[Section]]
 # Called with the session once an answer of ``open`` is complete and before it is given out. This is
 # where an area may change state; an error of an observer refuses the answer.
@@ -117,9 +122,8 @@ class Providers:
 
     def add_to(self, document: Document, kernel: Kernel, session: str, scope: Scope) -> None:
         """Append the sections of every provider to an answer."""
-        owner = scope.instance.address if scope.instance else ""
         for item in self._registrations:
             for section in item.provider(kernel, session, scope):
-                name = f"{owner}:{item.name}:{section.slot}"
+                name = slot_name(scope, item.name, section.slot)
                 document.add(name, section.text, slot="" if scope.skill else name, repeat=scope.requested,
                              shown=section.shown)

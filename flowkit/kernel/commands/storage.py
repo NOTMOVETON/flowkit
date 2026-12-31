@@ -19,6 +19,7 @@ from ..project.tree import Instance
 from ..sessions.outside import OutsideEdits
 from ..storage.api import Folder, Ref, StorageService, parse_ref
 from .base import Command, arguments, flag, text
+from .folders import files_below, split_folders
 from .limits import DEFAULT_LIMIT, cut_groups, cut_inside, page, paging, summary
 from .project import describe_instances
 
@@ -175,18 +176,21 @@ def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
     result: dict[str, Any] = {"instance": args["instance"]}
     with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
-        moved_from = args.get("moved_from")
-        marks, paths = OutsideEdits(kernel.database, session), [storage.note_path(instance, path)
-                                                                for path in args["paths"]]
+        moved_from, marks = args.get("moved_from"), OutsideEdits(kernel.database, session)
+        named, folders = split_folders(storage, instance, args["paths"], args.keys())
         # Before anything is handed over, because that would register half of what is refused.
-        refuse_outside(storage, marks, instance, paths,
-                       storage.origin(instance, paths[0], args.get("id"), moved_from) if len(paths) == 1 else None)
+        refuse_outside(storage, marks, instance, named,
+                       storage.origin(instance, named[0], args.get("id"), moved_from) if len(named) == 1 else None)
+        found = files_below(storage, marks, instance, folders)
+        paths = list(dict.fromkeys((*named, *found.new)))
         crossed = storage.arrivals(instance, paths, moved_from)
         if crossed:
             result["crossed"], moved_from = crossed, None
-        done = storage.register(instance, args["paths"], values, force=args.get("force", False),
-                                moved_from=moved_from)
+        done = storage.register(instance, paths, values, force=args.get("force", False), moved_from=moved_from)
+        # The type is meant for new files; notes that only lie in the folder keep theirs.
+        done += storage.register(instance, [path for path in found.edited if path not in paths], {})
         marks.own(instance.path, [item.entry.id for item in done])
+        result.update(found.described(storage, instance))
         result.update(summary(storage.describe_registered(done), _ATTENTION, args, _ONE_LIMIT))
     return {**result, **_shown_effects(result, args, _ONE_LIMIT)}
 
@@ -399,9 +403,11 @@ _PAGE = paging(_ONE_LIMIT, "entries of each kind")
 COMMANDS: tuple[Command, ...] = (
     Command("check", "Compare files with the map and follow moved files. Without an instance check all of them.",
             arguments({"instance": _INSTANCE, **_PAGE}), _check, positional=("instance",)),
-    Command("register", "Register your new or edited files in the map.",
-            arguments({"instance": _INSTANCE, "paths": _texts("Files, relative to the instance folder."), "id": _ID,
-                       "type": _TYPE, "about": _ABOUT,
+    Command("register", "Register your new or edited files, or all in a folder, in the map.",
+            arguments({"instance": _INSTANCE,
+                       "paths": _texts("Files or folders, relative to the instance folder. Of a folder all files are "
+                                       "taken that nothing ignores; . is the whole instance."),
+                       "id": _ID, "type": _TYPE, "about": _ABOUT,
                        "moved_from": text("Former path of the file, when it was moved and edited; <address>:<id> when "
                                           "it came from another instance."),
                        "force": flag("Register files that the ignore globs of the map or git leave out.")},

@@ -20,7 +20,8 @@ _FINISH_SECONDS = 10
 _INSTRUCTIONS = (
     "FlowKit keeps the methods, notes and state of a project. Use these tools to open the project, an instance or a "
     "skill and follow its instructions, to find, read, register and link notes, to keep the state of works, to hand "
-    "assignments to subagents and to run operations of extensions. Start with flowkit_open.")
+    "assignments to subagents and to run operations of extensions. Start with flowkit_open. "
+    "Texts of FlowKit name the commands as in a shell: `flowkit assignments.create` is flowkit_assignments_create.")
 
 
 def _error(request: object, code: int, message: str) -> dict[str, Any]:

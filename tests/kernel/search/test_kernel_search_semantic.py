@@ -72,6 +72,34 @@ def test_a_search_embeds_a_bounded_part(one, embedder, slow):
     assert len(embedder.embedded) == 40
 
 
+def test_the_rest_is_still_found_by_words(one, embedder, slow):
+    many(one, 40)
+    result = search(one, "39")
+    assert [item["ref"] for item in result["results"]] == ["n39"] and result["waiting"]["chunks"] == 24
+
+
+def test_sync_computes_all_vectors_and_says_so(one, embedder):
+    many(one, 40)
+    assert embedder.embedded == []  # Registration computes nothing.
+    first = one.ok("index", action="sync")
+    assert (first["chunks"], first["methods"]["semantic"]["embedded_chunks"]) == (40, 40)
+    assert first["methods"]["semantic"]["embedded_now"] == 40 and "waiting" not in first
+    assert "embedded_now" not in one.ok("index", action="sync")["methods"]["semantic"]
+    search(one, "delay")
+    assert len(embedder.embedded) == 40
+
+
+def test_a_sync_with_a_time_limit_goes_on_in_the_next_one(one, embedder, monkeypatch):
+    from flowkit.kernel.search import semantic as module
+    many(one, 40)
+    clock = iter(range(0, 1000, 5))
+    monkeypatch.setattr(module, "monotonic", lambda: next(clock))
+    first = one.ok("index", action="sync", seconds=8)
+    assert first["methods"]["semantic"]["embedded_now"] == 32 and first["waiting"]["chunks"] == 8
+    assert "flowkit index sync" in first["waiting"]["message"]
+    assert "waiting" not in one.ok("index", action="sync", seconds=8)
+
+
 def test_an_interrupted_sync_continues(one, embedder):
     many(one, 40)
     embedder.fail_after = 32
@@ -154,3 +182,26 @@ def test_semantic_search_can_be_switched_off(one, note):
     note(one, "a", "n.md", "motor")
     one.ok("config", key="search.semantic", value="off")
     assert search(one)["unavailable"][0]["code"] == "semantic_off"
+
+
+def test_a_common_word_does_not_outrank_the_best_match_by_meaning(one, embedder):
+    """One accidental word of several against a paraphrase; found by a run with a real model."""
+    one.write("a/nets.md", "# Сеть\n\nПрофиль теряет сообщения при плохой связи, борщ часы")
+    one.write("a/soup.md", "# Борщ\n\nборщ суп суп")
+    one.write("a/clock.md", "# Часы\n\nчасы")
+    one.ok("register", instance="a", paths=["nets.md", "soup.md", "clock.md"])
+    result = search(one, "почему первое soup не теряет цвет")["results"]
+    assert [(item["ref"], item["found_by"]) for item in result] == [
+        ("soup", ["semantic"]), ("nets", ["lexical", "semantic"])]
+    # Without search by meaning the single word is still enough.
+    one.ok("config", key="search.semantic", value="off")
+    assert [item["ref"] for item in search(one, "почему первое soup не теряет цвет")["results"]] == ["nets"]
+
+
+def test_a_rare_name_wins_over_meaning(one, embedder):
+    one.write("a/motor.md", "# Регулятор\n\nПротокол DShot600 для мотора")
+    for number in range(3):
+        one.write(f"a/late{number}.md", f"# Заметка {number}\n\nзадержка latency")
+    one.ok("register", instance="a", paths=["motor.md", *(f"late{number}.md" for number in range(3))])
+    found = search(one, "какая задержка и цена у платы с DShot600")["results"]
+    assert found[0]["ref"] == "motor" and {item["ref"] for item in found[1:]} == {"late0", "late1", "late2"}

@@ -28,6 +28,7 @@ class SemanticRetriever:
         self._catalogue = catalogue
         self._embedder = embedder
         self._vectors = VectorStore(catalogue, embedder.id)
+        self._embedded = 0
 
     def update(self, document: IndexedDocument) -> None:
         """A changed chunk has a digest without a vector, which is all :meth:`catch_up` needs."""
@@ -45,6 +46,7 @@ class SemanticRetriever:
             texts = [clip(self._catalogue.chunk(missing[digest]).content, self._embedder.max_tokens)
                      for digest in batch]
             self._vectors.add(batch, self._embedder.embed_documents(texts))
+            self._embedded += len(batch)
             if seconds is not None and monotonic() - started >= seconds:
                 break
         if documents is None and not waiting:
@@ -59,8 +61,9 @@ class SemanticRetriever:
         return [Hit(*item) for item in _related(found)[:limit]]
 
     def status(self) -> dict[str, Any]:
-        """Return the embedder and how far the vectors are."""
-        return {"embedder": self._embedder.id, "embedded_chunks": self._vectors.count()}
+        """Return the embedder, how far the vectors are and how many were computed by this command."""
+        return {"embedder": self._embedder.id, "embedded_chunks": self._vectors.count(),
+                **({"embedded_now": self._embedded} if self._embedded else {})}
 
 
 def _related(found: list[tuple[int, int, float]]) -> list[tuple[int, int, float]]:

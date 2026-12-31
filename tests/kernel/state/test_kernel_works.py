@@ -64,7 +64,11 @@ def test_unchanged_values_write_nothing(lab):
 
 def test_refused_fields_and_names(lab):
     assert lab.refuses("invalid_fields", "works.x", "now=Y")["missing"] == ["title"]
-    lab.refuses("invalid_name", "works.a b", "title=X")
+    for given, valid in (("a b", "a-b"), ("замер, часть 2", "замер-часть-2"), ("v1.2", "v1-2"), ("_x!", "x")):
+        error = lab.workspace.fails("set", "invalid_name", instance="a", target=f"works.{given}", changes=["title=X"])
+        assert error["details"]["suggestion"] == valid and f"'{valid}' would do" in error["message"]
+    assert "suggestion" not in lab.workspace.fails("set", "invalid_name", instance="a", target="works.!",
+                                                   changes=["title=X"])["details"]
     lab.refuses("invalid_request", "works", "title=X")
     lab.set("works.x", "title=X")
     assert "estimate" in lab.refuses("invalid_fields", "works.x", "mood=good")["known"]

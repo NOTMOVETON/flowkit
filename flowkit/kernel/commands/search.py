@@ -29,10 +29,11 @@ def setup(kernel: Kernel) -> None:
 
 def _search(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     storage = open_storage(kernel)
+    acting = storage.project.instance(args["instance"]) if "instance" in args else None
     return kernel.search.search(storage, Request(
-        args["query"], storage.project.instance(args["instance"]), within=args.get("in"), tree=args.get("tree"),
-        whole=args.get("project", False), types=tuple(args.get("type", ())), folders=tuple(args.get("folder", ())),
-        depth=args.get("depth", 0), limit=args.get("limit", _DEFAULT_LIMIT), archive=args.get("archive", False)))
+        args["query"], acting, within=args.get("in"), tree=args.get("tree"), whole=args.get("project", False),
+        types=tuple(args.get("type", ())), folders=tuple(args.get("folder", ())), depth=args.get("depth", 0),
+        limit=args.get("limit", _DEFAULT_LIMIT), archive=args.get("archive", False)))
 
 
 def _index(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -41,7 +42,7 @@ def _index(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
     storage = open_storage(kernel)
     if action == "status":
         return kernel.search.status(storage)
-    return kernel.search.update(storage, rebuild=action == "rebuild")
+    return kernel.search.update(storage, rebuild=action == "rebuild", seconds=args.get("seconds"))
 
 
 def _fetch_model(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -61,7 +62,8 @@ def _several(description: str) -> dict[str, Any]:
 COMMANDS: tuple[Command, ...] = (
     Command("search", "Find notes by words and, when it is switched on, by meaning.",
             arguments({
-                "instance": text("Address of the instance you work in; by default only its notes are searched."),
+                "instance": text("Address of the instance you work in; by default only its notes are searched. Without "
+                                 "it every instance of the project is searched."),
                 "query": text("What to find, in your own words."),
                 "in": text("Search in the instance with this address instead."),
                 "tree": text("Search in the instance with this address and all instances inside its folder."),
@@ -74,11 +76,15 @@ COMMANDS: tuple[Command, ...] = (
                 "limit": {"type": "integer", "minimum": 1, "maximum": _MAX_LIMIT,
                           "description": f"At most this many results; {_DEFAULT_LIMIT} by default."},
                 "archive": flag("Search closed works too."),
-            }, ["instance", "query"]), _search, positional=("instance", "query")),
-    Command("index", "Show the state of the search index, update or rebuild it.",
+            }, ["query"]), _search, positional=("instance", "query")),
+    Command("index", "Show the state of the search index, update or rebuild it, with the vectors for search by "
+            "meaning.",
             arguments({"action": {"enum": ["status", "sync", "rebuild"], "type": "string",
                                   "description": "status (default), sync: index everything now, rebuild: start from "
-                                  "nothing."}}),
+                                  "nothing."},
+                       "seconds": {"type": "integer", "minimum": 1,
+                                   "description": "Stop computing vectors for search by meaning after this time; "
+                                   "another sync goes on. Without it everything is computed."}}),
             _index, positional=("action",)),
     Command("fetch-model", "Download the model for search by meaning on this computer.", arguments({}), _fetch_model,
             "human", "optional"),

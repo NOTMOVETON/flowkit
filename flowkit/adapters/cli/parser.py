@@ -21,12 +21,34 @@ _EPILOG = ("`flowkit help COMMAND` shows the arguments of a command. An agent st
            "under an old key begins with `flowkit reset`.")
 
 
+class _Verb(argparse.ArgumentParser):
+    """The parser of one kernel command.
+
+    argparse fills positional arguments from the left. When one that may be left out stands before a
+    required one, as in ``search [INSTANCE] QUERY``, a single word is meant for the required one.
+    """
+
+    leading: tuple[str, str] | None = None
+
+    def parse_known_args(self, args: Any = None, namespace: Any = None) -> tuple[argparse.Namespace, list[str]]:
+        """Parse, then move a single word to where it belongs."""
+        found, rest = super().parse_known_args(args, namespace)
+        if self.leading is not None:
+            optional, required = self.leading
+            if not hasattr(found, required):
+                if not hasattr(found, optional):
+                    self.error(f"the following arguments are required: {required.upper()}")
+                setattr(found, required, getattr(found, optional))
+                delattr(found, optional)
+        return found, rest
+
+
 def build_parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParser]]:
     """Create the parser and return it with the parsers of the single commands by name."""
     parser = argparse.ArgumentParser(prog="flowkit", description=_DESCRIPTION, epilog=_EPILOG)
     parser.add_argument("--version", action="version", version=f"FlowKit {__version__}")
     _add_common(parser, root=None, session=None, json=False)
-    verbs = parser.add_subparsers(dest=COMMAND, required=True, metavar="COMMAND")
+    verbs = parser.add_subparsers(dest=COMMAND, required=True, metavar="COMMAND", parser_class=_Verb)
     single: dict[str, argparse.ArgumentParser] = {}
     for command in api.COMMANDS:
         about = command.description + _AUDIENCES.get(command.audience, "")
@@ -96,8 +118,10 @@ def _add_wrappers(verbs: Any) -> dict[str, argparse.ArgumentParser]:
     return {"mcp": mcp, "hook": hook, "help": shown}
 
 
-def _add_arguments(parser: argparse.ArgumentParser, command: api.Command) -> None:
+def _add_arguments(parser: _Verb, command: api.Command) -> None:
     required = command.arguments["required"]
+    parser.leading = next(((one, other) for one, other in zip(command.positional, command.positional[1:])
+                           if one not in required and other in required), None)
     for name, schema in command.arguments["properties"].items():
         kind = schema.get("type")
         # Suppressed defaults keep arguments that were not given out of the request.
@@ -108,7 +132,8 @@ def _add_arguments(parser: argparse.ArgumentParser, command: api.Command) -> Non
             if kind == "array":
                 options["nargs"] = "+"
             # Not "?" or "*": argparse would settle an optional one as absent before an option that precedes it.
-            parser.add_argument(name, metavar=name.upper(), **options).required = name in required
+            parser.add_argument(name, metavar=name.upper(), **options).required = (
+                name in required and (parser.leading is None or name != parser.leading[1]))
             continue
         if kind == "boolean":
             options["action"] = "store_true"

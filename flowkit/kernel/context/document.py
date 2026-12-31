@@ -18,13 +18,15 @@ if TYPE_CHECKING:
 class Fragment:
     """One text of an answer. Only a fragment with a ``slot`` is remembered as delivered.
 
-    ``shown`` is called when the answer with the fragment is given out.
+    ``shown`` is called when the answer with the fragment is given out. ``stands_for`` is the text of the
+    slot when the fragment gives the same content in another form.
     """
 
     source: str
     text: str
     slot: str = ""
     shown: Callable[[], None] | None = None
+    stands_for: str = ""
 
 
 @dataclass(frozen=True)
@@ -42,7 +44,7 @@ class Context:
     @property
     def delivered(self) -> dict[str, str]:
         """The remembered slots with digests of their texts."""
-        return {item.slot: _digest(item.text) for item in self.fragments if item.slot}
+        return {item.slot: _digest(item.stands_for or item.text) for item in self.fragments if item.slot}
 
 
 def _digest(text: str) -> str:
@@ -60,17 +62,21 @@ class Document:
         self._size = 0
         self.opened: Opened | None = None
 
+    def has(self, slot: str, text: str) -> bool:
+        """Tell whether the session or this answer has the text of a slot already."""
+        return slot in self._slots or self._received.get(slot) == _digest(text.strip("\n"))
+
     def add(self, source: str, text: str, *, slot: str = "", repeat: bool = False,
-            shown: Callable[[], None] | None = None) -> None:
+            shown: Callable[[], None] | None = None, stands_for: str = "") -> None:
         """Append a fragment. ``repeat`` gives a slot again although the session has its text.
 
         An answer over the limit is refused as a whole, naming the ``source`` that did not fit.
         """
-        text = text.strip("\n")
+        text, stands_for = text.strip("\n"), stands_for.strip("\n")
         if not text.strip():
             return
         if slot:
-            if slot in self._slots or (not repeat and self._received.get(slot) == _digest(text)):
+            if slot in self._slots or (not repeat and self.has(slot, stands_for or text)):
                 return
             self._slots.add(slot)
         # Fragments are separated by an empty line and the answer ends with one line break.
@@ -78,7 +84,7 @@ class Document:
         if self._limit is not None and self._size > self._limit:
             raise KernelError("context_overflow", f"The answer exceeds {self._limit} bytes at {source}.",
                               source=source, required_bytes=self._size, limit_bytes=self._limit)
-        self._fragments.append(Fragment(source, text, slot, shown))
+        self._fragments.append(Fragment(source, text, slot, shown, stands_for))
 
     def finish(self) -> Context:
         """Return the collected answer."""

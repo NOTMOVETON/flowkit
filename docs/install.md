@@ -59,7 +59,7 @@ An environment that speaks MCP but has no plugin can start `flowkit mcp` as a st
 | Commands as tools | yes | yes | no, as shell commands |
 | Edits made with the editing tools are registered by themselves | yes | yes, those made with `apply_patch` | no, the agent runs `register` |
 | An edit is stopped once when you changed the note before | yes | yes, with `apply_patch` | `register` refuses instead |
-| Subagents learn their session key at the start | yes | yes | no, the calling agent tells them |
+| Subagents learn their session key at the start | yes | yes | no, each needs a `--session` key of its own |
 | Files with a change rule are watched while a session is open | yes | no | no |
 | An idle agent is woken when you save such a file | yes | no | no |
 | `flowkit wait` returns when a file is saved | up to about 30 minutes for one call | up to 50 seconds for one call, then the agent calls again | up to an hour |
@@ -79,6 +79,8 @@ Search by words needs nothing more. Search by meaning finds notes that use other
 flowkit fetch-model
 flowkit index sync
 ```
+
+`flowkit index sync` computes the vectors of all notes and shows how many there are; several hundred notes take from seconds to minutes. A search does a part of this by itself, for about two seconds, and until all is done it says how many chunks are `waiting`: those are found by words only.
 
 `flowkit search` and `flowkit index` name what is still missing under `unavailable` or `methods`, together with the command that helps. For the packages this is one that adds them to an installed program; run it as it is printed:
 

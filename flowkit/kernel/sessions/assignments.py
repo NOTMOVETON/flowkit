@@ -1,18 +1,23 @@
 """Tasks that one session hands to another, with their results and corrections.
 
 The session that creates an assignment owns it, the session it names executes it; both may be
-the same. An assignment fixes what was asked: when the skill, its route or its instance change
-afterwards, it can still be read but no longer carried out.
+the same. An assignment made for delegation names nobody: the first other session that opens it
+by its id claims it. The id is random and known only to its owner, so it is the permission to do
+that.
+
+An assignment fixes what was asked: when the skill, its route or its instance change afterwards,
+it can still be read but no longer carried out.
 """
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import asdict
 from functools import cached_property
 import json
 from pathlib import Path
 import sqlite3
-from typing import TYPE_CHECKING, Any, Literal, Mapping, NamedTuple
+from typing import TYPE_CHECKING, Any, Iterator, Literal, Mapping, NamedTuple
 from uuid import uuid4
 
 from ..context.document import Context, Document, fenced_value
@@ -41,7 +46,10 @@ ASSIGNMENTS = Area("assignments", ((
     "CREATE INDEX assignment_parent ON assignments(parent_id)",
 ),))
 _AREAS = (ASSIGNMENTS, ATTACHMENTS, RECEIPTS)
-_SUMMARY = ("id", "address", "work", "parent_id", "owner_session", "session", "delegated", "status", "revision")
+_SUMMARY = ("id", "address", "work", "parent_id", "owner_session", "session", "delegated", "claimed", "status",
+            "revision")
+# Stands in the column ``session`` until somebody claims the assignment. No session has an empty key.
+_NOBODY = ""
 _NEXT_STEP = {
     "open": "Send the result with `assignments.complete`. If the brief cannot be carried out, say why with "
             "`assignments.problem`.",
@@ -92,15 +100,19 @@ class Assignments:
         return self._kernel.open_storage(self._project)
 
     def create(self, address: str, inputs: dict[str, Any], request_id: str, *, caller: str | None = None,
-               parent_id: str | None = None, child_session: str | None = None, work: str | None = None,
-               instructions: str | None = None) -> dict[str, Any]:
-        """Register one execution of a skill. Without ``child_session`` this session executes it.
+               parent_id: str | None = None, child_session: str | None = None, delegate: bool = False,
+               work: str | None = None, instructions: str | None = None) -> dict[str, Any]:
+        """Register one execution of a skill for this session, for ``child_session``, or with ``delegate`` for
+        the first other session that opens it.
 
         ``caller`` is the instance the skill is called from. A route in ``address`` that leaves an
         instance has that instance as its caller.
         """
         check_request_id(request_id)
-        executor = session_key(self._session if child_session is None else child_session)
+        if delegate and child_session is not None:
+            raise KernelError("invalid_request", "Give either delegate or child_session. With delegate the executor is "
+                              "the session that opens the assignment.")
+        executor = None if delegate else session_key(self._session if child_session is None else child_session)
         if work is not None:
             local_name(work, "work")
         options = {"from": caller, "work": work, "instructions": instructions}
@@ -126,12 +138,13 @@ class Assignments:
                 "instance": target.instance.address if target.instance else None,
                 "extension": target.owner.extension.ref, **given,
                 "owner_session": self._session, "session": executor, "parent_id": parent_id,
-                "delegated": executor != self._session, "inputs": inputs, "status": "open", "revision": 1,
+                "delegated": executor != self._session, **({"claimed": False} if delegate else {}),
+                "inputs": inputs, "status": "open", "revision": 1,
             }
             self._attach(db, record, target)
             db.execute("""INSERT INTO assignments (id, owner_session, session, parent_id, definition, record)
                           VALUES (?, ?, ?, ?, ?, ?)""",
-                       (record["id"], self._session, executor, parent_id, definition, json_text(record)))
+                       (record["id"], self._session, executor or _NOBODY, parent_id, definition, json_text(record)))
             save_receipt(db, self._namespace, request_id, effect, record)
         return record
 
@@ -182,24 +195,50 @@ class Assignments:
         """Give the executor the texts to work by.
 
         In the session of the owner it continues what the session already ``received``; another
-        session gets a delegated answer that stands on its own.
+        session gets a delegated answer that stands on its own. An assignment without an executor stays
+        without one until :meth:`claiming`.
         """
         with self._kernel.database.transaction(*_AREAS, write=False) as db:
-            saved = self._load(db, assignment_id, actor="executor")
+            saved = self._load(db, assignment_id, actor="claimant")
         self._pinned(saved)
         record = saved.record
         fixed = {"inputs": record["inputs"], "instructions": record.get("instructions"), "caller": record.get("from"),
                  "work": record.get("work"), "cwd": cwd, "limit_bytes": limit_bytes}
         if record["delegated"]:
-            answer = compose_delegated(self._kernel, self._project, self._session, record["address"], **fixed)
+            answer = compose_delegated(self._kernel, self._project, self._session, record["address"],
+                                       received=received, **fixed)
         else:
             answer = open_context(self._kernel, self._project, self._session, record["address"], mode="agent",
                                   received=received, **fixed)
         document = Document({}, limit_bytes)
         for item in answer.fragments:
-            document.add(item.source, item.text, slot=item.slot, shown=item.shown)
+            document.add(item.source, item.text, slot=item.slot, shown=item.shown, stands_for=item.stands_for)
         document.add("assignment", _progress(record))
         return Context(document.finish().fragments, answer.opened)
+
+    @contextmanager
+    def claiming(self, assignment_id: str) -> Iterator[None]:
+        """Make this session the executor if there is none, before the block gives its answer out.
+
+        When the block fails, nobody has seen the answer, and the assignment is free again.
+        """
+        with self._kernel.database.transaction(*_AREAS) as db:
+            before = self._load(db, assignment_id, actor="claimant").record
+            free = before["session"] is None
+            if free:
+                self._assign(db, {**before, "session": self._session, "claimed": True})
+        try:
+            yield
+        except BaseException:
+            if free:
+                with self._kernel.database.transaction(*_AREAS) as db:
+                    self._assign(db, before)
+            raise
+
+    @staticmethod
+    def _assign(db: sqlite3.Connection, record: dict[str, Any]) -> None:
+        db.execute("UPDATE assignments SET session = ?, record = ? WHERE id = ?",
+                   (record["session"] or _NOBODY, json_text(record), record["id"]))
 
     @property
     def _namespace(self) -> str:
@@ -209,19 +248,38 @@ class Assignments:
         return replayed(db, self._namespace, request_id, effect)
 
     def _load(self, db: sqlite3.Connection, assignment_id: str, *,
-              actor: Literal["owner", "executor"] | None = None) -> _Saved:
+              actor: Literal["owner", "executor", "claimant"] | None = None) -> _Saved:
+        """Read an assignment for a session that has a part in it. A ``claimant`` executes it or may become
+        its executor."""
         row = db.execute("SELECT owner_session, session, definition, record FROM assignments WHERE id = ?",
                          (assignment_id,)).fetchone()
         if row is None:
             raise KernelError("assignment_not_found", "No assignment has this id.", id=assignment_id)
-        if self._session not in (row["owner_session"], row["session"]):
-            raise KernelError("assignment_forbidden", "The assignment belongs to other sessions.", id=assignment_id)
         saved = _Saved(json.loads(row["record"]), row["definition"])
-        if actor is not None:
-            self._require(saved.record, actor)
+        if self._session not in (row["owner_session"], row["session"]):
+            self._check_claim(saved.record, actor)
+        elif actor is not None:
+            self._require(saved.record, "owner" if actor == "owner" else "executor")
         return saved
 
+    def _check_claim(self, record: dict[str, Any], actor: str | None) -> None:
+        """Let a session without a part in the assignment only claim one that is free."""
+        identifier, claimed = record["id"], record.get("claimed")
+        if claimed:
+            raise KernelError("assignment_claimed", "Another session has opened this assignment and executes it; its "
+                              f"status is {record['status']}. An assignment has one executor. Its owner can create "
+                              "another one.", id=identifier, status=record["status"])
+        if claimed is None:
+            raise KernelError("assignment_forbidden", "The assignment belongs to other sessions.", id=identifier)
+        if actor != "claimant":
+            raise KernelError("assignment_unclaimed", "Nobody executes this assignment yet. Open it first: `open "
+                              f"--assignment {identifier}` makes this session its executor.", id=identifier)
+
     def _require(self, record: dict[str, Any], actor: Literal["owner", "executor"]) -> None:
+        if actor == "executor" and record["session"] is None:
+            raise KernelError("assignment_unclaimed", "Nobody has opened this assignment yet, and the session that "
+                              "created it cannot execute it. Give the id to a subagent; it opens the assignment with a "
+                              "session key of its own.", id=record["id"])
         if record["owner_session" if actor == "owner" else "session"] != self._session:
             raise KernelError("assignment_forbidden", f"Only the {actor} of the assignment can do this.",
                               id=record["id"], actor=actor)

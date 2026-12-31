@@ -115,7 +115,7 @@ class PlainSearch:
     def status(self, storage: StorageService) -> dict[str, Any]:
         return {"outdated": 0}
 
-    def update(self, storage: StorageService, *, rebuild: bool = False) -> dict[str, Any]:
+    def update(self, storage: StorageService, *, rebuild: bool = False, seconds: float | None = None) -> dict[str, Any]:
         return {"rebuilt": rebuild}
 
 

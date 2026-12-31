@@ -59,7 +59,8 @@ def instruction_layers(target: ResolvedSkill, sources: Sources, *, additions: Se
     if target.instance is not None:
         own = []
         if include_rules and target.instance.config.rules is not None:
-            own.append(Part("rules", sources.local_text(target.instance, target.instance.config.rules, "rules")))
+            own.append(Part("rules", sources.local_text(target.instance, target.instance.config.rules, "rules"),
+                            shared=True))
         if target.rules.add is not None:
             text = sources.local_text(target.instance, target.rules.add, f"skills {target.name} add")
             own.append(Part("add", text, template=True))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any
 
 from ..context.fitting import UNITS, fit, whole
@@ -13,7 +14,7 @@ from ..hooks.changelog import ChangeLog
 from ..io.store import session_key
 from ..sessions.delivery import Delivery
 from .base import Command, arguments, flag, text
-from .work import open_assignment
+from .work import assignments, open_assignment
 
 if TYPE_CHECKING:
     from ..api import Kernel
@@ -45,8 +46,11 @@ def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     if "budget" in args:
         fitted = fit(answer, args["budget"], args.get("budget_unit", "characters"), _repeat(args))
     kernel.stop_if_cancelled()
-    for observer in kernel.open_observers:
-        observer(kernel, key, fitted.given.opened or Opened())
+    # An assignment that did not fit into the budget was not opened, so nobody claims it.
+    claims = "assignment" in args and fitted.given.opened is not None
+    with assignments(kernel, key).claiming(args["assignment"]) if claims else nullcontext():
+        for observer in kernel.open_observers:
+            observer(kernel, key, fitted.given.opened or Opened())
     for fragment in fitted.given.fragments:
         if fragment.shown is not None:
             fragment.shown()
@@ -87,7 +91,8 @@ COMMANDS: tuple[Command, ...] = (
                 "inputs": {"type": "object", "description": "The brief of the skill; see its input contract."},
                 "from": _FROM,
                 "work": text("Name of the work in the instance that the skill is opened for."),
-                "assignment": text("Id of an assignment to execute, instead of an address, inputs, from and work."),
+                "assignment": text("Id of an assignment to execute, instead of an address, inputs, from and work. One "
+                                   "made with delegate gets this session as its executor."),
                 "cwd": text("Absolute working directory of the session. Repository rules that the agent environment "
                             "reads there by itself are left out."),
                 "full": flag("Repeat texts this session already has."),

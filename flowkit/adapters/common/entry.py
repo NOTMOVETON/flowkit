@@ -35,7 +35,7 @@ class Message:
 def _identity(seat: Seat) -> str:
     return (f"FlowKit commands are available as tools named `flowkit_<command>`. The FlowKit session key of this agent "
             f"is `{seat.key}`; every call takes it as `_session`, the command line as `--session`. Every subagent has "
-            f"its own key, `{seat.worker_key}`, which `flowkit_assignments_create` takes as `child_session`.")
+            f"its own key, `{seat.worker_key}`; `flowkit_assignments_create` with `delegate` hands it work.")
 
 
 def session_entry(services: Services, seat: Seat, source: str, budget: Budget) -> Message:

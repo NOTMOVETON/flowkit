@@ -377,6 +377,14 @@ added to `folders` on first description. `forget <path>` removes the entry (dele
 itself is the agent's ordinary file operation, after asking the owner). It refuses with `note_in_use`
 while other notes, works or closed works refer to the note, and lists them; `--force` does it anyway.
 
+A path of `register` may be a folder; `.` is the whole instance. Every file below it is registered that is not
+in the map yet and that `check` would list or count as unregistered: ignore rules, files named in the
+configuration, FlowKit's own files and nested instances stay out. `type` applies to these new files. Registered
+notes below the folder count as `unchanged`, or are registered when the session has edited them. Those changed
+outside are left alone and listed under `changed_outside` (`count`, `paths`, `message`); so that no edit slips
+through, a folder counts as a check of the instance. `id`, `about`, `moved_from` and `force` with a folder are
+`invalid_request`.
+
 `register` never takes a file that is no note: `instance.yaml`, `map.yaml`, anything in the
 state and archive places or in a nested instance, dot-files (`.git`, `.flowkit`) and symbolic
 links fail with `ignored_path`. So does a new file that the `ignore` globs of the map or git leave out;
@@ -565,10 +573,10 @@ per-session deduplication of slotted parts, `full`, `reset`, `context_overflow` 
 Two arguments of `open` limit an answer. `limit_bytes` is all or nothing: a longer answer is
 refused with `context_overflow`. `budget` (in characters, counted as UTF-16 units, or with
 `budget_unit: bytes` in UTF-8 bytes) gives as many whole sections as fit, in the order below,
-and drops the rest from the end. A skill or an assignment counts as one section; when it is
-dropped it was not opened. A last line, which counts too, names what was left out and the call
-that gives it. The token acknowledges exactly the delivered sections. The result always lists
-the names of `delivered` and `omitted` sections. A budget too small even for that last line is
+and drops the rest from the end. A skill or an assignment counts as one section, but the entry texts
+that an assignment begins with (7.5) are sections of their own; when it is dropped it was not opened.
+A last line, which counts too, names what was left out and the call that gives it. The token
+acknowledges exactly the delivered sections. The result always lists the names of `delivered` and `omitted` sections. A budget too small even for that last line is
 `context_overflow`; both arguments together are `invalid_request`.
 
 What is told only once is used up only by an answer that contains it. The result of a hook operation
@@ -579,7 +587,8 @@ stays until it is acknowledged.
 
 Delivered parts, in order, each a remembered slot:
 
-1. Core entry text (how to work with FlowKit), short.
+1. Core entry text (how to work with FlowKit), short. It names the shell commands; that they exist as tools is
+   said by the wrapper that offers the tools.
 2. Project `description` and `instructions`.
 3. Instances: address, extension, description, flags (working, broken + reason).
 4. Works with status `active` across instances: address, name, title, `now` (at most 20, then a count).
@@ -624,6 +633,11 @@ because visibility restricts what an instance sees. The same holds for `call` an
 When a skill is opened through an assignment in another session, the executor receives: the
 target skill's `delegation.context`, the instance additions for it, **the caller route's local
 additions and the caller's `project` facts**, and the assignment's inputs and instructions.
+Texts that an entry holds too count as delivered in both directions: a `delegation.context` part with the text
+of an entry section is given as that section, and the rules of the instance under their usual heading, both under
+the slot of the entry. So an `open` after the assignment does not repeat them, nor does the assignment repeat what
+an entry gave. The skill itself is what was asked for and is always given in full.
+
 A plain `open` without an assignment in a subagent session never delivers the root entry of a
 different project than the one bound to the parent session.
 
@@ -650,7 +664,16 @@ different project than the one bound to the parent session.
   and outputs. One-off form: `call ext:<id> <operation>` (no state).
 - Assignments keep the engine rules (create, get, resume, complete, problem, correct,
   attachment; owner/executor visibility; transitions; attachments limits; `assignment_changed`).
-  They live in `.flowkit/store.sqlite3`. An assignment may carry `work` (a work name in the
+  They live in `.flowkit/store.sqlite3` and do not expire; a changed definition ends them.
+- `create` with `delegate` makes an assignment without an executor, because a host may know the key of a
+  subagent only after its start: `session` is null, `delegated` true and `claimed` false. The first session other
+  than the owner that gets it from `open` becomes the executor, once; `claimed` is then true. An `open` that
+  fails, does not fit or is cancelled before its answer is given out claims nothing. The id is random and is the
+  permission to claim, so the owner gives it to the executor only. Another session gets `assignment_claimed` with the status. Until it is
+  claimed, the owner reads the assignment and its attachments, and everything only an executor may do is
+  `assignment_unclaimed`, for the owner and for others. `child_session` names an executor whose key is known;
+  both together are `invalid_request`.
+- An assignment may carry `work` (a work name in the
   target instance) and `instructions` (text, highest priority). Completing validates outputs
   against the skill's output contract.
 
@@ -658,8 +681,10 @@ different project than the one bound to the parent session.
 
 ### 9.1 Command
 
-`search <query> [--in address|--tree address|--project] [--type t...] [--folder f...]
-[--depth 0..8] [--limit 1..100] [--archive]`. Default scope is the acting instance. Results:
+`search [instance] <query> [--in address|--tree address|--project] [--type t...] [--folder f...]
+[--depth 0..8] [--limit 1..100] [--archive]`. Default scope is the acting instance.
+Without an acting instance it is the whole project, nothing is hidden and every `ref` has an address. On the
+command line a single word is the query. Results:
 `{ref, edition, path, fragment, heading, found_by: [lexical|semantic|link], distance, via}`,
 sorted by distance then score. The scope limits direct hits and respects visibility; links found with
 `--depth` lead to every instance visible from the acting one. `--archive` adds closed works.
@@ -667,7 +692,7 @@ sorted by distance then score. The scope limits direct hits and respects visibil
 ### 9.2 Pipeline
 
 1. Direct hits from every enabled retriever (lexical always; semantic when configured),
-   fused by reciprocal rank.
+   fused by reciprocal rank, weighted by the share of the query a hit covers.
 2. Expansion along map links in both directions up to `--depth`, across instance borders and
    beyond the scope, through visible instances only, shortest path kept (engine graph rules).
 3. Filters by type and folder apply to direct hits; linked results are reported with their type.
@@ -696,13 +721,20 @@ Python ≥ 3.11 and is heavy even with extraction switched off).
   is a file that is run; normal runs never touch the network.
 - Remote: `HttpEmbedder` for any OpenAI-compatible `/embeddings` endpoint (OpenRouter
   confirmed). Opt-in only, never a fallback.
-- Fusion: reciprocal rank fusion (k = 60), top 50 from each retriever; type and folder filters
-  applied before ranking.
+- Fusion: a hit at rank r adds `coverage³ / (5 + r)`; top 50 from each retriever; type and folder filters
+  applied before ranking. `coverage` is reported by the retriever. Lexical: the largest share of the query
+  words, without Russian and English stop words, that one chunk of the document has. So one common word of
+  several weighs almost nothing beside the best match by meaning, and still is a result. A document with a rare
+  name gets 1.1 whatever else was asked: a word with a digit among letters, `_`, a capital inside a sentence, Latin
+  letters in a Cyrillic query, or a long number, that at most 3 documents or 2% have. Semantic: 1.
 - Chunking: by heading; at most about 400 model tokens; the note title and heading path are
   prefixed to each chunk; tiny sections are merged; long ones split at paragraphs with a small
   overlap; code blocks are kept whole unless oversized.
 - Incremental: vectors are keyed by hash(embedder id, chunk text); orphans are deleted;
-  embedding is resumable; lexical search works immediately while embedding catches up.
+  embedding is resumable; lexical search works immediately while embedding catches up. Registration
+  computes no vectors. `index sync` computes all missing ones, or stops soon after `--seconds`; the answer has
+  `embedded_chunks`, `embedded_now` and, when some are left, `waiting` with their number. A search spends about 2
+  seconds on them, finds the rest by words and reports `waiting` as well.
 - Without the optional dependency or the model, search returns lexical results and says so,
   with the command that enables semantic search. The one for the model is for a person, and the message
   says so.
@@ -846,7 +878,8 @@ of their own.
 
 The MCP server runs every tool call in a thread, so a waiting call holds up nobody. An `open`, `wait` or
 `changed` is acknowledged after its answer was written, and not if it was cancelled meanwhile. Where the host
-limits the time of a call, `wait` ends before that and its description tells the agent to call it again.
+limits the time of a call, `wait` ends before that and its description tells the agent to call it again;
+`index` gets `seconds` in the same way.
 `notifications/cancelled` reaches the running command as `cancelled` (10.2), and its answer is dropped.
 
 ## 13. Code layout
@@ -875,8 +908,9 @@ flowkit/kernel/
   operations/          handler.py, call.py, upgrade.py
   hooks/               rules.py, effects.py, wait.py, changelog.py, outside.py (edits from outside)
   commands/            project.py, extensions.py, context.py, storage.py, state.py, work.py, search.py, hooks.py,
-                       config.py; helpers: consent.py (what a person is asked), limits.py (pages), merging.py
-                       (merge-file), closed_works.py (closed works as documents for search)
+                       config.py; helpers: consent.py (what a person is asked), limits.py (pages), folders.py
+                       (registering folders), merging.py (merge-file), closed_works.py (closed works as documents
+                       for search)
   api.py               Kernel (composition root), Services, COMMANDS table, dispatch
 flowkit/adapters/
   cli/                 CLI built from COMMANDS

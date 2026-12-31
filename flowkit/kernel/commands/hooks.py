@@ -62,8 +62,8 @@ def _notices_sections(kernel: Kernel, session: str, scope: Scope) -> Iterator[Se
             lines = [f"- {item['text']}" for item in pending[:_MAX_SHOWN]]
             if len(pending) > _MAX_SHOWN:
                 lines.append(f"- {len(pending) - _MAX_SHOWN} more; `notices {address}` lists all")
-            yield Section("list", "## Notices\n\nCheck whether the notes named last still hold, then run "
-                          f"`notices {address} --ack`.\n\n" + "\n".join(lines))
+            yield Section("list", "## Notices\n\nThese notes got new texts. Check whether the notes that rely on them "
+                          f"are still right, then run `notices {address} --ack`.\n\n" + "\n".join(lines))
 
 
 def _watchlist(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:

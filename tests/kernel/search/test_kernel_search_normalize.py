@@ -30,6 +30,18 @@ def test_words_without_a_subject_are_left_out_of_queries():
     assert normalizer.query_terms("?!") == []
 
 
+@pytest.mark.parametrize(("query", "names"), [
+    ("характеристики платы DShot600", [("dshot600",)]), ("что говорил Кукушкин", [("кукушкин",)]),
+    ("Кукушкин говорил", []), ("что значит GIN?", [("gin",)]), ("сколько стоит livox", [("livox",)]),
+    ("масло 5W-30", [("5w", "30")]), ("роутер 192.168.88.1", [("192", "168", "88", "1")]),
+    ("нагреть до 350 градусов", []),
+    ("set max_depth", [("max", "depth")]), ("Как это работает. Почему так", []), ("ГДЕ ЛЕЖИТ КЛЮЧ", []),
+    ("how to connect", []), ("ошибка в QoS и QoS", [("qos",)]),
+])
+def test_words_written_like_names(query, names):
+    assert Normalizer().query_names(query) == names
+
+
 def test_fragment_shows_the_original_text_around_most_words():
     text = "Вступление. " * 60 + "Резервная копия хранится на Ёлке отдельно. " + "Прочее. " * 60
     normalizer = Normalizer()

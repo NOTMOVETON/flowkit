@@ -109,3 +109,11 @@ def test_notices_follow_a_renamed_note_and_a_relinked_instance(linked):
     [notice] = linked.ok("notices", instance="b")["notices"]
     assert notice["target"] == "c:n" and notice["to"] == 2
     assert [item["target"] for item in linked.ok("notices", instance="c")["notices"]] == ["n"]
+
+
+def test_the_entry_says_which_notes_to_check(lab, linked, note):
+    note("n.md", "Another text")
+    text = lab.ok("open", address="b")["text"]
+    section = text[text.index("## Notices"):]
+    assert "Check whether the notes that rely on them are still right, then run `notices b --ack`." in section
+    assert "`a:n` changed, edition 1 → 2" in section and "rely on it" in section

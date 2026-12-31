@@ -34,19 +34,23 @@ def search(index: SearchIndex, storage: StorageService, request: Request, scope:
     ways = _follow(storage, list(found), request)
     describe = _Describer(index, storage, request)
     result: dict[str, Any] = {
-        "instance": request.acting.address, "searched": sorted(scope.addresses),
+        **({"instance": request.acting.address} if request.acting else {}), "searched": sorted(scope.addresses),
         "results": [describe.note(key, way, found.get(key)) for key, way in list(ways.items())[:request.limit]],
         "truncated": len(ways) > request.limit, "methods": list(rankings)}
     if index.unavailable:
         result["unavailable"] = index.problems()
-    if waiting:
-        result["waiting"] = {"chunks": waiting, "message": "Semantic search does not know all texts yet. Search again "
-                             "or run: flowkit index sync"}
+    result.update(unfinished(waiting))
     unreadable = [{"instance": address, "code": error.code, "message": error.message}
                   for address, error in storage.maps.errors.items() if address in scope.addresses]
     if unreadable:
         result["unreadable"] = unreadable
     return result
+
+
+def unfinished(chunks: int) -> dict[str, Any]:
+    """Tell how many chunks search by meaning does not know yet, if any, and what finishes the job."""
+    return {"waiting": {"chunks": chunks, "message": "Search by meaning does not know these parts of notes yet; search "
+                        "by words does. Finish with: flowkit index sync"}} if chunks else {}
 
 
 def _retrieve(index: SearchIndex, request: Request, documents: set[int]) -> tuple[dict[str, list[Hit]], int]:
@@ -83,7 +87,7 @@ class _Describer:
     def __init__(self, index: SearchIndex, storage: StorageService, request: Request) -> None:
         self._catalogue = index.catalogue
         self._storage = storage
-        self._acting = request.acting.address
+        self._acting = request.acting.address if request.acting else ""
         self._normalizer = Normalizer()
         self._terms = frozenset(self._normalizer.query_terms(request.text))
 

@@ -98,6 +98,8 @@ CODES: Mapping[str, str] = MappingProxyType({
     # Assignments and repeated requests
     "assignment_not_found": "No assignment has this id.",
     "assignment_forbidden": "The session may not see the assignment or change it this way.",
+    "assignment_unclaimed": "Nobody has opened the assignment yet, so it has no executor.",
+    "assignment_claimed": "Another session has opened the assignment and executes it.",
     "assignment_changed": "The skill, route or instance of an assignment changed after its creation.",
     "invalid_transition": "The status of an assignment does not permit the operation.",
     "invalid_attachment": "A file input cannot be attached or read.",

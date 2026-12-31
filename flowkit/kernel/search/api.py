@@ -90,11 +90,16 @@ class IndexedDocument:
 
 @dataclass(frozen=True)
 class Hit:
-    """The best chunk of one document. Scores of different retrievers cannot be compared."""
+    """The best chunk of one document. Scores of different retrievers cannot be compared.
+
+    ``coverage`` can: it tells which share of the query the document answers, from 0 to 1, and a little
+    more for a document that must not be missed. A retriever that looks at the query as a whole leaves it at 1.
+    """
 
     document: int
     chunk: int
     score: float
+    coverage: float = 1.0
 
 
 class DocumentSource(Protocol):
@@ -198,16 +203,17 @@ class SearchParts:
 
 @dataclass(frozen=True)
 class Request:
-    """A question asked from the instance ``acting``.
+    """A question asked from the instance ``acting``, or from none.
 
     It is looked for in this instance unless one of the others is chosen: ``within`` is the
     address of another instance, ``tree`` that of one to search with all inside its folder, and
-    ``whole`` means every visible instance. Types, folders and this choice narrow only direct
-    hits; ``depth`` tells how many links to follow from them.
+    ``whole`` means every visible instance. Without an acting instance every instance is searched and
+    nothing is hidden, because visibility restricts what an instance sees. Types, folders and this
+    choice narrow only direct hits; ``depth`` tells how many links to follow from them.
     """
 
     text: str
-    acting: Instance
+    acting: Instance | None
     within: str | None = None
     tree: str | None = None
     whole: bool = False
@@ -231,8 +237,11 @@ class SearchService(Protocol):
     def status(self, storage: StorageService) -> dict[str, Any]:
         """Describe the index and how much of it is outdated."""
 
-    def update(self, storage: StorageService, *, rebuild: bool = False) -> dict[str, Any]:
-        """Index everything now, with ``rebuild`` from nothing, and describe the result."""
+    def update(self, storage: StorageService, *, rebuild: bool = False, seconds: float | None = None) -> dict[str, Any]:
+        """Index everything now, with ``rebuild`` from nothing, and describe the result.
+
+        Work that takes long stops soon after ``seconds``, and the result tells how much still waits.
+        """
 
 
 # Opens the search of the project at a path. The settings are read only when they are needed.

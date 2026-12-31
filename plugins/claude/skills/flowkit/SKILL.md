@@ -14,14 +14,14 @@ Decide by what follows the name of this skill, or by the request of the person.
 
 While you work:
 
-- Edit notes directly. Edits made with the editing tools are registered automatically; after changing files another way, or in a folder without notes so far, call `flowkit_register`.
+- Edit notes directly. Edits made with the editing tools are registered automatically; after changing files another way, or in a folder without notes so far, call `flowkit_register`. It takes whole folders too.
 - An edit that was stopped, or `changed_outside`, means that somebody changed the note before you. Show the person the difference and ask: `flowkit_accept` keeps it, `flowkit_revert` restores the registered text, or leave it.
 - A note moved to another instance keeps its id and links; if it was edited too, give `moved_from` as `<address>:<id>`.
 - Long lists come in pages: `counts` or `total` tells that there is more, `limit` and `offset` give it.
-- Find notes with `flowkit_search`, `flowkit_map` and `flowkit_read`. Record what a link means with `flowkit_link`; `flowkit_types` lists the relations.
+- Find notes with `flowkit_search` (without `instance` in the whole project), `flowkit_map` and `flowkit_read`. Record what a link means with `flowkit_link`; `flowkit_types` lists the relations.
 - Keep the work you carry out current with `flowkit_set`.
 - Wait for the person to save a file with `flowkit_wait`. When it reports that time ran out, call it again.
-- Hand work to a subagent with `flowkit_assignments_create`. A subagent opens it with `flowkit_open` and the id in `assignment`.
+- Hand work to a subagent: call `flowkit_assignments_create` with `delegate`, then start the subagent with the `id` of the answer in its task. It calls `flowkit_open` with the id in `assignment` and its own `_session` key, which makes it the executor.
 - Run code of an extension only with `flowkit_call`.
 - When earlier texts are lost, call `flowkit_open` with `full`.
 

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Callable, Mapping
 from uuid import uuid4
 
@@ -15,7 +17,11 @@ from ..common.host import Host
 from ..common.projects import find_root, is_approved
 from ..common.render import error_text, result_text
 from ..common.sessions import SESSION_ARGUMENT, valid_key
-from .tools import PROJECT_ARGUMENT, agent_tools, longest_wait
+from .tools import PROJECT_ARGUMENT, agent_tools, longest_call
+
+
+# The argument that limits the time of a command which may take longer than a host waits.
+_LIMITED: Mapping[str, str] = MappingProxyType({"wait": "timeout", "index": "seconds"})
 
 
 class InvalidParams(ValueError):
@@ -103,11 +109,11 @@ class Caller:
             binding = self._services.bindings.find(key)
             if binding and binding.cwd:
                 args["cwd"] = binding.cwd
-        longest = longest_wait(self._host)
-        if command.name == "wait" and longest is not None:
-            wanted = args.get("timeout", command.arguments["properties"]["timeout"]["default"])
+        longest, limited = longest_call(self._host), _LIMITED.get(command.name)
+        if limited is not None and longest is not None:
+            wanted = args.get(limited, command.arguments["properties"][limited].get("default", math.inf))
             if isinstance(wanted, (int, float)) and wanted > longest:
-                args["timeout"] = longest  # The answer says that time ran out, and the agent waits again.
+                args[limited] = longest  # The answer says that something is left, and the agent calls again.
         return args
 
 

@@ -31,6 +31,18 @@ def test_reciprocal_rank_fusion():
     fused = fuse({"lexical": [Hit(1, 10, 9.0), Hit(2, 20, 1.0)], "semantic": [Hit(3, 30, 0.9), Hit(2, 21, 0.8)]})
     assert [(item.document, item.chunk, item.found_by) for item in fused] == [
         (2, 20, ("lexical", "semantic")), (1, 10, ("lexical",)), (3, 30, ("semantic",))]
-    assert fused[0].score == 2 / 62 and fused[1].score == 1 / 61
+    assert fused[0].score == 2 / 7 and fused[1].score == 1 / 6
     # The better rank decides which chunk is shown.
     assert fuse({"lexical": [Hit(1, 10, 1.0), Hit(2, 20, 1.0)], "semantic": [Hit(2, 21, 0.8)]})[0].chunk == 21
+
+
+def test_a_hit_counts_by_the_share_of_the_query_it_covers():
+    meaning = [Hit(1, 10, 0.9), Hit(2, 20, 0.8), Hit(3, 30, 0.7)]
+
+    def order(coverage):
+        return [item.document for item in fuse({"lexical": [Hit(2, 21, 5.0, coverage)], "semantic": meaning})]
+    assert order(0.2) == order(0.5) == [1, 2, 3]
+    assert order(0.75) == order(1.0) == [2, 1, 3]
+    # A weak hit does not choose the shown part either, and alone it is still a result.
+    assert fuse({"lexical": [Hit(2, 21, 5.0, 0.2)], "semantic": meaning})[1].chunk == 20
+    assert [item.document for item in fuse({"lexical": [Hit(7, 70, 1.0, 0.1)]})] == [7]

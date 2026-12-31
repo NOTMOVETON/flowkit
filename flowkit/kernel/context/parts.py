@@ -43,13 +43,14 @@ class Part:
     """One text fragment, or a selection of state parts to show in its place.
 
     ``template`` marks instruction texts whose placeholders are filled in; everything else is
-    data and stays as written.
+    data and stays as written. ``shared`` marks a text that an entry gives as well.
     """
 
     name: str
     text: str = ""
     template: bool = False
     state_fields: tuple[str, ...] = ()
+    shared: bool = False
 
 
 class _Expander:

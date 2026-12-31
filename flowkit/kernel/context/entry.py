@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Iterator
 
 from ..errors import KernelError
@@ -12,7 +13,7 @@ from ..storage.api import StorageService
 from .document import one_line
 from .maps import description_of, folders
 from .parts import Owner, expand
-from .providers import Providers, Scope, Section
+from .providers import Providers, Scope, Section, slot_name
 from .routing import skill_rules
 from .sources import facts_text
 
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
     from ..api import Kernel
 
 ORDER = 100
+_NAME = "context"
 # A reason names the commands that help, so it is not cut like a description.
 _REASON_LENGTH = 800
 
@@ -27,8 +29,39 @@ _REASON_LENGTH = 800
 def default_providers() -> Providers:
     """A registry with the sections of this area. Other areas add theirs when a kernel is built."""
     providers = Providers()
-    providers.register("context", entry_sections, order=ORDER)
+    providers.register(_NAME, entry_sections, order=ORDER)
     return providers
+
+
+@dataclass(frozen=True)
+class EntryText:
+    """A text that an entry holds, with the slot and the section it has there."""
+
+    slot: str
+    section: str
+
+
+def entry_texts(scope: Scope) -> dict[str, EntryText]:
+    """Return the texts of the entry of a project or an instance by what they say without their headings.
+
+    An executor of an assignment gets some of them in another place. With this they are remembered like the
+    entry itself, so neither is repeated after the other.
+    """
+    owner = Owner(scope.instance.extension, scope.instance) if scope.instance else Owner(scope.project.core)
+    if scope.instance is None:
+        sections, plain = _project(scope), {"description": scope.project.config.description or "",
+                                            "instructions": scope.sources.project_instructions()}
+    else:
+        sections, plain = _instance_texts(scope, owner), {}
+        if scope.instance.config.rules is not None:
+            plain["rules"] = scope.sources.local_text(scope.instance, scope.instance.config.rules, "rules")
+        plain["repository"] = scope.sources.repository_rules(scope.instance)
+    found: dict[str, EntryText] = {}
+    for section in sections:
+        text = plain.get(section.slot, section.text).strip("\n")
+        if text:
+            found.setdefault(text, EntryText(slot_name(scope, _NAME, section.slot), section.text))
+    return found
 
 
 def entry_sections(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
@@ -73,6 +106,16 @@ def _instances(storage: StorageService) -> str:
 def _instance(scope: Scope, instance: Instance) -> Iterator[Section]:
     owner = Owner(instance.extension, instance)
     yield Section("description", _description(scope.storage, instance))
+    yield from _instance_texts(scope, owner)
+    yield Section("folders", _folders(scope.storage, instance))
+    yield Section("skills", _skills(owner))
+    yield Section("extensions", _extensions(scope, instance))
+
+
+def _instance_texts(scope: Scope, owner: Owner) -> Iterator[Section]:
+    """What the extension, the instance and its repository tell every agent that works there."""
+    instance = owner.instance
+    assert instance is not None
     if instance.extension.id != CORE_ID:
         # The entry of Core already opens every project.
         yield from _assembly(scope, owner, "entry")
@@ -84,9 +127,6 @@ def _instance(scope: Scope, instance: Instance) -> Iterator[Section]:
     if repository:
         yield Section("repository", f"## Repository rules\n\nThey have the same priority as the rules of "
                       f"`{instance.address}`.\n\n{repository}")
-    yield Section("folders", _folders(scope.storage, instance))
-    yield Section("skills", _skills(owner))
-    yield Section("extensions", _extensions(scope, instance))
 
 
 def _description(storage: StorageService, instance: Instance) -> str:

@@ -86,7 +86,7 @@ A hook and a tool call of the same agent must get the same key. What every envir
 
 **An embedder.** Put a function into `kernel.search_parts.embedders`. It takes a `SearchContext` and returns an object with `id`, `dim`, `max_tokens`, `embed_documents(texts)` and `embed_query(text)`. The name of the entry is the value of `search.semantic`; a new name also has to be allowed in `flowkit/kernel/config.py`. The `id` has to change with everything that influences the vectors. An embedder that sends texts away must refuse to work unless `context.config.external` is true.
 
-**A search method.** A retriever has `update`, `remove`, `catch_up`, `query` and `status` and is registered in `kernel.search_parts.retrievers`. The results of all retrievers are merged by rank. One that cannot be used is named in the answer and the others go on.
+**A search method.** A retriever has `update`, `remove`, `catch_up`, `query` and `status` and is registered in `kernel.search_parts.retrievers`. The results of all retrievers are merged by rank. A hit has a `coverage`, the share of the query that the document answers; a hit that covers little counts little, so report it if the method matches single words. One that cannot be used is named in the answer and the others go on.
 
 **The whole search**, storage or state. Set `kernel.services.search` to a function that opens your service. The protocol is `SearchService` in `flowkit/kernel/search/api.py`; storage and state have theirs in the same way. A replacement has to keep the [file formats](reference/formats.md), because git and the hooks read these files too.
 

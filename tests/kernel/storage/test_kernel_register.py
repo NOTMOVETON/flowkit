@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 import pytest
 
@@ -67,7 +68,7 @@ def test_files_that_are_never_notes(one, path):
         assert one.fails("register", "ignored_path", instance="a", paths=[path], force=force)["details"]["path"] == path
 
 
-@pytest.mark.parametrize("path", [".", "../flowkit.yaml", "/etc/hosts"])
+@pytest.mark.parametrize("path", ["../flowkit.yaml", "/etc/hosts"])
 def test_paths_outside_an_instance(one, path):
     one.fails("register", "invalid_path", instance="a", paths=[path])
 
@@ -369,3 +370,89 @@ def test_files_named_by_the_configuration_are_no_notes(one, note):
     assert "uses it as rules" in one.fails("register", "ignored_path", instance="a", paths=["rules.md"])["message"]
     one.write("a/early.md", "Edited\n")
     assert one.ok("register", instance="a", paths=["early.md"])["notes"][0]["edition"] == 2
+
+
+def test_a_folder_registers_every_file_below_it(one, note):
+    note(one, "a", "wiki/old.md")
+    one.write("a/map.yaml", one.read("a/map.yaml").replace("folders:", "ignore: ['*.log']\nfolders:", 1))
+    for path in ("wiki/one.md", "wiki/deep/er/two.md", "wiki/x.log", "wiki/.hidden/n.md", "rest.md"):
+        one.write(f"a/{path}", path)
+    done = one.ok("register", instance="a", paths=["wiki/"], type="report")
+    assert {item["path"]: item["type"] for item in done["notes"]} == {
+        "wiki/one.md": "report", "wiki/deep/er/two.md": "report"}
+    assert done["unchanged"] == 1 and "changed_outside" not in done
+    assert files(one)["wiki/old.md"]["type"] == "note" and "rest.md" not in files(one)
+    everything = one.ok("register", instance="a", paths=["."])
+    assert [item["path"] for item in everything["notes"]] == ["rest.md"] and everything["unchanged"] == 3
+    assert one.ok("register", instance="a", paths=[".", "wiki", "rest.md"])["notes"][0]["status"] == "unchanged"
+
+
+def test_a_big_folder_gives_counts(one):
+    for number in range(30):
+        one.write(f"a/wiki/n{number}.md", f"Text {number}" + (" [x](none.md)" if number == 7 else ""))
+    done = one.ok("register", instance="a", paths=["wiki"])
+    assert done["summary"] == {"new": 30} and [item["id"] for item in done["notes"]] == ["n7"]
+    assert len(files(one)) == 30
+
+
+def test_a_folder_leaves_out_what_is_no_note(sample):
+    sample.ok("connect", extension="sample", folder=".", name="root")
+    sample.ok("connect", extension="sample", folder="part/inner")
+    sample.write("instance.yaml", sample.read("instance.yaml") + "rules: {file: part/rules.md}\n")
+    for path in ("part/n.md", "part/rules.md", "part/inner/x.md"):
+        sample.write(path, path)
+    (sample.root / "part/link.md").symlink_to("n.md")
+    done = sample.ok("register", instance="root", paths=["part"])
+    assert [item["path"] for item in done["notes"]] == ["part/n.md"]
+    for path in ("part/inner", ".flowkit", "state"):
+        (sample.root / path).mkdir(exist_ok=True)
+        sample.fails("register", "ignored_path", instance="root", paths=[path])
+    sample.fails("register", "missing_file", instance="root", paths=["none"])
+    sample.fails("register", "invalid_path", instance="inner", paths=["../"])
+
+
+def test_a_folder_respects_git(one):
+    subprocess.run(["git", "init", "-q", str(one.root)], check=True)
+    one.write(".gitignore", "build/\n")
+    one.write("a/wiki/n.md", "n")
+    one.write("a/wiki/build/out.md", "out")
+    assert [item["path"] for item in one.ok("register", instance="a", paths=["wiki"])["notes"]] == ["wiki/n.md"]
+
+
+@pytest.mark.parametrize("option", [{"id": "x"}, {"about": "x"}, {"moved_from": "x.md"}, {"force": True}])
+def test_options_of_one_note_are_refused_for_a_folder(one, option):
+    one.write("a/wiki/n.md", "n")
+    error = one.fails("register", "invalid_request", instance="a", paths=["wiki"], **option)
+    assert "wiki is a folder" in error["message"] and error["details"]["arguments"] == list(option)
+    assert files(one) == {}
+
+
+def test_a_folder_does_not_accept_edits_of_others(one, note):
+    note(one, "a", "wiki/theirs.md")
+    note(one, "a", "wiki/mine.md")
+    note(one, "a", "elsewhere.md")
+
+    def register(session):
+        result = api.dispatch("register", {"instance": "a", "paths": ["wiki"]}, session=session, root=one.root)
+        assert result["ok"], result
+        return result
+    one.write("a/wiki/theirs.md", "Edited by the owner")
+    one.write("a/elsewhere.md", "Edited by the owner")
+    one.write("a/wiki/new.md", "new")
+    done = register("s2")  # The first thing this session does with the instance.
+    assert [item["path"] for item in done["notes"]] == ["wiki/new.md"] and done["unchanged"] == 1
+    assert done["changed_outside"]["count"] == 1 and done["changed_outside"]["paths"] == ["wiki/theirs.md"]
+    assert "accept a theirs" in done["changed_outside"]["message"]
+    one.write("a/wiki/mine.md", "Edited by the session")
+    assert [(item["path"], item["status"]) for item in register("s2")["notes"]] == [("wiki/mine.md", "changed")]
+    # The edit outside the folder is still known as one that the owner has to decide about.
+    refused = api.dispatch("register", {"instance": "a", "paths": ["elsewhere.md"]}, session="s2", root=one.root)
+    assert refused["error"]["code"] == "changed_outside"
+
+
+def test_a_file_moved_into_a_registered_folder_keeps_its_id(one, note):
+    note(one, "a", "n.md", id="kept")
+    (one.root / "a/wiki").mkdir()
+    (one.root / "a/n.md").rename(one.root / "a/wiki/renamed.md")
+    done = one.ok("register", instance="a", paths=["wiki"])["notes"]
+    assert [(item["id"], item["status"]) for item in done] == [("kept", "moved")]

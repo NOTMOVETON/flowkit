@@ -118,6 +118,32 @@ def test_open_is_acknowledged_after_the_answer(client, space):
     assert "# Working with FlowKit" in server.call("flowkit_open", address="notes", full=True)[0]
 
 
+def test_a_search_needs_no_instance(client, space):
+    space.write("notes/n.md", "motor")
+    space.ok("register", instance="notes", paths=["n.md"])
+    text, failed = client(cwd=space.root).call("flowkit_search", query="motor")
+    assert not failed and "ref: notes:n" in text
+
+
+def test_a_subagent_gets_the_entry_text_once(client, space):
+    """The parent delegates without a key of the subagent, whose two calls are those of the first live run."""
+    server = client("claude", cwd=space.root, CLAUDE_CODE_SESSION_ID="s1", CLAUDE_PROJECT_DIR=str(space.root))
+    text, failed = server.call("flowkit_assignments_create", address="notes.initialize", inputs={}, delegate=True,
+                               request_id="r")
+    assert not failed, text
+    record = api.load_value(text)
+    assert record["session"] is None and record["owner_session"] == "claude:s1"
+    worker = {"_session": "claude:s1:worker"}
+    first, failed = server.call("flowkit_open", assignment=record["id"], **worker)
+    assert not failed and first.count("# Working with FlowKit") == 1 and "## What you decide" in first
+    second, failed = server.call("flowkit_open", address="notes", **worker)
+    assert not failed and "# notes" in second
+    assert "# Working with FlowKit" not in second and "## What you decide" not in second
+    assert "# Working with FlowKit" in server.call("flowkit_open", address="notes", full=True, **worker)[0]
+    text, failed = server.call("flowkit_open", assignment=record["id"], _session="claude:s1:other")
+    assert failed and text.startswith("assignment_claimed: ")
+
+
 def test_agents_are_told_apart_by_the_hidden_argument(client, space):
     server = client("claude", cwd=space.root, CLAUDE_CODE_SESSION_ID="s1", CLAUDE_PROJECT_DIR=str(space.root))
     assert "# Working" in server.call("flowkit_open", address="notes")[0]
@@ -251,6 +277,15 @@ def test_waiting_ends_before_the_host_gives_up(space, fake, host, given, sent):
     _exchange(HOSTS[host], prepared, _call(1, "flowkit_wait", project_root=str(space.root),
                                              instance="notes", paths=["a.md"], **given))
     assert kernel.named("wait") == [{"instance": "notes", "paths": ["a.md"], **({"timeout": sent} if sent else {})}]
+
+
+@pytest.mark.parametrize(("host", "given", "sent"), [("codex", {}, 50), ("codex", {"seconds": 20}, 20),
+                                                     ("claude", {}, 1790), (None, {}, None)])
+def test_indexing_ends_before_the_host_gives_up(space, fake, host, given, sent):
+    kernel, prepared = fake(status={"approved": True}, index={"documents": 0})
+    _exchange(HOSTS.get(host, Host()), prepared, _call(1, "flowkit_index", project_root=str(space.root),
+                                                       action="sync", **given))
+    assert kernel.named("index") == [{"action": "sync", **({"seconds": sent} if sent else {})}]
 
 
 @pytest.mark.parametrize(("host", "longest"), [("codex", 50), ("claude", 1790), (None, None)])

@@ -1,7 +1,7 @@
 """What the executor of an assignment receives, in a session of its own and in that of the owner."""
 
 import pytest
-from kernel_work import CODE, INPUTS, PROBLEM, ordered
+from kernel_work import CODE, DESIGN, DESIGN_FILES, INPUTS, PROBLEM, PROJECT, ordered, write_method
 
 ENTRIES = ("Working with FlowKit", "Keep the example reproducible", "Discuss before you design",
            "Current design work", "## Skills", "## Instances")
@@ -23,8 +23,12 @@ def test_an_executor_in_another_session_gets_a_complete_answer(lab):
             "## Assignment", f"id: {record['id']}", "status: open", "`assignments.complete`")
     for entry in (*ENTRIES, "Compare the options with the user."):
         assert entry not in text
-    # Nothing is remembered: the next answer is as complete, and an entry still comes in full.
-    assert "token" not in lab.ok("worker", "open", assignment=record["id"])
+    # What entries hold too is remembered; what was asked for comes again.
+    again = lab.opened("worker", record)
+    assert "publishes a format" not in again and "Record decisions" not in again
+    ordered(again, "# code.discuss.architecture", "Compare feasible designs.", "Keep it local.", "## Assignment")
+    assert lab.opened("worker", record, full=True) == text
+    lab.ok("worker", "reset")
     assert lab.opened("worker", record) == text
     assert "Working with FlowKit" in lab.ok("worker", "open")["text"]
 
@@ -148,9 +152,10 @@ def test_refusals_of_open(lab):
     lab.fails("owner", "open", "context_overflow", assignment=record["id"], limit_bytes=100)
     delegated = lab.create("owner", "d", child_session="worker")
     size = len(lab.opened("worker", delegated).encode())
-    assert lab.opened("worker", delegated, limit_bytes=size)
+    assert lab.opened("worker", delegated, full=True, limit_bytes=size)
     # The closing part about the assignment counts as well.
-    lab.fails("worker", "open", "context_overflow", assignment=delegated["id"], limit_bytes=size - 1)
+    lab.fails("worker", "open", "context_overflow", assignment=delegated["id"], full=True,
+              limit_bytes=size - 1)
 
 
 @pytest.mark.parametrize("session", ["owner", "worker"])
@@ -161,3 +166,52 @@ def test_the_executor_folder_decides_about_repository_rules(lab, session):
     assert ("Treat this checkout" in lab.opened(session, record)) == (session == "owner")
     lab.ok(session, "reset")
     assert "Treat this checkout" not in lab.opened(session, record, cwd=str(lab.root / "src"))
+
+
+@pytest.fixture
+def told(lab):
+    """A skill whose executors get the entry texts of Core and of the extension."""
+    method = {**DESIGN, "version": "1.1.0", "skills": {**DESIGN["skills"], "architecture": {
+        **DESIGN["skills"]["architecture"],
+        "delegation": {"context": ["core.flowkit", "core.behaviour", "project.instructions", "order"]}}}}
+    lab.ok("person", "install", source=str(write_method(lab.root.parent / "told", method, DESIGN_FILES)))
+    lab.write("flowkit.yaml", PROJECT.replace("design: {version: 1.0.0}", "design: {version: 1.1.0}"))
+    return lab.create("owner", "told", child_session="worker", address="code.architecture")
+
+
+ONCE = ("# Working with FlowKit", "## What you decide", "Keep the example reproducible", "Discuss before you design",
+        "Record decisions in the lab")
+
+
+def test_entries_do_not_repeat_what_an_assignment_gave(lab, told):
+    first = lab.opened("worker", told)
+    for text in ONCE:
+        assert first.count(text) == 1, text
+    shown = lab.ok("worker", "open", address="code.discuss", inputs={"question": "Why?"})
+    # The entry of the instance gives only what the assignment did not.
+    assert "# code\n" in shown["text"] and not [text for text in ONCE if text in shown["text"]]
+    assert "Working with FlowKit" not in lab.ok("worker", "open", address="research")["text"]
+    assert "Working with FlowKit" in lab.ok("worker", "open", address="research", full=True)["text"]
+
+
+def test_an_assignment_does_not_repeat_what_entries_gave(lab, told):
+    entry = lab.ok("worker", "open", address="code")
+    lab.ok("worker", "ack", token=entry["token"])
+    assert not [text for text in ONCE if text not in entry["text"]]
+    text = lab.opened("worker", told)
+    assert not [item for item in ONCE if item in text]
+    ordered(text, "# code.architecture", "### Rules of the instance `code`", "Keep it local.", "## Assignment")
+
+
+def test_an_unconfirmed_assignment_is_told_again(lab, told):
+    first = lab.ok("worker", "open", assignment=told["id"])
+    assert lab.ok("worker", "open", assignment=told["id"])["text"] == first["text"]
+
+
+def test_a_budget_gives_the_entry_texts_of_an_assignment_first(lab, told):
+    whole = lab.ok("worker", "open", assignment=told["id"])["text"]
+    fitted = lab.ok("worker", "open", assignment=told["id"], budget=len(whole) - 1)
+    assert fitted["omitted"] == ["code.architecture"] and "context:core:0" in fitted["delivered"]
+    lab.ok("worker", "ack", token=fitted["token"])
+    rest = lab.opened("worker", told)
+    assert "Working with FlowKit" not in rest and "Record decisions" in rest
