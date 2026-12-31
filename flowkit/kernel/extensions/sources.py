@@ -14,7 +14,7 @@ from urllib.parse import urlsplit, urlunsplit
 from ..errors import KernelError
 from ..fields import is_name
 from ..io.files import checked_path
-from ..io.paths import relative_path
+from ..io.paths import real_path, relative_path
 
 _GIT_SCHEMES = ("https", "http", "ssh", "git", "file")
 _GIT_TIMEOUT = 600
@@ -52,7 +52,7 @@ class FolderSource:
     @contextmanager
     def fetch(self, source: str, base: Path, extension_id: str | None) -> Iterator[Fetched]:
         """Use the folder in place."""
-        folder = Path(os.path.abspath(base / source))
+        folder = real_path(base, source)
         if not folder.is_dir():
             raise KernelError("source_failed", f"No extension folder at {folder}.", source=source)
         yield Fetched(folder, str(folder))

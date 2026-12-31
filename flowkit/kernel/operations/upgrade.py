@@ -33,25 +33,36 @@ class _Move:
     result: dict[str, Any] | None
 
 
-def upgrade(kernel: Kernel, identifier: str, to: str | None = None) -> dict[str, Any]:
-    """Switch every instance of an extension to the version ``to``, by default the newest installed one.
+def upgrade_target(kernel: Kernel, identifier: str, to: str | None = None) -> tuple[ExtensionPin, Extension]:
+    """Return what a project uses now and what it would switch to: ``to`` or the newest installed version.
 
-    The caller holds the project lock. The new version may declare an operation ``migrate``. All
-    migrations run and all state is checked before anything is written, so a failure changes nothing.
+    Without ``to`` an older version is never chosen.
     """
-    text = read_config_text(kernel.root)
-    config = parse_config(text)
-    pin = config.extensions.get(identifier)
+    pin = parse_config(read_config_text(kernel.root)).extensions.get(identifier)
     if pin is None:
         raise KernelError("extension_not_declared", f"flowkit.yaml does not declare {identifier}.",
                           extension=identifier)
     if pin.version is None:
         raise KernelError("invalid_request", f"The project uses {identifier} from the folder {pin.path}, which has no "
                           "fixed version.", extension=identifier, path=pin.path)
-    target = kernel.store.load(f"{identifier}@{version(to, 'to')}" if to else kernel.store.latest(identifier))
+    ref = f"{identifier}@{version(to, 'to')}" if to else kernel.store.latest(identifier)
+    if to is None and version_key(ref.partition("@")[2]) < version_key(pin.version):
+        ref = pin.ref
+    return pin, kernel.store.load(ref)
+
+
+def upgrade(kernel: Kernel, identifier: str, to: str) -> dict[str, Any]:
+    """Switch every instance of an extension to the version ``to``.
+
+    The caller holds the project lock. The new version may declare an operation ``migrate``. All
+    migrations run and all state is checked before anything is written, so a failure changes nothing.
+    """
+    text = read_config_text(kernel.root)
+    config = parse_config(text)
+    pin, target = upgrade_target(kernel, identifier, to)
     answer = {"extension": identifier, "from": pin.version, "to": target.version}
-    if target.version == pin.version or (to is None and version_key(target.version) < version_key(pin.version)):
-        return {**answer, "to": pin.version, "status": "unchanged"}
+    if target.version == pin.version:
+        return {**answer, "status": "unchanged"}
     source = portable_source(kernel.store.index()[target.ref].source, kernel.root)
     updated = pin_version(text, ExtensionPin(identifier, target.version, source))
     before = load_project(kernel.root, kernel.store, kernel.approvals, config=config)

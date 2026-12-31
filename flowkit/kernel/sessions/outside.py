@@ -1,0 +1,94 @@
+"""Which edits of notes a session did not make itself, so that it asks the owner about them."""
+
+from __future__ import annotations
+
+import time
+from typing import Iterable, Mapping
+
+from .store import Area, Store, session_key
+
+_FORGET_SECONDS = 30 * 24 * 3600
+_TABLES = Area("outside", ((
+    """CREATE TABLE first_checks (
+        session TEXT NOT NULL, instance TEXT NOT NULL, at REAL NOT NULL,
+        PRIMARY KEY(session, instance)) WITHOUT ROWID""",
+    # A row without a digest is a note that the session has registered itself.
+    """CREATE TABLE outside_edits (
+        session TEXT NOT NULL, instance TEXT NOT NULL, note TEXT NOT NULL, digest TEXT,
+        told INTEGER NOT NULL DEFAULT 0, at REAL NOT NULL,
+        PRIMARY KEY(session, instance, note)) WITHOUT ROWID""",
+),))
+
+
+class OutsideEdits:
+    """The marks of one session; without a session nothing is remembered.
+
+    A mark names a note by id and holds the digest that was registered then: once another text is
+    registered, the mark means nothing. Instances are told apart by their folder.
+    """
+
+    def __init__(self, store: Store, session: str | None) -> None:
+        self._store = store
+        self._session = session_key(session) if session is not None else None
+
+    def check(self, instance: str, changed: Mapping[str, str]) -> set[str]:
+        """Take note of a check that found these notes edited, by id with their registered digests.
+
+        The first check of an instance in a session finds the edits of others; what later checks find
+        is the session's own work. Return the notes whose mark stands.
+        """
+        if self._session is None:
+            return set()
+        now = time.time()
+        with self._store.transaction(_TABLES) as db:
+            first = db.execute("INSERT OR IGNORE INTO first_checks VALUES (?, ?, ?)",
+                               (self._session, instance, now)).rowcount == 1
+            if first:
+                db.executemany("INSERT OR IGNORE INTO outside_edits VALUES (?, ?, ?, ?, 0, ?)",
+                               [(self._session, instance, note, digest, now) for note, digest in changed.items()])
+                for table in ("first_checks", "outside_edits"):
+                    db.execute(f"DELETE FROM {table} WHERE at < ?", (now - _FORGET_SECONDS,))
+        marked = self.marked(instance)
+        self._drop(instance, [note for note in marked if note not in changed])
+        return {note for note, digest in marked.items() if changed.get(note) == digest}
+
+    def mark(self, instance: str, note: str, digest: str) -> bool:
+        """Mark one edited note. Return whether the session hears of it for the first time."""
+        if self._session is None:
+            return False
+        with self._store.transaction(_TABLES) as db:
+            row = db.execute("SELECT digest, told FROM outside_edits WHERE session=? AND instance=? AND note=?",
+                             (self._session, instance, note)).fetchone()
+            told = row is not None and row["digest"] == digest and row["told"]
+            db.execute("INSERT OR REPLACE INTO outside_edits VALUES (?, ?, ?, ?, 1, ?)",
+                       (self._session, instance, note, digest, time.time()))
+        return not told
+
+    def marked(self, instance: str) -> dict[str, str]:
+        """Return the marked notes with the digests that were registered when they were marked."""
+        if self._session is None:
+            return {}
+        with self._store.transaction(_TABLES, write=False) as db:
+            rows = db.execute("SELECT note, digest FROM outside_edits WHERE session=? AND instance=? "
+                              "AND digest IS NOT NULL", (self._session, instance)).fetchall()
+        return {row["note"]: row["digest"] for row in rows}
+
+    def own(self, instance: str, notes: Iterable[str]) -> None:
+        """Remember notes that the session has registered; their next edit is taken for its own."""
+        if self._session is None:
+            return
+        now = time.time()
+        with self._store.transaction(_TABLES) as db:
+            db.executemany("INSERT OR REPLACE INTO outside_edits VALUES (?, ?, ?, NULL, 0, ?)",
+                           [(self._session, instance, note, now) for note in notes])
+
+    def settle(self, instance: str, notes: Iterable[str]) -> None:
+        """Remove the marks of all sessions from notes that have their registered text again."""
+        with self._store.transaction(_TABLES) as db:
+            db.executemany("DELETE FROM outside_edits WHERE instance=? AND note=? AND digest IS NOT NULL",
+                           [(instance, note) for note in notes])
+
+    def _drop(self, instance: str, notes: Iterable[str]) -> None:
+        with self._store.transaction(_TABLES) as db:
+            db.executemany("DELETE FROM outside_edits WHERE session=? AND instance=? AND note=?",
+                           [(self._session, instance, note) for note in notes])

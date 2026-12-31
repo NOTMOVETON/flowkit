@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import os
 from pathlib import Path
 
 from ..errors import KernelError
-from ..extensions.approvals import Approvals
+from ..extensions.approvals import Approvals, allow_path_command
 from ..fields import fields, mapping, string
 from ..io.files import checked_path, read_text
+from ..io.paths import real_path
 
 
 @dataclass(frozen=True)
@@ -36,20 +36,22 @@ class Locations:
         self.approvals = approvals
 
     def resolve(self, base: str, path: str, label: str) -> Path:
-        """Return the absolute path meant by ``path`` written in the folder ``base``.
+        """Return the absolute path meant by ``path`` written in the folder ``base``, with links followed.
 
-        The path may not exist yet. Outside the project it needs an approved folder.
+        The path may not exist yet. Where it really leads outside the project, it needs an approval.
         """
         if "\0" in path or not path.strip():
             raise KernelError("invalid_path", f"Invalid path in {label}.", path=path, field=label)
-        target = Path(os.path.abspath(self.root / base / path))
+        target = real_path(self.root / base, path)
+        self.approvals.refuse_private(target)
         if not target.is_relative_to(self.root) and not self.approvals.path_allowed(self.root, target):
             raise KernelError("path_not_approved", f"{label} points outside the project: {target}. A person can "
-                              f"approve it with: flowkit allow-path {target}", path=str(target), field=label)
+                              f"approve it with: {allow_path_command(self.root, target)}", path=str(target),
+                              field=label)
         return target
 
     def existing(self, base: str, path: str, label: str, *, directory: bool) -> Path:
-        """Resolve a path that must exist and contain no symbolic links."""
+        """Resolve a path that must exist."""
         return checked_path(self.resolve(base, path, label), directory=directory)
 
     def read(self, base: str, source: TextSource, label: str) -> str:

@@ -76,7 +76,7 @@ def test_a_single_call_without_an_instance(lab):
             "Compare the cited wording.")
     assert "Rules of the instance" not in text and "folder: /" not in text
     assert lab.complete("worker", record, "done")["status"] == "completed"
-    lab.fails("owner", "assignments.create", "invalid_request", **args, inputs=INPUTS, request_id="no-caller")
+    assert lab.ok("owner", "assignments.create", **args, inputs=INPUTS, request_id="no-caller")["instance"] is None
     lab.fails("owner", "assignments.create", "invalid_request", **args, inputs=INPUTS, request_id="work", work="calc",
               **{"from": "code"})
     lab.fails("owner", "assignments.create", "extension_not_installed", address="ext:none.x", inputs=INPUTS,

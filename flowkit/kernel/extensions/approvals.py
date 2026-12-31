@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shlex
 import stat
+from typing import Sequence
 
 from ..errors import KernelError
 from ..io import yaml
@@ -15,14 +16,30 @@ from .model import Extension
 
 
 def _identity(folder: Path) -> dict[str, object]:
-    """Identify a folder so that another one put at the same path needs its own approval."""
+    """Identify a folder so that another one put at the same path needs its own approval.
+
+    A file is identified by its path alone, because editors replace a file when they save it.
+    """
     try:
         status = folder.lstat()
     except OSError as exc:
         raise KernelError("missing_file", f"The approved folder {folder} is gone.", path=str(folder)) from exc
+    if stat.S_ISREG(status.st_mode):
+        return {"path": str(folder), "file": True}
     if not stat.S_ISDIR(status.st_mode):
-        raise KernelError("invalid_path", "Expected a folder.", path=str(folder))
+        raise KernelError("invalid_path", "Expected a folder or a regular file.", path=str(folder))
     return {"path": str(folder), "device": status.st_dev, "inode": status.st_ino}
+
+
+def allow_path_command(root: Path, path: Path) -> str:
+    """Return a command that approves an outside ``path``, or else the nearest existing folder above it.
+
+    A folder that holds the project itself would allow too much, so then the missing one is created.
+    """
+    existing = next(item for item in (path, *path.parents) if item.exists())
+    if root.is_relative_to(existing):
+        return f"mkdir -p {shlex.quote(str(path))} && flowkit allow-path {shlex.quote(str(path))}"
+    return f"flowkit allow-path {shlex.quote(str(existing))}"
 
 
 def approval_command(extension: Extension) -> str:
@@ -32,10 +49,14 @@ def approval_command(extension: Extension) -> str:
 
 
 class Approvals:
-    """Approved projects, extension code and external paths of one user."""
+    """Approved projects, extension code and external paths of one user.
 
-    def __init__(self, directory: Path) -> None:
+    ``private`` are FlowKit's own folders: no project may use them, whatever was approved.
+    """
+
+    def __init__(self, directory: Path, private: Sequence[Path] = ()) -> None:
         self.directory = directory
+        self._private = tuple(Path(os.path.realpath(folder)) for folder in private)
 
     # Storage
 
@@ -147,18 +168,24 @@ class Approvals:
 
     # Paths outside a project
 
-    def allow_path(self, root: Path, folder: Path) -> None:
-        """Allow the project at ``root`` to use a folder outside it."""
-        self._outside(root)
-        self._grant(self._file("path", str(root), str(folder)),
-                    {"project": _identity(root), "folder": _identity(checked_path(folder, directory=True))})
+    def refuse_private(self, path: Path) -> None:
+        """Refuse a path in FlowKit's own folders."""
+        if any(path.is_relative_to(folder) for folder in self._private):
+            raise KernelError("invalid_path", f"{path} belongs to FlowKit itself.", path=str(path))
 
-    def revoke_path(self, root: Path, folder: Path) -> bool:
-        """Forget an approved outside folder."""
-        return self._revoke(self._file("path", str(root), str(folder)))
+    def allow_path(self, root: Path, path: Path) -> None:
+        """Allow the project at ``root`` to use a folder with its content, or a single file, outside it."""
+        self._outside(root)
+        self.refuse_private(path)
+        self._grant(self._file("path", str(root), str(path)),
+                    {"project": _identity(root), "folder": _identity(checked_path(path, directory=path.is_dir()))})
+
+    def revoke_path(self, root: Path, path: Path) -> bool:
+        """Forget an approved outside folder or file."""
+        return self._revoke(self._file("path", str(root), str(path)))
 
     def path_allowed(self, root: Path, path: Path) -> bool:
-        """Tell whether ``path`` is, or lies in, a folder approved for the project."""
+        """Tell whether ``path`` is approved for the project or lies in an approved folder."""
         self._outside(root)
         for folder in (path, *path.parents):
             record = self._read(self._file("path", str(root), str(folder)))

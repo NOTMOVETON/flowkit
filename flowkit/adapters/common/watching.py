@@ -23,7 +23,7 @@ def watch_paths(agent: Agent, changed: Path | None = None) -> list[str] | None:
 
     ``None`` when they are unknown, or when the list cannot be another one because of ``changed``.
     """
-    result = agent.run("watchlist")
+    result = agent.run("watchlist", {"all": True})
     if not result["ok"] or (changed is not None and str(changed) not in result["declared_in"]):
         return None
     return sorted({*(item["path"] for item in result["paths"]), *result["declared_in"]})

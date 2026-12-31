@@ -1,4 +1,4 @@
-"""Say in a few lines what the kernel reports about notes that were just registered."""
+"""Say in a few lines what the kernel reports about notes that are edited."""
 
 from __future__ import annotations
 
@@ -19,10 +19,20 @@ def registration_text(result: Mapping[str, Any]) -> str:
     return "\n".join([f"FlowKit registered the edit in `{result['instance']}`. The kernel reports:", *blocks])
 
 
-def failure_text(address: str, path: str, error: Mapping[str, Any]) -> str:
+def failure_text(file: str, error: Mapping[str, Any]) -> str:
     """Tell that an edit could not be registered."""
-    return (f"FlowKit could not register {path} in `{address}`: {error['message']} ({error['code']}). "
+    return (f"FlowKit could not register {file}: {error['message']} ({error['code']}). "
             "The file itself is saved.")
+
+
+def outside_text(found: Mapping[str, Any]) -> str:
+    """Tell an agent that a note it is about to edit was changed by somebody else."""
+    outside = found["outside"]
+    parts = [f"{outside['path']} in `{found['instance']}` was changed since it was registered, and not by you."]
+    if outside.get("diff"):
+        more = outside.get("diff_lines_not_shown")
+        parts.append(indent(outside["diff"], "    ") + (f"\n    … {more} more lines" if more else ""))
+    return "\n\n".join([*parts, outside["choices"]])
 
 
 def _findings(note: Mapping[str, Any]) -> Iterable[str]:

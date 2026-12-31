@@ -11,7 +11,7 @@ from ..io import yaml
 from ..project.instance import load_instance
 from ..project.tree import Project
 from ..storage.refs import parse_ref
-from ..storage.relink import Readdress, Rewritten
+from ..storage.relink import Correction, Rewritten
 from ..storage.service import HeldRef
 from .closing import ARCHIVE_FILE, read_archive
 from .kinds import part_text, read_part
@@ -27,8 +27,8 @@ def held_refs(project: Project) -> Iterator[HeldRef]:
         yield from _materials(address, "closed work", read_archive(project.root, place))
 
 
-def rewrite_refs(project: Project, change: Readdress) -> Iterator[Rewritten]:
-    """Correct the materials of all works, live and closed, after an address changed."""
+def rewrite_refs(project: Project, change: Correction) -> Iterator[Rewritten]:
+    """Correct the materials of all works, live and closed, after an address or an id changed."""
     for part in _live(project):
         works, count = _corrected(read_part(project.root, part), change, part.instance.address)
         if count:
@@ -53,7 +53,7 @@ def _archives(project: Project) -> Iterator[tuple[str, Path]]:
         yield broken.address, _archive_place(project.root, broken.path)
 
 
-def _corrected(works: Works, change: Readdress, address: str) -> tuple[Works, int]:
+def _corrected(works: Works, change: Correction, address: str) -> tuple[Works, int]:
     result, total = dict(works), 0
     for name, record in works.items():
         materials, count = change.rewrite(record.get("materials", ()), address)

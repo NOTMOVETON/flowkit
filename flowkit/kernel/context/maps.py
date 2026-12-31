@@ -1,12 +1,14 @@
-"""The little that contexts read from maps: folders, and whether a note exists."""
+"""The little that contexts read from maps: folders, descriptions, and whether a note exists."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from ..errors import KernelError
+from ..extensions.model import CORE_ID
 from ..project.tree import Instance, Project
 from ..schema import Contract
+from ..storage.crossing import owner_of_path, within
 from ..storage.links import owner_of
 from ..storage.refs import parse_ref
 from ..storage.service import Storage
@@ -15,6 +17,20 @@ from ..storage.service import Storage
 def folders(project: Project, instance: Instance) -> dict[str, str]:
     """Return the described folders of an instance with their descriptions."""
     return {path: folder.about or "" for path, folder in Storage(project).maps.of(instance).folders.items()}
+
+
+def description_of(project: Project, instance: Instance) -> str:
+    """Return what a list says about an instance.
+
+    An instance of Core that says nothing about itself has the description that the map around it
+    gives its folder.
+    """
+    if instance.config.description or instance.extension.id != CORE_ID:
+        return instance.description
+    outer = owner_of_path(project, instance.path) if instance.path != "." else None
+    around = Storage(project).maps.all().get(outer) if outer else None
+    folder = around.folders.get(within(project.path_of(str(outer)), instance.path)) if around else None
+    return folder.about if folder is not None and folder.about else instance.description
 
 
 def require_notes(project: Project, contract: Contract, values: dict[str, Any], base: Instance | None) -> None:

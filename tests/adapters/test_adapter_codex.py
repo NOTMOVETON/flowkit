@@ -79,3 +79,14 @@ def test_other_tools_and_events_are_ignored(space, services):
     payload = {**patched(space.root, "*** Add File: notes/a.md"), "tool_name": "Bash"}
     assert hook("codex", services, payload) == (None, "", 0)
     assert hook("codex", services, event("FileChanged", space.root, file_path="x")) == (None, "", 0)
+
+
+def test_an_edit_of_the_owner_stops_a_patch_once(space, services):
+    file = space.write("notes/a.md", "one\n")
+    space.ok("register", instance="notes", paths=["a.md"])
+    file.write_text("two\n")
+    before = {**patched(space.root, "*** Update File: notes/a.md", "*** Move to: notes/b.md", "@@"),
+              "hook_event_name": "PreToolUse"}
+    answer = hook("codex", services, before)[0]["hookSpecificOutput"]
+    assert answer["permissionDecision"] == "deny" and "+two" in answer["permissionDecisionReason"]
+    assert hook("codex", services, before) == (None, "", 0)

@@ -12,13 +12,12 @@ from ..extensions.model import CORE_ID
 from ..fields import fields, local_name, mapping, name, sequence, string, version
 from ..io import yaml
 from ..io.files import read_text
-from ..io.paths import PROJECT_FILE, relative_path
+from ..io.paths import PRIVATE_FOLDERS, PROJECT_FILE, relative_path
 from ..schema import validate
 from .locations import TextSource, parse_text_source
 
 FORMAT = 2
 _KEYS = ("format", "description", "instructions", "extensions", "instances", "search")
-_PRIVATE = {".git", ".flowkit"}
 
 
 @dataclass(frozen=True)
@@ -58,8 +57,8 @@ class ProjectConfig:
 def instance_path(value: object, label: str) -> str:
     """Normalize the path of an instance folder inside the project."""
     path = relative_path(value, label)
-    if _PRIVATE & set(path.split("/")):
-        raise KernelError("invalid_path", f"{label} cannot lie in {' or '.join(sorted(_PRIVATE))}.", path=path)
+    if PRIVATE_FOLDERS & set(path.split("/")):
+        raise KernelError("invalid_path", f"{label} cannot lie in {' or '.join(sorted(PRIVATE_FOLDERS))}.", path=path)
     return path
 
 

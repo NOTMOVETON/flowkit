@@ -12,7 +12,7 @@ from ..common.agent import Agent, Services
 from ..common.host import Host, run_hook
 from ..hosts import HOSTS
 from ..mcp import serve
-from .approvals import approval_text
+from .consent import agreed, at_terminal
 from .parser import COMMAND, build_parser
 from .render import render
 from .session import default_key, is_shared
@@ -58,17 +58,13 @@ def _serve(host: Host) -> int:
 
 def _dispatch(command: str, args: dict[str, Any], **where: Any) -> dict[str, Any]:
     """Run a kernel command; whoever types into a terminal and reads the answer there counts as a person."""
-    return api.dispatch(command, args, human=sys.stdin.isatty() and sys.stdout.isatty(), **where)
+    return api.dispatch(command, args, human=at_terminal(), confirm=agreed, **where)
 
 
 def _run(command: str, args: Mapping[str, Any], agent: Agent, *, machine: bool) -> int:
     answer = agent.answer(command, args)
     result = answer.result
-    text = render(result, machine=machine)
-    if result["ok"] and not machine:
-        approved = approval_text(command, args, result)
-        text = f"{approved}\n\n{text}" if approved else text
-    if not _print(text, sys.stdout if result["ok"] or machine else sys.stderr):
+    if not _print(render(result, machine=machine), sys.stdout if result["ok"] or machine else sys.stderr):
         return 1
     if answer.confirm is not None:
         answer.confirm()

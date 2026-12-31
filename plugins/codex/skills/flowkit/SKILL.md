@@ -10,11 +10,14 @@ Decide by what follows the name of this skill, or by the request of the person.
 1. **Nothing named.** Call `flowkit_open` without an address. Tell the person in a few lines which instances there are, what each is for and which works are active. Offer the skills that fit the request.
 2. **An address**, such as `robotics.arm` or `robotics.arm.plan`. Call `flowkit_open` with it in `address`. An address of an instance shows its rules, folders and skills. An address of a skill gives the instructions to follow; `flowkit_brief` shows its inputs first when they are unclear.
 3. **A task in plain words.** Open the project, choose the instance and skill whose descriptions fit and open the skill. Ask when two fit equally well.
-4. **A method that no instance covers.** `flowkit_extensions` lists the installed extensions. Open `ext:<extension>.<skill>` with the instance you work in as `from` for a single call. `flowkit_connect` makes a lasting instance; ask the person first.
+4. **A method that no instance covers.** `flowkit_extensions` lists the extensions. Open `ext:<extension>.<skill>` for a single call; give the instance you work in as `from` when the call is about it. `flowkit_connect` makes a lasting instance; ask the person first.
 
 While you work:
 
-- Edit notes directly. Edits made with the editing tools are registered automatically; after changing files another way call `flowkit_register`.
+- Edit notes directly. Edits made with the editing tools are registered automatically; after changing files another way, or in a folder without notes so far, call `flowkit_register`.
+- An edit that was stopped, or `changed_outside`, means that somebody changed the note before you. Show the person the difference and ask: `flowkit_accept` keeps it, `flowkit_revert` restores the registered text, or leave it.
+- A note moved to another instance keeps its id and links; if it was edited too, give `moved_from` as `<address>:<id>`.
+- Long lists come in pages: `counts` or `total` tells that there is more, `limit` and `offset` give it.
 - Find notes with `flowkit_search`, `flowkit_map` and `flowkit_read`. Record what a link means with `flowkit_link`; `flowkit_types` lists the relations.
 - Keep the work you carry out current with `flowkit_set`.
 - Wait for the person to save a file with `flowkit_wait`. When it reports that time ran out, call it again.

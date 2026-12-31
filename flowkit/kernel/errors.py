@@ -14,6 +14,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     "invalid_yaml": "YAML is malformed or outside the supported dialect.",
     "missing_file": "A file or folder does not exist.",
     "already_exists": "A file that must be new already exists.",
+    "unresolved_merge": "A file holds the marks of a git merge that nobody has finished.",
     "edit_failed": "A YAML file cannot be edited without changing unrelated content.",
     # Values and contracts
     "invalid_value": "A value has the wrong form.",
@@ -45,6 +46,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     "sync_failed": "Some extensions of the project could not be restored.",
     # Approvals
     "human_required": "The command must be run by a person in an interactive terminal.",
+    "not_confirmed": "The person did not confirm the action, so nothing was changed.",
     "invalid_approvals": "The approval storage is unsafe or damaged.",
     "project_not_approved": "The project has not been approved on this machine.",
     "path_not_approved": "A configured path outside the project has not been approved.",
@@ -86,6 +88,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     "ignored_path": "A file is never a note of the instance, or its map ignores it.",
     "id_taken": "Another note already has the id.",
     "id_in_use": "An id cannot change while links or other records use it.",
+    "note_in_use": "Other notes or works refer to a note that would leave the map.",
     "no_shadow": "There is no local copy of the registered text.",
     "edition_unavailable": "The text of an edition is not kept.",
     "unknown_type": "No available note type has this name.",
@@ -123,11 +126,13 @@ CODES: Mapping[str, str] = MappingProxyType({
     "blocked": "A work depends on works that are not done.",
     "outcome_required": "A work cannot be done without an outcome.",
     "open_children": "A work with living children cannot be closed.",
+    "state_changed": "Others changed the same state while an operation ran.",
     "merge_conflict": "Both sides of a merge changed the same field.",
     "not_a_repository": "The project does not lie in a git repository.",
     "git_failed": "A git command failed.",
     # Operations
     "unknown_operation": "An extension has no operation with this name.",
+    "changed_outside": "A note was edited outside the session, and the owner has not decided about it.",
     "code_not_approved": "The code of an extension has not been approved on this machine.",
     "handler_failed": "The code of an operation ended with a failure.",
     "handler_timeout": "The code of an operation did not finish in time.",

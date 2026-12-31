@@ -182,7 +182,7 @@ def test_unapproved_projects_register_nothing(space, services):
 def test_a_failed_registration_is_reported(space, fake):
     file = space.write("notes/a.md", "a")
     failure = {"ok": False, "error": {"code": "invalid_map", "message": "The map is broken.", "details": {}}}
-    _, prepared = fake(status={"approved": True, "instances": [{"path": "notes", "address": "notes"}], "broken": []},
+    _, prepared = fake(**{"note-status": {"instance": "notes", "path": "a.md", "status": "new", "candidate": True}},
                        register=failure)
     text = context(hook("claude", prepared, written(space.root, file))[0])
     assert "could not register a.md in `notes`: The map is broken. (invalid_map)" in text
@@ -206,7 +206,7 @@ def test_the_operation_of_a_change_rule_is_reported(space, fake):
               "operation": "count"}
     effects = [{**effect, "result": {"words": 5}, "registered": ["b.md"]},
                {**effect, "problem": {"code": "code_not_approved", "message": "Not approved.", "details": {}}}]
-    _, prepared = fake(status={"approved": True, "instances": [{"path": "notes", "address": "notes"}], "broken": []},
+    _, prepared = fake(**{"note-status": {"instance": "notes", "path": "a.md", "status": "new", "candidate": True}},
                        register={"instance": "notes", "notes": [note], "effects": effects})
     text = context(hook("claude", prepared, written(space.root, file))[0])
     assert "ran the operation `count`; it edited: b.md\n  words: 5" in text
@@ -287,3 +287,33 @@ def test_every_session_is_woken_once_by_an_edit_of_the_owner(space, services):
         _, errors, code = hook("claude", services, event_of, "wake")
         assert code == 2 and "+two" in errors
         assert hook("claude", services, event_of, "wake") == (None, "", 0)
+
+
+def editing(cwd, path, tool="Edit", **fields):
+    return event("PreToolUse", cwd, tool_name=tool, tool_input={"file_path": str(path)}, **fields)
+
+
+def test_an_edit_of_the_owner_stops_the_agent_once(space, services):
+    file = space.write("notes/a.md", "one\n")
+    hook("claude", services, start(space.root))
+    assert hook("claude", services, editing(space.root, file)) == (None, "", 0)
+    hook("claude", services, written(space.root, file))
+    assert hook("claude", services, editing(space.root, file)) == (None, "", 0)
+    file.write_text("one\nby the owner\n")
+    answer = hook("claude", services, editing(space.root, file))[0]["hookSpecificOutput"]
+    assert answer["permissionDecision"] == "deny" and "+by the owner" in answer["permissionDecisionReason"]
+    assert "`accept notes a`" in answer["permissionDecisionReason"]
+    assert hook("claude", services, editing(space.root, file)) == (None, "", 0)
+    file.write_text("one\nby the owner\nby the agent\n")
+    text = context(hook("claude", services, written(space.root, file, tool="Edit"))[0])
+    assert "(changed_outside)" in text and space.notes()["a.md"]["edition"] == 1
+    assert api.dispatch("accept", {"instance": "notes", "notes": ["a"]}, session="claude:s", root=space.root)["ok"]
+    file.write_text("more\n")
+    assert hook("claude", services, written(space.root, file, tool="Edit")) == (None, "", 0)
+    assert space.notes()["a.md"]["edition"] == 3
+
+
+def test_code_beside_notes_is_not_registered(space, services):
+    file = space.write("notes/src/deep/code.py", "x = 1\n")
+    assert hook("claude", services, written(space.root, file)) == (None, "", 0)
+    assert space.notes() == {}

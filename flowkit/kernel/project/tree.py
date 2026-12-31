@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-import os
 from pathlib import Path, PurePosixPath
+import shlex
 from typing import Mapping
 
 from ..errors import KernelError
@@ -13,10 +13,14 @@ from ..extensions.manifest import parse_external
 from ..extensions.model import CORE_ID, Extension
 from ..extensions.store import ExtensionStore
 from ..fields import is_local_name
-from ..io.paths import contains
+from ..io import yaml
+from ..io.files import checked_path, list_entries, read_text
+from ..io.paths import contains, join, real_path
 from .config import ExtensionPin, ProjectConfig, load_config
 from .instance import InstanceConfig, check_instance, load_instance, resolve_facts, resolve_places
 from .locations import Locations
+from .mapfile import MAP_FILE
+from .moved import explain_missing
 
 # Address of an unreadable instance at the project root: its default name is unknown.
 UNKNOWN_ROOT = "."
@@ -41,8 +45,13 @@ class Instance:
 
     @property
     def description(self) -> str:
-        """The instance's own description, else that of the extension."""
-        return self.config.description or self.extension.description
+        """The instance's own description, else that of the extension.
+
+        Core describes only itself, so an instance of Core without a description is just a folder of notes.
+        """
+        if self.config.description or self.extension.id != CORE_ID:
+            return self.config.description or self.extension.description
+        return "Notes in the project folder" if self.path == "." else f"Notes in {self.path}"
 
 
 @dataclass(frozen=True)
@@ -121,18 +130,25 @@ class Project:
 
 
 def load_working(folder: Path, root: Path, store: ExtensionStore, approvals: Approvals) -> Extension:
-    """Load a working folder; outside the project it must have been approved."""
+    """Load a working folder; when it really lies outside the project it must have been approved."""
+    folder = checked_path(real_path(root, folder), directory=True)
     if not (folder.is_relative_to(root) or approvals.folder_approved(folder) or approvals.path_allowed(root, folder)):
         raise KernelError("path_not_approved", f"The working folder {folder} lies outside the project. A person can "
-                          f"approve it with: flowkit approve --path {folder}", path=str(folder))
+                          f"approve it with: flowkit approve --path {shlex.quote(str(folder))}", path=str(folder))
     return store.load_folder(folder)
 
 
 def load_pinned(pin: ExtensionPin, root: Path, store: ExtensionStore, approvals: Approvals) -> Extension:
     """Load the extension files a project asks for."""
     if pin.path is None:
-        return store.load(pin.ref)
-    extension = load_working(Path(os.path.abspath(root / pin.path)), root, store, approvals)
+        try:
+            return store.load(pin.ref)
+        except KernelError as exc:
+            if exc.code != "extension_not_installed" or pin.source is None:
+                raise
+            raise KernelError(exc.code, f"{pin.ref} is not installed on this machine. A person can run: flowkit sync",
+                              **{**exc.details, "command": "flowkit sync"}) from exc
+    extension = load_working(root / pin.path, root, store, approvals)
     if extension.id != pin.id:
         raise KernelError("extension_mismatch", f"The working folder of {pin.id} contains {extension.id}.",
                           expected=pin.id, actual=extension.id)
@@ -177,8 +193,23 @@ class _Loader:
         extension = self.extension(config.extension)
         places = resolve_places(config, path, self.locations)
         check_instance(config, path, extension, self.store.core, self.locations)
+        self.check_merged(path, places)
         facts, warnings = resolve_facts(config, path, self.locations)
         return Instance(address, path, self.root / path, config, extension, places, facts, tuple(warnings))
+
+    def check_merged(self, path: str, places: Mapping[str, Path]) -> None:
+        """Refuse an instance whose map or state holds an unfinished merge; nothing in it can be trusted."""
+        files = [join(path, MAP_FILE)]
+        for place in places.values():
+            if place.is_relative_to(self.root):
+                folder = place.relative_to(self.root).as_posix()
+                files += [join(folder, name) for name in list_entries(self.root, folder) if name.endswith(".yaml")]
+        for file in files:
+            try:
+                text = read_text(self.root, file)
+            except KernelError:
+                continue  # Whoever needs the file reports what is wrong with it.
+            yaml.check_merged(text, file)
 
 
 def _addresses(config: ProjectConfig, declared: Mapping[str, InstanceConfig | KernelError]) -> dict[str, str]:
@@ -203,6 +234,39 @@ def _addresses(config: ProjectConfig, declared: Mapping[str, InstanceConfig | Ke
     return addresses
 
 
+def _collisions(instances: Mapping[str, Instance], folders: Mapping[str, Path]) -> dict[str, KernelError]:
+    """Find instances whose place belongs to another instance, or whose folder lies in a place of another."""
+    found = {}
+    for instance in instances.values():
+        for key, place in instance.places.items():
+            owner = next((address for address, folder in folders.items()
+                          if place.is_relative_to(folder) and not instance.folder.is_relative_to(folder)), None)
+            if owner is not None:
+                found[instance.address] = _shared_place(instance, key, place, owner)
+    # Whoever reaches into the folder of another instance does not break that one too.
+    innocent = [item for item in instances.values() if item.address not in found]
+    for instance in innocent:
+        for other in innocent:
+            if other is instance or other.folder.is_relative_to(instance.folder) and any(
+                    other.folder.is_relative_to(place) for place in instance.places.values()):
+                continue
+            if any(instance.folder.is_relative_to(place) for place in other.places.values()):
+                found[instance.address] = KernelError(
+                    "invalid_location", f"{instance.path} lies in the state or archive of {other.address}.",
+                    path=instance.path, owner=other.address)
+                break
+            for key, place in instance.places.items():
+                if any(place.is_relative_to(theirs) or theirs.is_relative_to(place)
+                       for theirs in other.places.values()):
+                    found[instance.address] = _shared_place(instance, key, place, other.address)
+    return found
+
+
+def _shared_place(instance: Instance, key: str, place: Path, owner: str) -> KernelError:
+    return KernelError("invalid_location", f"places {key} of {instance.address} lies in the folder or in a place of "
+                       f"{owner}: {place}", path=str(place), owner=owner)
+
+
 def load_project(root: Path, store: ExtensionStore, approvals: Approvals, *, config: ProjectConfig | None = None,
                  pending: Mapping[str, InstanceConfig] | None = None) -> Project:
     """Load a project. An instance that cannot be loaded is reported, the others keep working.
@@ -219,20 +283,20 @@ def load_project(root: Path, store: ExtensionStore, approvals: Approvals, *, con
     loader = _Loader(root, config, store, approvals)
     instances: dict[str, Instance] = {}
     broken: dict[str, BrokenInstance] = {}
-    for path, address in _addresses(config, declared).items():
+    addresses = _addresses(config, declared)
+    entries = {entry.path: entry for entry in config.instances}
+    for path, address in addresses.items():
         own = declared[path]
         try:
+            if isinstance(own, KernelError) and own.code == "missing_file":
+                raise explain_missing(root, config, entries[path], address)
             if isinstance(own, KernelError):
                 raise own
             instances[address] = loader.bind(address, path, own)
         except KernelError as exc:
             broken[address] = BrokenInstance(address, path, getattr(own, "extension", None), exc)
-    for instance in list(instances.values()):
-        owner = next((other for other in instances.values() for place in other.places.values()
-                      if other is not instance and instance.folder.is_relative_to(place)), None)
-        if owner is not None:
-            error = KernelError("invalid_location", f"{instance.path} lies in the state or archive of "
-                                f"{owner.address}.", path=instance.path, owner=owner.address)
-            broken[instance.address] = BrokenInstance(instance.address, instance.path, instance.extension.id, error)
+    folders = {address: root / path for path, address in addresses.items()}
+    for address, error in _collisions(instances, folders).items():
+        broken[address] = BrokenInstance(address, instances[address].path, instances[address].extension.id, error)
     return Project(root, config, store.core,
                    {address: item for address, item in instances.items() if address not in broken}, broken)

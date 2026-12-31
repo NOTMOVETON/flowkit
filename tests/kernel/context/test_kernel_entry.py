@@ -12,7 +12,7 @@ def test_project_entry_parts_in_order(lab):
     ordered(text, "# Working with FlowKit", "# Project", f"Root: `{lab.root}`", "The example project publishes",
             "## Project instructions", "Keep the example reproducible.", "## Instances",
             "- `code` — demo@1.0.0 — Current design work", "- `code.tools` — demo@1.0.0 — Independent experiments",
-            "- `research` — study@1.0.0 — Shared evidence", "- `broken` — unknown extension — disabled: Missing file")
+            "- `research` — study@1.0.0 — Shared evidence", "- `broken` — unknown extension — disabled: broken has no instance.yaml")
     assert "Discuss before you design" not in text and "Record decisions" not in text
     assert len(text) < 6000
 

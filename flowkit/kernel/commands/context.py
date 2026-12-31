@@ -23,7 +23,7 @@ _BUDGET = {"type": "integer", "minimum": 1, "description": "Give as many whole s
            "characters and name the ones that were left out. A skill counts as one section."}
 _UNIT = {"type": "string", "enum": list(UNITS), "description": "What budget counts: characters by default, as UTF-16 "
          "units, or UTF-8 bytes."}
-_FROM = text("Address of the instance the skill is called from; needed for ext:<extension>.<skill>.")
+_FROM = text("Address of the instance the skill is called from. A single call with ext: works without it too.")
 
 
 def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:

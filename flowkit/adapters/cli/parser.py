@@ -13,6 +13,7 @@ from ..hosts import HOSTS
 from .session import RULE
 
 COMMAND = "_command"
+_AUDIENCES = {"human": " (for a person in a terminal)", "tool": " (for programs, not for agents)"}
 _DESCRIPTION = "Give agents instructions, state and storage."
 _EPILOG = ("`flowkit help COMMAND` shows the arguments of a command. An agent starts with `flowkit open`. FlowKit "
            "remembers per session key which texts a conversation has received. The key comes from --session, else from "
@@ -28,7 +29,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.Argument
     verbs = parser.add_subparsers(dest=COMMAND, required=True, metavar="COMMAND")
     single: dict[str, argparse.ArgumentParser] = {}
     for command in api.COMMANDS:
-        about = command.description + (" (for a person in a terminal)" if command.audience == "human" else "")
+        about = command.description + _AUDIENCES.get(command.audience, "")
         verb = single[command.name] = verbs.add_parser(command.name, help=about, description=about)
         _add_arguments(verb, command)
         # The same options after the command. A default here would hide a value given before it.

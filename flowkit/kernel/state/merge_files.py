@@ -82,6 +82,13 @@ _WORKS = _Format(rules={"updated": _larger, "closed": _larger}, depths={"works":
 _PLAIN = _Format()
 
 
+def merge_contents(kind: str, base: dict[str, Any], ours: dict[str, Any],
+                   theirs: dict[str, Any]) -> tuple[dict[str, Any], list[Conflict]]:
+    """Merge three versions of the content of a state part and return it with the conflicts."""
+    merge = Merge(rules=_WORKS.rules if kind == "works" else {})
+    return merge.run(base, ours, theirs), merge.conflicts
+
+
 def _format_of(path: str, versions: list[dict[str, Any]]) -> _Format:
     if PurePosixPath(path).name == MAP_FILE:
         return _MAP

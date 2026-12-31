@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import pty
@@ -7,7 +8,7 @@ import sys
 import pytest
 
 from adapter_support import REPOSITORY
-from flowkit.adapters.cli import main, session
+from flowkit.adapters.cli import consent, main, session
 from flowkit.adapters.cli.parser import COMMAND, build_parser
 from flowkit.kernel import api
 
@@ -22,9 +23,19 @@ def run(space, capsys):
     return call
 
 
-def sit_at_terminal(monkeypatch, *, output=True):
+def sit_at_terminal(monkeypatch, *, output=True, answer="yes"):
+    """Pretend that a person sits at a terminal; return the list of what they were shown."""
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
     monkeypatch.setattr(sys.stdout, "isatty", lambda: output, raising=False)
+    shown = []
+
+    class Screen(io.StringIO):
+        def close(self):
+            shown.append(self.getvalue())
+            super().close()
+    monkeypatch.setattr(consent, "open_terminal",
+                        lambda mode: Screen() if mode == "w" else io.StringIO(answer + "\n"))
+    return shown
 
 
 def _sample(schema):
@@ -139,14 +150,19 @@ def test_errors(run):
 
 
 def test_only_a_person_in_a_terminal_approves(run, space, monkeypatch, tmp_path):
-    sit_at_terminal(monkeypatch)
+    shown = sit_at_terminal(monkeypatch)
     outside = tmp_path / "shared"
     outside.mkdir()
-    code, out, _ = run("allow-path", str(outside))
-    assert code == 0 and f"allowed the project {space.root} to use files in {outside}" in out
-    assert "to give the texts of the project" in run("allow")[1]
-    assert "embedding service" in run("config", "search.external", "true")[1]
-    assert "embedding service" not in run("config", "search.external", "false")[1]
+    assert run("allow-path", str(outside))[0] == 0
+    assert f"project: {space.root}\n  path: {outside}\n" in shown[-1] and 'Type yes to go on: ' in shown[-1]
+    assert run("allow")[0] == 0
+    assert "notes (notes), core@" in shown[-1]
+    run("config", "search.http.url", "https://example.org/embed")
+    assert "external service" not in shown[-1]
+    run("config", "search.external", "true")
+    assert "external service" in shown[-1] and "service: https://example.org/embed" in shown[-1]
+    run("config", "search.external", "false")
+    assert "external service" not in shown[-1]
     sit_at_terminal(monkeypatch, output=False)
     for argv in (["allow"], ["revoke"], ["allow-path", str(outside)], ["install", str(outside)], ["config"]):
         code, out, errors = run(*argv)
@@ -183,8 +199,44 @@ def _snapshot(folder):
     return {path: path.read_bytes() for path in folder.rglob("*") if path.is_file() and ".flowkit" not in path.parts}
 
 
-def test_approved_code_is_listed(run, monkeypatch, tmp_path):
-    sit_at_terminal(monkeypatch)
+@pytest.mark.parametrize("answer", ["", "no", "y", "Yes, no"])
+def test_nothing_is_allowed_without_the_word(run, space, monkeypatch, tmp_path, answer):
+    outside = tmp_path / "shared"
+    outside.mkdir()
+    sit_at_terminal(monkeypatch, answer=answer)
+    code, out, errors = run("allow-path", str(outside))
+    assert (code, out) == (1, "") and "not_confirmed" in errors
+    assert not api.Kernel(space.root, api.UserPaths.from_environment()).approvals.path_allowed(space.root, outside)
+
+
+def test_the_answer_comes_from_the_terminal(space, tmp_path):
+    """In a real terminal: the text is shown first, and only the typed word goes on."""
+    outside = tmp_path / "shared"
+    outside.mkdir()
+    environ = {**os.environ, "PYTHONPATH": str(REPOSITORY)}
+    argv = [sys.executable, "-m", "flowkit.adapters.cli", "--root", str(space.root), "allow-path", str(outside)]
+    for word, allowed in (("no", False), ("yes", True)):
+        process, terminal = pty.fork()
+        if process == 0:
+            os.execve(sys.executable, argv, environ)
+        data = b""
+        while b"to go on: " not in data:
+            data += os.read(terminal, 1000)
+        kernel = api.Kernel(space.root, api.UserPaths.from_environment())
+        assert str(outside).encode() in data and not kernel.approvals.path_allowed(space.root, outside)
+        os.write(terminal, word.encode() + b"\n")
+        try:
+            while os.read(terminal, 1000):
+                pass
+        except OSError:  # Linux reports the end of a terminal this way.
+            pass
+        os.close(terminal)
+        assert os.waitstatus_to_exitcode(os.waitpid(process, 0)[1]) == (0 if allowed else 1)
+        assert kernel.approvals.path_allowed(space.root, outside) == allowed
+
+
+def test_code_is_listed_before_it_is_approved(run, monkeypatch, tmp_path):
+    shown = sit_at_terminal(monkeypatch)
     folder = tmp_path / "sample"
     (folder / "scripts").mkdir(parents=True)
     (folder / "extension.yaml").write_text(
@@ -195,9 +247,9 @@ def test_approved_code_is_listed(run, monkeypatch, tmp_path):
     (folder / "go.md").write_text("Go\n")
     (folder / "in.yaml").write_text("required: [name]\nproperties: {name: A name}\n")
     (folder / "scripts/r.py").write_text("print('{}')\n")
-    code, out, _ = run("install", str(folder))
-    assert code == 0 and "You allowed agents to run these operations of sample@1.0.0" in out
-    assert "  record (scripts/r.py): Save a source" in out
+    assert run("install", str(folder))[0] == 0
+    assert f"extension: sample@1.0.0\n  description: A sample\n  source: {folder}\n  digest: " in shown[-1]
+    assert "    record (scripts/r.py): Save a source" in shown[-1]
 
 
 def test_help(run):

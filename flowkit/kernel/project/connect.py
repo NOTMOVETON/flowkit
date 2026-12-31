@@ -13,12 +13,12 @@ from ..extensions.model import CORE_ID, Extension
 from ..extensions.store import ExtensionStore
 from ..fields import is_name, local_name, split_ref
 from ..io.files import ensure_dir, list_entries, write_text
-from ..io.paths import PROJECT_FILE, join
+from ..io.paths import PROJECT_FILE, join, real_path
 from .config import (
     ExtensionPin, InstanceEntry, ProjectConfig, add_instance, instance_path, parse_config, read_config_text,
     remove_instance,
 )
-from .instance import INSTANCE_FILE, load_instance, new_instance, parse_instance
+from .instance import INSTANCE_FILE, new_instance, parse_instance, read_instance_text, set_description
 from .mapfile import MAP_FILE, new_map, render_map
 from .tree import Instance, Project, load_pinned, load_project, load_working
 
@@ -57,11 +57,11 @@ def _choose_pin(reference: str, root: Path, config: ProjectConfig, store: Extens
         ref = reference if release else store.latest(identifier)
         record = store.index().get(ref)
         if record is None:
-            raise KernelError("extension_not_installed", f"{ref} is not installed.", extension=ref)
+            raise store.not_installed(ref)
         pin = ExtensionPin(identifier, split_ref(ref)[1], portable_source(record.source, root))
     declared = config.extensions.get(identifier)
     if declared is not None and (declared.version != pin.version or (
-            pin.path is not None and os.path.abspath(root / str(declared.path)) != os.path.abspath(root / pin.path))):
+            pin.path is not None and real_path(root, str(declared.path)) != real_path(root, pin.path))):
         raise KernelError("extension_mismatch", f"The project already uses {declared.path or declared.ref}. "
                           "All instances of an extension share one version.",
                           extension=identifier, declared=declared.path or declared.ref)
@@ -101,11 +101,12 @@ def _notices(instance: Instance, existing: list[str], core: Extension, approvals
 
 
 def connect(root: Path, reference: str, folder: str, name: str | None, store: ExtensionStore,
-            approvals: Approvals) -> Connected:
+            approvals: Approvals, description: str | None = None) -> Connected:
     """Connect ``folder`` as an instance. The caller holds the project lock.
 
     ``reference`` is ``core``, ``id``, ``id@version`` or the path of a working extension folder
-    relative to the project. A folder that already has ``instance.yaml`` is reconnected as is.
+    relative to the project. A folder that already has ``instance.yaml`` is reconnected as is, but
+    for a new ``description``.
     """
     path = instance_path(folder, "instance folder")
     if name is not None:
@@ -122,8 +123,9 @@ def connect(root: Path, reference: str, folder: str, name: str | None, store: Ex
 
     existing = [entry for entry in list_entries(root, path) if not entry.startswith(".")]
     reconnected = INSTANCE_FILE in existing
-    created = new_instance(extension.id)
-    own = load_instance(root, path) if reconnected else parse_instance(created)
+    written = read_instance_text(root, path) if reconnected else new_instance(extension.id)
+    created = written if description is None else set_description(written, description)
+    own = parse_instance(created, join(path, INSTANCE_FILE))
     if own.extension != extension.id:
         raise KernelError("extension_mismatch", f"{path} is an instance of {own.extension}, not {extension.id}.",
                           path=path, expected=extension.id, actual=own.extension)
@@ -133,8 +135,9 @@ def connect(root: Path, reference: str, folder: str, name: str | None, store: Ex
     instance = _checked(after, before, path)
 
     ensure_dir(root, path)
+    if created != written or not reconnected:
+        write_text(root, join(path, INSTANCE_FILE), created, exclusive=not reconnected)
     if not reconnected:
-        write_text(root, join(path, INSTANCE_FILE), created, exclusive=True)
         if any(instance.config.state.get(part, True) for part in extension.manifest["state"]):
             ensure_dir(root, join(path, "state"))
     if MAP_FILE not in existing:

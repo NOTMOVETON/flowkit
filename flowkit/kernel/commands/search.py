@@ -10,9 +10,8 @@ from ..config import merge_search
 from ..errors import KernelError
 from ..io.paths import relative_path
 from ..project.config import load_config
-from ..search.api import Key, SearchContext, SearchParts
+from ..search.api import Key, SearchContext
 from ..search.catalogue import discard
-from ..search.defaults import default_parts
 from ..search.index import SearchIndex, open_index
 from ..search.models import choose_model, fetch
 from ..search.notes import NOTES, note_document
@@ -32,18 +31,9 @@ _DEFAULT_LIMIT = 20
 _OBSERVER_SECONDS = 1.0
 
 
-def search_parts(kernel: Kernel) -> SearchParts:
-    """Return the search registry of a kernel. Other areas add their document sources to it in ``setup``."""
-    parts = getattr(kernel, "search_parts", None)
-    if parts is None:
-        parts = default_parts()
-        setattr(kernel, "search_parts", parts)
-    return parts
-
-
 def _context(kernel: Kernel) -> SearchContext:
     user = kernel.config.load().get("search", {})
-    return SearchContext(merge_search(user, load_config(kernel.root).search), search_parts(kernel), kernel.user.models,
+    return SearchContext(merge_search(user, load_config(kernel.root).search), kernel.search_parts, kernel.user.models,
                          os.environ)
 
 
@@ -85,7 +75,6 @@ class _Follower:
 
 def setup(kernel: Kernel) -> None:
     """Join the kernel: the index follows every registered change."""
-    search_parts(kernel)
     kernel.change_observers.append(_Follower(kernel))
 
 
@@ -148,7 +137,8 @@ COMMANDS: list[Command] = [
                 "type": _several("Only notes of these types."),
                 "folder": _several("Only notes in these folders, relative to their instance."),
                 "depth": {"type": "integer", "minimum": 0, "maximum": _MAX_DEPTH,
-                          "description": "Also return notes that are at most this many links away; 0 by default."},
+                          "description": "Also return notes that are at most this many links away, wherever "
+                          "the links lead; 0 by default."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": _MAX_LIMIT,
                           "description": f"At most this many results; {_DEFAULT_LIMIT} by default."},
                 "archive": flag("Search closed works too."),

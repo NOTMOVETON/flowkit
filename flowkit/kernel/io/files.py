@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 import errno
 import fcntl
+from hashlib import sha256
 import os
 from pathlib import Path
 import secrets
@@ -16,6 +17,7 @@ from . import yaml
 from .paths import relative_path
 
 PROJECT_LOCK = ".flowkit/lock"
+_TASKS = ".flowkit/tasks"
 MAX_FILE_BYTES = 16 * 1024 * 1024
 _DIR_FLAGS = os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW
 
@@ -178,9 +180,11 @@ def write_bytes(root: Path, path: str, data: bytes, *, exclusive: bool = False, 
         raise _io_error(exc, path) from exc
 
 
-@contextmanager
-def lock(root: Path, path: str) -> Iterator[None]:
-    """Hold an exclusive lock file. Not reentrant: only the outermost caller may take it."""
+def _open_lock(root: Path, path: str, *, wait: bool = True) -> int:
+    """Open a lock file and wait until it is ours; the caller closes it to let it go.
+
+    Without ``wait`` a lock that somebody holds raises ``BlockingIOError``.
+    """
     parts = _file_parts(path)
     try:
         with _directory(root, parts[:-1], create=True) as folder:
@@ -191,11 +195,54 @@ def lock(root: Path, path: str) -> Iterator[None]:
     try:
         status = os.fstat(fd)
         _require_regular(status, path)
-        if status.st_nlink != 1:
+        if status.st_nlink > 1:
             raise KernelError("invalid_path", "A lock file must have a single link.", path=path)
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        fcntl.flock(fd, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+@contextmanager
+def lock(root: Path, path: str) -> Iterator[None]:
+    """Hold an exclusive lock file. Not reentrant: only the outermost caller may take it."""
+    fd = _open_lock(root, path)
+    try:
         yield
     finally:
+        os.close(fd)
+
+
+@contextmanager
+def task_lock(root: Path, *key: str, wait: bool = True) -> Iterator[bool]:
+    """Let only one process at a time do the task with this key. It may take long and blocks nothing else.
+
+    Taken before the project lock. The lock file goes away with the task. Without ``wait`` it gives
+    ``False`` at once when somebody else is doing the task.
+    """
+    path = f"{_TASKS}/{sha256(chr(0).join(key).encode('utf-8')).hexdigest()}"
+    while True:
+        try:
+            fd = _open_lock(root, path, wait=wait)
+        except BlockingIOError:
+            yield False
+            return
+        try:
+            # Whoever held the lock before has removed the file, so another one may be locked by now.
+            current = os.stat(root / path, follow_symlinks=False)
+            if (current.st_dev, current.st_ino) == (os.fstat(fd).st_dev, os.fstat(fd).st_ino):
+                break
+        except FileNotFoundError:
+            pass
+        except BaseException:
+            os.close(fd)
+            raise
+        os.close(fd)
+    try:
+        yield True
+    finally:
+        (root / path).unlink(missing_ok=True)
         os.close(fd)
 
 

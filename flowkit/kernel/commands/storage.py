@@ -4,20 +4,23 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from functools import partial
-from typing import TYPE_CHECKING, Any, Iterator
+from typing import TYPE_CHECKING, Any, Iterator, Sequence
 
 from ..context.document import one_line
 from ..context.providers import Scope, Section
 from ..errors import KernelError
 from ..hooks.effects import repeats
 from ..hooks.log import HookLog
+from ..hooks.outside import file_status, outside_edits, refuse_outside
 from ..hooks.texts import effect_line, effect_text
 from ..io.files import project_lock
 from ..io.paths import contains, join, relative_path
 from ..project.tree import Instance
+from ..sessions.outside import OutsideEdits
 from ..storage import links as note_links
 from ..storage import register as registration
 from ..storage import report
+from ..storage.crossing import claims, described, follow, moved_note
 from ..storage.definitions import relations_of, types_of
 from ..storage.describe import describe, forget
 from ..storage.map import Folder
@@ -25,18 +28,23 @@ from ..storage.problems import problems
 from ..storage.prose_index import ProseIndex
 from ..storage.refs import Ref, parse_ref
 from ..storage.relink import relink
-from ..storage.scan import Ignore, ignore_pattern
+from ..storage.scan import Ignore, ignore_pattern, note_path
 from ..storage.service import Storage
+from ..storage.transfer import transfer
 from .base import Command, arguments, flag, text
+from .limits import DEFAULT_LIMIT, cut_groups, cut_inside, page, paging, summary
 from .project import describe_instances
 
 if TYPE_CHECKING:
     from ..api import Kernel
 
 ATTENTION_ORDER = 300
-_DEFAULT_LIMIT = 100
-_MAX_LIMIT = 1000
 _MAX_EFFECTS = 10
+# Entries of each kind when one instance is looked at, and when all are.
+_ONE_LIMIT = 20
+_ALL_LIMIT = 5
+# What a registration may give an agent to do.
+_ATTENTION = ("unlinked_prose", "broken_prose", "stale_prose", "dependents")
 
 
 def setup(kernel: Kernel) -> None:
@@ -78,29 +86,49 @@ def _failed(exc: KernelError) -> dict[str, str]:
 def _check(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     checked: list[dict[str, Any]] = []
     result: dict[str, Any] = {"instances": checked}
+    default = _ONE_LIMIT if "instance" in args else _ALL_LIMIT
     with changing(kernel, result) as storage:
         if "instance" in args:
-            checked.append(_check_one(storage, storage.project.instance(args["instance"])))
-            return result
-        for instance in storage.project.instances.values():
-            try:
-                checked.append(_check_one(storage, instance))
-            except KernelError as exc:
-                checked.append({"instance": instance.address, "problem": _failed(exc)})
-    return result
+            one = storage.project.instance(args["instance"])
+            checked.append(_check_one(kernel, session, storage, one, args, default))
+        else:
+            for instance in storage.project.instances.values():
+                try:
+                    checked.append(_check_one(kernel, session, storage, instance, args, default))
+                except KernelError as exc:
+                    checked.append({"instance": instance.address, "problem": _failed(exc)})
+    return {**result, **_shown_effects(result, args, _ONE_LIMIT)}
 
 
-def _check_one(storage: Storage, instance: Instance) -> dict[str, Any]:
+def _shown_effects(result: dict[str, Any], args: dict[str, Any], default: int) -> dict[str, Any]:
+    """Shorten the effects of change rules. What an operation gave comes only once, so it is always there."""
+    effects = result.get("effects", [])
+    repeated = [effect for effect in effects if effect.get("action") != "operation"]
+    kept = page(repeated, args, default)
+    if len(kept) == len(repeated):
+        return {}
+    return {"effects": [effect for effect in effects if effect.get("action") == "operation"] + kept,
+            "effects_not_shown": len(repeated) - len(kept)}
+
+
+def _check_one(kernel: Kernel, session: str | None, storage: Storage, instance: Instance,
+               args: dict[str, Any], default: int) -> dict[str, Any]:
+    crossed = follow(storage, instance, kernel.reference_rewriters)
     found, moves = registration.check(storage, instance)
     files = storage.maps.of(instance).files
+    outside = outside_edits(storage, OutsideEdits(kernel.database, session), instance, found.changed)
     lists = {
-        "changed": [{"path": path, "id": files[path].id} for path in found.changed],
+        "changed": [{"path": path, "id": files[path].id, **({"outside": True} if path in outside else {})}
+                    for path in found.changed],
         "missing": [{"path": path, "id": files[path].id} for path in found.missing],
-        "moved": report.moves(storage, moves),
+        "moved": [cut_inside(item) for item in report.moves(storage, moves)],
         "new": list(found.new),
+        "crossed": crossed,
+        "claimed_twice": claims(storage, instance.address),
     }
     return {"instance": instance.address, "unchanged": len(found.unchanged),
-            **{status: items for status, items in lists.items() if items}}
+            **({"other_unregistered": found.other} if found.other else {}),
+            **cut_groups(lists, args, default)}
 
 
 def _attention(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
@@ -113,17 +141,22 @@ def _attention(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
     with changing(kernel, found_by_hooks) as storage:
         for address in entered:
             try:
-                found, _ = registration.check(storage, storage.project.instance(address))
+                instance = storage.project.instance(address)
+                follow(storage, instance, kernel.reference_rewriters)
+                found, _ = registration.check(storage, instance)
+                outside = outside_edits(storage, OutsideEdits(kernel.database, session), instance, found.changed)
             except KernelError as exc:
                 lines.append(f"- `{address}` — cannot be checked: {one_line(exc.message)}")
                 continue
-            counts = {"changed": found.changed, "missing": found.missing, "new": found.new}
+            own = [path for path in found.changed if path not in outside]
+            counts = {"changed outside this session": outside, "changed": own, "missing": found.missing,
+                      "new": found.new}
             listed = ", ".join(f"{len(paths)} {status}" for status, paths in counts.items() if paths)
             if listed:
                 lines.append(f"- `{address}` — {listed}")
     if lines:
         yield Section("files", "## Files that need attention\n\n`check <instance>` names them. Register your own "
-                      "edits and new files; ask the owner about other changes and missing files.\n\n"
+                      "edits and new files; ask the owner about changes from outside and missing files.\n\n"
                       + "\n".join(lines))
     log, folders = HookLog(kernel.database), {scope.project.instances[item].path: item for item in entered}
     effects = []
@@ -157,10 +190,28 @@ def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
     result: dict[str, Any] = {"instance": args["instance"]}
     with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
+        moved_from = args.get("moved_from")
+        crossed = _arrivals(kernel, storage, instance, args["paths"], moved_from)
+        if crossed:
+            result["crossed"], moved_from = crossed, None
+        marks = OutsideEdits(kernel.database, session)
+        refuse_outside(storage, marks, instance, [note_path(storage.project, instance, path) for path in args["paths"]])
         done = registration.register(storage, instance, args["paths"], values, force=args.get("force", False),
-                                     moved_from=args.get("moved_from"))
-        result["notes"] = report.registrations(storage, done)
-    return result
+                                     moved_from=moved_from)
+        marks.own(instance.path, [item.entry.id for item in done])
+        result.update(summary(report.registrations(storage, done), _ATTENTION, args, _ONE_LIMIT))
+    return {**result, **_shown_effects(result, args, _ONE_LIMIT)}
+
+
+def _arrivals(kernel: Kernel, storage: Storage, instance: Instance, paths: Sequence[str],
+              moved_from: str | None) -> list[dict[str, Any]]:
+    """Hand over the notes that came from other instances to the paths being registered."""
+    found = [note_path(storage.project, instance, path) for path in paths]
+    move = moved_note(storage, instance, found[0], moved_from) if moved_from is not None else None
+    if move is not None:
+        return described([move], transfer(storage, [move], kernel.reference_rewriters))
+    new = [path for path in found if path not in storage.maps.of(instance).files]
+    return follow(storage, instance, kernel.reference_rewriters, new) if new else []
 
 
 def _accept(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -168,16 +219,26 @@ def _accept(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
         done = registration.register(storage, instance, args["notes"], {}, accept=True)
-        result["notes"] = report.registrations(storage, done)
-    return result
+        OutsideEdits(kernel.database, session).own(instance.path, [item.entry.id for item in done])
+        result.update(summary(report.registrations(storage, done), _ATTENTION, args, _ONE_LIMIT))
+    return {**result, **_shown_effects(result, args, _ONE_LIMIT)}
 
 
 def _revert(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {"instance": args["instance"]}
     with changing(kernel, result) as storage:
-        done = registration.revert(storage, storage.project.instance(args["instance"]), args["notes"])
-        result["notes"] = [{"path": path, "status": "reverted" if written else "unchanged"} for path, written in done]
+        instance = storage.project.instance(args["instance"])
+        done = registration.revert(storage, instance, args["notes"])
+        files = storage.maps.of(instance).files
+        OutsideEdits(kernel.database, session).settle(instance.path, [files[path].id for path, _ in done])
+        result.update(summary(({"path": path, "status": "reverted" if written else "unchanged"}
+                               for path, written in done), (), args, _ONE_LIMIT))
     return result
+
+
+def _note_status(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    return file_status(open_storage(kernel), OutsideEdits(kernel.database, session), args["path"],
+                       before_edit=args.get("before_edit", False))
 
 
 def _describe(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -196,14 +257,14 @@ def _forget(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     result: dict[str, Any] = {"instance": args["instance"]}
     with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
-        done = forget(storage, instance, args["note"])
+        done = forget(storage, instance, args["note"], force=args.get("force", False))
         if done.change is None:
             result.update(folder=done.path, forgotten=True)
         else:
             result.update(path=done.path, id=done.change.entry.id, forgotten=True,
                           file_exists=(instance.folder / done.path).is_file())
-            if done.change.dependents:
-                result["dependents"] = [item.seen_from(instance.address) for item in done.change.dependents]
+            if done.users:
+                result.update(cut_inside({"still_used_by": list(done.users)}))
         if done.editions:
             result["deleted_editions"] = list(done.editions)
     return result
@@ -239,10 +300,10 @@ def _map(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str,
     entries = {path: entry for path, entry in content.below(prefix).items() if args.get("type") in (None, entry.type)}
     folders = [{"path": path, **folder.as_dict(), "files": len(content.below(path))}
                for path, folder in content.folders.items() if contains(prefix, path)]
-    shown = list(entries.items())[:args.get("limit", _DEFAULT_LIMIT)]
+    shown = page(list(entries.items()), args)
     files = [{"path": path, **{key: value for key, value in report.entry_view(entry).items() if key != "links"}}
              for path, entry in shown]
-    more = {"not_shown": len(entries) - len(shown)} if len(entries) > len(shown) else {}
+    more = {"total": len(entries)} if len(entries) > len(shown) else {}
     return {"instance": instance.address, "folder": join(instance.path, prefix), "folders": folders, "files": files,
             **more}
 
@@ -258,7 +319,7 @@ def _ignore(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
             storage.maps.save(instance, content.with_ignore(patterns))
         rules = Ignore(patterns)
         kept = [path for path in sorted(content.files) if rules.file(path)]
-        result.update(ignore=patterns, **({"still_registered": kept} if kept else {}))
+        result.update(ignore=patterns, **cut_inside({"still_registered": kept} if kept else {}))
     return result
 
 
@@ -300,13 +361,15 @@ def _unlink(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
 def _links(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     storage = open_storage(kernel)
     acting = storage.project.instance(args["instance"])
-    return {"instance": acting.address, **note_links.links_of(storage, acting, parse_ref(args["ref"]))}
+    found = note_links.links_of(storage, acting, parse_ref(args["ref"]))
+    shown = cut_groups({key: found[key] for key in ("outgoing", "incoming")}, args, DEFAULT_LIMIT)
+    return {"instance": acting.address, "note": found["note"], "outgoing": [], "incoming": [], **shown}
 
 
 def _relink(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     with changing(kernel, result) as storage:
-        result.update(relink(storage, args["old"], args["new"], kernel.reference_rewriters))
+        result.update(cut_inside(relink(storage, args["old"], args["new"], kernel.reference_rewriters)))
     return result
 
 
@@ -318,17 +381,23 @@ def _problems(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
     index = ProseIndex(storage)
     if "instance" in args:
         instance = project.instance(args["instance"])
-        return {"instances": [{"instance": instance.address, **problems(storage, instance, index)}]}
+        return {"instances": [{"instance": instance.address,
+                               **_shown_problems(problems(storage, instance, index), args, _ONE_LIMIT)}]}
     found = []
     for instance in project.instances.values():
         try:
-            listed: dict[str, Any] = problems(storage, instance, index)
+            listed = _shown_problems(problems(storage, instance, index), args, _ALL_LIMIT)
         except KernelError as exc:
             listed = {"problem": _failed(exc)}
         if listed:
             found.append({"instance": instance.address, **listed})
     broken = describe_instances(project)["broken"]
     return {"instances": found, **({"broken": broken} if broken else {})}
+
+
+def _shown_problems(found: dict[str, Any], args: dict[str, Any], default: int) -> dict[str, Any]:
+    lists = {kind: items for kind, items in found.items() if isinstance(items, list)}
+    return {**{kind: value for kind, value in found.items() if kind not in lists}, **cut_groups(lists, args, default)}
 
 
 def _texts(description: str) -> dict[str, Any]:
@@ -345,14 +414,17 @@ _ABOUT = {"type": "string", "description": "What it is about, in one line. Empty
 _RELATION = text("Relation; see types.")
 _TARGETS = _texts("Note references: [address:]id[@edition]. With an edition the link is pinned to it.")
 
+_PAGE = paging(_ONE_LIMIT, "entries of each kind")
+
 COMMANDS: list[Command] = [
     Command("check", "Compare files with the map and follow moved files. Without an instance check all of them.",
-            arguments({"instance": _INSTANCE}), _check, positional=("instance",)),
+            arguments({"instance": _INSTANCE, **_PAGE}), _check, positional=("instance",)),
     Command("register", "Register your new or edited files in the map.",
             arguments({"instance": _INSTANCE, "paths": _texts("Files, relative to the instance folder."), "id": _ID,
                        "type": _TYPE, "about": _ABOUT,
-                       "moved_from": text("Former path of the file in the instance, when it was moved and edited."),
-                       "force": flag("Register files that the ignore globs of the map leave out.")},
+                       "moved_from": text("Former path of the file, when it was moved and edited; <address>:<id> when "
+                                          "it came from another instance."),
+                       "force": flag("Register files that the ignore globs of the map or git leave out.")},
                       ["instance", "paths"]),
             _register, positional=("instance", "paths")),
     Command("accept", "Register edits made outside the session, after the owner agreed.",
@@ -361,21 +433,25 @@ COMMANDS: list[Command] = [
     Command("revert", "Restore the registered text of edited or missing files, after the owner agreed.",
             arguments({"instance": _INSTANCE, "notes": _NOTES}, ["instance", "notes"]), _revert,
             positional=("instance", "notes")),
+    Command("note-status", "For wrappers: tell what one file is to the project, before or after an agent edits it.",
+            arguments({"path": text("The file, absolute or relative to the project."),
+                       "before_edit": flag("The file is about to be edited; an edit found now is somebody else's.")},
+                      ["path"]), _note_status, "tool", positional=("path",)),
     Command("describe", "Change what the map says about a note or a folder.",
             arguments({"instance": _INSTANCE, "note": text("Path of a note or folder in the instance, or a note id."),
                        "id": _ID, "type": _TYPE, "about": _ABOUT, "on_change": {"description":
                        "What to do when it changes: notify, {hint: text}, {operation: name}, or null for nothing."}},
                       ["instance", "note"]), _describe, positional=("instance", "note")),
     Command("forget", "Remove a note or a folder description from the map. The file itself stays.",
-            arguments({"instance": _INSTANCE, "note": text("Path of a note or folder in the instance, or a note id.")},
+            arguments({"instance": _INSTANCE, "note": text("Path of a note or folder in the instance, or a note id."),
+                       "force": flag("Do it although other notes or works refer to the note.")},
                       ["instance", "note"]), _forget, positional=("instance", "note")),
     Command("read", "Find the file of a note and tell whether it changed since it was registered.",
             arguments({"instance": _INSTANCE, "ref": _REF}, ["instance", "ref"]), _read,
             positional=("instance", "ref")),
     Command("map", "List the folders and notes of an instance.",
             arguments({"instance": _INSTANCE, "folder": text("Only this folder of the instance."), "type": _TYPE,
-                       "limit": {"type": "integer", "minimum": 1, "maximum": _MAX_LIMIT,
-                                 "description": f"At most this many files; {_DEFAULT_LIMIT} by default."}},
+                       **paging(of="files")},
                       ["instance"]), _map, positional=("instance", "folder")),
     Command("ignore", "Show or change the globs of files that the map leaves out, such as build/** or *.log.",
             arguments({"instance": _INSTANCE,
@@ -394,7 +470,8 @@ COMMANDS: list[Command] = [
                       ["instance", "note", "relation", "targets"]), _unlink,
             positional=("instance", "note", "relation", "targets")),
     Command("links", "Show what a note links to and what links to it.",
-            arguments({"instance": _INSTANCE, "ref": _REF}, ["instance", "ref"]), _links,
+            arguments({"instance": _INSTANCE, "ref": _REF, **paging(of="links in each direction")},
+                      ["instance", "ref"]), _links,
             positional=("instance", "ref")),
     Command("relink", "Correct every stored reference in the project after the address of an instance changed. "
             "connect, disconnect and problems tell when this is needed.",
@@ -402,6 +479,7 @@ COMMANDS: list[Command] = [
                        "new": text("Address the same instance has now.")}, ["old", "new"]), _relink,
             positional=("old", "new")),
     Command("problems", "List lost links and files, missing descriptions and broken instances.",
-            arguments({"instance": _INSTANCE, "all": flag("Look at every instance; the default without an instance.")}),
+            arguments({"instance": _INSTANCE, "all": flag("Look at every instance; the default without an instance."),
+                       **_PAGE}),
             _problems, positional=("instance",)),
 ]

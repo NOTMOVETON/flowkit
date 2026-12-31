@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, Collection, Iterable, Iterator, Sequence
+from typing import Any, Callable, Collection, Iterable, Iterator, Protocol, Sequence
 
 from ..errors import KernelError
 from ..extensions.manifest import parse_external
@@ -52,8 +52,15 @@ class Rewritten:
     references: int
 
 
+class Correction(Protocol):
+    """Knows which references have to change and how."""
+
+    def rewrite(self, references: Sequence[str], holder: str) -> tuple[list[str], int]:
+        """Correct references written in the instance at ``holder``. Return them and how many changed."""
+
+
 # Lets another area correct the references it keeps in files of its own.
-Rewriter = Callable[[Project, Readdress], Iterable[Rewritten]]
+Rewriter = Callable[[Project, Correction], Iterable[Rewritten]]
 
 
 def relink(storage: Storage, old: str, new: str, rewriters: Sequence[Rewriter]) -> dict[str, Any]:
@@ -135,7 +142,7 @@ def _routes(project: Project, change: Readdress) -> Iterator[Rewritten]:
         yield Rewritten(address, "routes", project.root / file, text, len(routes))
 
 
-def _held(storage: Storage) -> list[HeldRef]:
+def readable_refs(storage: Storage) -> list[HeldRef]:
     """Return references outside maps; none when a store cannot be read, which its own commands report."""
     try:
         return storage.held_refs()
@@ -147,7 +154,7 @@ def _references(storage: Storage) -> Iterator[tuple[str, Ref]]:
     """Go through all stored references with the address each is written in; every one has an address."""
     for edge in edges(storage):
         yield edge.address, edge.ref
-    for held in _held(storage):
+    for held in readable_refs(storage):
         yield held.address, replace(held.ref, address=held.ref.address or held.address)
 
 
@@ -179,7 +186,7 @@ def lost_addresses(storage: Storage, instance: Instance) -> list[dict[str, Any]]
     """
     connected = set(storage.project.addresses.values())
     kinds = (("links", (edge.ref for edge in edges(storage) if edge.address == instance.address)),
-             ("materials", (held.ref for held in _held(storage) if held.address == instance.address)))
+             ("materials", (held.ref for held in readable_refs(storage) if held.address == instance.address)))
     counts: dict[str, Counter[str]] = {}
     holders: dict[str, set[str]] = {}
     for kind, refs in kinds:

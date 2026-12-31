@@ -13,15 +13,15 @@ from ..common.agent import Services
 from ..common.budget import Budget, fit_lines
 from ..common.edits import edited_file
 from ..common.entry import Message, Seat, session_entry, worker_entry
-from ..common.host import Host, Reply, context_reply
+from ..common.host import Host, Reply, context_reply, refuse_once
 from ..common.payload import InvalidPayload, folder_field, text_field
-from ..common.registration import register_edits
+from ..common.registration import register_edits, warn_before_edits
 from ..common.sessions import SESSION_ARGUMENT, agent_key
 from ..common.watching import change_result, watch_paths, watched_agent
 
 TOOL_PREFIX = "mcp__plugin_flowkit_flowkit__"
 # Claude Code replaces hook texts above 10,000 characters with a short preview.
-_BUDGET = Budget(9_800)
+_BUDGET = Budget(9_500)
 _CUT = "The message was cut here."
 _LONG_RESULT = 400_000
 
@@ -80,13 +80,17 @@ def _subagent_start(payload: Mapping[str, Any], services: Services) -> Reply:
 
 
 def _before_tool(payload: Mapping[str, Any], services: Services) -> Reply:
-    """Put the key of the calling agent into the arguments of a FlowKit tool.
+    """Put the key of the calling agent into the arguments of a FlowKit tool, and look at a file before its edit.
 
-    No permission decision is returned: whether the tool may run stays with the person.
+    No tool is ever permitted here: whether it may run stays with the person.
     """
     given = payload.get("tool_input")
-    if not text_field(payload, "tool_name").startswith(TOOL_PREFIX) or not isinstance(given, Mapping):
+    if not isinstance(given, Mapping):
         return Reply()
+    if not text_field(payload, "tool_name").startswith(TOOL_PREFIX):
+        folder = folder_field(payload)
+        text = warn_before_edits(services, _key(payload), folder, edited_file(given, folder))
+        return refuse_once(fit_lines(text, _BUDGET, _CUT))
     key = _key(payload)
     if given.get(SESSION_ARGUMENT) == key:
         return Reply()  # In auto mode a changed call has to be reviewed again, so do not touch a right one.

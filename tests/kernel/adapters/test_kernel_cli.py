@@ -1,3 +1,4 @@
+import io
 import json
 import os
 from pathlib import Path
@@ -6,7 +7,7 @@ import sys
 
 import pytest
 
-from flowkit.adapters.cli import main as run
+from flowkit.adapters.cli import consent, main as run
 from flowkit.adapters.cli.main import render
 from flowkit.kernel import api
 
@@ -36,6 +37,7 @@ def test_only_a_terminal_counts_as_a_person(project, monkeypatch, capsys):
     assert "human_required" in capsys.readouterr().err
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
     monkeypatch.setattr(sys.stdout, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(consent, "open_terminal", lambda mode: io.StringIO("yes\n"))
     assert run(command) == 0
     assert "value: true" in capsys.readouterr().out
 

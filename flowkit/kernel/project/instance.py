@@ -15,7 +15,7 @@ from ..extensions.model import Extension
 from ..fields import boolean, distinct_names, fields, is_local_name, mapping, name, string
 from ..io import yaml
 from ..io.files import read_text
-from ..io.paths import join
+from ..io.paths import PRIVATE_FOLDERS, join
 from ..schema import validate
 from .locations import Locations, TextSource, parse_text_source
 
@@ -186,6 +186,13 @@ def new_instance(extension: str) -> str:
     return yaml.dump({"format": FORMAT, "extension": extension})
 
 
+def set_description(text: str, description: str) -> str:
+    """Say what the instance is for. Comments are kept."""
+    def change(data: dict[str, Any]) -> None:
+        data["description"] = string(description, "description")
+    return yaml.edit(text, change, source=INSTANCE_FILE)
+
+
 def set_setting(text: str, setting: str, value: Any) -> str:
     """Store a setting value, or remove it when ``value`` is ``None``. Comments are kept."""
     def change(data: dict[str, Any]) -> None:
@@ -209,14 +216,21 @@ def set_routes(text: str, routes: Mapping[tuple[str, str], str], source: str = I
 
 
 def resolve_places(config: InstanceConfig, path: str, locations: Locations) -> dict[str, Path]:
-    """Return the state and archive folders. They may not exist yet."""
-    folder = locations.root / path
+    """Return the state and archive folders. They may not exist yet.
+
+    A place lies below the instance folder or, approved, outside the project.
+    """
+    root, folder = locations.root, locations.root / path
     places = {key: locations.resolve(path, value, f"places {key}") for key, value in config.places.items()}
     for key, place in places.items():
         if folder.is_relative_to(place):
             raise KernelError("invalid_instance", f"places {key} cannot contain the instance itself.", field="places")
-    if places["state"] == places["archive"]:
-        raise KernelError("invalid_instance", "state and archive need different places.", field="places")
+        if place.is_relative_to(root) and not place.is_relative_to(folder) or PRIVATE_FOLDERS & set(place.parts):
+            raise KernelError("invalid_instance", f"places {key} must lie inside the instance folder or in an approved "
+                              f"folder outside the project, and never in {' or '.join(sorted(PRIVATE_FOLDERS))}: "
+                              f"{place}", field="places", path=str(place))
+    if places["state"].is_relative_to(places["archive"]) or places["archive"].is_relative_to(places["state"]):
+        raise KernelError("invalid_instance", "state and archive need separate places.", field="places")
     return places
 
 

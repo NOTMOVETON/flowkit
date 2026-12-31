@@ -217,11 +217,23 @@ def test_materials_must_be_notes_with_a_kept_text(lab):
     lab.note("x.md", "One\n")
     lab.refuses("invalid_value", "works.w", "materials+=x@1")
     lab.set("works.w", "materials+=x")
-    lab.ok("forget", instance="a", note="x")
+    assert lab.fails("forget", "note_in_use", instance="a", note="x")["used_by"] == ["work a: w"]
+    assert lab.ok("forget", instance="a", note="x", force=True)["still_used_by"] == ["work a: w"]
     lab.set("works.w", "now=The note is gone")
-    lab.refuses("unknown_note", "works.w", "status=done", "outcome=Yes")
+    [found] = lab.ok("problems", instance="a")["instances"]
+    assert found["dead_materials"] == [{"work": "work a: w", "material": "x", "reason": "unknown_note"}]
+    dead = lab.call("set", instance="a", target="works.w", changes=["status=done", "outcome=Yes"])["error"]
+    assert dead["code"] == "unknown_note" and dead["details"]["material"] == "x"
+    assert "materials-=x" in dead["message"] and "works.w" in dead["message"]
     assert "w" in lab.works() and not (lab.root / "a/archive/works.yaml").exists()
     lab.set("works.w", "status=done", "outcome=Yes", "materials-=x")
+
+
+def test_a_closed_work_holds_its_materials(lab):
+    lab.note("x.md", "One\n")
+    lab.set("works.w", "title=W", "materials+=x", "status=done", "outcome=Yes")
+    [user] = lab.fails("forget", "note_in_use", instance="a", note="x")["used_by"]
+    assert "w" in user
 
 
 def test_reopening_restores_the_tree(lab):

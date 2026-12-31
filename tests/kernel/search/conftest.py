@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from flowkit.kernel.commands import search as commands
+from flowkit.kernel import api
 from flowkit.kernel.search import optional
 from flowkit.kernel.search.api import SearchParts
 
@@ -42,8 +42,8 @@ class FakeEmbedder:
 @pytest.fixture
 def parts(monkeypatch) -> SearchParts:
     """The registry of every kernel made in the test; changes to it are kept between commands."""
-    registry = commands.default_parts()
-    monkeypatch.setattr(commands, "default_parts", lambda: registry)
+    registry = api.default_parts()
+    monkeypatch.setattr(api, "default_parts", lambda: registry)
     return registry
 
 

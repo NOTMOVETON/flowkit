@@ -11,8 +11,9 @@ from ..io import yaml
 from ..io.files import read_yaml, write_text
 from ..storage import archive as editions
 from ..storage.content import anchored
-from ..storage.links import resolve
+from ..storage.links import Target, resolve
 from ..storage.refs import parse_ref
+from ..storage.service import Storage
 from .parts import Part
 from .work_rules import CANCELLED, CLOSED, DONE, OPEN, Works, live_work, ordered, parse_works, works_file
 
@@ -53,7 +54,7 @@ def close(state: State, part: Part, works: Works, archive: Works, name: str) -> 
     if living:
         raise KernelError("open_children", f"Close these works below {name} first: {', '.join(living)}.", work=name,
                           children=living)
-    materials = _pin(state, part, record)
+    materials = _pin(state, part, name, record)
     closed = ordered({**record, "materials": materials, "closed": state.today})
     left = {key: value for key, value in works.items() if key != name}
     parent = record.get("parent")
@@ -66,14 +67,23 @@ def close(state: State, part: Part, works: Works, archive: Works, name: str) -> 
     return {"status": "closed", "fields": closed, "file": str(part.instance.places["archive"] / ARCHIVE_FILE)}
 
 
-def _pin(state: State, part: Part, record: dict[str, Any]) -> list[str]:
+def _pin(state: State, part: Part, name: str, record: dict[str, Any]) -> list[str]:
     """Pin the materials of a work to their current editions; all must be available before any is kept."""
     storage, instance = state.storage, part.instance
-    current = [resolve(storage, instance, parse_ref(text)) for text in record.get("materials", ())]
+    current = [_material(storage, part, name, text) for text in record.get("materials", ())]
     pinned = [resolve(storage, instance, replace(item.ref, edition=item.entry.edition)) for item in current]
     for item in pinned:
         editions.pin(storage, item.instance, item.path, item.entry, item.entry.edition)
     return [str(item.ref) for item in pinned]
+
+
+def _material(storage: Storage, part: Part, name: str, text: str) -> Target:
+    try:
+        return resolve(storage, part.instance, parse_ref(text))
+    except KernelError as exc:
+        raise KernelError(exc.code, f"The material {text} of {part.name}.{name} cannot be found: {exc.message} To "
+                          f"close the work without it, add materials-={text} to the same command.", **exc.details,
+                          work=name, material=text) from exc
 
 
 def _trace(record: dict[str, Any]) -> str:

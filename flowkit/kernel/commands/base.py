@@ -15,7 +15,8 @@ Run = Callable[["Kernel", "str | None", dict[str, Any]], dict[str, Any]]
 class Command:
     """One command of the kernel.
 
-    ``audience`` tells who may run it. ``project`` tells whether it needs an existing project,
+    ``audience`` tells who may run it: an agent, a person in a terminal, or a ``tool`` such as git,
+    whose commands agents are not told about. ``project`` tells whether it needs an existing project,
     can use one, or creates a new one. ``positional`` orders the arguments that a command line
     accepts without a flag.
     """
@@ -24,7 +25,7 @@ class Command:
     description: str
     arguments: dict[str, Any]
     run: Run
-    audience: Literal["agent", "human"] = "agent"
+    audience: Literal["agent", "human", "tool"] = "agent"
     project: Literal["required", "optional", "new"] = "required"
     positional: tuple[str, ...] = ()
 

@@ -345,7 +345,7 @@ def test_hooks_run_agent_commands_only(space, services, monkeypatch, host):
         assert hook(host, prepared, payload)[2] == 0
         assert hook(host, prepared, payload, event)[2] in (0, 2)
     agent = {command.name for command in api.COMMANDS if command.audience == "agent"}
-    assert {"status", "open", "register"} <= {name for name, _ in asked} <= agent
+    assert {"status", "open", "note-status"} <= {name for name, _ in asked} <= agent | {"note-status"}
     assert not any("human" in options for _, options in asked)
     assert (space.root / "flowkit.yaml").read_bytes() == config
 

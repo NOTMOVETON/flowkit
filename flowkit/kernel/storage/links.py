@@ -16,6 +16,9 @@ from .refs import Ref, parse_ref
 from .service import Change, Dependent, Event, Storage
 
 
+_MAX_NAMED = 10
+
+
 @dataclass(frozen=True)
 class Target:
     """The note a reference names. ``archived`` is the copy of an edition pinned by ``ref``."""
@@ -90,6 +93,21 @@ def dependents(storage: Storage, address: str, note_id: str) -> tuple[Dependent,
     return tuple(Dependent(edge.address, folders[edge.address], edge.path, edge.entry.id, edge.relation,
                            edge.ref.edition)
                  for edge in incoming(storage, address, note_id))
+
+
+def users_of(storage: Storage, address: str, note_id: str) -> list[str]:
+    """Name everything else that refers to a note: notes, works and closed works."""
+    users = [f"{Ref(edge.entry.id, edge.address).seen_from(address)} ({edge.relation})"
+             for edge in incoming(storage, address, note_id) if (edge.address, edge.entry.id) != (address, note_id)]
+    users += [held.holder for held in storage.held_refs()
+              if (held.ref.address or held.address, held.ref.id) == (address, note_id)]
+    return list(dict.fromkeys(users))
+
+
+def named(users: Sequence[str]) -> str:
+    """Write a few names out and count the rest."""
+    more = f" and {len(users) - _MAX_NAMED} more" if len(users) > _MAX_NAMED else ""
+    return ", ".join(users[:_MAX_NAMED]) + more
 
 
 def change_of(storage: Storage, instance: Instance, event: Event, path: str, entry: Entry,

@@ -11,6 +11,8 @@ from typing import Mapping
 from ..errors import KernelError
 
 PROJECT_FILE = "flowkit.yaml"
+# Never part of an instance, whatever a configuration says.
+PRIVATE_FOLDERS = frozenset({".git", ".flowkit"})
 
 
 def relative_path(value: object, label: str = "path") -> str:
@@ -79,6 +81,17 @@ class UserPaths:
     def models(self) -> Path:
         """Downloaded local search models."""
         return self.cache / "models"
+
+
+def real_path(base: Path, path: str | Path) -> Path:
+    """Return the absolute path that ``path``, written in the folder ``base``, leads to through all links.
+
+    What is checked and used afterwards is this path, so a link never leads out of an approved place.
+    """
+    try:
+        return Path(os.path.realpath(os.path.abspath(base / path)))
+    except (OSError, ValueError) as exc:
+        raise KernelError("invalid_path", "Cannot access path.", path=str(path)) from exc
 
 
 def discover(start: Path) -> Path | None:

@@ -83,8 +83,18 @@ class UserConfig:
             node = node.get(part) if isinstance(node, dict) else None
         return node
 
+    def changed(self, key: str, value: Any) -> dict[str, Any]:
+        """Return all settings as they would be with another value at a dotted key."""
+        return self._parse(self._edited(key, value))
+
     def set(self, key: str, value: Any) -> None:
         """Store a value at a dotted key; ``None`` removes it. Comments are kept."""
+        edited = self._edited(key, value)
+        self._parse(edited)
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        write_text(self.path.parent, self.path.name, edited)
+
+    def _edited(self, key: str, value: Any) -> str:
         *parents, last = key.split(".")
 
         def change(data: dict[str, Any]) -> None:
@@ -100,10 +110,7 @@ class UserConfig:
 
         text = self._text()
         # An empty flow mapping would keep its one-line style when values are added.
-        edited = yaml.edit(text, change) if text.strip() != "{}" else self._new(change)
-        self._parse(edited)
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        write_text(self.path.parent, self.path.name, edited)
+        return yaml.edit(text, change) if text.strip() != "{}" else self._new(change)
 
     @staticmethod
     def _new(change: Callable[[dict[str, Any]], None]) -> str:

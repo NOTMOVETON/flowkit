@@ -11,6 +11,7 @@ from ..operations.call import call_operation
 from ..sessions.assignments import Assignments
 from ..sessions.attachments import DEFAULT_CHUNK, MAX_CHUNK
 from .base import Command, arguments, text
+from .limits import cut, paging
 
 if TYPE_CHECKING:
     from ..api import Kernel
@@ -61,7 +62,8 @@ def _get(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str,
 
 def _resume(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     found = _assignments(kernel, session)
-    return found.resume(args["id"]) if "id" in args else {"assignments": found.listed()}
+    return found.resume(args["id"]) if "id" in args else cut(
+        "assignments", found.listed(), args)
 
 
 def _complete(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -88,14 +90,14 @@ COMMANDS: list[Command] = [
                 "operation": text("Name of the operation."),
                 "inputs": {"type": "object", "description": "Inputs of the operation; brief shows the contract."},
                 "request_id": _REQUEST,
-                "from": text("Address of the instance the operation is called from. Needed for ext:<extension>."),
+                "from": text("Address of the instance the operation is called from, if any."),
             }, ["address", "operation", "request_id"]), _call, positional=("address", "operation", "inputs")),
     Command("assignments.create", "Hand a skill with complete inputs to another session, or register it for this one.",
             arguments({
                 "address": text("<instance>.<skill>, a route behind it, or ext:<extension>.<skill>."),
                 "inputs": _INPUTS,
                 "request_id": _REQUEST,
-                "from": text("Address of the instance the skill is called from. Needed for ext:<extension>.<skill>; "
+                "from": text("Address of the instance the skill is called from, if any; "
                              "a route that leaves an instance has that instance as its caller."),
                 "parent_id": text("Id of the assignment this session executes and needs the result for."),
                 "child_session": text("Session key of the executor. Without it this session executes the assignment."),
@@ -105,7 +107,7 @@ COMMANDS: list[Command] = [
     Command("assignments.get", "Show an assignment that this session owns or executes.",
             arguments({"id": _ID}, ["id"]), _get, positional=("id",)),
     Command("assignments.resume", "List the assignments of this session, or show one with the results of its children.",
-            arguments({"id": _ID}), _resume, positional=("id",)),
+            arguments({"id": _ID, **paging(of="assignments")}), _resume, positional=("id",)),
     Command("assignments.complete", "Send the result of an assignment as its executor.",
             arguments({"id": _ID, "outputs": {"type": "object", "description": "The result; see the output contract."},
                        "request_id": _REQUEST}, ["id", "outputs", "request_id"]), _complete, positional=("id",)),

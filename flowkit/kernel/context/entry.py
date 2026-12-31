@@ -9,7 +9,7 @@ from ..extensions.model import CORE_ID
 from ..extensions.templates import NO_BRIEF
 from ..project.tree import Instance, Project
 from .document import one_line
-from .maps import folders
+from .maps import description_of, folders
 from .parts import Owner, expand
 from .providers import Providers, Scope, Section
 from .routing import skill_rules
@@ -19,6 +19,8 @@ if TYPE_CHECKING:
     from ..api import Kernel
 
 ORDER = 100
+# A reason names the commands that help, so it is not cut like a description.
+_REASON_LENGTH = 800
 
 
 def default_providers() -> Providers:
@@ -60,10 +62,10 @@ def _instances(project: Project) -> str:
     lines = ["## Instances", ""]
     for item in project.instances.values():
         working = " (working folder)" if item.extension.origin == "working" else ""
-        lines.append(f"- `{item.address}` — {item.extension.ref}{working} — {one_line(item.description)}")
+        lines.append(f"- `{item.address}` — {item.extension.ref}{working} — {one_line(description_of(project, item))}")
     for broken in project.broken.values():
         lines.append(f"- `{broken.address}` — {broken.extension_id or 'unknown extension'} — disabled: "
-                     f"{one_line(broken.error.message)}")
+                     f"{one_line(broken.error.message, _REASON_LENGTH)}")
     return "\n".join(lines) if len(lines) > 2 else "## Instances\n\nNone yet. `connect` creates one."
 
 
@@ -97,7 +99,7 @@ def _description(project: Project, instance: Instance) -> str:
         lines.append(f"Lies inside: {_codes(outer)}. Their rules do not apply here.")
     if inner:
         lines.append(f"Contains: {_codes(inner)}. The rules of this instance do not apply there.")
-    return "\n".join([*lines, "", instance.description])
+    return "\n".join([*lines, "", description_of(project, instance)])
 
 
 def _codes(names: list[str]) -> str:
@@ -140,5 +142,5 @@ def _extensions(scope: Scope, instance: Instance) -> str:
                      f"{', '.join(extension.manifest['skills'])}")
     if not lines:
         return ""
-    return (f"## Other extensions\n\nOpen `ext:<extension>.<skill>` with from `{instance.address}` for a single "
-            "call without an instance.\n\n" + "\n".join(lines))
+    return (f"## Other extensions\n\nOpen `ext:<extension>.<skill>` for a single call without an instance, with "
+            f"from `{instance.address}` when it is about this one.\n\n" + "\n".join(lines))

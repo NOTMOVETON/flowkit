@@ -10,12 +10,20 @@ from ..errors import KernelError
 from ..extensions.checks import load_extension
 from ..extensions.model import CORE_ID, Extension
 from ..extensions.store import fetch_and_install
+from ..fields import split_ref
 from ..io.files import project_lock
-from ..operations.upgrade import upgrade
+from ..io.paths import join, real_path
+from ..operations.upgrade import upgrade, upgrade_target
 from ..project.connect import connect, disconnect
+from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance
+from ..state.git import refresh_git
+from ..storage.crossing import enclosed, owner_of_path, within
 from ..storage.relink import count_references
-from .base import Command, arguments, text
+from ..storage.service import Storage
+from ..storage.transfer import NoteMove, Transferred, transfer
+from .base import Command, arguments, flag, text
+from .consent import ask, extension_facts, operation_lines
 from .project import describe_extensions
 from .storage import open_storage
 
@@ -42,9 +50,19 @@ def _list(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
             node["problem"] = {"code": exc.code, "message": exc.message}
         installed.append(node)
     result: dict[str, Any] = {"core": kernel.core.ref, "installed": installed}
+    known = {split_ref(ref)[0] for ref in kernel.store.index()}
+    available = [_available(extension) for extension in kernel.store.bundled() if extension.id not in known]
+    if available:
+        result["available"] = available
     if kernel.has_project and kernel.approvals.project_allowed(kernel.root):
         result["project"] = describe_extensions(kernel)
     return result
+
+
+def _available(extension: Extension) -> dict[str, str]:
+    """Describe an extension that comes with FlowKit and is not installed yet."""
+    return {"extension": extension.ref, "description": extension.description,
+            "install": f"flowkit install bundled:{extension.id}"}
 
 
 def _validate(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -59,7 +77,8 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     kernel.require_approved()
     with project_lock(kernel.root):
         done = connect(kernel.root, args["extension"], args["folder"], args.get("name"), kernel.store,
-                       kernel.approvals)
+                       kernel.approvals, args.get("description"))
+        transferred = {**_take_over(kernel, done.instance.address), **refresh_git(kernel.project())}
     instance = done.instance
     result: dict[str, Any] = {"address": instance.address, "path": instance.path,
                               "extension": instance.extension.ref, "reconnected": done.reconnected}
@@ -67,9 +86,59 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
         result["working"] = True
     result.update(_initialize(instance))
     result.update(_moved(kernel, done.moved))
+    result.update(transferred)
     if done.notices:
         result["notices"] = list(done.notices)
     return result
+
+
+def _around(storage: Storage, address: str) -> Instance | None:
+    """Return the working instance whose folder encloses the one at an address."""
+    outer = owner_of_path(storage.project, storage.project.path_of(address), but=address)
+    return storage.project.instances.get(outer) if outer else None
+
+
+def _take_over(kernel: Kernel, address: str) -> dict[str, Any]:
+    """Hand the notes that the enclosing instance has in the new folder over to the new instance."""
+    storage = open_storage(kernel)
+    outer = _around(storage, address)
+    if outer is None:
+        return {}
+    try:
+        moves = enclosed(storage, outer, storage.project.instance(address))
+        return _handed_over(outer.address, transfer(storage, moves, kernel.reference_rewriters, folders=True))
+    except KernelError as exc:
+        # The instance is connected all the same; check lists the files that both maps have and what to do.
+        return {"transfer_problem": exc.as_dict()}
+
+
+def _handed_over(other: str, done: Transferred, key: str = "from") -> dict[str, Any]:
+    if not done.names:
+        return {}
+    return {"transferred": {key: other, "notes": len(done.names), "references": done.references,
+                            **({"renamed": done.renamed} if done.renamed else {})}}
+
+
+def _give_back(kernel: Kernel, address: str, merge: bool) -> dict[str, Any]:
+    """Hand the notes of an instance over to the one around it, or say what becomes of them."""
+    storage = open_storage(kernel)
+    outer = _around(storage, address)
+    if outer is None:
+        if merge:
+            raise KernelError("invalid_request", f"No working instance encloses {address}, so there is none to merge "
+                              "its notes into.", address=address)
+        return {}
+    if merge:
+        inner = storage.project.instance(address)
+        moves = [NoteMove(inner, path, outer, within(outer.path, join(inner.path, path)))
+                 for path in storage.maps.of(inner).files]
+        return _handed_over(outer.address, transfer(storage, moves, kernel.reference_rewriters, folders=True), "to")
+    content = storage.maps.all().get(address)
+    if content is None or not content.files:
+        return {}
+    return {"notes_left": {"count": len(content.files), "now_unregistered_in": outer.address,
+                           "hint": f"The notes keep their entries only in {MAP_FILE} of the folder. Connect it again "
+                                   "to use them, or connect and then disconnect with merge_into_parent."}}
 
 
 def _initialize(instance: Instance) -> dict[str, str]:
@@ -84,8 +153,10 @@ def _initialize(instance: Instance) -> dict[str, str]:
 def _disconnect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
     with project_lock(kernel.root):
+        notes = _give_back(kernel, args["address"], args.get("merge_into_parent", False))
         done = disconnect(kernel.root, args["address"], kernel.store, kernel.approvals)
-    return {"address": args["address"], "path": done.path, "connected": False,
+        notes.update(refresh_git(kernel.project()))
+    return {"address": args["address"], "path": done.path, "connected": False, **notes,
             **({"extension_removed": done.extension} if done.extension else {}), **_moved(kernel, done.moved)}
 
 
@@ -97,7 +168,11 @@ def _moved(kernel: Kernel, addresses: dict[str, str]) -> dict[str, Any]:
 
 
 def _install(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    extension, status = fetch_and_install(kernel.store, kernel.sources, args["source"], base=Path.cwd())
+    extension, status = fetch_and_install(
+        kernel.store, kernel.sources, args["source"], base=Path.cwd(),
+        agree=lambda found, source: ask(
+            kernel, "Install this extension for all your projects and let agents run its operations as programs on "
+            "this computer", extension_facts(found, source), {"operations": operation_lines(found)}))
     kernel.approvals.approve_code(extension)
     record = kernel.store.index()[extension.ref]
     return {"extension": extension.ref, "description": extension.description, "status": status,
@@ -106,6 +181,8 @@ def _install(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
 
 def _uninstall(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     ref = kernel.store.resolve(args["extension"])
+    ask(kernel, "Remove this extension for all your projects; those that use it will report it as missing",
+        {"extension": ref, "source": kernel.store.index()[ref].source})
     kernel.store.uninstall(ref)
     kernel.approvals.revoke_code(ref)
     return {"extension": ref, "installed": False}
@@ -115,17 +192,21 @@ def _selected(args: dict[str, Any]) -> Path | None:
     """Return the working folder to approve, or ``None`` when an installed version is named."""
     if ("path" in args) == ("extension" in args):
         raise KernelError("invalid_request", "Name either an installed extension or a working folder with path.")
-    return Path(os.path.abspath(args["path"])) if "path" in args else None
+    return real_path(Path.cwd(), args["path"]) if "path" in args else None
 
 
 def _approve(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     folder = _selected(args)
     if folder is not None:
         extension = kernel.store.load_folder(folder)
+        ask(kernel, "Let agents run the operations of this folder as programs on this computer, now and after any "
+            "change in it", extension_facts(extension), {"operations": operation_lines(extension)})
         kernel.approvals.approve_folder(folder)
         return {"path": str(folder), "extension": extension.ref, "approved": True,
                 "approved_operations": _operations(extension)}
     extension = kernel.store.load(kernel.store.resolve(args["extension"]))
+    ask(kernel, "Let agents run these operations as programs on this computer", extension_facts(extension),
+        {"operations": operation_lines(extension)})
     kernel.approvals.approve_code(extension)
     return {"extension": extension.ref, "digest": extension.digest, "approved": True,
             "approved_operations": _operations(extension)}
@@ -134,22 +215,29 @@ def _approve(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
 def _unapprove(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     folder = _selected(args)
     if folder is not None:
+        ask(kernel, "Stop agents from running the operations of this folder", {"folder": folder})
         return {"path": str(folder), "approved": False, "changed": kernel.approvals.revoke_folder(folder)}
     ref = kernel.store.resolve(args["extension"])
+    ask(kernel, "Stop agents from running the operations of this extension", {"extension": ref})
     return {"extension": ref, "approved": False, "changed": kernel.approvals.revoke_code(ref)}
 
 
 def _upgrade(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
+    pin, target = upgrade_target(kernel, args["extension"], args.get("to"))
+    if target.version != pin.version:
+        ask(kernel, "Switch the instances of an extension in this project to another version; its operation migrate "
+            "may change their state", {"project": kernel.root, "from": pin.ref, **extension_facts(target)},
+            {"operations": operation_lines(target)})
     with project_lock(kernel.root):
-        return upgrade(kernel, args["extension"], args.get("to"))
+        return upgrade(kernel, args["extension"], target.version)
 
 
 _INSTALLED = text("Installed extension: id or id@version.")
 _CODE = arguments({"extension": _INSTALLED, "path": text("Working folder of an extension instead.")})
 COMMANDS: list[Command] = [
-    Command("extensions", "List installed extensions and those this project declares.", arguments({}), _list,
-            project="optional"),
+    Command("extensions", "List installed extensions, those this project declares and those that come with FlowKit.",
+            arguments({}), _list, project="optional"),
     Command("validate", "Check that an extension folder is well formed.",
             arguments({"folder": text("Extension folder; relative to the current folder.")}, ["folder"]), _validate,
             project="optional", positional=("folder",)),
@@ -159,10 +247,14 @@ COMMANDS: list[Command] = [
                                   "the project, such as ./my-extension."),
                 "folder": text("Instance folder relative to the project; created when missing."),
                 "name": text("Name in addresses; by default the last part of the folder."),
+                "description": text("What the instance is for, in one line; lists show it."),
             }, ["extension", "folder"]), _connect, positional=("extension", "folder")),
     Command("disconnect", "Remove an instance from the project, and its extension when nothing else uses it. The "
             "folder stays as it is.",
-            arguments({"address": text("Instance address.")}, ["address"]), _disconnect, positional=("address",)),
+            arguments({"address": text("Instance address."),
+                       "merge_into_parent": flag("Hand its notes over to the instance around it, with ids, links and "
+                                                 "editions.")},
+                      ["address"]), _disconnect, positional=("address",)),
     Command("install", "Install an extension for all projects of this user and approve its code.",
             arguments({"source": text("Folder, git+<url>[@ref][#folder] or bundled:<id>.")}, ["source"]), _install,
             "human", "optional", ("source",)),

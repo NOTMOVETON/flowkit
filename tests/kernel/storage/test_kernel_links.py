@@ -72,7 +72,7 @@ def test_unlink(two, note):
     note(two, "a", "x.md")
     note(two, "a", "y.md")
     two.ok("link", instance="a", note="x", relation="about", targets=["y"])
-    two.ok("forget", instance="a", note="y")
+    two.ok("forget", instance="a", note="y", force=True)
     two.fails("unlink", "unknown_link", instance="a", note="x", relation="about", targets=["y", "z"])
     assert two.ok("unlink", instance="a", note="x", relation="about", targets=["a:y"])["links"] == {}
     assert links(two, "a", "x.md") == {}
@@ -117,7 +117,7 @@ def test_a_reused_id_does_not_reuse_pinned_editions(one, note):
     note(one, "a", "x.md", "First\n")
     note(one, "a", "y.md")
     one.ok("link", instance="a", note="y", relation="about", targets=["x@1"])
-    one.ok("forget", instance="a", note="x")
+    one.ok("forget", instance="a", note="x", force=True)
     assert note(one, "a", "x.md", "Another note\n")["edition"] == 2
     assert one.ok("read", instance="a", ref="x@1")["archived"] is True
 
@@ -244,7 +244,7 @@ def test_map_lists_folders_and_notes(one, note):
     assert part["files"] == [{"path": "reports/x.md", "id": "x", "type": "report", "about": "X", "edition": 1}]
     assert [item["path"] for item in part["folders"]] == ["reports"]
     limited = one.ok("map", instance="a", limit=1)
-    assert len(limited["files"]) == 1 and limited["not_shown"] == 2
+    assert len(limited["files"]) == 1 and limited["total"] == 3
     one.fails("map", "schema_validation", instance="a", limit=0)
 
 
@@ -268,7 +268,7 @@ def test_problems(two, note):
     note(two, "b", "z.md")
     note(two, "a", "lost.md")
     two.ok("link", instance="b", note="z", relation="about", targets=["a:lost", "a:y"])
-    two.ok("forget", instance="a", note="lost")
+    two.ok("forget", instance="a", note="lost", force=True)
     two.write("a/archive/editions/y/7.md", "Nobody needs it")
     two.write("a/x.md", "[[y]] [gone](gone.md) edited")
     note(two, "a", "away.md")

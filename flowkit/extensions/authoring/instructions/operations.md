@@ -47,7 +47,7 @@ json.dump(answer, sys.stdout)
 ```
 
 - Input: `inputs` as resolved from the contract, `state` with every part of the instance, `system` with `instance`, `folder` and `root`. In a call through `ext:` there is no instance: `state` is empty, `instance` and `folder` are null.
-- Output: `result`, checked by the output contract, and `state` with the parts that change. A returned part replaces the stored one completely and is checked; leave out parts that stay as they are. The names `ok`, `saved` and `replayed` are taken.
+- Output: `result`, checked by the output contract, and `state` with the parts that change. Return a part completely; it is checked. Leave out parts that stay as they are. Others may work meanwhile: their changes to other fields are kept, and a field that both changed fails the call with `state_changed`. The names `ok`, `saved` and `replayed` are taken.
 - The process runs with isolated Python, no environment variables, the extension folder as working directory, a time limit of 10 seconds unless `timeout` says up to 300, and 1 MiB of output. Rely on the standard library only. Modules next to the handler and in the extension folder can be imported.
 - Expected refusals belong in `result`, for example as a field `problem`. When the process fails, the caller gets the exit code and the last 4 KB of standard error, so print there what helps and nothing secret.
 - What an operation changed counts as seen by the session that called it, so return in `result` what the agent has to know about it. Other sessions get `field_changed` once when they set such a field.

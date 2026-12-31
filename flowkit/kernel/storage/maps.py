@@ -49,6 +49,10 @@ class ProjectMaps:
         write_text(self.project.root, join(instance.path, MAP_FILE), content.render())
         self._maps[instance.address] = content
 
+    def replaced(self, contents: Mapping[str, InstanceMap]) -> None:
+        """Take note of maps, by address, that were written together with other files."""
+        self._maps.update(contents)
+
     def all(self) -> Mapping[str, InstanceMap]:
         """Return every readable map by address, also those of broken instances."""
         self._load_all()

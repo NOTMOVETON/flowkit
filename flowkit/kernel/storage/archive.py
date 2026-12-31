@@ -22,29 +22,35 @@ def _folder(instance: Instance, note_id: str = "") -> Path:
     return instance.places["archive"] / EDITIONS / note_id
 
 
-def _edition_files(storage: Storage, instance: Instance, note_id: str) -> dict[int, Path]:
+def editions_of(storage: Storage, instance: Instance, note_id: str) -> dict[int, Path]:
+    """Return the archived files of a note by edition."""
     folder = _folder(instance, note_id)
     names = list_entries(*anchored(storage.root, folder))
     numbered = {name: name.partition(".")[0] for name in names}
     return {int(number): folder / name for name, number in numbered.items() if number.isascii() and number.isdigit()}
 
 
+def edition_file(instance: Instance, note_id: str, edition: int, suffix: str) -> Path:
+    """Return where an edition of a note is kept."""
+    return _folder(instance, note_id) / f"{edition}{suffix}"
+
+
 def last_edition(storage: Storage, instance: Instance, note_id: str) -> int:
     """Return the highest archived edition of an id, or 0."""
-    return max(_edition_files(storage, instance, note_id), default=0)
+    return max(editions_of(storage, instance, note_id), default=0)
 
 
 def archived(storage: Storage, instance: Instance) -> Iterator[tuple[str, int, Path]]:
     """List every archived edition of an instance as id, number and file."""
     for note_id in list_entries(*anchored(storage.root, _folder(instance))):
         if (_folder(instance, note_id)).is_dir():
-            for number, path in sorted(_edition_files(storage, instance, note_id).items()):
+            for number, path in sorted(editions_of(storage, instance, note_id).items()):
                 yield note_id, number, path
 
 
 def find_edition(storage: Storage, instance: Instance, note_id: str, edition: int) -> Path | None:
     """Return the archived file of an edition."""
-    return _edition_files(storage, instance, note_id).get(edition)
+    return editions_of(storage, instance, note_id).get(edition)
 
 
 def unavailable(ref: Ref, current: int | None) -> KernelError:
@@ -71,7 +77,7 @@ def pin(storage: Storage, instance: Instance, path: str, entry: Entry, edition: 
     data = registered_text(storage, instance, path, entry) if edition == entry.edition else None
     if data is None:
         raise unavailable(Ref(entry.id, instance.address, edition), entry.edition)
-    target = _folder(instance, entry.id) / f"{edition}{PurePosixPath(path).suffix}"
+    target = edition_file(instance, entry.id, edition, PurePosixPath(path).suffix)
     write_bytes(*anchored(storage.root, target), data)
     return True
 

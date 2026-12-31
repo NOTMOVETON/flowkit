@@ -39,7 +39,7 @@ def test_an_attached_route_leads_to_another_instance(router):
 
 @pytest.mark.parametrize(("address", "code"), [
     ("code.none", "unknown_skill"), ("code.discuss.none", "unknown_skill"), ("none.discuss", "unknown_instance"),
-    ("code..discuss", "invalid_address"), ("ext:study", "invalid_address"), ("ext:none.x", "invalid_request"),
+    ("code..discuss", "invalid_address"), ("ext:study", "invalid_address"), ("ext:none.x", "extension_not_installed"),
 ])
 def test_wrong_addresses(router, address, code):
     assert code_of(router, address) == code
@@ -92,7 +92,8 @@ def test_one_off_call(lab):
     for absent in ("folder: /", "Shared evidence", "Record decisions", "Current design work"):
         assert absent not in text
     assert "Compare the cited wording." in lab.text("ext:study.investigate.check", **{"from": "code"})
-    lab.fails("open", "invalid_request", address="ext:study.investigate")
+    alone = lab.text("ext:study.investigate", inputs={"question": "Why?"})
+    assert "Reconcile conflicting records." in alone and f"code: {lab.root}/src" not in alone
     lab.fails("open", "invalid_request", address="ext:study.investigate", work="x", **{"from": "code"})
     lab.fails("open", "extension_not_installed", address="ext:none.x", **{"from": "code"})
     lab.fails("open", "unknown_instance", address="ext:study.check", **{"from": "none"})
@@ -139,3 +140,9 @@ def test_an_extension_routes_to_another_extension(bare, make_method):
     text = bare.text("a.start.verify", inputs={"question": "why", "scope": "all"})
     ordered(text, "mode: human", "Compare the cited wording.", "### From the calling skill", "Mind why.")
     bare.fails("open", "invalid_use", address="a.start.wrong")
+
+
+def test_a_one_off_call_needs_no_instance_at_all(bare, make_method):
+    bare.call("install", source=str(make_method({**DEMO, "skills": {"one": {
+        "description": "One", "instructions": {"text": "Do it once."}}}})))
+    assert "Do it once." in bare.text("ext:demo.one")

@@ -64,12 +64,15 @@ def test_every_hook_and_server_starts_the_launcher():
 def test_hook_events_and_matchers():
     found = {(event, matcher) for event, matcher, _ in handlers(CLAUDE)}
     assert found == {("SessionStart", None), ("SubagentStart", None), ("PreToolUse", f"{TOOL_PREFIX}.*"),
+                     ("PreToolUse", "Edit|Write|NotebookEdit"),
                      ("PostToolUse", "Edit|Write|NotebookEdit"), ("FileChanged", None)}
     waking = [handler for _, _, handler in handlers(CLAUDE) if handler.get("asyncRewake")]
     assert [handler["args"] for handler in waking] == [["hook", "claude", "wake"]]
-    assert {event for event, _, _ in handlers(CODEX)} == {"SessionStart", "SubagentStart", "PostToolUse"}
-    matcher, = (matcher for event, matcher, _ in handlers(CODEX) if event == "PostToolUse")
-    assert re.search(matcher, "apply_patch") and not re.search(matcher, "Bash")
+    assert {event for event, _, _ in handlers(CODEX)} == {"SessionStart", "SubagentStart", "PreToolUse", "PostToolUse"}
+    matchers = [matcher for event, matcher, _ in handlers(CODEX) if event in ("PreToolUse", "PostToolUse")]
+    assert len(matchers) == 2
+    for matcher in matchers:
+        assert re.search(matcher, "apply_patch") and not re.search(matcher, "Bash")
 
 
 def test_both_plugins_carry_the_same_skill():

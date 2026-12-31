@@ -6,19 +6,27 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..context.maps import description_of
 from ..errors import KernelError
 from ..extensions.store import fetch_and_install
 from ..io.files import project_lock, read_text, write_text
-from ..io.paths import PROJECT_FILE
+from ..io.git import near_repository
+from ..io.paths import PROJECT_FILE, real_path
 from ..project.config import ExtensionPin, load_config, new_config
+from ..project.locations import Locations
+from ..project.pointer import AGENTS, CLAUDE, LINE, add_pointer, files_without_pointer, is_named
 from ..project.tree import Project, load_pinned
 from ..sessions.notices import Notices
-from .base import Command, arguments, text
+from ..state.git import driver_missing, setup_git
+from .base import Command, arguments, flag, text
+from .consent import ask
 
 if TYPE_CHECKING:
     from ..api import Kernel
 
 _IGNORED = ".flowkit/"
+GIT_HINT = (".gitattributes asks for the merge driver of FlowKit, but git does not know it on this machine, so maps "
+            "and state would be merged line by line. Run: flowkit setup-git")
 
 
 def describe_extensions(kernel: Kernel) -> list[dict[str, Any]]:
@@ -41,12 +49,19 @@ def _origin(pin: ExtensionPin) -> dict[str, Any]:
     return {"version": pin.version, **({"source": pin.source} if pin.source else {})}
 
 
+def _declared(node: dict[str, Any]) -> str:
+    """Say in one line which files a project uses for an extension."""
+    if node.get("working"):
+        return f"{node['id']} from the folder {node['path']}, as it is at any time"
+    return f"{node['id']}@{node['version']}" + (f" from {node['source']}" if "source" in node else "")
+
+
 def describe_instances(project: Project) -> dict[str, list[dict[str, Any]]]:
     """Describe working instances and, separately, the broken ones with the reason."""
     instances = []
     for item in project.instances.values():
         node: dict[str, Any] = {"address": item.address, "path": item.path, "extension": item.extension.ref,
-                "description": item.description}
+                "description": description_of(project, item)}
         if item.extension.origin == "working":
             node["working"] = True
         if item.warnings:
@@ -70,12 +85,30 @@ def _status(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
                 "hint": "A person must review this project and run: flowkit allow"}
     project = kernel.project()
     notices = sum(Notices(kernel.database).counts(project).values())
-    return {"root": str(kernel.root), "approved": True, **_overview(kernel, project),
+    return {"root": str(kernel.root), "approved": True, **_overview(kernel, project), **_hints(kernel.root),
             "counts": {"instances": len(project.instances), "broken": len(project.broken), "notices": notices}}
 
 
+def _hints(root: Path) -> dict[str, str]:
+    """Name what is not set up on this machine or in the repository, each with the way to do it."""
+    hints = {}
+    if driver_missing(root):
+        hints["git_hint"] = GIT_HINT
+    if not is_named(root):
+        hints["agents_hint"] = (f"Neither {AGENTS} nor {CLAUDE} names FlowKit, so agents without its plugin do not "
+                                f"find it. Add this line to {AGENTS}: {LINE}")
+    return hints
+
+
 def _init(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    root = kernel.root
+    root, append = kernel.root, args.get("agents_file", False)
+    repository = near_repository(root)
+    ask(kernel, "Create a FlowKit project and let agents read its texts",
+        {"project": root, "description": args.get("description"),
+         "git": "FlowKit will merge its own files: .gitattributes and the local git configuration name its driver"
+         if repository else None,
+         "rules files": f"a line about FlowKit is added to {', '.join(files_without_pointer(root)) or 'none'}"
+         if append else None})
     root.mkdir(parents=True, exist_ok=True)
     with project_lock(root):
         if os.path.lexists(root / PROJECT_FILE):
@@ -83,13 +116,25 @@ def _init(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
                               "flowkit allow", root=str(root))
         ignored = _ignore_cache(root)
         write_text(root, PROJECT_FILE, new_config(args.get("description")), exclusive=True)
+        pointed = add_pointer(root) if append else []
     kernel.approvals.allow_project(root)
-    return {"root": str(root), "approved": True, "gitignore_updated": ignored}
+    result: dict[str, Any] = {"root": str(root), "approved": True, "gitignore_updated": ignored}
+    if repository:
+        try:
+            done = setup_git(kernel.project())
+            result["git"] = {"merge_driver": done["driver"], "attributes": done["attributes"]}
+        except KernelError as exc:
+            result["git_problem"] = exc.as_dict()
+    if append:
+        result["agents_files_updated"] = pointed
+    elif lacking := files_without_pointer(root):
+        result["agents_line"] = {"files": lacking, "line": LINE}
+    return result
 
 
 def _ignore_cache(root: Path) -> bool:
     """Keep the machine-local cache out of git when the project lies in a repository."""
-    if not any(os.path.lexists(folder / ".git") for folder in (root, *root.parents)):
+    if not near_repository(root):
         return False
     try:
         current = read_text(root, ".gitignore")
@@ -106,29 +151,41 @@ def _ignore_cache(root: Path) -> bool:
 
 def _allow(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     overview = _overview(kernel, kernel.project())
+    ask(kernel, "Let agents read the texts of this project",
+        {"project": kernel.root, "description": overview.get("description")},
+        {"instances": (f"{item['address']} ({item['path']}), {item['extension']}"
+                       for item in (*overview["instances"], *overview["broken"])),
+         "extensions": (_declared(item) for item in overview["extensions"])})
     kernel.approvals.allow_project(kernel.root)
     return {"root": str(kernel.root), "approved": True, **overview}
 
 
 def _revoke(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    ask(kernel, "Stop giving the texts of this project to agents", {"project": kernel.root})
     changed = kernel.approvals.revoke_project(kernel.root)
     return {"root": str(kernel.root), "approved": False, "changed": changed}
 
 
 def _allow_path(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    folder = Path(os.path.abspath(args["path"]))
-    kernel.approvals.allow_path(kernel.root, folder)
-    return {"root": str(kernel.root), "path": str(folder), "allowed": True}
+    path = real_path(Path.cwd(), args["path"])
+    ask(kernel, "Let this project use this file outside it" if path.is_file() else
+        "Let this project use this folder outside it and everything in it", {"project": kernel.root, "path": path})
+    kernel.approvals.allow_path(kernel.root, path)
+    return {"root": str(kernel.root), "path": str(path), "allowed": True}
 
 
 def _revoke_path(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    folder = Path(os.path.abspath(args["path"]))
-    changed = kernel.approvals.revoke_path(kernel.root, folder)
-    return {"root": str(kernel.root), "path": str(folder), "allowed": False, "changed": changed}
+    path = real_path(Path.cwd(), args["path"])
+    ask(kernel, "Stop this project from using an outside path", {"project": kernel.root, "path": path})
+    changed = kernel.approvals.revoke_path(kernel.root, path)
+    return {"root": str(kernel.root), "path": str(path), "allowed": False, "changed": changed}
 
 
 def _sync(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    results = [_restore(kernel, pin) for pin in load_config(kernel.root).extensions.values()]
+    pins = load_config(kernel.root).extensions.values()
+    ask(kernel, "Install the extensions of this project where they are missing; their code stays unapproved",
+        {"project": kernel.root}, {"extensions": (_declared({"id": pin.id, **_origin(pin)}) for pin in pins)})
+    results = [_restore(kernel, pin) for pin in pins]
     failed = [item["id"] for item in results if item["status"] == "failed"]
     if failed:
         raise KernelError("sync_failed", f"Could not restore: {', '.join(failed)}.", extensions=results)
@@ -145,6 +202,7 @@ def _restore(kernel: Kernel, pin: ExtensionPin) -> dict[str, Any]:
         elif kernel.store.is_intact(pin.ref):
             extension, status = kernel.store.load(pin.ref), "present"
         else:
+            _refuse_hidden_folder(kernel, pin.source)
             extension, status = fetch_and_install(kernel.store, kernel.sources, pin.source, base=kernel.root,
                                                   expected=pin.ref)
     except KernelError as exc:
@@ -153,16 +211,24 @@ def _restore(kernel: Kernel, pin: ExtensionPin) -> dict[str, Any]:
             "code_approved": kernel.approvals.code_approved(extension)}
 
 
-_PATH = arguments({"path": text("Folder outside the project; relative to the current folder.")}, ["path"])
+def _refuse_hidden_folder(kernel: Kernel, source: str) -> None:
+    """Refuse a source that names a folder of the project but leads out of it through a link."""
+    if "://" not in source and Path(os.path.abspath(kernel.root / source)).is_relative_to(kernel.root):
+        Locations(kernel.root, kernel.approvals).resolve(".", source, "extension source")
+
+
+_PATH = arguments({"path": text("Folder or file outside the project; relative to the current folder.")}, ["path"])
 COMMANDS: list[Command] = [
     Command("status", "Show the project, its instances and extensions, and what is broken.", arguments({}), _status),
     Command("init", "Create a project here and approve it.",
-            arguments({"description": text("What the project is, in one line.")}), _init, "human", "new"),
+            arguments({"description": text("What the project is, in one line."),
+                       "agents_file": flag(f"Add a line about FlowKit to {AGENTS}, and to {CLAUDE} if there is one, "
+                                           "for agents without the plugin.")}), _init, "human", "new"),
     Command("allow", "Approve this project: its texts may be given to agents.", arguments({}), _allow, "human"),
     Command("revoke", "Withdraw the approval of this project.", arguments({}), _revoke, "human"),
-    Command("allow-path", "Let this project use a folder outside it.", _PATH, _allow_path, "human",
+    Command("allow-path", "Let this project use a folder or a file outside it.", _PATH, _allow_path, "human",
             positional=("path",)),
-    Command("revoke-path", "Withdraw the approval of an outside folder.", _PATH, _revoke_path, "human",
+    Command("revoke-path", "Withdraw the approval of an outside folder or file.", _PATH, _revoke_path, "human",
             positional=("path",)),
     Command("sync", "Install the extensions this project declares from their recorded sources.", arguments({}),
             _sync, "human"),

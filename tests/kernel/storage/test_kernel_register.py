@@ -188,6 +188,8 @@ def test_an_instance_at_the_project_root(sample, note):
     sample.ok("connect", extension="sample", folder=".")
     sample.ok("connect", extension="sample", folder="deep/inner")
     sample.write("deep/x.md", "x")
+    assert checked(sample, "sample")["other_unregistered"] == 1 and "new" not in checked(sample, "sample")
+    sample.ok("describe", instance="sample", note="deep", about="Notes")
     assert checked(sample, "sample")["new"] == ["deep/x.md"]
 
 
@@ -212,7 +214,7 @@ def test_an_id_changes_only_while_nobody_uses_it(one, note):
     one.write("a/x.md", "Theirs\n")
     one.ok("revert", instance="a", notes=["z"])
     one.ok("link", instance="a", note="y", relation="about", targets=["z"])
-    assert one.fails("describe", "id_in_use", instance="a", note="z", id="w")["details"]["used_by"] == ["y"]
+    assert one.fails("describe", "id_in_use", instance="a", note="z", id="w")["details"]["used_by"] == ["y (about)"]
 
 
 def test_describe_and_forget_folders(one):
@@ -232,8 +234,11 @@ def test_forget(two, note):
     note(two, "a", "x.md")
     note(two, "b", "y.md")
     two.ok("link", instance="b", note="y", relation="based_on", targets=["a:x"])
-    done = two.ok("forget", instance="a", note="x")
-    assert done["file_exists"] is True and done["dependents"] == [{"note": "b:y", "relation": "based_on"}]
+    before = two.read("a/map.yaml")
+    assert two.fails("forget", "note_in_use", instance="a", note="x")["details"]["used_by"] == ["b:y (based_on)"]
+    assert two.read("a/map.yaml") == before
+    done = two.ok("forget", instance="a", note="x", force=True)
+    assert done["file_exists"] is True and done["still_used_by"] == ["b:y (based_on)"]
     assert files(two) == {} and not (two.root / ".flowkit/shadow/a/x").exists()
     assert checked(two)["new"] == ["x.md"]
 
@@ -334,6 +339,7 @@ def test_results_are_json(one, note):
 
 def test_the_ignore_globs_are_edited_by_command(one):
     one.write("a/build/out.md", "x")
+    one.ok("describe", instance="a", note="build", about="Built notes")
     one.write("a/keep.log", "x")
     one.ok("register", instance="a", paths=["keep.log"])
     assert one.ok("ignore", instance="a") == {"ok": True, "instance": "a", "ignore": []}

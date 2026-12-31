@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ..config import merge_search
 from ..context.routing import Extensions
 from ..context.rules import check_rules, describe_rules
 from ..errors import KernelError
@@ -13,6 +14,7 @@ from ..io.paths import join
 from ..project.instance import INSTANCE_FILE, check_settings, parse_instance, read_instance_text, set_setting
 from ..project.tree import Instance
 from .base import Command, arguments, flag, text
+from .consent import ask
 
 if TYPE_CHECKING:
     from ..api import Kernel
@@ -37,10 +39,23 @@ def _masked(value: Any, path: str = "") -> Any:
 
 def _config(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     if _changes(args, "key"):
+        _ask(kernel, args["key"], args.get("value"))
         kernel.config.set(args["key"], args.get("value"))
     if "key" not in args:
         return {"file": str(kernel.config.path), "config": _masked(kernel.config.load())}
     return {"key": args["key"], "value": _masked(kernel.config.get(args["key"]), args["key"])}
+
+
+def _ask(kernel: Kernel, key: str, value: Any) -> None:
+    """Show the change, and where note texts may go once it is made."""
+    search = merge_search(kernel.config.changed(key, value).get("search", {}), {})
+    action = "Change your settings"
+    facts = {"setting": key, "now": _masked(kernel.config.get(key), key),
+             "new": "removed" if value is None else _masked(value, key)}
+    if search.external and key.startswith("search"):
+        action += ". Note texts of your projects may be sent to an external service"
+        facts["service"] = search.http.get("url", "the one that search.http.url will name")
+    ask(kernel, action, facts)
 
 
 def _describe(kernel: Kernel, instance: Instance) -> dict[str, Any]:

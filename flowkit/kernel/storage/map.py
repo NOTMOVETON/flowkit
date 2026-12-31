@@ -133,7 +133,11 @@ def default_id(path: str, taken: Iterable[str]) -> str:
     file_name = path.rpartition("/")[2]
     stem = file_name.rpartition(".")[0] or file_name
     slug = re.sub(r"[^\w-]+", "-", unicodedata.normalize("NFC", stem).lower()).strip("-_")
-    base = slug[:_ID_LENGTH].rstrip("-") or DEFAULT_TYPE
+    return free_id(slug[:_ID_LENGTH].rstrip("-") or DEFAULT_TYPE, taken)
+
+
+def free_id(base: str, taken: Iterable[str]) -> str:
+    """Return an id, with a number at its end when it is taken."""
     used = set(taken)
     result, number = base, 1
     while result in used:

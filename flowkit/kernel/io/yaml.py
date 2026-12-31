@@ -28,6 +28,7 @@ _MAP = "tag:yaml.org,2002:map"
 _SEQ = "tag:yaml.org,2002:seq"
 _NON_FINITE = "tag:flowkit.dev,2026:non-finite"
 
+_MERGE_MARK = re.compile(r"^(?:<{7}|>{7}) ", re.MULTILINE)
 _INTEGER = re.compile(r"-?(?:0|[1-9][0-9]*)\Z")
 _NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\Z")
 
@@ -123,11 +124,22 @@ def _unicode_scalars(value: Any) -> Any:
     return value
 
 
+def check_merged(text: str, source: str | None) -> None:
+    """Refuse a file in which git left the marks of a merge that nobody has finished."""
+    if _MERGE_MARK.search(text):
+        file = source or "<file>"
+        raise KernelError("unresolved_merge", f"Unresolved git merge in {file}. Either run flowkit setup-git and "
+                          f"then: git checkout --merge -- {file}. Or write the three versions (git show :1:./{file}, "
+                          f":2: and :3:) into files of the project, run flowkit merge-file <base> <ours> <theirs> "
+                          f"{file} and put the result in its place.", source=source)
+
+
 def load_value(text: str, *, source: str | None = None) -> Any:
     """Read one YAML value of any kind; an empty text is ``None``."""
     try:
         root = yaml.compose(text, Loader=_Loader)
     except (UnicodeError, yaml.YAMLError, RecursionError, TypeError) as exc:
+        check_merged(text, source)
         raise KernelError("invalid_yaml", f"Invalid YAML: {exc}", source=source) from exc
     if root is None:
         return None

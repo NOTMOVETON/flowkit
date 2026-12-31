@@ -13,6 +13,8 @@ from .entry import Message
 from .payload import read_object
 
 _WAKE = 2
+_REPEAT = ("FlowKit stopped this edit once so that you can ask first. Repeat it when the owner has decided; until "
+           "then it will not be registered.")
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,18 @@ def context_reply(event: str, message: Message, **fields: Any) -> Reply:
     if not values:
         return Reply()
     return Reply({"hookSpecificOutput": {"hookEventName": event, **values}}, confirm=message.confirm)
+
+
+def refuse_once(reason: str) -> Reply:
+    """Stop an edit so that the agent reads the reason before it changes anything.
+
+    Both hosts hand additional context over only together with the result of the tool. The kernel
+    gives the reason once, so the agent may repeat the edit.
+    """
+    if not reason:
+        return Reply()
+    return Reply({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                         "permissionDecisionReason": f"{reason}\n\n{_REPEAT}"}})
 
 
 def run_hook(host: Host, event: str | None, services: Services, stdin: TextIO, stdout: TextIO, stderr: TextIO) -> int:

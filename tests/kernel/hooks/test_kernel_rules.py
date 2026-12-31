@@ -3,6 +3,8 @@
 import pytest
 
 from flowkit.kernel import api
+from flowkit.kernel.operations import call as operations
+from flowkit.kernel.operations.handler import run_handler
 
 NOTIFY_DIFF = "--- registered/{0}\n+++ current/{0}\n@@ -1 +1 @@\n-one\n+two\n"
 
@@ -173,3 +175,46 @@ def test_watchlist(lab, note):
     assert lab.ok("watchlist")["paths"] == [
         {"path": f"{lab.root}/a/n.md", "instance": "a", "id": "n", "on_change": "notify"},
         {"path": f"{lab.root}/b/r.md", "instance": "b", "id": "r", "on_change": {"hint": "Type hint"}}]
+
+
+@pytest.fixture
+def meanwhile(monkeypatch):
+    """Do something as other sessions while the next operation is running."""
+    planned = []
+
+    def run(path, root, request, timeout):
+        if planned:
+            planned.pop()()
+        return run_handler(path, root, request, timeout)
+    monkeypatch.setattr(operations, "run_handler", run)
+    return planned.append
+
+
+def as_other(lab, command, **args):
+    result = api.dispatch(command, args, session="s2", root=lab.root)
+    assert result["ok"], result
+    return result
+
+
+def test_an_operation_of_a_rule_holds_up_nobody(lab, note, meanwhile):
+    note("n.md", rule={"operation": "react"})
+    lab.write("a/n.md", "two\n")
+    seen = []
+
+    def work():
+        as_other(lab, "set", instance="b", target="works.x", changes=["title=X"])
+        seen.append(as_other(lab, "open")["text"])  # finds the same edit, but its operation runs already
+    meanwhile(work)
+    [effect] = lab.ok("check")["effects"]
+    assert effect["result"]["run"] == 1 and effect["saved"] == ["log"] and "`react`" not in seen[0]
+    assert "effects" not in lab.ok("check")
+
+
+def test_state_that_others_changed_during_the_operation_of_a_rule_stays(lab, note, meanwhile):
+    note("n.md", rule={"operation": "react"})
+    lab.write("a/n.md", "two\n")
+    meanwhile(lambda: as_other(lab, "set", instance="a", target="log", changes=["count=7"]))
+    [effect] = lab.ok("check")["effects"]
+    assert effect["problem"]["code"] == "state_changed" and "saved" not in effect
+    assert lab.yaml("a/state/log.yaml") == {"count": 7}
+    assert lab.ok("check")["effects"][0]["result"]["run"] == 8

@@ -16,6 +16,7 @@ from .graph import expand, neighbours, notes_in
 from .index import SearchIndex
 from .normalize import Normalizer
 from .notes import NOTES
+from .scope import reachable
 
 _TOP = 50
 # How long one search may go on computing vectors that are missing. The rest waits for the next one.
@@ -24,7 +25,7 @@ _CATCH_UP_SECONDS = 2.0
 
 @dataclass(frozen=True)
 class Request:
-    """A question asked from the instance ``acting``. Types and folders narrow only direct hits."""
+    """A question asked from the instance ``acting``. Scope, types and folders narrow only direct hits."""
 
     text: str
     acting: Instance
@@ -47,7 +48,7 @@ def search(index: SearchIndex, storage: Storage, request: Request) -> dict[str, 
     for item in fuse(rankings):
         row = index.catalogue.document(item.document)
         found[Key(row["source"], row["address"], row["name"])] = item
-    ways = _follow(storage, list(found), addresses, request.depth)
+    ways = _follow(storage, list(found), request)
     describe = _Describer(index, storage, request)
     result: dict[str, Any] = {
         "instance": request.acting.address, "searched": sorted(addresses),
@@ -81,9 +82,14 @@ def _retrieve(index: SearchIndex, request: Request, documents: set[int]) -> tupl
     return rankings, waiting
 
 
-def _follow(storage: Storage, found: list[Key], addresses: set[str], depth: int) -> dict[Key, tuple[Key, ...]]:
-    """Add linked notes of the same instances. Documents of other sources have no links."""
-    linked = neighbours(storage, notes_in(storage, addresses)) if depth and found else {}
+def _follow(storage: Storage, found: list[Key], request: Request) -> dict[Key, tuple[Key, ...]]:
+    """Add linked notes, also of other instances that are visible from the acting one.
+
+    Documents of other sources have no links.
+    """
+    depth = request.depth
+    linked = neighbours(storage, notes_in(storage, reachable(storage.project, request.acting))) if (
+        depth and found) else {}
     return expand(found, {Key(NOTES, *note): [Key(NOTES, *other) for other in others]
                           for note, others in linked.items()}, depth)
 

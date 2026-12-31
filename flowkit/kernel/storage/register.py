@@ -75,7 +75,7 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
 
     ``values`` may set ``id``, ``type`` and ``about``. An ``id`` of a note whose file is gone tells
     that the file was moved and edited, and so does ``moved_from``, its former path; a former path
-    that was no note changes nothing. ``force`` takes new files that the map ignores.
+    that was no note changes nothing. ``force`` takes new files that the map or git ignores.
     """
     content = storage.maps.of(instance)
     steps: dict[str, _Step] = {}
@@ -83,7 +83,7 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
         path = content.locate(given) if accept else note_path(storage.project, instance, given)
         if path not in steps:
             if not force and path not in content.files:
-                require_not_ignored(path, content.ignore)
+                require_not_ignored(instance, path, content.ignore, storage.hidden(instance, content))
             steps[path] = _plan(storage, instance, content, path, values, accept, moved_from)
             content = content.with_file(path, steps[path].entry, moved_from=steps[path].previous_path)
     if any(step.event for step in steps.values()):

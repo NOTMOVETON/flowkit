@@ -132,15 +132,16 @@ class Router:
         return found
 
     def locate(self, address: str, caller: Instance | None) -> tuple[Owner, str]:
-        """Split an address into the owner of the skill and the path of names behind it."""
+        """Split an address into the owner of the skill and the path of names behind it.
+
+        Without a caller nothing is hidden, because only an instance limits what is visible from it.
+        """
         external = parse_external(address)
         if external is None:
             instance, path = self.project.split(address)
             self._require_visible(caller, instance.extension.id, address)
             return Owner(instance.extension, instance), path
         identifier, path = external
-        if caller is None and identifier != CORE_ID:
-            raise KernelError("invalid_request", f"Name the instance that calls {address} with from.", address=address)
         self._require_visible(caller, identifier, address)
         return Owner(self.extensions.load(identifier)), path
 

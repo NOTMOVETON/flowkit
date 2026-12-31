@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
-from typing import Iterable, Iterator
+from typing import Collection, Iterable, Iterator
 
 from ..errors import KernelError
-from ..io.paths import PROJECT_FILE, relative_path
+from ..io.paths import PROJECT_FILE, join, relative_path
 from ..project.instance import INSTANCE_FILE
 from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance, Project
 
+# What FlowKit itself keeps in the folder of an instance, at its usual places.
+_INSTANCE_NAMES = frozenset({INSTANCE_FILE, MAP_FILE, "state", "archive"})
 _WILDCARDS = re.compile(r"\*\*/|\*\*|\*|\?")
 _TRANSLATED = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
 
@@ -66,15 +68,23 @@ def _nested(project: Project, instance: Instance) -> dict[Path, str]:
             if folder != instance.folder and folder.is_relative_to(instance.folder)}
 
 
+def _is_foreign(instance: Instance, path: str) -> bool:
+    """Tell whether a path is a file of FlowKit in a folder that is no connected instance (any more)."""
+    parts = path.split("/")
+    return any(part in _INSTANCE_NAMES and (instance.folder / "/".join(parts[:index]) / INSTANCE_FILE).is_file()
+               for index, part in enumerate(parts) if index)
+
+
 def _own_files(project: Project, instance: Instance) -> set[Path]:
     return {instance.folder / INSTANCE_FILE, instance.folder / MAP_FILE, project.root / PROJECT_FILE}
 
 
-def scan(project: Project, instance: Instance, ignore: Iterable[str]) -> list[str]:
+def scan(project: Project, instance: Instance, ignore: Iterable[str], hidden: Collection[str] = ()) -> list[str]:
     """List the files that may be notes, relative to the instance and sorted.
 
     Left out are FlowKit's own files and places, nested instances, names starting with a dot,
-    links, ignored files and names that cannot be written as a path in a map.
+    links, ignored files and names that cannot be written as a path in a map. ``hidden`` names more
+    files and folders to leave out, relative to the project.
     """
     rules = Ignore(ignore)
     closed = {*_places(project), *_nested(project, instance)}
@@ -84,8 +94,14 @@ def scan(project: Project, instance: Instance, ignore: Iterable[str]) -> list[st
     def visit(folder: Path, prefix: str) -> None:
         with os.scandir(folder) as entries:
             children = [entry for entry in entries if not entry.name.startswith(".")]
+        # Files of an instance that is not connected are no notes of the one around it.
+        foreign = _INSTANCE_NAMES if prefix and any(child.name == INSTANCE_FILE for child in children) else ()
         for child in children:
             path, target = prefix + child.name, folder / child.name
+            if child.name in foreign:
+                continue
+            if hidden and join(instance.path, path) in hidden:
+                continue
             if child.is_dir(follow_symlinks=False):
                 if target not in closed and not rules.folder(path):
                     visit(target, path + "/")
@@ -114,7 +130,7 @@ def note_path(project: Project, instance: Instance, value: str) -> str:
     for folder, address in sorted(_nested(project, instance).items(), key=lambda item: -len(item[0].parts)):
         if target.is_relative_to(folder):
             raise KernelError("ignored_path", f"{path} belongs to the instance {address}.", path=path, owner=address)
-    if (target in _own_files(project, instance) or target.is_symlink()
+    if (target in _own_files(project, instance) or target.is_symlink() or _is_foreign(instance, path)
             or any(part.startswith(".") for part in path.split("/"))
             or any(target.is_relative_to(place) for place in _places(project))):
         raise KernelError("ignored_path", f"{path} is not a note: it is hidden, a link or belongs to FlowKit itself.",
@@ -122,8 +138,11 @@ def note_path(project: Project, instance: Instance, value: str) -> str:
     return path
 
 
-def require_not_ignored(path: str, patterns: Iterable[str]) -> None:
-    """Refuse a new note that the ``ignore`` globs of its map leave out."""
+def require_not_ignored(instance: Instance, path: str, patterns: Iterable[str], hidden: Collection[str]) -> None:
+    """Refuse a new note that the ``ignore`` globs of its map or the rules of git leave out."""
     if Ignore(patterns).file(path):
         raise KernelError("ignored_path", f"The map ignores {path}. Use force to register it all the same.", path=path,
                           ignore=list(patterns))
+    whole = PurePosixPath(join(instance.path, path))
+    if any(str(part) in hidden for part in (whole, *whole.parents)):
+        raise KernelError("ignored_path", f"git ignores {path}. Use force to register it all the same.", path=path)

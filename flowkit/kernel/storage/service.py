@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any, Callable, Iterable, Literal, Sequence
 
-from ..io.paths import join
+from ..io.git import ignored_by_git
+from ..io.paths import contains, join
 from ..project.tree import Instance, Project
 from .content import read_content, unified_diff
 from .digests import Digests
@@ -100,6 +102,18 @@ class Storage:
     def root(self) -> Path:
         """The project root."""
         return self.project.root
+
+    def hidden(self, instance: Instance, content: InstanceMap) -> frozenset[str]:
+        """Return what git ignores in the project, but for folders that FlowKit was told to look after.
+
+        These are the folder of the instance and the folders its map describes.
+        """
+        wanted = [instance.path, *(join(instance.path, folder) for folder in content.folders)]
+        return frozenset(path for path in self._ignored if not any(contains(path, folder) for folder in wanted))
+
+    @cached_property
+    def _ignored(self) -> frozenset[str]:
+        return ignored_by_git(self.root)
 
     def record(self, changes: Iterable[Change]) -> None:
         """Remember changes for the observers."""

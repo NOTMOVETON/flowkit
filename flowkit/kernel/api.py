@@ -23,6 +23,7 @@ from .io.paths import PROJECT_FILE, UserPaths, discover
 from .io.yaml import dump, load_value
 from .project.tree import Project, load_project
 from .schema import json_text, validate
+from .search.defaults import default_parts
 from .sessions.store import Store
 from .storage.relink import Rewriter
 
@@ -50,13 +51,15 @@ class Kernel:
     """Everything one command needs, built from a project root and the folders of a user."""
 
     def __init__(self, root: Path | None, user: UserPaths, *, bundled: Path = BUNDLED,
-                 sources: Sources | None = None, cancelled: Callable[[], bool] | None = None) -> None:
+                 sources: Sources | None = None, cancelled: Callable[[], bool] | None = None,
+                 confirm: Callable[[str], bool] | None = None) -> None:
         self._root = root
         self.user = user
         self.bundled = bundled
         self.sources = sources or default_sources(bundled)
         self._cancelled = cancelled
-        self.approvals = Approvals(user.approvals)
+        self._confirm = confirm
+        self.approvals = Approvals(user.approvals, (user.config, user.data, user.cache))
         self.config = UserConfig(user.config_file)
         # Extension points. An area joins in from the optional ``setup(kernel)`` function of its
         # commands module, so adding or replacing an area never means editing another one.
@@ -65,6 +68,7 @@ class Kernel:
         self.reference_sources: list[Any] = []
         self.reference_rewriters: list[Rewriter] = []
         self.open_observers: list[OpenObserver] = []
+        self.search_parts = default_parts()
         for area in AREAS:
             setup = getattr(area, "setup", None)
             if setup is not None:
@@ -87,6 +91,11 @@ class Kernel:
         if self._cancelled is not None and self._cancelled():
             raise KernelError("cancelled", "The call was cancelled. What it would have told comes with the next one.")
 
+    def confirm(self, text: str) -> None:
+        """Show a person what is about to happen and stop unless they agree."""
+        if self._confirm is not None and not self._confirm(text):
+            raise KernelError("not_confirmed", "Not confirmed. Nothing was changed.")
+
     @cached_property
     def core(self) -> Extension:
         """The bundled Core."""
@@ -95,7 +104,7 @@ class Kernel:
     @cached_property
     def store(self) -> ExtensionStore:
         """Extensions installed for the user."""
-        return ExtensionStore(self.user.extensions, self.core)
+        return ExtensionStore(self.user.extensions, self.core, self.bundled)
 
     @cached_property
     def database(self) -> Store:
@@ -131,11 +140,14 @@ def _project_root(command: Command, root: Path | None) -> Path | None:
 
 
 def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, human: bool = False,
-             root: Path | None = None, cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
+             root: Path | None = None, cancelled: Callable[[], bool] | None = None,
+             confirm: Callable[[str], bool] | None = None) -> dict[str, Any]:
     """Run a command and return ``{ok: true, ...}`` or ``{ok: false, error: ...}``.
 
     Without ``root`` the project is looked for from the current folder upwards. ``human`` may be
-    true only when a person runs the command in an interactive terminal. ``cancelled`` tells whether
+    true only when a person runs the command in an interactive terminal; ``confirm`` then shows them a
+    text that says exactly what will be allowed or changed, and returns whether they agree. Without it
+    the caller has taken care of that. ``cancelled`` tells whether
     the caller has given the call up; commands that wait or tell something only once ask it.
     """
     try:
@@ -146,7 +158,8 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
             raise KernelError("human_required", f"Only a person can run {command}, in an interactive terminal.",
                               command=command)
         validate(spec.arguments, args, label=command)
-        kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled)
+        kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
+                        confirm=confirm)
         result = {"ok": True, **spec.run(kernel, session, args)}
         json_text(result)
         return result

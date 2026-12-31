@@ -137,10 +137,10 @@ def test_parts_can_be_switched_off(lab):
 
 def test_places_can_be_relocated(lab):
     lab.workspace.write("a/instance.yaml",
-                        "format: 1\nextension: sample\nplaces: {state: ../memory, archive: old/closed}\n")
+                        "format: 1\nextension: sample\nplaces: {state: memory, archive: old/closed}\n")
     lab.note("n.md")
     lab.set("works.x", "title=X", "materials=[n]")
-    assert "x" in lab.workspace.yaml("memory/works.yaml")["works"]
+    assert "x" in lab.workspace.yaml("a/memory/works.yaml")["works"]
     lab.set("works.x", "status=done", "outcome=Yes")
     assert "x" in lab.workspace.yaml("a/old/closed/works.yaml")["works"]
     assert (lab.root / "a/old/closed/editions/n/1.md").exists() and not (lab.root / "a/archive").exists()

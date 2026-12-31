@@ -11,7 +11,7 @@ from pathlib import Path
 import shutil
 import stat
 from tempfile import TemporaryDirectory
-from typing import Iterator, Literal
+from typing import Any, Callable, Iterator, Literal
 
 from ..errors import KernelError
 from ..fields import fields, mapping, split_ref, string, version_key
@@ -24,6 +24,8 @@ from .sources import Sources
 _INDEX = "index.yaml"
 _LOCK = ".lock"
 InstallStatus = Literal["installed", "unchanged", "restored"]
+# Decides about an extension and its source before anything is installed.
+Agree = Callable[[Extension, str], None]
 
 
 def _raise(exc: OSError) -> None:
@@ -88,9 +90,24 @@ class Installed:
 class ExtensionStore:
     """Installed extension versions of one user."""
 
-    def __init__(self, directory: Path, core: Extension) -> None:
+    def __init__(self, directory: Path, core: Extension, shipped: Path) -> None:
         self.directory = directory
         self.core = core
+        self._shipped = shipped
+
+    def bundled(self) -> list[Extension]:
+        """Return the extensions that come with FlowKit, without Core. They have to be installed like others."""
+        folders = sorted(path.parent for path in self._shipped.glob("*/extension.yaml") if path.parent.name != CORE_ID)
+        return [load_extension(folder, "bundled", core=self.core) for folder in folders]
+
+    def not_installed(self, ref: str, **details: Any) -> KernelError:
+        """Build the error for a missing extension, with the command that installs it."""
+        identifier = split_ref(ref)[0]
+        shipped = (self._shipped / identifier / "extension.yaml").is_file()
+        command = f"flowkit install bundled:{identifier}" if shipped else "flowkit install <source>"
+        where = "" if shipped else ", where the source is its folder or git+<url>"
+        return KernelError("extension_not_installed", f"{ref} is not installed. A person can run: {command}{where}.",
+                           extension=ref, command=command, **details)
 
     def index(self) -> dict[str, Installed]:
         """Read all records, ordered by id and version."""
@@ -136,23 +153,21 @@ class ExtensionStore:
                               installed=versions)
         selected = ref if release else versions[0] if versions else None
         if selected not in versions:
-            raise KernelError("extension_not_installed", f"{ref} is not installed.", extension=ref,
-                              installed=versions)
+            raise self.not_installed(ref, installed=versions)
         return selected
 
     def latest(self, identifier: str) -> str:
         """Return the newest installed ``id@version`` of an extension."""
         versions = [item for item in self.index() if split_ref(item)[0] == identifier]
         if not versions:
-            raise KernelError("extension_not_installed", f"{identifier} is not installed.", extension=identifier,
-                              installed=[])
+            raise self.not_installed(identifier, installed=[])
         return versions[-1]
 
     def load(self, ref: str) -> Extension:
         """Load an installed version from its files as they are now."""
         record = self.index().get(ref)
         if record is None:
-            raise KernelError("extension_not_installed", f"{ref} is not installed.", extension=ref)
+            raise self.not_installed(ref)
         folder = self._folder(ref)
         digest = folder_digest(folder, installed=True)
         extension = load_extension(folder, "installed", core=self.core, digest=digest,
@@ -169,14 +184,17 @@ class ExtensionStore:
             raise KernelError("reserved_id", "The id core belongs to the bundled Core.", path=str(folder))
         return extension
 
-    def install(self, folder: Path, source: str, *, expected: str | None = None,
+    def install(self, folder: Path, source: str, *, expected: str | None = None, agree: Agree | None = None,
                 ) -> tuple[Extension, InstallStatus]:
         """Copy a validated extension into the store and record its source.
+
+        ``agree`` is called with exactly the copy that will be installed and stops it by raising.
 
         An equal copy is left alone. A copy damaged after installation is restored. Another
         content under the same version is ``version_conflict``.
         """
-        with self._locked(), TemporaryDirectory(prefix=".install-", dir=self.directory) as temporary:
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix=".install-", dir=self.directory) as temporary:
             stage = Path(temporary) / "payload"
             stage.mkdir(mode=0o700)
             digest = folder_digest(folder, copy_to=stage)
@@ -187,23 +205,30 @@ class ExtensionStore:
             if expected is not None and ref != expected:
                 raise KernelError("source_mismatch", f"Expected {expected}, but the source provides {ref}.",
                                   expected=expected, actual=ref, source=source)
-            records = self.index()
-            known = records.get(ref)
-            if known is not None and known.digest != digest:
-                raise KernelError("version_conflict", f"{ref} is already installed with other content. "
-                                  "Publish a new version or uninstall it first.",
-                                  extension=ref, installed=known.digest, candidate=digest)
-            if known is not None and self.is_intact(ref):
-                return self.load(ref), "unchanged"
-            target = self._folder(ref)
-            ensure_dir(self.directory, target.parent.name)
-            if target.exists():
-                shutil.rmtree(target)
-            os.rename(stage, target)
-            if known is None:
-                now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-                self._write_index({**records, ref: Installed(ref, source, digest, now)})
-            return self.load(ref), "installed" if known is None else "restored"
+            if agree is not None:
+                agree(extension, source)
+            with self._locked():
+                return self._publish(stage, extension, source)
+
+    def _publish(self, stage: Path, extension: Extension, source: str) -> tuple[Extension, InstallStatus]:
+        """Move a checked copy into its place."""
+        ref, digest, records = extension.ref, extension.digest, self.index()
+        known = records.get(ref)
+        if known is not None and known.digest != digest:
+            raise KernelError("version_conflict", f"{ref} is already installed with other content. "
+                              "Publish a new version or uninstall it first.",
+                              extension=ref, installed=known.digest, candidate=digest)
+        if known is not None and self.is_intact(ref):
+            return self.load(ref), "unchanged"
+        target = self._folder(ref)
+        ensure_dir(self.directory, target.parent.name)
+        if target.exists():
+            shutil.rmtree(target)
+        os.rename(stage, target)
+        if known is None:
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            self._write_index({**records, ref: Installed(ref, source, digest, now)})
+        return self.load(ref), "installed" if known is None else "restored"
 
     def is_intact(self, ref: str) -> bool:
         """Tell whether a version is installed and its files are as they were copied."""
@@ -218,7 +243,7 @@ class ExtensionStore:
         with self._locked():
             records = self.index()
             if records.pop(ref, None) is None:
-                raise KernelError("extension_not_installed", f"{ref} is not installed.", extension=ref)
+                raise self.not_installed(ref)
             self._write_index(records)
             folder = self._folder(ref)
             if folder.exists():
@@ -233,8 +258,8 @@ def _order(ref: str) -> tuple[str, tuple[int, ...]]:
 
 
 def fetch_and_install(store: ExtensionStore, sources: Sources, source: str, *, base: Path,
-                      expected: str | None = None) -> tuple[Extension, InstallStatus]:
-    """Fetch a source and install what it provides. ``expected`` fixes the ``id@version``."""
+                      expected: str | None = None, agree: Agree | None = None) -> tuple[Extension, InstallStatus]:
+    """Fetch a source and install what it provides. ``expected`` fixes the ``id@version``, ``agree`` may refuse."""
     extension_id = split_ref(expected)[0] if expected else None
     with sources.fetch(source, base=base, extension_id=extension_id) as fetched:
-        return store.install(fetched.folder, fetched.source, expected=expected)
+        return store.install(fetched.folder, fetched.source, expected=expected, agree=agree)

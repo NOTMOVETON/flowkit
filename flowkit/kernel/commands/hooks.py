@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
 import time
-from typing import TYPE_CHECKING, Any, Callable, ContextManager, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Sequence
 
 from ..context.providers import Opened, Scope, Section
 from ..errors import KernelError
@@ -12,11 +13,12 @@ from ..hooks.effects import HookObserver
 from ..hooks.rules import declarations, watchlist
 from ..hooks.texts import change_text
 from ..hooks.wait import Observed, Watched, nothing, observe, place_of, wait_for_change, watch
-from ..io.files import lock
+from ..io.files import task_lock
 from ..sessions.notices import Notices
 from ..sessions.store import session_key
 from ..storage.service import Change, Storage
 from .base import Command, arguments, flag, text
+from .limits import cut, paging
 from .storage import ATTENTION_ORDER, changing, open_storage
 
 if TYPE_CHECKING:
@@ -26,7 +28,6 @@ NOTICES_ORDER = ATTENTION_ORDER + 10
 _DEFAULT_SECONDS = 600
 _MAX_SECONDS = 3600
 _MAX_SHOWN = 10
-_LOCK = ".flowkit/changes.lock"
 
 
 def setup(kernel: Kernel) -> None:
@@ -68,26 +69,33 @@ def _watchlist(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dic
     storage = open_storage(kernel)
     if session is not None:
         ChangeLog(kernel.database).begin(session_key(session))
-    return {"paths": watchlist(storage), "declared_in": declarations(storage.project)}
+    paths = watchlist(storage)
+    return {**({"paths": paths} if args.get("all") else cut("paths", paths, args)),
+            "declared_in": declarations(storage.project)}
 
 
-def _reporting(kernel: Kernel) -> ContextManager[None]:
-    """Let one command at a time notice, register and log a change.
+@contextmanager
+def _reporting(kernel: Kernel, folder: str, notes: Iterable[str]) -> Iterator[None]:
+    """Let one command at a time notice, register and log changes of these notes, given by id.
 
     Taken before the project lock. Otherwise a second session could find an edit registered whose
     report is not in the log yet, because the hooks of the first session are still running.
     """
-    return lock(kernel.root, _LOCK)
+    with ExitStack() as held:
+        # Always in the same order, so that two commands never wait for each other.
+        for note in sorted(set(notes)):
+            held.enter_context(task_lock(kernel.root, "report", folder, note))
+        yield
 
 
 def _changed(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    with _reporting(kernel):
-        project = open_storage(kernel).project
-        place = place_of(project, args["path"])
-        if place is None:
-            return _answer(nothing(), [])
-        instance, path = place
-
+    storage = open_storage(kernel)
+    place = place_of(storage.project, args["path"])
+    if place is None:
+        return _answer(nothing(), [])
+    instance, path = place
+    note = storage.maps.of(instance).files.get(path)
+    with _reporting(kernel, instance.path, [note.id] if note else []):
         def look(storage: Storage) -> Observed:
             entry = storage.maps.of(instance).files.get(path)
             return observe(storage, instance, entry.id) if entry else Observed(nothing(instance.address, path))
@@ -98,7 +106,11 @@ def _wait(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     seconds = args.get("timeout", _DEFAULT_SECONDS)
     deadline = time.monotonic() + seconds
     log = ChangeLog(kernel.database)
-    with _reporting(kernel):
+    storage = open_storage(kernel)
+    instance = storage.project.instance(args["instance"])
+    known = storage.maps.of(instance)
+    ids = [known.files[known.locate(note)].id for note in args["paths"]]
+    with _reporting(kernel, instance.path, ids):
         with changing(kernel, {}) as storage:
             instance = storage.project.instance(args["instance"])
             notes = [watch(storage, instance, note) for note in args["paths"]]
@@ -121,7 +133,7 @@ def _wait(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
 def _look(kernel: Kernel, session: str | None, folder: str, note: Watched) -> dict[str, Any]:
     """Take a change that was noticed into the map as far as its rule allows."""
     kernel.stop_if_cancelled()
-    with _reporting(kernel):
+    with _reporting(kernel, folder, [note.id]):
         return _report(kernel, session, folder, note.path,
                        lambda storage: observe(storage, storage.project.instance(note.instance), note.id, note))
 
@@ -169,7 +181,9 @@ def _notices(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     instance = project.instance(args["instance"])
     notices, acknowledge = Notices(kernel.database), args.get("ack", False)
     listed = notices.acknowledge(project, instance) if acknowledge else notices.pending(project, instance)
-    return {"instance": instance.address, "notices": listed, "acknowledged": acknowledge}
+    # Acknowledged notices are gone afterwards, so all of them are given.
+    shown = {"notices": listed} if acknowledge else cut("notices", listed, args)
+    return {"instance": instance.address, **shown, "acknowledged": acknowledge}
 
 
 COMMANDS: list[Command] = [
@@ -185,12 +199,13 @@ COMMANDS: list[Command] = [
             }, ["instance", "paths"]), _wait, positional=("instance", "paths")),
     Command("watchlist", "List the files that have a change rule and the files that declare such rules. Wrappers "
             "watch them while a session is open.",
-            arguments({}), _watchlist),
+            arguments({"all": flag("Give the whole list, for a wrapper."), **paging(of="files")}), _watchlist),
     Command("changed", "Tell that a file was saved: get the difference and what its change rule does.",
             arguments({"path": text("The file, absolute or relative to the project.")}, ["path"]), _changed,
             positional=("path",)),
     Command("notices", "List the changed notes that notes of an instance rely on.",
             arguments({"instance": text("Address of the instance."),
-                       "ack": flag("Also remove them, once the notes were checked.")}, ["instance"]), _notices,
+                       "ack": flag("Also remove them, once the notes were checked."), **paging(of="notices")},
+                      ["instance"]), _notices,
             positional=("instance",)),
 ]

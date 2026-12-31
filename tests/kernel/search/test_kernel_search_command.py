@@ -87,8 +87,9 @@ def test_links_across_instances(nested, note):
         return nested.ok("search", instance="a", query="motor", **args)
     assert list(by_ref(search(project=True))) == ["hit"]
     assert list(by_ref(search(project=True, depth=1))) == ["hit", "b:middle"]
-    # The only way leads through an instance outside the scope.
-    assert list(by_ref(search(depth=8))) == ["hit"]
+    # Only direct hits are limited to the scope; links lead on to every visible instance.
+    assert list(by_ref(search(depth=1))) == ["hit", "b:middle"]
+    assert list(by_ref(search(depth=8))) == ["hit", "b:middle", "far", "picture"]
     found = by_ref(search(project=True, depth=8))
     assert list(found) == ["hit", "b:middle", "far", "picture"]
     assert found["b:middle"] == {

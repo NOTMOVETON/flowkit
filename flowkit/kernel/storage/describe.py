@@ -11,11 +11,13 @@ from ..io.paths import relative_path
 from ..project.tree import Instance
 from . import archive
 from .definitions import known_type
-from .links import change_of, dependents
+from .links import change_of, named, users_of
 from .map import Entry, Folder, InstanceMap, note_id, one_line
-from .refs import Ref, parse_ref
+from .refs import parse_ref
 from .scan import note_path
 from .service import Change, Storage
+
+_MAX_USERS = 50
 
 
 def apply_fields(storage: Storage, instance: Instance, content: InstanceMap, entry: Entry,
@@ -53,13 +55,10 @@ def check_rename(storage: Storage, instance: Instance, previous: Entry, new_id: 
         return
     if archive.last_edition(storage, instance, new_id):
         raise KernelError("id_taken", f"Old editions of another note are still kept under the id {new_id}.", id=new_id)
-    users = [str(Ref(item.id, item.address).seen_from(instance.address))
-             for item in dependents(storage, instance.address, previous.id)]
-    users += [held.holder for held in storage.held_refs()
-              if (held.ref.address or held.address, held.ref.id) == (instance.address, previous.id)]
+    users = users_of(storage, instance.address, previous.id)
     if users:
         raise KernelError("id_in_use", f"The id {previous.id} cannot change while it is used by "
-                          f"{', '.join(dict.fromkeys(users))}.", id=previous.id, used_by=list(dict.fromkeys(users)))
+                          f"{named(users)}.", id=previous.id, used_by=users[:_MAX_USERS], count=len(users))
 
 
 def _folder_path(storage: Storage, instance: Instance, content: InstanceMap, value: str) -> str | None:
@@ -114,15 +113,19 @@ def _describe_folder(storage: Storage, instance: Instance, content: InstanceMap,
 
 @dataclass(frozen=True)
 class Forgotten:
-    """What was removed from the map. ``change`` is absent for a folder."""
+    """What was removed from the map. ``change`` is absent for a folder. ``users`` refer to it still."""
 
     path: str
     change: Change | None
     editions: tuple[str, ...] = ()
+    users: tuple[str, ...] = ()
 
 
-def forget(storage: Storage, instance: Instance, target: str) -> Forgotten:
-    """Remove a note or the description of a folder from the map. Files stay."""
+def forget(storage: Storage, instance: Instance, target: str, *, force: bool = False) -> Forgotten:
+    """Remove a note or the description of a folder from the map. Files stay.
+
+    A note that others refer to stays, unless ``force`` accepts that these references lead nowhere.
+    """
     content = storage.maps.of(instance)
     folder = target.rstrip("/")
     if folder in content.folders and folder not in content.files:
@@ -130,9 +133,14 @@ def forget(storage: Storage, instance: Instance, target: str) -> Forgotten:
         return Forgotten(folder, None)
     path = content.locate(target)
     entry = content.files[path]
+    users = users_of(storage, instance.address, entry.id)
+    if users and not force:
+        raise KernelError("note_in_use", f"{entry.id} is used by {named(users)}. Remove these references first, "
+                          f"with unlink or set <part>.<work> materials-={entry.id}, or use force to leave them "
+                          "without a note.", id=entry.id, used_by=users[:_MAX_USERS], count=len(users))
     storage.maps.save(instance, content.without_file(path))
     storage.shadows.remove(instance.address, entry.id)
     refs = [parse_ref(text) for targets in entry.links.values() for text in targets]
     change = change_of(storage, instance, "forgotten", path, entry)
     storage.record([change])
-    return Forgotten(path, change, tuple(archive.release(storage, instance.address, refs)))
+    return Forgotten(path, change, tuple(archive.release(storage, instance.address, refs)), tuple(users))

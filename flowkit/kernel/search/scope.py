@@ -31,5 +31,10 @@ def scope_of(project: Project, acting: Instance, *, within: str | None = None, t
     return [item for item in chosen if _visible(project, acting, item)]
 
 
+def reachable(project: Project, acting: Instance) -> set[str]:
+    """Return the addresses that links may lead to from the acting instance: all that are visible from it."""
+    return {item.address for item in project.instances.values() if _visible(project, acting, item)}
+
+
 def _visible(project: Project, acting: Instance, other: Instance) -> bool:
     return other.address == acting.address or project.visible(acting, other.extension.id)

@@ -10,11 +10,11 @@ from typing import Any, Mapping
 
 from ..common.agent import Services
 from ..common.budget import Budget, fit_lines
-from ..common.edits import edits_in_patch
+from ..common.edits import Edit, edits_in_patch
 from ..common.entry import Message, Seat, session_entry, worker_entry
-from ..common.host import Host, Reply, context_reply
+from ..common.host import Host, Reply, context_reply, refuse_once
 from ..common.payload import InvalidPayload, folder_field, text_field
-from ..common.registration import register_edits
+from ..common.registration import register_edits, warn_before_edits
 from ..common.sessions import agent_key
 
 # Codex estimates four bytes per token. The plugin raises the limit of the entry to 4,000 tokens; every
@@ -33,7 +33,8 @@ class CodexHost(Host):
 
     def hook(self, event: str, payload: Mapping[str, Any], services: Services) -> Reply:
         """Answer an event. Codex has no event for a changed file; there the ``wait`` command helps."""
-        handlers = {"SessionStart": _session_start, "SubagentStart": _subagent_start, "PostToolUse": _after_edit}
+        handlers = {"SessionStart": _session_start, "SubagentStart": _subagent_start, "PreToolUse": _before_edit,
+                    "PostToolUse": _after_edit}
         handler = handlers.get(event)
         return handler(payload, services) if handler else Reply()
 
@@ -68,12 +69,23 @@ def _subagent_start(payload: Mapping[str, Any], services: Services) -> Reply:
     return context_reply("SubagentStart", worker_entry(services, seat, _key(payload.get("session_id"))))
 
 
-def _after_edit(payload: Mapping[str, Any], services: Services) -> Reply:
+def _patched(payload: Mapping[str, Any]) -> tuple[str, Path, list[Edit]] | None:
+    """Return the agent, its folder and the files of an ``apply_patch`` call."""
     given = payload.get("tool_input")
     patch = given.get("command") if isinstance(given, Mapping) else None
     if payload.get("tool_name") != "apply_patch" or not isinstance(patch, str):
-        return Reply()
+        return None
     folder = folder_field(payload)
-    key = _key(payload.get("agent_id") or payload.get("session_id"))
-    text = register_edits(services, key, folder, edits_in_patch(patch, folder))
-    return context_reply("PostToolUse", Message(fit_lines(text, _BUDGET, _CUT)))
+    return _key(payload.get("agent_id") or payload.get("session_id")), folder, edits_in_patch(patch, folder)
+
+
+def _before_edit(payload: Mapping[str, Any], services: Services) -> Reply:
+    found = _patched(payload)
+    return refuse_once(fit_lines(warn_before_edits(services, *found), _BUDGET, _CUT)) if found else Reply()
+
+
+def _after_edit(payload: Mapping[str, Any], services: Services) -> Reply:
+    found = _patched(payload)
+    if found is None:
+        return Reply()
+    return context_reply("PostToolUse", Message(fit_lines(register_edits(services, *found), _BUDGET, _CUT)))

@@ -180,7 +180,8 @@ def test_a_single_call_has_no_state(lab, runs, make_extension, flowkit_home):
     state, system = json.loads(lab.ok("call", **arguments("read", **single))["done"])
     assert state == {} and system == {"instance": None, "folder": None, "root": str(lab.root)}
     assert lab.ok("call", **arguments("read", **single))["replayed"] is True
-    lab.fails("call", "invalid_request", **arguments("read", "alone", address="ext:sample"))
+    alone = json.loads(lab.ok("call", **arguments("read", "alone", address="ext:sample"))["done"])
+    assert alone == [state, system]
     lab.fails("call", "invalid_request", **arguments("read", "skill", **{**single, "address": "ext:sample.check"}))
     lab.fails("call", "unknown_operation", **arguments("read", "none", operation="none", **single))
     lab.ok("install", source=str(make_extension("other-src", id="other", files=FILES, **MANIFEST)))
@@ -221,3 +222,58 @@ print(json.dumps({'result': {'done': combine(label(), json.load(sys.stdin)['inpu
     project.ok("connect", extension="sample", folder="first")
     assert project.ok("call", **arguments("twice"))["done"] == "checked twice"
     assert project.ok("call", **arguments("twice", "again"))["done"] == "checked twice"  # no bytecode was written
+
+
+@pytest.fixture
+def meanwhile(monkeypatch):
+    """Do something as other sessions while the next operation is running."""
+    planned = []
+
+    def run(path, root, request, timeout):
+        if planned:
+            planned.pop()()
+        return run_handler(path, root, request, timeout)
+    monkeypatch.setattr(operations, "run_handler", run)
+    return planned.append
+
+
+def test_others_go_on_working_while_an_operation_runs(lab, meanwhile, progress):
+    def work():
+        for command, args in (("open", {}), ("open", {"address": "first"}), ("check", {}),
+                              ("call", arguments("From another", address="second")),
+                              ("set", {"instance": "first", "target": "works.new", "changes": ["title=New"]}),
+                              ("set", {"instance": "first", "target": "works.one", "changes": ["now=Theirs"]})):
+            result = api.dispatch(command, args, session="s2", root=lab.root)
+            assert result["ok"], result
+    for name in ("one", "two"):
+        lab.ok("set", instance="first", target=f"works.{name}", changes=[f"title={name}"])
+    meanwhile(work)
+    assert lab.ok("call", **arguments("works"))["saved"] == ["works"]
+    works = lab.yaml("first/state/works.yaml")["works"]
+    assert set(works) == {"one", "two", "new"} and works["one"]["now"] == "Theirs"
+    assert list(works).index("two") < list(works).index("one")  # what the operation did
+    assert progress("second") == {"done": "From another"}
+    # The session has not seen what the others wrote.
+    lab.fails("set", "field_changed", instance="first", target="works.one", changes=["now=Mine"])
+
+
+def test_a_field_that_others_changed_too_stops_the_call(lab, meanwhile, progress):
+    change = {"instance": "first", "target": "progress", "changes": ["done=Theirs"]}
+    meanwhile(lambda: api.dispatch("set", change, session="s2", root=lab.root))
+    error = lab.fails("call", "state_changed", **arguments("Mine"))
+    assert "progress.done" in error["message"] and error["details"]["conflicts"] == [
+        {"part": "progress", "field": "done", "base": None, "ours": "Theirs", "theirs": "Mine"}]
+    assert progress() == {"done": "Theirs"}
+    repeated = lab.ok("call", **arguments("Mine"))
+    assert "replayed" not in repeated and progress() == {"done": "Mine"}
+
+
+def test_an_instance_that_is_gone_afterwards_stops_the_call(lab, meanwhile):
+    meanwhile(lambda: lab.ok("disconnect", address="first"))
+    lab.fails("call", "state_changed", **arguments())
+    assert not (lab.root / "first/state/progress.yaml").exists()
+
+
+def test_no_locks_are_left_behind(lab):
+    lab.ok("call", **arguments())
+    assert list((lab.root / ".flowkit/tasks").iterdir()) == []

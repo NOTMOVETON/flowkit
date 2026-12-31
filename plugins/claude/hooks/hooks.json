@@ -44,6 +44,20 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/launch.sh",
+            "args": [
+              "hook",
+              "claude"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [

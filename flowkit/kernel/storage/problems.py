@@ -8,22 +8,24 @@ from ..errors import KernelError
 from ..project.tree import Instance
 from . import archive
 from .check import compare
+from .crossing import claims
 from .links import edges, resolve
 from .prose_index import ProseIndex
 from .refs import Ref, parse_ref
-from .relink import lost_addresses
+from .relink import lost_addresses, readable_refs
 from .service import Storage
 
 
-def problems(storage: Storage, instance: Instance, index: ProseIndex) -> dict[str, list[Any]]:
+def problems(storage: Storage, instance: Instance, index: ProseIndex) -> dict[str, Any]:
     """List the problems of one instance by kind; kinds without problems are left out."""
     content = storage.maps.of(instance)
     checked = compare(storage, instance, content)
     prose = {note.entry.id: index.report(instance, note.path) for note in index.notes
              if note.address == instance.address}
-    found: dict[str, list[Any]] = {
+    found: dict[str, Any] = {
         "lost_addresses": lost_addresses(storage, instance),
         "dangling_links": _dangling(storage, instance),
+        "dead_materials": _dead_materials(storage, instance),
         "broken_prose": _by_note(prose, "broken_prose"),
         "unlinked_prose": _by_note(prose, "unlinked_prose"),
         "isolated": _isolated(storage, instance, index),
@@ -31,10 +33,12 @@ def problems(storage: Storage, instance: Instance, index: ProseIndex) -> dict[st
         "missing": list(checked.missing),
         "moved": [{"id": move.id, "previous_path": move.old, "path": move.new} for move in checked.moved],
         "unregistered": list(checked.new),
+        "other_unregistered": checked.other,
         "undescribed_folders": sorted(
             {path.rpartition("/")[0] for path in (*checked.unchanged, *checked.changed, *checked.new)}
             - {"", *content.folders}),
         "unpinned_editions": _unpinned(storage, instance),
+        "claimed_twice": claims(storage, instance.address),
     }
     return {kind: items for kind, items in found.items() if items}
 
@@ -52,6 +56,18 @@ def _dangling(storage: Storage, instance: Instance) -> list[dict[str, Any]]:
                     resolve(storage, instance, parse_ref(text))
                 except KernelError as exc:
                     result.append({"note": entry.id, "relation": relation, "target": text, "reason": exc.code})
+    return result
+
+
+def _dead_materials(storage: Storage, instance: Instance) -> list[dict[str, str]]:
+    """List materials of live and closed works that lead to no note or edition."""
+    result = []
+    for held in readable_refs(storage):
+        if held.address == instance.address:
+            try:
+                resolve(storage, instance, held.ref)
+            except KernelError as exc:
+                result.append({"work": held.holder, "material": str(held.ref), "reason": exc.code})
     return result
 
 

@@ -125,7 +125,8 @@ class Store:
                 except FileExistsError:
                     pass
                 item = path.lstat()
-            if not stat.S_ISREG(item.st_mode) or item.st_nlink != 1:
+            # A file that SQLite is just deleting has no link left.
+            if not stat.S_ISREG(item.st_mode) or item.st_nlink > 1:
                 raise KernelError("unsafe_store", "The project database must consist of private regular files.",
                                   path=str(path) + suffix)
         return path

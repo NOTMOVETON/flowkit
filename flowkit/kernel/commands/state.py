@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Iterator, Mapping
 
-from ..context.providers import Opened
+from ..context.providers import Opened, Scope, Section
 from ..context.works import works_part, works_sections
 from ..errors import KernelError
 from ..io.files import project_lock, read_text, write_text
-from ..project.tree import Instance
+from ..project.tree import Instance, load_project
 from ..search.works import ClosedWorks
 from ..sessions.store import session_key
 from ..state.closing import move, read_archive, reopen
-from ..state.git import setup_git
+from ..state.driver import merge_versions
+from ..state.git import driver_missing, setup_git
 from ..state.held import held_refs, rewrite_refs
 from ..state.kinds import read_item, read_part
 from ..state.memory import Memory
@@ -22,26 +22,34 @@ from ..state.merge_files import merge_texts
 from ..state.parts import Part, find_part, parts_of
 from ..state.service import State, remove, update
 from ..state.work_rules import begin
-from ..storage.content import anchored
 from .base import Command, arguments, flag, text
-from .search import search_parts
+from .limits import page, paging
+from .project import GIT_HINT
 from .storage import open_storage
 
 if TYPE_CHECKING:
     from ..api import Kernel
 
 WORKS_ORDER = 200
+GIT_ORDER = 290
 
 
 def setup(kernel: Kernel) -> None:
     """Join the entries, the texts that show state, the storage of editions, the opening of skills and
     the search in closed works."""
     kernel.providers.register("state", works_sections, order=WORKS_ORDER, handles_work=True)
+    kernel.providers.register("git", _git_section, order=GIT_ORDER)
     kernel.providers.register_state_reader(_read_for_text)
     kernel.reference_sources.append(held_refs)
     kernel.reference_rewriters.append(rewrite_refs)
     kernel.open_observers.append(_begin_work)
-    search_parts(kernel).sources.setdefault(ClosedWorks.name, ClosedWorks())
+    kernel.search_parts.sources.setdefault(ClosedWorks.name, ClosedWorks())
+
+
+def _git_section(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
+    """Tell in the project entry that git merges the files of FlowKit without its help here."""
+    if scope.kind == "project" and driver_missing(kernel.root):
+        yield Section("driver", f"## Git needs a setup\n\n{GIT_HINT}")
 
 
 def _read_for_text(kernel: Kernel, instance: Instance, item: str) -> Any:
@@ -70,17 +78,10 @@ def _show(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     memory = Memory(kernel.database, session)
     if "target" not in args:
         parts = parts_of(instance)
-        contents = {name: read_part(kernel.root, part) for name, part in parts.items()}
-        for name, part in parts.items():
-            memory.show(part, {(): contents[name]})
-        works = [(part, name) for part in parts.values() if part.kind == "works" for name in contents[part.name]]
-        return {"instance": instance.address, "state": contents, **_elsewhere(memory, works)}
+        return {"instance": instance.address, **_contents(kernel, memory, parts, args)}
     part, rest = find_part(instance, args["target"])
-    content = read_part(kernel.root, part)
     if not rest:
-        memory.show(part, {(): content})
-        works = [(part, name) for name in content] if part.kind == "works" else []
-        return {"instance": instance.address, "state": {part.name: content}, **_elsewhere(memory, works)}
+        return {"instance": instance.address, **_contents(kernel, memory, {part.name: part}, args)}
     path = tuple(rest.split("."))
     value = read_item(kernel.root, part, rest)
     if value is None and part.kind == "works":
@@ -91,6 +92,22 @@ def _show(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
         raise KernelError("unknown_record", f"{part.name} has no {rest!r}.", part=part.name, record=rest)
     works = [(part, path[0])] if part.kind == "works" else []
     return {"instance": instance.address, "state": {args["target"]: value}, **_elsewhere(memory, works)}
+
+
+def _contents(kernel: Kernel, memory: Memory, parts: Mapping[str, Part], args: dict[str, Any]) -> dict[str, Any]:
+    """Show whole parts, but of many works or records only a page. Only what is shown counts as seen."""
+    contents, counts, works = {}, {}, []
+    for name, part in parts.items():
+        content = read_part(kernel.root, part)
+        shown = content if part.kind == "document" else dict(page(list(content.items()), args))
+        if len(shown) < len(content):
+            counts[name] = len(content)
+            memory.show(part, {(key,): value for key, value in shown.items()})
+        else:
+            memory.show(part, {(): content})
+        contents[name] = shown
+        works += [(part, key) for key in shown] if part.kind == "works" else []
+    return {"state": contents, **({"counts": counts} if counts else {}), **_elsewhere(memory, works)}
 
 
 def _elsewhere(memory: Memory, works: list[tuple[Part, str]]) -> dict[str, list[str]]:
@@ -152,8 +169,8 @@ def _move(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
 
 
 def _merge_file(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    here = Path.cwd()
-    files = {name: anchored(here, Path(os.path.abspath(args[name]))) for name in ("base", "ours", "theirs")}
+    files = merge_versions(Path.cwd(), {name: args[name] for name in ("base", "ours", "theirs")}, args["path"],
+                           kernel.approvals, lambda root: load_project(root, kernel.store, kernel.approvals))
     texts = {name: read_text(*file) for name, file in files.items()}
     take = args.get("take")
     merged = merge_texts(texts["base"], texts["ours"], texts["theirs"], args["path"], take or "ours")
@@ -179,7 +196,8 @@ _WORK = text("The work: works.<name>.")
 COMMANDS: list[Command] = [
     Command("state", "Show the state of an instance: its works and other parts, or one record.",
             arguments({"instance": _INSTANCE,
-                       "target": text("<part>, or <part>.<record>. A closed work is found by its name too.")},
+                       "target": text("<part>, or <part>.<record>. A closed work is found by its name too."),
+                       **paging(of="works or records of each part")},
                       ["instance"]), _show, positional=("instance", "target")),
     Command("set", "Change fields of a work, a record or a document, all or none. Creates what does not exist.",
             arguments({"instance": _INSTANCE, "target": text("<part>.<record>, or <part> for a single document."),
@@ -198,13 +216,13 @@ COMMANDS: list[Command] = [
                        "place": {"type": "string", "enum": ["before", "after"], "description": "before or after."},
                        "other": text("The other work.")}, ["instance", "target", "place", "other"]), _move,
             positional=("instance", "target", "place", "other")),
-    Command("merge-file", "Merge three versions of a map, state or archive file into the second. Git calls it.",
+    Command("merge-file", "For git: merge three versions of a map, state or archive file into the second.",
             arguments({"base": text("The common ancestor; empty if there was none."),
                        "ours": text("Our version; receives the result."), "theirs": text("Their version."),
-                       "path": text("Path of the file in the repository."),
+                       "path": text("Path of the merged file, relative to the current folder."),
                        "take": {"type": "string", "enum": ["ours", "theirs"],
                                 "description": "Settle fields changed on both sides with this version."}},
-                      ["base", "ours", "theirs", "path"]), _merge_file, project="optional",
+                      ["base", "ours", "theirs", "path"]), _merge_file, "tool", "optional",
             positional=("base", "ours", "theirs", "path")),
     Command("setup-git", "Let git merge the maps and state of this project. Repeat it after connecting instances.",
             arguments({}), _setup_git),
