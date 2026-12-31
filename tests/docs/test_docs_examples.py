@@ -28,7 +28,9 @@ from urllib.parse import unquote
 import pytest
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-DOCUMENTS = [REPOSITORY / name for name in ("README.md", "AGENTS.md")] + sorted((REPOSITORY / "docs").rglob("*.md"))
+NOTES = sorted((REPOSITORY / "docs").rglob("*.md"))
+DOCUMENTS = [REPOSITORY / name for name in ("README.md", "AGENTS.md", "examples/extensions/README.md",
+                                            "flowkit/extensions/authoring/README.md")] + NOTES
 WITH_EXAMPLES = [path for path in DOCUMENTS if re.search(r"^<!-- run", path.read_text(encoding="utf-8"), re.MULTILINE)]
 
 _BLOCK = re.compile(r"^<!-- (?P<kind>run|output|file)(?:: (?P<argument>.+?))? -->\n```\w*\n(?P<text>.*?)^```$",
@@ -142,7 +144,7 @@ def test_examples_give_what_is_shown(document, tmp_path):
 
 
 def test_the_guides_have_examples():
-    assert {"README.md", "docs/using.md"} <= {_name(path) for path in WITH_EXAMPLES}
+    assert {"README.md", "docs/scenarios/start-project.md"} <= {_name(path) for path in WITH_EXAMPLES}
 
 
 @pytest.mark.parametrize("document", DOCUMENTS, ids=_name)
@@ -175,3 +177,21 @@ def test_relative_links_lead_somewhere(document):
         if not target.exists() or (anchor and target.suffix == ".md" and anchor not in _anchors(target)):
             broken.append(link)
     assert not broken
+
+
+def _linked(document: Path) -> set[Path]:
+    text = _FENCED.sub("", document.read_text(encoding="utf-8"))
+    links = (unquote(match["angled"] or match["plain"]).partition("#")[0] for match in _LINK.finditer(text))
+    return {(document.parent / link).resolve() for link in links if link and ":" not in link}
+
+
+def test_the_index_lists_every_note():
+    index = REPOSITORY / "docs" / "index.md"
+    known = _linked(index) | _linked(index.parent / "reference" / "commands" / "index.md") | {index}
+    assert [_name(path) for path in NOTES if path not in known] == []
+
+
+@pytest.mark.parametrize("note", NOTES, ids=_name)
+def test_the_title_of_a_note_is_a_question(note):
+    first = note.read_text(encoding="utf-8").partition("\n")[0]
+    assert first.startswith("# ") and first.endswith("?")

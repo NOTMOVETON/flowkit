@@ -27,7 +27,7 @@ git clone https://github.com/NOTMOVETON/flowkit.git ~/flowkit
 ~/flowkit/scripts/install.sh
 ```
 
-**2. Add the plugin** to your environment, here Claude Code. For Codex, or to work without a plugin, see [Installation](docs/install.md).
+**2. Add the plugin** to your environment, here Claude Code. There is a plugin [for Codex](docs/scenarios/install-in-codex.md) too, and an agent can [work without one](docs/scenarios/work-without-plugin.md).
 
 ```sh
 claude plugin marketplace add ~/flowkit
@@ -121,18 +121,19 @@ While the work was active, every new session saw it and where it stopped. Closed
 
 ## Documents
 
-| Document | What it answers |
-|---|---|
-| [Concepts](docs/concepts.md) | How the parts fit together, and what the words mean |
-| [Installation](docs/install.md) | The program, the plugins, semantic search, upgrading, removing |
-| [Using FlowKit](docs/using.md) | Tasks of the owner, from a new project to repairs |
-| [Writing an extension](docs/extensions.md) | Writing a method, from the smallest extension to state and code |
-| [File formats](docs/reference/formats.md) | Every file and every field |
-| [Commands](docs/reference/commands.md) | Every command and every argument |
-| [Architecture](docs/architecture.md) | How FlowKit itself is built and extended |
+The documentation consists of small notes, each of which answers one question. [docs/index.md](docs/index.md) lists them by reader: people who use FlowKit, authors of extensions, and developers of FlowKit itself. Good places to begin:
 
-[docs/index.md](docs/index.md) sorts them by reader. Agents that work on this repository begin with [AGENTS.md](AGENTS.md).
+| You want to | Read |
+|---|---|
+| understand the two main words | [What is the difference between an extension and an instance?](docs/concepts/extension-and-instance.md) |
+| go on after these five minutes | [How does a session go from its start to a finished work?](docs/scenarios/work-session.md) |
+| know what you allow and what an agent decides | [What does an agent decide itself, what does it ask, and what is only for a person?](docs/concepts/who-decides.md) |
+| write a method of your own | [How do I write the smallest extension?](docs/scenarios/write-smallest-extension.md) |
+| look up a command | [Which commands does FlowKit have?](docs/reference/commands/index.md) |
+| repair something | [How do I find out what is broken and repair it?](docs/scenarios/repair-project.md) |
+
+Agents that work on this repository begin with [AGENTS.md](AGENTS.md).
 
 ## Status
 
-Developed on Linux. `flowkit --version` shows the version. The plugins have been tested against the documented hook and MCP messages of Claude Code and Codex, not inside the running programs.
+Developed on Linux. `flowkit --version` shows the version. The plugins are tested against the documented hook and MCP messages of Claude Code and Codex. The main paths were also checked in a running Claude Code; Codex has not been checked live. [What works by itself in Claude Code, in Codex and in a shell?](docs/contracts/environments.md) says exactly what.

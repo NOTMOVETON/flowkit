@@ -4,9 +4,9 @@ FlowKit is a local program that gives agents methods (extensions), and keeps the
 
 ## Where to look
 
-- [docs/index.md](docs/index.md) lists the documents by reader. [docs/concepts.md](docs/concepts.md) has the vocabulary: use its words, one word for one thing.
-- [docs/design/kernel-spec.md](docs/design/kernel-spec.md) is the exact behaviour of the kernel. [docs/design/decisions.md](docs/design/decisions.md) has the decisions of the owner, in Russian. When code and specification disagree, find out which is wrong; do not adapt one silently.
-- [docs/architecture.md](docs/architecture.md) explains the layers and how to add a part.
+- [docs/index.md](docs/index.md) lists all notes of the documentation by reader. [docs/concepts/words.md](docs/concepts/words.md) has the vocabulary: use its words, one word for one thing.
+- [docs/contracts](docs/contracts) and [docs/architecture](docs/architecture) together are the exact behaviour of the kernel: what it guarantees, and how its parts do it. [docs/decisions](docs/decisions) has the decisions of the owner and their reasons, in Russian. When code and a contract disagree, find out which is wrong; do not adapt one silently.
+- [docs/architecture/layers.md](docs/architecture/layers.md) explains which part may use which, [docs/architecture/code-map.md](docs/architecture/code-map.md) where a mechanism lives, and [docs/architecture/extension-points.md](docs/architecture/extension-points.md) how a part is added or replaced.
 
 | Folder | Content |
 |---|---|
@@ -40,11 +40,28 @@ Try things in a scratch project outside the repository. Run the current code wit
 
 ## Documents
 
-A change of behaviour changes the specification, the guide and the tests in the same commit.
+A change of behaviour changes the contract, every scenario and architecture note that would now lead a reader to a wrong conclusion, and the tests, in the same commit.
 
-- After changing a command run `uv run --project . python scripts/gen_command_reference.py`.
-- Marked examples in the documents are run by `tests/docs`; the marks are explained in `tests/docs/test_docs_examples.py`. Copy real output, never invent it.
-- Each fact has one home. Link to it from elsewhere.
+The documentation is made of small notes. A note answers one question of one reader, to the end: the usual path, real output, the deviation, the errors and what to do next, the limits. 2,000 to 15,000 tokens are usual; a shorter or longer note is fine when one topic needs it. Split by meaning, never by size: two topics are two notes even when both are short.
+
+| Folder | A note there answers | It has to contain |
+|---|---|---|
+| `docs/concepts` | What is it, and where is the line? | The property that decides, and two close cases on both sides of the line |
+| `docs/scenarios` | How does somebody reach a goal? | Starting state, steps with what is seen after each, a sign of success, one condition that changes the course |
+| `docs/contracts` | What does FlowKit guarantee? | Condition, obligation, result, refusal with its code and what stays unchanged, how a violation shows; exact names, formats and values |
+| `docs/architecture` | How do the parts do it, and who keeps what? | The border, the path of one action, the source of truth, what happens when a step in the middle fails |
+| `docs/decisions` | Why this and not the other? In Russian | The closest alternative, the reason, the cost, when to think again |
+
+- The title is the question of the reader, so that they can pick the note by it. The first paragraph answers it.
+- An example shows where a rule stops. A rule says who may do what, where the border is and what is not lost, not that something is "handled correctly".
+- Each fact has one home. Another note links to it at the place where it needs it, and does not repeat it. A scenario shows a contract in use.
+- Keep apart what FlowKit promises, what somebody observed and what is assumed. Say what was not checked live.
+- No history of discussions and no plans in a note, except the reasons in a decision.
+- Not every topic needs all five kinds. Write what a reader needs, and list a new note in [docs/index.md](docs/index.md); a test finds notes that are not listed.
+
+Pages under `docs/reference/commands` are generated below their heads. After changing a command run `uv run --project . python scripts/gen_command_reference.py`.
+
+Marked examples in the documents are run by `tests/docs`; the marks are explained in `tests/docs/test_docs_examples.py`. Copy real output, never invent it.
 
 ## Commits
 
