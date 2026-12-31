@@ -12,6 +12,8 @@ from flowkit.kernel import api
 from .bindings import Bindings
 
 Dispatch = Callable[..., dict[str, Any]]
+# Commands that remember what they told, but only once it is confirmed that the answer arrived.
+_CONFIRMED = frozenset({"open", "wait", "changed"})
 
 
 @dataclass(frozen=True)
@@ -60,12 +62,12 @@ class Agent:
 
 def deliverable(agent: Agent, command: str, result: dict[str, Any]) -> Answer:
     """Take the delivery token out of a result and turn it into the confirmation."""
-    if command != "open" or not result["ok"] or "token" not in result:
+    if command not in _CONFIRMED or not result["ok"] or "token" not in result:
         return Answer(result)
     shown = {key: value for key, value in result.items() if key != "token"}
 
     def confirm() -> None:
-        # Without a confirmation the same texts are only given once more, so a failure is harmless.
+        # Without a confirmation the same is only told once more, so a failure is harmless.
         agent.run("ack", {"token": result["token"]})
 
     return Answer(shown, confirm)

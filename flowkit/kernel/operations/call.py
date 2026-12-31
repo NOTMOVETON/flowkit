@@ -13,7 +13,9 @@ from ..context.routing import Extensions, Router
 from ..errors import KernelError
 from ..extensions.approvals import approval_command
 from ..extensions.contracts import operation_contract
+from ..io.content import read_content
 from ..io.files import project_lock, task_lock
+from ..io.paths import join, relative_path
 from ..io.store import session_key
 from ..project.tree import Instance, Project
 from ..schema import json_text, validate
@@ -31,10 +33,22 @@ Contents = Mapping[str, dict[str, Any]]
 
 @dataclass(frozen=True)
 class Proposal:
-    """The checked result of an operation and the parts it wants to replace, not checked yet."""
+    """The checked result of an operation, and the parts it wants to replace and the files it says it wrote,
+    both not checked yet."""
 
     result: dict[str, Any]
     state: Contents = field(default_factory=dict)
+    files: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """What an operation of an instance gave: its result, the checked parts it wants to change, and the
+    files it says it wrote, relative to the instance, with their digests right after it ended."""
+
+    result: dict[str, Any]
+    contents: Contents
+    files: Mapping[str, str]
 
 
 def authorize(kernel: Kernel, owner: Owner, operation: str) -> dict[str, Any]:
@@ -74,7 +88,7 @@ def propose(kernel: Kernel, project: Project, owner: Owner, operation: str, inpu
                           f"{', '.join(sorted(RESERVED & result.keys()))}.", operation=operation)
     validate(operation_contract(extension, operation, "outputs", project.core).caller_schema, result,
              label=f"{operation} result")
-    return Proposal(result, answer.get("state", {}))
+    return Proposal(result, answer.get("state", {}), tuple(answer.get("files", ())))
 
 
 def given_parts(state: StateService, instance: Instance) -> Contents:
@@ -83,18 +97,16 @@ def given_parts(state: StateService, instance: Instance) -> Contents:
 
 
 def run_in_instance(kernel: Kernel, state: StateService, instance: Instance, operation: str, inputs: Mapping[str, Any],
-                    given: Contents, *, caller: Instance | None = None,
-                    mode: Mode = "agent") -> tuple[dict[str, Any], Contents]:
-    """Run an operation of an instance on the parts it is given, without the project lock.
-
-    Return the result and the checked parts that it wants to change.
-    """
+                    given: Contents, *, caller: Instance | None = None, mode: Mode = "agent") -> Outcome:
+    """Run an operation of an instance on the parts it is given, without the project lock."""
     proposal = propose(kernel, state.storage.project, Owner(instance.extension, instance), operation, inputs,
                        state=given, caller=caller, mode=mode)
+    files = {path: found.digest for path in (relative_path(item, "written file") for item in proposal.files)
+             if (found := read_content(state.storage.root, join(instance.path, path))) is not None}
     checked = {name: state.checked(part_of(instance, name), content) for name, content in proposal.state.items()}
     # The order of works is a queue, so it counts as a difference.
-    return proposal.result, {name: content for name, content in checked.items()
-                             if json_text(content) != json_text(given[name])}
+    contents = {name: content for name, content in checked.items() if json_text(content) != json_text(given[name])}
+    return Outcome(proposal.result, contents, files)
 
 
 def _owner(kernel: Kernel, project: Project, address: str, operation: str, caller: Instance | None) -> Owner:
@@ -174,9 +186,9 @@ def call_operation(kernel: Kernel, session: str | None, address: str, operation:
         if prior is not None:
             return prior
         if owner.instance is not None:
-            result, contents = run_in_instance(kernel, state, owner.instance, operation, inputs, given, caller=origin,
-                                               mode="human")
-            return _finish(kernel, session, owner.instance, given, result, contents,
+            outcome = run_in_instance(kernel, state, owner.instance, operation, inputs, given, caller=origin,
+                                      mode="human")
+            return _finish(kernel, session, owner.instance, given, outcome,
                            lambda db, reply: save_receipt(db, namespace, request_id, effect, reply))
         proposal = propose(kernel, project, owner, operation, inputs, state={}, caller=origin, mode="human")
         if proposal.state:
@@ -187,15 +199,15 @@ def call_operation(kernel: Kernel, session: str | None, address: str, operation:
         return proposal.result
 
 
-def _finish(kernel: Kernel, session: str | None, known: Instance, given: Contents, result: dict[str, Any],
-            contents: Contents, receipt: Callable[[sqlite3.Connection, dict[str, Any]], None]) -> dict[str, Any]:
+def _finish(kernel: Kernel, session: str | None, known: Instance, given: Contents, outcome: Outcome,
+            receipt: Callable[[sqlite3.Connection, dict[str, Any]], None]) -> dict[str, Any]:
     """Save what an operation changed, then its receipt. A request that could not be saved may be repeated."""
     with project_lock(kernel.root):
         state = kernel.open_state(kernel.open_storage())
         instance = current_instance(state.storage.project, known)
         with kernel.database.transaction(RECEIPTS) as db:
-            before = save_parts(state, instance, given, contents)
-            reply = {**result, **({"saved": sorted(before)} if before else {})}
+            before = save_parts(state, instance, given, outcome.contents)
+            reply = {**outcome.result, **({"saved": sorted(before)} if before else {})}
             receipt(db, reply)
         after = {name: state.read(part_of(instance, name)) for name in before}
     memory = state.memory(session)

@@ -198,8 +198,23 @@ class Correction(Protocol):
         """Correct references written in the instance at ``holder``. Return them and how many changed."""
 
 
-# An observer may return a mapping to show in the result of the command that made the change.
-Observer = Callable[[Change], "dict[str, Any] | None"]
+@dataclass(frozen=True)
+class Origin:
+    """The registered note that a file is, although it lies elsewhere now.
+
+    ``path`` is its former path in ``instance``, ``file`` the present one, relative to the project.
+    """
+
+    instance: Instance
+    path: str
+    file: str
+
+
+# An observer gets the changes of one command together. The mappings it returns are shown in the result.
+Observer = Callable[[Sequence[Change]], "Iterable[dict[str, Any]]"]
+# Hears of notes that got another address or id: each with its name before and after. What an area
+# remembers about a note moves along. The caller holds the project lock.
+RenameObserver = Callable[[Project, Mapping[Name, Name]], None]
 # Names every reference that some other store keeps; pinned ones keep archived editions alive.
 ReferenceSource = Callable[[Project], Iterable[HeldRef]]
 # Lets another area correct the references it keeps in files of its own.

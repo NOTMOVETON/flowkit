@@ -63,7 +63,8 @@ Each `Kernel` has its own registries. A commands module fills them in its option
 | `kernel.search_parts` | Document sources, retrievers, embedders, local models, the chunker |
 | `kernel.providers` | Sections of what `open` prints |
 | `kernel.open_observers` | Called when an answer of `open` is ready |
-| `kernel.change_observers` | Called for every registered change of a note |
+| `kernel.change_observers` | Called once for each command with all changes of notes it registered |
+| `kernel.rename_observers` | Called with old and new names when a note or an instance gets another one |
 | `kernel.reference_sources` | Who else refers to notes, so that they are not forgotten and their editions are kept |
 | `kernel.reference_rewriters` | Correct these references when an address or note changes |
 
@@ -89,7 +90,18 @@ A hook and a tool call of the same agent must get the same key. What every envir
 
 **The whole search**, storage or state. Set `kernel.services.search` to a function that opens your service. The protocol is `SearchService` in `flowkit/kernel/search/api.py`; storage and state have theirs in the same way. A replacement has to keep the [file formats](reference/formats.md), because git and the hooks read these files too.
 
-**A kind of state.** Write a class with the methods of the protocol `Kind` in `flowkit/kernel/state/api.py` and register it with `kernel.state_kinds["<name>"] = ...`. Its `contract` names the manifest field that holds the contract. Manifests may then use `kind: <name>`.
+**A kind of state.** Derive a class from `Kind` in `flowkit/kernel/state/api.py` and register it with `kernel.state_kinds["<name>"] = ...`. Manifests may then use `kind: <name>`. `validate` and `commit` are required. The attributes say what else such a part can do, and the defaults fit one plain document:
+
+| Attribute | Meaning |
+|---|---|
+| `form` | What a manifest says about the part: the field with the contract, whether fields can be described, a name to include it by, the usual file |
+| `record` | What one record is called, if the part consists of records |
+| `nested` | Whether a dot in a field name leads into inner mappings |
+| `removable` | Whether `set --remove` may delete a record |
+| `references` | Fields with references to notes. They keep notes from being forgotten and are corrected with them |
+| `closes` | Whether records are works: opened with a skill, ordered, closed into the archive |
+| `merging` | How git versions and concurrent changes are merged |
+| `listed` | Whether entries list the records, chosen by `overview` |
 
 **A source of extensions.** Write a class with `name`, `accepts(source)` and `fetch(source, base, extension_id)`, a context manager that provides a folder, and pass an object to `kernel.sources.register`. It is asked before the present ones. Checking, copying and approving stay the same for all sources.
 

@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import Any, Sequence
 
 from ..errors import KernelError
+from ..io.content import read_content, unified_diff
 from ..project.tree import Instance
 from ..sessions.outside import OutsideEdits
-from ..storage.api import StorageService
+from ..storage.api import Origin, Ref, StorageService
 from .rules import effective_rule
 from .wait import place_of
 
@@ -16,16 +17,22 @@ _MAX_SHOWN = 5
 
 
 def outside_edits(storage: StorageService, marks: OutsideEdits, instance: Instance,
-                  changed: Sequence[str]) -> list[str]:
+                  changed: Sequence[str], missing: Sequence[str]) -> list[str]:
     """Return those of the changed files that the owner has to decide about, after a check found them."""
     files = storage.maps.of(instance).files
     asked = {files[path].id: files[path].digest for path in changed if not _expected(storage, instance, path)}
-    marked = marks.check(instance.path, asked)
+    marked = marks.check(instance.path, asked, [files[path].id for path in missing])
     return [path for path in changed if files[path].id in marked]
 
 
-def refuse_outside(storage: StorageService, marks: OutsideEdits, instance: Instance, paths: Sequence[str]) -> None:
-    """Refuse to register notes whose edit from outside nobody has decided about."""
+def refuse_outside(storage: StorageService, marks: OutsideEdits, instance: Instance, paths: Sequence[str],
+                   origin: Origin | None = None) -> None:
+    """Refuse to register notes whose edit from outside nobody has decided about.
+
+    ``origin`` is the note that the only one of ``paths`` was before it moved here.
+    """
+    if origin is not None:
+        _refuse_moved(storage, marks, instance, paths[0], origin)
     marked, files = marks.marked(instance.path), storage.maps.of(instance).files
     found = [path for path in dict.fromkeys(paths) if path in files
              and marked.get(files[path].id) == files[path].digest and not _expected(storage, instance, path)
@@ -39,6 +46,25 @@ def refuse_outside(storage: StorageService, marks: OutsideEdits, instance: Insta
                           count=len(found))
 
 
+def _refuse_moved(storage: StorageService, marks: OutsideEdits, instance: Instance, path: str,
+                  origin: Origin) -> None:
+    """Refuse to register a moved file whose note had an edit from outside before it was moved."""
+    source, former = origin.instance, origin.path
+    entry, now = storage.maps.of(source).files[former], read_content(storage.root, origin.file)
+    if (marks.marked(source.path).get(entry.id) != entry.digest or now is None or now.digest == entry.digest
+            or _expected(storage, source, former)):
+        return
+    before = storage.copy_of(source, entry)
+    diff = unified_diff(before, now.data, former) if before is not None and now.data is not None else None
+    given = former if source is instance else str(Ref(entry.id, source.address))
+    raise KernelError("changed_outside", f"Not registered, because the text of {given} was already changed when you "
+                      f"came to it, before it moved to {path}. Show the owner the difference and ask: `accept "
+                      f"{instance.address} {path} --moved-from {given}` keeps the text as it is now, `revert "
+                      f"{source.address} {entry.id}` restores the registered text at {former}, or leave it "
+                      "unregistered.", notes=[{"path": path, "id": entry.id, "moved_from": given, **_summary(diff)}],
+                      count=1)
+
+
 def choices(address: str, note: str) -> str:
     """Say what the owner can decide."""
     return (f"Show the owner the difference and ask: `accept {address} {note}` keeps the text as it is now, "
@@ -49,15 +75,18 @@ def choices(address: str, note: str) -> str:
 def describe_edit(storage: StorageService, instance: Instance, path: str) -> dict[str, Any]:
     """Summarize the difference between a file and its registered text."""
     result: dict[str, Any] = {"path": path, "id": storage.maps.of(instance).files[path].id}
-    diff = storage.diff(instance, path)
-    if diff is not None:
-        lines = diff.splitlines()
-        body = lines[2:]
-        result.update(added=sum(line.startswith("+") for line in body),
-                      removed=sum(line.startswith("-") for line in body), diff="\n".join(lines[:_DIFF_LINES]))
-        if len(lines) > _DIFF_LINES:
-            result["diff_lines_not_shown"] = len(lines) - _DIFF_LINES
-    return result
+    return {**result, **_summary(storage.diff(instance, path))}
+
+
+def _summary(diff: str | None) -> dict[str, Any]:
+    """Count the lines of a difference and show its beginning."""
+    if diff is None:
+        return {}
+    lines = diff.splitlines()
+    body = lines[2:]
+    return {"added": sum(line.startswith("+") for line in body), "removed": sum(line.startswith("-") for line in body),
+            "diff": "\n".join(lines[:_DIFF_LINES]),
+            **({"diff_lines_not_shown": len(lines) - _DIFF_LINES} if len(lines) > _DIFF_LINES else {})}
 
 
 def file_status(storage: StorageService, marks: OutsideEdits, given: str, *, before_edit: bool) -> dict[str, Any]:

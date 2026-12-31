@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import os
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping
 
@@ -33,6 +34,11 @@ class ExtensionPin:
     def ref(self) -> str:
         """``id@version`` of an installed extension, plain ``id`` of a working one."""
         return f"{self.id}@{self.version}" if self.version else self.id
+
+    @property
+    def portable(self) -> bool:
+        """Whether its files can be found on another machine too: an absolute path is of this one only."""
+        return not os.path.isabs(self.path or self.source or "")
 
 
 @dataclass(frozen=True)

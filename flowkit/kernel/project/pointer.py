@@ -38,6 +38,17 @@ def is_named(root: Path) -> bool:
     return any(_names_flowkit(root, file) for file in (AGENTS, CLAUDE))
 
 
+def written_by_us(root: Path) -> list[str]:
+    """Return the rules files that hold nothing but our line."""
+    found = []
+    for file in (AGENTS, CLAUDE):
+        try:
+            found += [file] if read_text(root, file).strip() == LINE else []
+        except KernelError:
+            continue
+    return found
+
+
 def add_pointer(root: Path) -> list[str]:
     """Append the line to the rules files that lack it and return their names."""
     changed = files_without_pointer(root)

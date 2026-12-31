@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Sequence
 
-from ..search.api import Request
+from ..search.api import Request, choose_model, fetch
 from ..storage.api import Change
 from .base import Command, arguments, flag, text
+from .consent import ask
 from .storage import open_storage
 
 if TYPE_CHECKING:
@@ -19,8 +20,9 @@ _DEFAULT_LIMIT = 20
 
 def setup(kernel: Kernel) -> None:
     """Join the kernel: search follows every registered change."""
-    def follow(change: Change) -> None:
-        kernel.search.follow(change)
+    def follow(changes: Sequence[Change]) -> tuple[()]:
+        kernel.search.follow(changes)
+        return ()
 
     kernel.change_observers.append(follow)
 
@@ -36,12 +38,20 @@ def _search(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
 def _index(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
     action = args.get("action", "status")
-    if action == "fetch-model":
-        return kernel.search.fetch_model()
     storage = open_storage(kernel)
     if action == "status":
         return kernel.search.status(storage)
     return kernel.search.update(storage, rebuild=action == "rebuild")
+
+
+def _fetch_model(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    context = kernel.search_context()
+    model = choose_model(context.parts.models, context.config.model)
+    folder = model.folder(context.models_folder)
+    if not model.is_fetched(context.models_folder):
+        ask(kernel, "Download the search model. Search by meaning runs its files on this computer",
+            {"model": model.name, "from": model.url, "folder": folder})
+    return {"model": model.name, "fetched": fetch(model, context.models_folder), "folder": str(folder)}
 
 
 def _several(description: str) -> dict[str, Any]:
@@ -65,9 +75,11 @@ COMMANDS: tuple[Command, ...] = (
                           "description": f"At most this many results; {_DEFAULT_LIMIT} by default."},
                 "archive": flag("Search closed works too."),
             }, ["instance", "query"]), _search, positional=("instance", "query")),
-    Command("index", "Show the state of the search index, update or rebuild it, or download the local search model.",
-            arguments({"action": {"enum": ["status", "sync", "rebuild", "fetch-model"], "type": "string",
+    Command("index", "Show the state of the search index, update or rebuild it.",
+            arguments({"action": {"enum": ["status", "sync", "rebuild"], "type": "string",
                                   "description": "status (default), sync: index everything now, rebuild: start from "
-                                  "nothing, fetch-model: download the model for semantic search."}}),
+                                  "nothing."}}),
             _index, positional=("action",)),
+    Command("fetch-model", "Download the model for search by meaning on this computer.", arguments({}), _fetch_model,
+            "human", "optional"),
 )

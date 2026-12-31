@@ -17,12 +17,9 @@ from .work_rules import CANCELLED, CLOSED, DONE, OPEN, Works, live_work, ordered
 if TYPE_CHECKING:
     from .api import StateService
 
-ARCHIVE_FILE = "works.yaml"
 
-
-def read_archive(root: Path, place: Path) -> Works:
-    """Return the closed works kept in the archive folder ``place``."""
-    path = place / ARCHIVE_FILE
+def read_archive(root: Path, path: Path) -> Works:
+    """Return the closed works kept in a file of an archive folder; none when it is absent."""
     try:
         # An extension may have dropped fields since, so a closed work may have any.
         return parse_works(read_yaml(*anchored(root, path)), statuses=CLOSED, extra=None)
@@ -33,8 +30,7 @@ def read_archive(root: Path, place: Path) -> Works:
 
 
 def _write_archive(state: StateService, part: Part, works: Works) -> None:
-    target = part.instance.places["archive"] / ARCHIVE_FILE
-    write_text(*anchored(state.storage.root, target), yaml.dump(works_file(works)))
+    write_text(*anchored(state.storage.root, state.closed_file(part)), yaml.dump(works_file(works)))
 
 
 def children(works: Works, name: str) -> list[str]:
@@ -61,7 +57,7 @@ def close(state: StateService, part: Part, works: Works, archive: Works, name: s
     # The archive first: an interruption then leaves the work twice, never nowhere.
     _write_archive(state, part, {**archive, name: closed})
     state.write(part, left)
-    return {"status": "closed", "fields": closed, "file": str(part.instance.places["archive"] / ARCHIVE_FILE)}
+    return {"status": "closed", "fields": closed, "file": str(state.closed_file(part))}
 
 
 def _pin(state: StateService, part: Part, name: str, record: dict[str, Any]) -> list[str]:
@@ -92,7 +88,7 @@ def _trace(record: dict[str, Any]) -> str:
 
 def reopen(state: StateService, part: Part, name: str) -> tuple[dict[str, Any], list[str]]:
     """Move a closed work back with the status ``open``. Return it and the editions no longer kept."""
-    works, archive = state.read(part), read_archive(state.storage.root, part.instance.places["archive"])
+    works, archive = state.read(part), state.closed(part)
     if name in works:
         raise KernelError("invalid_request", f"The work {name} is not closed.", work=name,
                           status=works[name]["status"])
@@ -114,7 +110,7 @@ def reopen(state: StateService, part: Part, name: str) -> tuple[dict[str, Any], 
 
 def move(state: StateService, part: Part, name: str, other: str, *, after: bool) -> list[str]:
     """Put a work right before or after a sibling and return the new order of the siblings."""
-    works, archive = state.read(part), read_archive(state.storage.root, part.instance.places["archive"])
+    works, archive = state.read(part), state.closed(part)
     record, target = live_work(works, archive, name), live_work(works, archive, other)
     parent = record.get("parent")
     if name == other or target.get("parent") != parent:

@@ -68,7 +68,7 @@ search:
 | `description` | text | What the project is |
 | `instructions` | text or file | Given to every session after the general rules of FlowKit |
 | `extensions.<id>.version` | `X.Y.Z` | The installed version this project uses |
-| `extensions.<id>.source` | text | Where `sync` gets it: a folder, `git+<url>[@ref][#folder]` or `bundled:<id>` |
+| `extensions.<id>.source` | text | Where `sync` gets it: `git+<url>[@ref][#folder]`, `bundled`, or a folder. A folder relative to the project can be found on another machine, an absolute one cannot |
 | `extensions.<id>.path` | path | A working folder, instead of `version` and `source` |
 | `instances` | list | Paths of folders, or `{path, name}`. The address is made of the names of the instances around it |
 | `search.semantic`, `search.model` | as in [`config.yaml`](#configyaml) | Choose the local search for this project |
@@ -313,7 +313,7 @@ A source without a value leaves the field out. A file with `type` or `$schema` a
 
 ## `map.yaml`
 
-What FlowKit knows about the notes of an instance. Change it with `register`, `describe`, `link`, `ignore`, `forget` and `accept`.
+What FlowKit knows about the notes of an instance. Files that `flowkit.yaml` or an `instance.yaml` name as rules, replaced texts or templates do not belong here. Change it with `register`, `describe`, `link`, `ignore`, `forget` and `accept`.
 
 <!-- setup
 mkdir -p robotics/обзоры robotics/arm/решения
@@ -371,7 +371,7 @@ Old editions that something names are kept in `archive/editions/<id>/<edition>.<
 
 ## `works.yaml`
 
-`state/works.yaml` holds the live works, `archive/works.yaml` the closed ones in the same form. The order is the queue. Change it with `set`, `move` and `reopen`.
+`state/works.yaml` holds the live works, `archive/works.yaml` the closed ones in the same form. If an extension has several parts of works, each has files of its own name. The order is the queue. Change it with `set`, `move` and `reopen`.
 
 <!-- setup
 flowkit set robotics.manipulator works.контур title="Контур управления за 10 мс"

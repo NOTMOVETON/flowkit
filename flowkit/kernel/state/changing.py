@@ -48,9 +48,9 @@ def update(state: StateService, kind: Kind, memory: Memory, part: Part, record: 
 
 def remove(state: StateService, kind: Kind, memory: Memory, part: Part, record: str | None) -> dict[str, Any]:
     """Remove a whole record. One that is not as the session last saw it is shown first and stays."""
-    if part.kind != "records":
-        raise KernelError("invalid_request", "Only a record of a part of the kind records can be removed. Close a work "
-                          "with status=cancelled, and clear a field with <field>=.", part=part.name, kind=part.kind)
+    if not kind.removable:
+        raise KernelError("invalid_request", f"Nothing in {part.name} can be removed as a whole. Close a work with "
+                          "status=cancelled, and clear a field with <field>=.", part=part.name, kind=part.kind)
     base = kind.record_path(part, record)
     before = pick(state.read(part), base)
     if before is None:

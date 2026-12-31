@@ -218,3 +218,38 @@ def test_state_that_others_changed_during_the_operation_of_a_rule_stays(lab, not
     assert effect["problem"]["code"] == "state_changed" and "saved" not in effect
     assert lab.yaml("a/state/log.yaml") == {"count": 7}
     assert lab.ok("check")["effects"][0]["result"]["run"] == 8
+
+
+def test_an_edit_of_somebody_else_during_an_operation_stays_theirs(lab, note, meanwhile):
+    note("n.md", rule={"operation": "react"})
+    note("watched.md", rule={"hint": "Tell them"})
+    note("plain/other.md")
+    meanwhile(lambda: lab.write("a/watched.md", "by the owner\n"))
+    [effect] = edit(lab, "n.md", "edit\n")
+    assert sorted(effect["registered"]) == ["n.md", "plain/other.md"]
+    assert effect["changed_meanwhile"] == ["watched.md"]
+    assert lab.ok("read", instance="a", ref="watched")["edition"] == 1
+    [found] = lab.ok("check", instance="a")["effects"]
+    assert (found["path"], found["hint"]) == ("watched.md", "Tell them"), "Its own hook still fires"
+
+
+def test_a_file_that_an_operation_does_not_name_is_only_reported(lab, note):
+    note("n.md", rule={"operation": "react"})
+    [effect] = edit(lab, "n.md", "edit secretly\n")
+    assert effect["registered"] == ["n.md"] and "unregistered" not in effect
+    assert effect["changed_meanwhile"] == ["reports/made.md"]
+
+
+def test_a_named_file_that_somebody_saved_right_after_is_not_registered(lab, note, monkeypatch):
+    note("n.md", rule={"operation": "react"})
+    note("plain/other.md")
+    real = operations.read_content
+
+    def read(root, path):
+        found = real(root, path)
+        if path == "a/plain/other.md":
+            lab.write(path, "by the owner\n")
+        return found
+    monkeypatch.setattr(operations, "read_content", read)
+    [effect] = edit(lab, "n.md", "edit\n")
+    assert effect["registered"] == ["n.md"] and effect["changed_meanwhile"] == ["plain/other.md"]

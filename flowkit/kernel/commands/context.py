@@ -9,6 +9,7 @@ from ..context.providers import Opened
 from ..context.render import brief_context, open_context
 from ..context.sources import working_folder
 from ..errors import KernelError
+from ..hooks.changelog import ChangeLog
 from ..io.store import session_key
 from ..sessions.delivery import Delivery
 from .base import Command, arguments, flag, text
@@ -74,7 +75,9 @@ def _reset(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
 
 
 def _ack(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    return {"acknowledged": Delivery(kernel.database).acknowledge(session, args["token"])}
+    token = args["token"]
+    return {"acknowledged": Delivery(kernel.database).acknowledge(session, token)
+            or ChangeLog(kernel.database).acknowledge(session_key(session), token)}
 
 
 COMMANDS: tuple[Command, ...] = (
@@ -96,6 +99,7 @@ COMMANDS: tuple[Command, ...] = (
             arguments({"address": text("<instance>.<skill> or ext:<extension>.<skill>."), "from": _FROM,
                        "limit_bytes": _LIMIT}, ["address"]), _brief, positional=("address",)),
     Command("reset", "Forget which texts this session has, after its history was lost.", arguments({}), _reset),
-    Command("ack", "Confirm that an answer of open arrived. Wrappers call it after delivering the text.",
+    Command("ack", "Confirm that an answer of open, wait or changed arrived. Wrappers call it after delivering "
+            "the text.",
             arguments({"token": text("Token returned with the answer.")}, ["token"]), _ack, positional=("token",)),
 )

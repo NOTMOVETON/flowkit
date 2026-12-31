@@ -14,15 +14,15 @@ from ..errors import KernelError
 from ..project.tree import Instance, Project
 from .map import Entry, Folder, InstanceMap, parse_map
 from .model import (
-    Change, Check, Correction, Dependent, Edge, FileState, Forgotten, HeldRef, Linked, Move, NoteMove, Observer,
-    ReferenceSource, Registered, Relation, Rewriter, Rewritten, Target, Transferred,
+    Change, Check, Correction, Dependent, Edge, FileState, Forgotten, HeldRef, Linked, Move, Name, NoteMove, Observer,
+    Origin, ReferenceSource, Registered, Relation, RenameObserver, Rewriter, Rewritten, Target, Transferred,
 )
 from .refs import Ref, parse_ref
 
 __all__ = ["Change", "Check", "Correction", "Dependent", "Edge", "Entry", "FileState", "Folder", "Forgotten",
-           "HeldRef", "InstanceMap", "Linked", "Maps", "Move", "NoteMove", "Observer", "Ref", "ReferenceSource",
-           "Registered", "Relation", "Rewriter", "Rewritten", "StorageFactory", "StorageService", "Target",
-           "Transferred", "parse_map", "parse_ref"]
+           "HeldRef", "InstanceMap", "Linked", "Maps", "Move", "Name", "NoteMove", "Observer", "Origin", "Ref",
+           "ReferenceSource", "Registered", "Relation", "RenameObserver", "Rewriter", "Rewritten", "StorageFactory",
+           "StorageService", "Target", "Transferred", "parse_map", "parse_ref"]
 
 
 class Maps(Protocol):
@@ -162,6 +162,12 @@ class StorageService(Protocol):
     def arrivals(self, instance: Instance, paths: Sequence[str], moved_from: str | None) -> list[dict[str, Any]]:
         """Hand over the notes that came from other instances to the paths being registered."""
 
+    def origin(self, instance: Instance, path: str, note: str | None, moved_from: str | None) -> Origin | None:
+        """Find the note that a file being registered is, when it lay elsewhere before. Nothing is written.
+
+        ``note`` is the id given for it and ``moved_from`` its former path, or its name in another instance.
+        """
+
     def enclosed(self, outer: Instance, inner: Instance) -> list[NoteMove]:
         """Return the notes in the map of ``outer`` whose files belong to ``inner``, which lies in its folder."""
 
@@ -183,17 +189,19 @@ class StorageService(Protocol):
         """Describe the moves found by a check."""
 
     def publish(self) -> list[dict[str, Any]]:
-        """Tell every observer about the recorded changes once and return what they answered."""
+        """Tell every observer about all recorded changes together, once, and return what they answered."""
 
 
 class StorageFactory(Protocol):
     """Opens the notes of a project, for example the class ``Storage`` itself.
 
-    ``observers`` learn of changes when they are published, ``reference_sources`` name references
-    to notes that others keep, and ``reference_rewriters`` correct them.
+    ``observers`` learn of changes when they are published, and ``rename_observers`` at once of notes
+    that got another address or id. ``reference_sources`` name references to notes that others keep,
+    and ``reference_rewriters`` correct them.
     """
 
     def __call__(self, project: Project, *, observers: Sequence[Observer] = (),
+                 rename_observers: Sequence[RenameObserver] = (),
                  reference_sources: Sequence[ReferenceSource] = (),
                  reference_rewriters: Sequence[Rewriter] = ()) -> StorageService:
         """Open the storage. This must be cheap: a command may do it several times."""

@@ -20,7 +20,7 @@ from .describe import apply_fields, check_rename
 from .links import change_of
 from .map import Entry, InstanceMap, default_id
 from .model import Change, Check, Event, Registered
-from .scan import note_path, require_not_ignored
+from .scan import require_not_ignored
 
 if TYPE_CHECKING:
     from .service import Storage
@@ -33,7 +33,7 @@ def _current(storage: Storage, instance: Instance, path: str) -> Content:
     return found
 
 
-def _lost_entry(storage: Storage, instance: Instance, content: InstanceMap, found: Content,
+def lost_entry(storage: Storage, instance: Instance, content: InstanceMap, found: Content,
                 wanted_id: str | None, moved_from: str | None) -> str | None:
     """Return the old path of a file that moved to a path being registered.
 
@@ -64,7 +64,8 @@ class _Step:
 
 def register(storage: Storage, instance: Instance, paths: Sequence[str], values: Mapping[str, Any], *,
              accept: bool = False, force: bool = False, moved_from: str | None = None) -> list[Registered]:
-    """Register new files and edits, all or none. ``accept`` takes only notes that are in the map.
+    """Register new files and edits, all or none. ``accept`` takes only notes that are in the map,
+    or with ``moved_from`` the file that such a note is now.
 
     ``values`` may set ``id``, ``type`` and ``about``. An ``id`` of a note whose file is gone tells
     that the file was moved and edited, and so does ``moved_from``, its former path; a former path
@@ -73,7 +74,7 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
     content = storage.maps.of(instance)
     steps: dict[str, _Step] = {}
     for given in paths:
-        path = content.locate(given) if accept else note_path(storage.project, instance, given)
+        path = content.locate(given) if accept and moved_from is None else storage.note_path(instance, given)
         if path not in steps:
             if not force and path not in content.files:
                 require_not_ignored(instance, path, content.ignore, storage.hidden(instance, content))
@@ -81,9 +82,12 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
             content = content.with_file(path, steps[path].entry, moved_from=steps[path].previous_path)
     if any(step.event for step in steps.values()):
         storage.maps.save(instance, content)
+    names = {(instance.address, step.previous.id): (instance.address, step.entry.id) for step in steps.values()
+             if step.previous is not None and step.previous.id != step.entry.id}
+    for address, note in names:
+        storage.shadows.remove(address, note)
+    storage.renamed(names)
     for step in steps.values():
-        if step.previous is not None and step.previous.id != step.entry.id:
-            storage.shadows.remove(instance.address, step.previous.id)
         storage.shadows.store(instance.address, step.entry.id, step.content)
     changes = {path: change_of(storage, instance, step.event, path, step.entry, step.previous, step.previous_path,
                                step.before)
@@ -95,7 +99,7 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
 def _plan(storage: Storage, instance: Instance, content: InstanceMap, path: str, values: Mapping[str, Any],
           accept: bool, moved_from: str | None) -> _Step:
     found = _current(storage, instance, path)
-    old = path if path in content.files else _lost_entry(storage, instance, content, found, values.get("id"),
+    old = path if path in content.files else lost_entry(storage, instance, content, found, values.get("id"),
                                                                   moved_from)
     if old is None:
         entry = apply_fields(storage, instance, content, Entry(default_id(path, content.paths), found.digest), values)

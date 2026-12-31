@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import time
-from typing import Iterable, Mapping
+from typing import Collection, Iterable, Mapping
 
 from ..io.store import Area, Store, session_key
+from ..project.tree import Project
+from ..storage.api import Name
 
 _FORGET_SECONDS = 30 * 24 * 3600
 _TABLES = Area("outside", ((
@@ -31,8 +33,10 @@ class OutsideEdits:
         self._store = store
         self._session = session_key(session) if session is not None else None
 
-    def check(self, instance: str, changed: Mapping[str, str]) -> set[str]:
+    def check(self, instance: str, changed: Mapping[str, str], missing: Collection[str] = ()) -> set[str]:
         """Take note of a check that found these notes edited, by id with their registered digests.
+
+        The mark of a note whose file is ``missing`` stays: the file may have been moved.
 
         The first check of an instance in a session finds the edits of others; what later checks find
         is the session's own work. Return the notes whose mark stands.
@@ -49,7 +53,7 @@ class OutsideEdits:
                 for table in ("first_checks", "outside_edits"):
                     db.execute(f"DELETE FROM {table} WHERE at < ?", (now - _FORGET_SECONDS,))
         marked = self.marked(instance)
-        self._drop(instance, [note for note in marked if note not in changed])
+        self._drop(instance, [note for note in marked if note not in changed and note not in missing])
         return {note for note, digest in marked.items() if changed.get(note) == digest}
 
     def mark(self, instance: str, note: str, digest: str) -> bool:
@@ -87,6 +91,21 @@ class OutsideEdits:
         with self._store.transaction(_TABLES) as db:
             db.executemany("DELETE FROM outside_edits WHERE instance=? AND note=? AND digest IS NOT NULL",
                            [(instance, note) for note in notes])
+
+    def rename(self, project: Project, names: Mapping[Name, Name]) -> None:
+        """Let the marks of all sessions follow notes that got another address or id."""
+        if not self._store.exists:
+            return
+        folders = {address: folder for folder, address in project.addresses.items()}
+        moves = {(folders[old], note): (folders[new], other) for (old, note), (new, other) in names.items()
+                 if old in folders and new in folders}
+        with self._store.transaction(_TABLES) as db:
+            rows = [row for place in moves
+                    for row in db.execute("SELECT * FROM outside_edits WHERE instance=? AND note=?", place).fetchall()]
+            db.executemany("DELETE FROM outside_edits WHERE instance=? AND note=?", list(moves))
+            db.executemany("INSERT OR REPLACE INTO outside_edits VALUES (?, ?, ?, ?, ?, ?)",
+                           [(row["session"], *moves[row["instance"], row["note"]], row["digest"], row["told"], row["at"])
+                            for row in rows])
 
     def _drop(self, instance: str, notes: Iterable[str]) -> None:
         with self._store.transaction(_TABLES) as db:

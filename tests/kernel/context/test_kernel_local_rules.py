@@ -132,3 +132,13 @@ def test_an_unapproved_project_shows_nothing(lab):
     lab.ok("revoke")
     lab.fails("rules", "project_not_approved", instance="code")
     lab.fails("rules", "project_not_approved", instance="code", check=True)
+
+
+def test_a_missing_file_is_named_with_its_field(lab):
+    lab.write("code/instance.yaml", "format: 1\nextension: demo\nrules: {file: rules/none.md}\nskills:\n"
+              "  architecture: {add: {file: more.md}, replace: {options: {file: gone.md}}}\n")
+    problems = lab.ok("rules", instance="code", check=True)["problems"]
+    messages = [item["message"] for item in problems if item["code"] == "missing_file"]
+    assert len(messages) == 3
+    for field, file in (("rules", "rules/none.md"), ("add", "more.md"), ("replace options", "gone.md")):
+        assert any(field in message and file in message for message in messages), (field, messages)

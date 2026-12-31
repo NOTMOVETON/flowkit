@@ -8,9 +8,8 @@ import os
 from typing import Any, Callable, Mapping
 
 from ..errors import KernelError
-from ..project.tree import Instance
 from ..search.api import Document, Key
-from ..state.api import StateService, parts_of
+from ..state.api import Part, StateService
 from ..storage.api import StorageService
 
 WORKS = "works"
@@ -18,7 +17,7 @@ _TYPE = "work"
 
 
 class ClosedWorks:
-    """Records of ``<archive>/works.yaml``. A document has the name that ``state`` shows the work by."""
+    """Closed works in the archives of instances. A document has the name that ``state`` shows the work by."""
 
     name = WORKS
     archive = True
@@ -30,34 +29,32 @@ class ClosedWorks:
         """Read the archives. One that is damaged now is left out."""
         state, result = self._open_state(storage), {}
         for address, instance in storage.project.instances.items():
-            try:
-                records = state.closed(instance)
-            except KernelError:
-                continue
-            place = _path(state, instance)
-            result[address] = {f"{_part(instance)}.{name}": _version(place, record)
-                               for name, record in records.items()}
+            result[address] = {}
+            for part in state.works_parts(instance, disabled=True):
+                try:
+                    records = state.closed(part)
+                except KernelError:
+                    continue
+                place = _path(state, part)
+                result[address] |= {f"{part.name}.{name}": _version(place, record) for name, record in records.items()}
         return result
 
     def load(self, storage: StorageService, address: str, document_id: str) -> Document | None:
         """Turn one record into text."""
         state, instance = self._open_state(storage), storage.project.instances[address]
-        record = state.closed(instance).get(document_id.partition(".")[2])
-        if record is None:
+        name, _, work = document_id.partition(".")
+        part = next((part for part in state.works_parts(instance, disabled=True) if part.name == name), None)
+        record = state.closed(part).get(work) if part is not None else None
+        if part is None or record is None:
             return None
-        place = _path(state, instance)
+        place = _path(state, part)
         folder = os.path.relpath(instance.places["archive"], instance.folder)
         return Document(Key(WORKS, address, document_id), place, _TYPE, folder, record["title"], _text(record),
                         _version(place, record), about=record.get("question"))
 
 
-def _part(instance: Instance) -> str:
-    """Return the name of the state part whose closed works the archive holds."""
-    return next((part.name for part in parts_of(instance, disabled=True).values() if part.kind == "works"), WORKS)
-
-
-def _path(state: StateService, instance: Instance) -> str:
-    return os.path.relpath(state.closed_file(instance), state.storage.root)
+def _path(state: StateService, part: Part) -> str:
+    return os.path.relpath(state.closed_file(part), state.storage.root)
 
 
 def _version(place: str, record: Mapping[str, Any]) -> str:

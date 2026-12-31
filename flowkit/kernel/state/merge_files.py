@@ -1,9 +1,8 @@
-"""Merge the files FlowKit writes: maps, works and other state parts, live or archived."""
+"""Merge the files FlowKit writes: maps, and state parts, live or archived, as their kinds say."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Iterable
 from pathlib import PurePosixPath
 from typing import Any, Mapping
 
@@ -11,23 +10,7 @@ from ..io import yaml
 from ..project.mapfile import FORMAT, MAP_FILE
 from ..storage.api import parse_map
 from .api import Merged
-from .merge import ABSENT, Conflict, Merge, Rule, Side
-from .work_rules import CLOSED, LIVE, parse_works, works_file
-
-
-@dataclass(frozen=True)
-class _Format:
-    """How one kind of file is taken apart for a merge and written again."""
-
-    rules: Mapping[str, Rule] = field(default_factory=dict)
-    depths: Mapping[str, int] = field(default_factory=dict)
-    whole: frozenset[str] = frozenset()
-    load: Callable[[dict[str, Any]], dict[str, Any]] = lambda data: data
-    render: Callable[[dict[str, Any], dict[str, Any], Merge], str] = lambda merged, ours, merge: yaml.dump(merged)
-
-
-def _larger(name: str, ours: Mapping[str, Any], theirs: Mapping[str, Any]) -> Any:
-    return max(ours[name], theirs[name])
+from .merge import ABSENT, Conflict, Merge, MergeForm, Side, larger
 
 
 def _digest(name: str, ours: Mapping[str, Any], theirs: Mapping[str, Any]) -> Any:
@@ -60,41 +43,28 @@ def _render_map(merged: dict[str, Any], ours: dict[str, Any], merge: Merge) -> s
     return parse_map({"format": FORMAT, **merged, "files": files}, MAP_FILE).render()
 
 
-def _load_works(data: dict[str, Any]) -> dict[str, Any]:
-    return works_file(parse_works(data, statuses=(*LIVE, *CLOSED), extra=None)) if data else {}
+_MAP = MergeForm(rules={"edition": larger, "digest": _digest}, depths={"files": 2, "folders": 2},
+                 whole=frozenset({"on_change"}), load=_load_map, render=_render_map)
 
 
-def _render_works(merged: dict[str, Any], ours: dict[str, Any], merge: Merge) -> str:
-    return yaml.dump(works_file(merged.get("works") or {}))
-
-
-_MAP = _Format(rules={"edition": _larger, "digest": _digest}, depths={"files": 2, "folders": 2},
-               whole=frozenset({"on_change"}), load=_load_map, render=_render_map)
-_WORKS = _Format(rules={"updated": _larger, "closed": _larger}, depths={"works": 2}, load=_load_works,
-                 render=_render_works)
-_PLAIN = _Format()
-
-
-def merge_contents(kind: str, base: dict[str, Any], ours: dict[str, Any],
+def merge_contents(form: MergeForm, base: dict[str, Any], ours: dict[str, Any],
                    theirs: dict[str, Any]) -> tuple[dict[str, Any], list[Conflict]]:
     """Merge three versions of the content of a state part and return it with the conflicts."""
-    merge = Merge(rules=_WORKS.rules if kind == "works" else {})
+    merge = Merge(rules=form.rules, whole=form.whole)
     return merge.run(base, ours, theirs), merge.conflicts
 
 
-def _format_of(path: str, versions: list[dict[str, Any]]) -> _Format:
-    if PurePosixPath(path).name == MAP_FILE:
-        return _MAP
-    if any("format" in data and "works" in data for data in versions):
-        return _WORKS
-    return _PLAIN
+def merge_texts(base: str, ours: str, theirs: str, path: str, prefer: Side = "ours", *,
+                declared: MergeForm | None = None, known: Iterable[MergeForm] = ()) -> Merged:
+    """Merge three versions of the file at ``path``. An empty text is a file that did not exist.
 
-
-def merge_texts(base: str, ours: str, theirs: str, path: str, prefer: Side = "ours") -> Merged:
-    """Merge three versions of the file at ``path``. An empty text is a file that did not exist."""
+    ``declared`` is the form of the state part that lies there or whose closed works do. Without it one
+    of the ``known`` forms may recognize the file.
+    """
     versions = [yaml.load(text, source=f"{path} ({name})") if text.strip() else {}
                 for name, text in (("base", base), ("ours", ours), ("theirs", theirs))]
-    chosen = _format_of(path, versions)
-    merge = Merge(prefer, chosen.rules, chosen.depths, chosen.whole)
-    before, mine, their = (chosen.load(data) for data in versions)
-    return Merged(chosen.render(merge.run(before, mine, their), mine, merge), merge.conflicts)
+    form = _MAP if PurePosixPath(path).name == MAP_FILE else declared or next(
+        (item for item in known if any(map(item.recognizes, versions))), MergeForm())
+    merge = Merge(prefer, form.rules, form.depths, form.whole)
+    before, mine, their = (form.load(data) for data in versions)
+    return Merged(form.render(merge.run(before, mine, their), mine, merge), merge.conflicts)

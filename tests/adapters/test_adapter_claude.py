@@ -220,7 +220,7 @@ def _watching(space, **changed):
             "watchlist": {"paths": [{"path": file, "instance": "notes", "id": "plan", "on_change": "notify"}],
                           "declared_in": [str(space.root / name) for name in ("flowkit.yaml", "notes/map.yaml")]},
             "changed": {"changed": True, "watched": True, "instance": "notes", "id": "plan", "edition": 2, "diff": "",
-                        "effects": [],
+                        "effects": [], "token": "t",
                         "text": "The owner changed plan.", **changed}}
 
 
@@ -246,12 +246,14 @@ def test_a_saved_file_wakes_the_agent(space, fake):
     kernel, prepared = fake(**_watching(space))
     assert hook("claude", prepared, saved(space, "notes/plan.md"), "wake") == (None, "The owner changed plan.\n", 2)
     assert kernel.named("changed") == [{"path": str(space.root / "notes/plan.md")}] and kernel.pauses
+    assert kernel.named("ack") == [{"token": "t"}]
 
 
 def test_other_files_and_known_edits_do_not_wake(space, fake):
     for fields in ({"changed": False, "text": ""}, {"watched": False}):
-        _, prepared = fake(**_watching(space, **fields))
+        kernel, prepared = fake(**_watching(space, **fields))
         assert hook("claude", prepared, saved(space, "notes/plan.md"), "wake") == (None, "", 0)
+        assert kernel.named("ack") == [], "What was not told is not confirmed"
 
 
 def test_unreadable_events_never_block(space, services):

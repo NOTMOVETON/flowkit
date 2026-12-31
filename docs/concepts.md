@@ -116,7 +116,7 @@ FlowKit remembers what each session has received and does not repeat it. It does
 
 | The agent does by itself | The agent asks first | Only a person can do |
 |---|---|---|
-| What can be undone inside an instance: edit, register and link notes, keep the state, create works, close finished ones, choose a skill, use another extension once | Accept or revert a text changed outside the session, handle a missing file, delete notes or archive, cancel a work, change rules, settings, layout or visible extensions, connect or disconnect, start a big job from a short request | Approve a project or code, let texts go to an external service, use a path outside the project |
+| What can be undone inside an instance: edit, register and link notes, keep the state, create works, close finished ones, choose a skill, use another extension once | Accept or revert a text changed outside the session, handle a missing file, delete notes or archive, cancel a work, change rules, settings, layout or visible extensions, connect or disconnect, start a big job from a short request | Approve a project or code, let texts go to an external service, download a search model, use a path outside the project |
 
 The first two columns are the default from Core, and an instance can move things between them. The third is enforced by the kernel.
 

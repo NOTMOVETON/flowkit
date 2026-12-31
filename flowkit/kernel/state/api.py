@@ -15,13 +15,13 @@ from typing import Any, Protocol
 from ..io.store import Store
 from ..project.tree import Instance
 from ..storage.api import Correction, HeldRef, Rewritten, StorageService
-from .merge import Conflict, Side
+from .merge import Conflict, MergeForm, Side
 from .ops import FieldPath, Op
-from .parts import Kind, Part, Update, find_part, part_of, parts_of, works_part
+from .parts import Kind, Listed, Part, Update, find_part, part_of, parts_of
 from .work_rules import ACTIVE, Works
 
-__all__ = ["ACTIVE", "BegunWork", "Conflict", "FieldPath", "Kind", "Merged", "Op", "Part", "SessionMemory",
-           "StateFactory", "StateService", "Update", "Works", "find_part", "part_of", "parts_of", "works_part"]
+__all__ = ["ACTIVE", "BegunWork", "Conflict", "FieldPath", "Kind", "Listed", "MergeForm", "Merged", "Op", "Part",
+           "SessionMemory", "StateFactory", "StateService", "Update", "Works", "find_part", "part_of", "parts_of"]
 
 
 @dataclass(frozen=True)
@@ -62,8 +62,8 @@ class SessionMemory(Protocol):
     def leave(self, part: Part, work: str) -> None:
         """Forget who was busy with a work that was closed."""
 
-    def elsewhere(self) -> set[tuple[str, str]]:
-        """Return the works other sessions touched recently, as instance folder and name."""
+    def elsewhere(self) -> set[tuple[str, str, str]]:
+        """Return the works other sessions touched recently, as instance folder, part and name."""
 
 
 class StateService(Protocol):
@@ -75,6 +75,10 @@ class StateService(Protocol):
     @property
     def storage(self) -> StorageService:
         """The notes that the state refers to."""
+
+    @property
+    def kinds(self) -> Mapping[str, Kind]:
+        """What understands the parts, by the name of their kind."""
 
     @property
     def today(self) -> str:
@@ -111,11 +115,17 @@ class StateService(Protocol):
 
     # Works.
 
-    def closed(self, instance: Instance) -> Works:
-        """Return the closed works of an instance."""
+    def works_parts(self, instance: Instance, *, disabled: bool = False) -> list[Part]:
+        """Return the parts of an instance that hold works, normally without those it switched off."""
 
-    def closed_file(self, instance: Instance) -> Path:
-        """Return where the closed works of an instance lie."""
+    def works_part(self, instance: Instance, work: str) -> Part:
+        """Return the part in which a work lives; for an unknown name the first one that holds works."""
+
+    def closed(self, part: Part) -> Works:
+        """Return the closed works of a part."""
+
+    def closed_file(self, part: Part) -> Path:
+        """Return where the closed works of a part lie."""
 
     def live_work(self, part: Part, name: str) -> dict[str, Any]:
         """Return a live work or say why there is none."""
@@ -133,10 +143,10 @@ class StateService(Protocol):
         """Put a work right before or after a sibling and return the new order of the siblings."""
 
     def held_refs(self) -> Iterator[HeldRef]:
-        """List the notes that works refer to, live and closed; closed ones pin editions."""
+        """List the notes that state refers to; closed works pin editions."""
 
     def rewrite_refs(self, change: Correction) -> Iterator[Rewritten]:
-        """Correct the references of all works, live and closed, after an address or an id changed."""
+        """Correct the references in state, also of closed works, after an address or an id changed."""
 
     # Merging, also by git.
 
@@ -144,8 +154,8 @@ class StateService(Protocol):
                theirs: dict[str, Any]) -> tuple[dict[str, Any], list[Conflict]]:
         """Merge three versions of the content of a part and return it with the conflicts."""
 
-    def merge_texts(self, base: str, ours: str, theirs: str, path: str, prefer: Side = "ours") -> Merged:
-        """Merge three versions of the map, state or archive file at ``path``."""
+    def merge_texts(self, base: str, ours: str, theirs: str, file: Path, prefer: Side = "ours") -> Merged:
+        """Merge three versions of the map, state or archive file at an absolute path."""
 
     def merged_files(self) -> list[str]:
         """List the files of the project that FlowKit can merge, relative to its root."""

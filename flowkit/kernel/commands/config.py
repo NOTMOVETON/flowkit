@@ -13,6 +13,7 @@ from ..io.files import project_lock, write_text
 from ..io.paths import join
 from ..project.instance import INSTANCE_FILE, check_settings, parse_instance, read_instance_text, set_setting
 from ..project.tree import Instance
+from ..schema import json_text
 from .base import Command, arguments, flag, text
 from .consent import ask
 
@@ -48,14 +49,29 @@ def _config(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
 
 def _ask(kernel: Kernel, key: str, value: Any) -> None:
     """Show the change, and where note texts may go once it is made."""
+    before = merge_search(kernel.config.load().get("search", {}), {})
     search = merge_search(kernel.config.changed(key, value).get("search", {}), {})
+    service = search.http.get("url")
+    if key == "search.external":
+        if search.external:
+            ask(kernel, "Allow search to send the text of your notes, and what is searched for, to an external service",
+                {"service": service or "the address that search.http.url will name", "when": "you or a project choose "
+                 "the remote service with search.semantic: http", "setting": key})
+        else:
+            ask(kernel, "Stop search from sending the text of your notes to a remote service", {"setting": key})
+        return
     action = "Change your settings"
-    facts = {"setting": key, "now": _masked(kernel.config.get(key), key),
-             "new": "removed" if value is None else _masked(value, key)}
-    if search.external and key.startswith("search"):
-        action += ". Note texts of your projects may be sent to an external service"
-        facts["service"] = search.http.get("url", "the one that search.http.url will name")
+    facts = {"setting": key, "now": _shown(_masked(kernel.config.get(key), key)), "new": _shown(_masked(value, key))}
+    if search.external and key.partition(".")[0] == "search":
+        action += (". The text of notes may be sent to an external service" if before.external else
+                   " and allow search to send the text of your notes to an external service")
+        facts["service"] = service or "the one that search.http.url will name"
     ask(kernel, action, facts)
+
+
+def _shown(value: Any) -> str:
+    """Write a setting for a person, on one line."""
+    return "not set" if value is None else value if isinstance(value, str) else json_text(value)
 
 
 def _describe(kernel: Kernel, instance: Instance) -> dict[str, Any]:

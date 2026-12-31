@@ -21,8 +21,8 @@ from .digests import Digests
 from .map import Entry, Folder, InstanceMap
 from .maps import ProjectMaps
 from .model import (
-    Change, Check, Edge, FileState, Forgotten, HeldRef, Linked, NoteMove, Observer, ReferenceSource, Registered,
-    Relation, Rewriter, Target, Transferred,
+    Change, Check, Edge, FileState, Forgotten, HeldRef, Linked, Name, NoteMove, Observer, Origin, ReferenceSource,
+    Registered, Relation, RenameObserver, Rewriter, Target, Transferred,
 )
 from .refs import Ref
 from .shadow import Shadows
@@ -37,6 +37,7 @@ class Storage:
     """
 
     def __init__(self, project: Project, *, observers: Sequence[Observer] = (),
+                 rename_observers: Sequence[RenameObserver] = (),
                  reference_sources: Sequence[ReferenceSource] = (),
                  reference_rewriters: Sequence[Rewriter] = ()) -> None:
         self.project = project
@@ -46,6 +47,7 @@ class Storage:
         self.reference_sources = tuple(reference_sources)
         self.reference_rewriters = tuple(reference_rewriters)
         self._observers = tuple(observers)
+        self._rename_observers = tuple(rename_observers)
         self._pending: list[Change] = []
 
     @property
@@ -71,14 +73,19 @@ class Storage:
         """Remember changes for the observers."""
         self._pending += changes
 
+    def renamed(self, names: Mapping[Name, Name]) -> None:
+        """Tell the observers right away that notes have other addresses or ids now."""
+        for observer in self._rename_observers if names else ():
+            observer(self.project, names)
+
     def held_refs(self) -> list[HeldRef]:
         """Return the references kept outside maps."""
         return [held for source in self.reference_sources for held in source(self.project)]
 
     def reread(self) -> Storage:
         """Return the storage as it is on disk now, after its files were written directly."""
-        return Storage(self.project, reference_sources=self.reference_sources,
-                       reference_rewriters=self.reference_rewriters)
+        return Storage(self.project, rename_observers=self._rename_observers,
+                       reference_sources=self.reference_sources, reference_rewriters=self.reference_rewriters)
 
     # References and links.
 
@@ -126,7 +133,7 @@ class Storage:
 
     def note_path(self, instance: Instance, value: str) -> str:
         """Normalize a path given for a note and refuse files that never are notes of the instance."""
-        return scan.note_path(self.project, instance, value)
+        return scan.note_path(self.project, instance, value, self.maps.of(instance).files)
 
     def is_candidate(self, instance: Instance, path: str) -> bool:
         """Tell whether an unregistered file seems to be a note."""
@@ -222,6 +229,10 @@ class Storage:
         """Hand over the notes that came from other instances to the paths being registered."""
         return crossing.arrivals(self, instance, paths, moved_from)
 
+    def origin(self, instance: Instance, path: str, note: str | None, moved_from: str | None) -> Origin | None:
+        """Find the note that a file being registered is, when it lay elsewhere before. Nothing is written."""
+        return crossing.origin(self, instance, path, note, moved_from)
+
     def enclosed(self, outer: Instance, inner: Instance) -> list[NoteMove]:
         """Return the notes in the map of ``outer`` whose files belong to ``inner``, which lies in its folder."""
         return crossing.enclosed(self, outer, inner)
@@ -249,7 +260,6 @@ class Storage:
         return report.moves(self, changes)
 
     def publish(self) -> list[dict[str, Any]]:
-        """Tell every observer about the recorded changes once and return what they answered."""
+        """Tell every observer about all recorded changes together, once, and return what they answered."""
         changes, self._pending = self._pending, []
-        answers = [observer(change) for change in changes for observer in self._observers]
-        return [answer for answer in answers if answer is not None]
+        return [answer for observer in self._observers for answer in observer(changes)] if changes else []

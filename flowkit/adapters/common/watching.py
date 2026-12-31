@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
-
-from .agent import Agent, Services
+from .agent import Agent, Answer, Services
 from .projects import is_approved, session_root
 
 # Editors often save in several steps, and a hook that registers the agent's own edit needs a moment.
@@ -29,7 +27,7 @@ def watch_paths(agent: Agent, changed: Path | None = None) -> list[str] | None:
     return sorted({*(item["path"] for item in result["paths"]), *result["declared_in"]})
 
 
-def change_result(services: Services, agent: Agent, path: Path) -> dict[str, Any]:
+def change_result(services: Services, agent: Agent, path: Path) -> Answer:
     """Report a saved file to the kernel once the editor has finished with it."""
     services.pause(_SETTLE_SECONDS)
-    return agent.run("changed", {"path": str(path)})
+    return agent.answer("changed", {"path": str(path)})

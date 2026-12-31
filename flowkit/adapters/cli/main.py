@@ -13,7 +13,7 @@ from ..common.agent import Agent, Services
 from ..common.host import Host, run_hook
 from ..mcp import serve
 from .consent import agreed, at_terminal
-from .parser import COMMAND, build_parser
+from .parser import COMMAND, build_parser, common_first
 from .render import render
 from .session import default_key, is_shared
 
@@ -23,7 +23,7 @@ __all__ = ["main", "render"]
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one command and return the exit code."""
     parser, single = build_parser()
-    options = vars(parser.parse_args(argv))
+    options = vars(parser.parse_args(common_first(sys.argv[1:] if argv is None else argv)))
     command = options.pop(COMMAND)
     if command == "help":
         topic = options["topic"]

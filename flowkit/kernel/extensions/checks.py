@@ -10,29 +10,30 @@ from ..io.files import read_yaml
 from ..schema import Contract
 from .assemblies import section_leaves, sections, used_assemblies
 from .contracts import load_contract, operation_contract, skill_inputs, skill_outputs
-from .manifest import STATE_CONTRACTS, parse_external, parse_manifest, satisfies
+from .manifest import parse_external, parse_manifest, satisfies
 from .model import CORE_ID, MANIFEST_FILE, Extension, Origin
+from .state_parts import Forms
 from .templates import NO_BRIEF, check_template
 
 
-def load_extension(folder: Path, origin: Origin, *, core: Extension | None = None, digest: str | None = None,
-                   modified: bool = False, contracts: Mapping[str, str | None] = STATE_CONTRACTS) -> Extension:
+def load_extension(folder: Path, origin: Origin, *, forms: Forms, core: Extension | None = None,
+                   digest: str | None = None, modified: bool = False) -> Extension:
     """Read, validate and return the extension in ``folder``. Core is loaded without ``core``.
 
-    ``contracts`` names the known kinds of state parts, each with the field that holds its contract.
+    ``forms`` holds what the known kinds of state parts are declared with.
     """
-    manifest = parse_manifest(read_yaml(folder, MANIFEST_FILE), contracts)
+    manifest = parse_manifest(read_yaml(folder, MANIFEST_FILE), forms)
     extension = Extension(manifest["id"], manifest["version"], folder, manifest, origin, digest, modified)
     core = core or extension
     requirement = manifest["requires"].get(CORE_ID)
     if requirement and not satisfies(core.version, requirement):
         raise KernelError("core_incompatible", f"{extension.ref} needs Core {requirement}; this FlowKit has "
                           f"{core.version}.", extension=extension.ref, required=requirement, core=core.version)
-    check_extension(extension, core, contracts)
+    check_extension(extension, core, forms)
     return extension
 
 
-def check_extension(extension: Extension, core: Extension, contracts: Mapping[str, str | None]) -> None:
+def check_extension(extension: Extension, core: Extension, forms: Forms) -> None:
     """Check files, contracts, handlers, assemblies and references into Core."""
     inputs = {skill: skill_inputs(extension, skill, core) for skill in extension.manifest["skills"]}
     _check_skills(extension, core, inputs)
@@ -41,7 +42,7 @@ def check_extension(extension: Extension, core: Extension, contracts: Mapping[st
         operation_contract(extension, operation, "outputs", core)
         extension.read(node["handler"])
     for node in extension.manifest["state"].values():
-        contract = contracts[node["kind"]]
+        contract = forms[node["kind"]].contract
         if contract:
             load_contract(extension, node[contract])
     for node in extension.manifest["types"].values():

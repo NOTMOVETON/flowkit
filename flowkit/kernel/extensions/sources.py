@@ -22,10 +22,15 @@ _GIT_TIMEOUT = 600
 
 @dataclass(frozen=True)
 class Fetched:
-    """An extension folder available while its source is open, and the text to record for it."""
+    """An extension folder available while its source is open, and the text to record for it.
+
+    ``relative`` tells that a person named a local folder relative to where they were, so that
+    projects may do so too.
+    """
 
     folder: Path
     source: str
+    relative: bool = False
 
 
 class SourceKind(Protocol):
@@ -55,7 +60,7 @@ class FolderSource:
         folder = real_path(base, source)
         if not folder.is_dir():
             raise KernelError("source_failed", f"No extension folder at {folder}.", source=source)
-        yield Fetched(folder, str(folder))
+        yield Fetched(folder, str(folder), relative=not os.path.isabs(source))
 
 
 class GitSource:

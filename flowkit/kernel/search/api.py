@@ -17,9 +17,14 @@ from ..config import SearchConfig
 from ..project.tree import Instance
 from ..storage.api import Change, StorageService
 
+from .models import LocalModel, choose_model, fetch
+
 if TYPE_CHECKING:
     from .catalogue import Catalogue
-    from .models import LocalModel
+
+__all__ = ["Chunk", "Chunker", "Document", "DocumentSource", "Embedder", "EmbedderFactory", "Hit", "IndexedDocument",
+           "Key", "LocalModel", "Request", "Retriever", "RetrieverFactory", "SearchContext", "SearchFactory",
+           "SearchParts", "SearchService", "choose_model", "fetch"]
 
 
 @dataclass(frozen=True)
@@ -219,17 +224,15 @@ class SearchService(Protocol):
     def search(self, storage: StorageService, request: Request) -> dict[str, Any]:
         """Return the found notes, the closest and best first, and what limited the search."""
 
-    def follow(self, change: Change) -> None:
-        """Take in one registered change. A failure is not reported: the next search finds what was missed."""
+    def follow(self, changes: Sequence[Change]) -> None:
+        """Take in the registered changes of one command. A failure is not reported: the next search finds
+        what was missed."""
 
     def status(self, storage: StorageService) -> dict[str, Any]:
         """Describe the index and how much of it is outdated."""
 
     def update(self, storage: StorageService, *, rebuild: bool = False) -> dict[str, Any]:
         """Index everything now, with ``rebuild`` from nothing, and describe the result."""
-
-    def fetch_model(self) -> dict[str, Any]:
-        """Download the local model that the settings name."""
 
 
 # Opens the search of the project at a path. The settings are read only when they are needed.

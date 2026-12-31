@@ -131,6 +131,17 @@ def test_install_help(tmp_path):
     assert run(INSTALL, "--unknown", path=tmp_path).returncode == 2
 
 
+def test_install_with_search_by_meaning(machine):
+    bin_dir, _, log = machine
+    done = run(INSTALL, "--semantic", path=bin_dir)
+    assert done.returncode == 0, done.stderr
+    assert log.read_text() == f"tool install --python >=3.10 {REPOSITORY}[semantic]\n"
+    assert done.stdout.rstrip().endswith("flowkit fetch-model")
+    log.write_text("")
+    done = run(INSTALL, "--force", "--git", "v1", "--semantic", path=bin_dir)
+    assert "flowkit[semantic] @ git+https://github.com/NOTMOVETON/flowkit.git@v1" in log.read_text()
+
+
 def test_install_from_the_checkout(machine):
     bin_dir, tools, log = machine
     done = run(INSTALL, path=bin_dir)

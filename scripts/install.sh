@@ -6,13 +6,15 @@ repository=https://github.com/NOTMOVETON/flowkit.git
 
 usage() {
     cat <<'TEXT'
-Usage: install.sh [--git [REF]] [--force]
+Usage: install.sh [--git [REF]] [--semantic] [--force]
 
 Install the flowkit program for the current user with uv, then print the commands that add
 the FlowKit plugin to Codex and to Claude Code. Those commands are not run for you.
 
   --git [REF]  Install from the git repository instead of this checkout, at a branch or tag.
                This is the default when the script does not lie in a checkout.
+  --semantic   Also install the packages for search by meaning on this computer. The command that
+               downloads its model is printed and not run.
   --force      Replace a flowkit program that is already installed.
   -h, --help   Show this text.
 TEXT
@@ -26,6 +28,7 @@ fail() {
 from_git=
 ref=
 force=
+semantic=
 while [ "$#" -gt 0 ]; do
     case $1 in
         --git)
@@ -35,6 +38,7 @@ while [ "$#" -gt 0 ]; do
                 *) ref=$2; shift ;;
             esac
             ;;
+        --semantic) semantic=1 ;;
         --force) force=1 ;;
         -h | --help) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
@@ -44,10 +48,11 @@ done
 
 checkout=$(CDPATH='' cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd -P) || checkout=
 if [ -z "$from_git" ] && [ -f "$checkout/pyproject.toml" ] && [ -d "$checkout/plugins/claude" ]; then
-    package=$checkout
+    package=$checkout${semantic:+[semantic]}
     marketplace=$checkout
 else
     package="git+$repository${ref:+@$ref}"
+    [ -z "$semantic" ] || package="flowkit[semantic] @ $package"
     marketplace=$repository
 fi
 
@@ -89,3 +94,11 @@ Approve a project you trust, in its folder:
   flowkit allow        for a project that already has flowkit.yaml
   flowkit init         to create one
 TEXT
+
+if [ -n "$semantic" ]; then
+    cat <<'TEXT'
+
+Download the model for search by meaning:
+  flowkit fetch-model
+TEXT
+fi

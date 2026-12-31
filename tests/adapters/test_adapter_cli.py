@@ -9,7 +9,7 @@ import pytest
 
 from adapter_support import REPOSITORY
 from flowkit.adapters.cli import consent, main, session
-from flowkit.adapters.cli.parser import COMMAND, build_parser
+from flowkit.adapters.cli.parser import COMMAND, build_parser, common_first
 from flowkit.kernel import api
 
 
@@ -65,6 +65,34 @@ def test_common_options_stand_on_either_side(run, space, capsys, tmp_path):
     assert json.loads(capsys.readouterr().out)["root"] == str(space.root)
     assert main(["--root", str(space.root), "--json", "status"]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
+
+
+def test_common_options_stand_anywhere(run, space, capsys):
+    root = str(space.root)
+    for argv in (["read", "--session", "k", "notes", "--root", root, "a", "--json"],
+                 ["read", "notes", f"--root={root}", "--json", "a", "--session=k"]):
+        space.write("notes/a.md", "Text")
+        api.dispatch("register", {"instance": "notes", "paths": ["a.md"]}, session="s", root=space.root)
+        assert main(argv) == 0
+        assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert common_first(["set", "x", "--", "--json"]) == ["set", "x", "--", "--json"]
+    with pytest.raises(SystemExit):
+        main(["status", "--session"])
+
+
+def test_an_optional_word_may_follow_an_option():
+    parser, _ = build_parser()
+    for argv in (["state", "n", "--session", "s", "x"], ["state", "--limit", "5", "n", "x"],
+                 ["state", "n", "--limit", "5", "x"], ["state", "n", "x"]):
+        given = vars(parser.parse_args(argv))
+        assert (given["instance"], given["target"]) == ("n", "x"), argv
+    assert "target" not in vars(parser.parse_args(["state", "n", "--limit", "5"]))
+
+
+def test_help_brackets_what_may_be_left_out(run):
+    shown = run("help", "set")[1]
+    assert "usage: flowkit set [options] INSTANCE TARGET [CHANGES ...]" in shown
+    assert "Needed unless the record is removed" in " ".join(shown.split())
 
 
 def test_an_optional_list_may_follow_an_option():
@@ -161,8 +189,9 @@ def test_only_a_person_in_a_terminal_approves(run, space, monkeypatch, tmp_path)
     assert "external service" not in shown[-1]
     run("config", "search.external", "true")
     assert "external service" in shown[-1] and "service: https://example.org/embed" in shown[-1]
+    assert "text of your notes" in shown[-1] and "True" not in shown[-1]
     run("config", "search.external", "false")
-    assert "external service" not in shown[-1]
+    assert "external service" not in shown[-1] and "Stop search from sending" in shown[-1]
     sit_at_terminal(monkeypatch, output=False)
     for argv in (["allow"], ["revoke"], ["allow-path", str(outside)], ["install", str(outside)], ["config"]):
         code, out, errors = run(*argv)

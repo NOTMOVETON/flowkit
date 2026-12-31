@@ -52,7 +52,13 @@ class Locations:
 
     def existing(self, base: str, path: str, label: str, *, directory: bool) -> Path:
         """Resolve a path that must exist."""
-        return checked_path(self.resolve(base, path, label), directory=directory)
+        target = self.resolve(base, path, label)
+        try:
+            return checked_path(target, directory=directory)
+        except KernelError as exc:
+            what = "does not exist" if exc.code == "missing_file" else f"cannot be used: {exc.message}"
+            raise KernelError(exc.code, f"{label} names {path}, which {what}", **{**exc.details, "path": str(target),
+                                                                                  "field": label}) from exc
 
     def read(self, base: str, source: TextSource, label: str) -> str:
         """Return the text of a declaration, reading its file when it names one."""

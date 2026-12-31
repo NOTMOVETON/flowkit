@@ -6,6 +6,7 @@ import yaml
 from flowkit.kernel.errors import KernelError
 from flowkit.kernel.state.merge import Merge
 from flowkit.kernel.state.merge_files import merge_texts
+from flowkit.kernel.state.works import WorksKind
 
 DIGESTS = {name: "sha256:" + name * 64 for name in "abcd"}
 
@@ -16,7 +17,7 @@ def works(**records):
 
 
 def merged(base, ours, theirs, path="a/state/works.yaml", take="ours"):
-    result = merge_texts(base, ours, theirs, path, take)
+    result = merge_texts(base, ours, theirs, path, take, known=[WorksKind.merging])
     return yaml.safe_load(result.text), {".".join(item.path): (item.ours, item.theirs) for item in result.conflicts}
 
 
@@ -139,7 +140,7 @@ def test_unreadable_versions_are_refused():
     for ours, path in (("format: [", "a/state/works.yaml"), ("format: 1\nworks: {x: y}\n", "a/state/works.yaml"),
                         ("format: 9\n", "a/map.yaml"), ("- x\n", "x.yaml")):
         with pytest.raises(KernelError):
-            merge_texts("", ours, "", path)
+            merge_texts("", ours, "", path, known=[WorksKind.merging])
 
 
 def test_the_merge_itself_keeps_versions_untouched():

@@ -15,7 +15,7 @@ from .api import Embedder, SearchContext
 from .models import LocalModel, choose_model
 from .optional import require_packages
 
-FETCH_COMMAND = "flowkit index fetch-model"
+FETCH_COMMAND = "flowkit fetch-model"
 _TIMEOUT = 60
 _MAX_ANSWER = 64 * 1024 * 1024
 
@@ -123,7 +123,8 @@ def local_embedder(context: SearchContext) -> Embedder:
     model = choose_model(context.parts.models, context.config.model)
     require_packages("fastembed")
     if not model.is_fetched(context.models_folder):
-        raise KernelError("model_not_fetched", f"The search model {model.name} is not on this machine.",
+        raise KernelError("model_not_fetched", f"The search model {model.name} is not on this machine. A "
+                          f"person can download it with: {FETCH_COMMAND}",
                           model=model.name, enable=FETCH_COMMAND)
     return LocalOnnxEmbedder(model, model.folder(context.models_folder))
 

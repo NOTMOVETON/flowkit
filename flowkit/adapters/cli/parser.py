@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from flowkit import __version__
 from flowkit.kernel import api
@@ -30,12 +30,44 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.Argument
     single: dict[str, argparse.ArgumentParser] = {}
     for command in api.COMMANDS:
         about = command.description + _AUDIENCES.get(command.audience, "")
-        verb = single[command.name] = verbs.add_parser(command.name, help=about, description=about)
+        verb = single[command.name] = verbs.add_parser(command.name, help=about, description=about,
+                                                       usage=_usage(command))
         _add_arguments(verb, command)
         # The same options after the command. A default here would hide a value given before it.
         _add_common(verb, root=argparse.SUPPRESS, session=argparse.SUPPRESS, json=argparse.SUPPRESS)
     single.update(_add_wrappers(verbs))
     return parser, single
+
+
+def common_first(argv: Sequence[str]) -> list[str]:
+    """Move the common options before the command, so that they may stand between any other words."""
+    words, moved, rest = list(argv), [], []
+    while words:
+        word = words.pop(0)
+        if word == "--":
+            return [*moved, *rest, word, *words]
+        if word == "--json" or word.startswith(("--root=", "--session=")):
+            moved.append(word)
+        elif word in ("--root", "--session") and words:
+            moved += [word, words.pop(0)]
+        else:
+            rest.append(word)
+    return [*moved, *rest]
+
+
+def _usage(command: api.Command) -> str:
+    """Return the command line with what may be left out in brackets."""
+    properties, required = command.arguments["properties"], command.arguments["required"]
+    words = ["flowkit", command.name, "[options]"]
+    words += [f"{_flag(name)} {name.upper()}" for name in required if name not in command.positional]
+    for name in command.positional:
+        word = name.upper() + (" ..." if properties[name].get("type") == "array" else "")
+        words.append(word if name in required else f"[{word}]")
+    return " ".join(words)
+
+
+def _flag(name: str) -> str:
+    return "--" + name.replace("_", "-")
 
 
 def _add_common(parser: argparse.ArgumentParser, *, root: Any, session: Any, json: Any) -> None:
@@ -75,16 +107,14 @@ def _add_arguments(parser: argparse.ArgumentParser, command: api.Command) -> Non
         if name in command.positional:
             if kind == "array":
                 options["nargs"] = "+"
-            elif name not in required:
-                options["nargs"] = "?"
-            # An optional list is not "*": argparse would settle it as empty before an option that precedes it.
+            # Not "?" or "*": argparse would settle an optional one as absent before an option that precedes it.
             parser.add_argument(name, metavar=name.upper(), **options).required = name in required
             continue
         if kind == "boolean":
             options["action"] = "store_true"
         elif kind == "array":
             options["nargs"] = "+"
-        parser.add_argument("--" + name.replace("_", "-"), dest=name, required=name in required, **options)
+        parser.add_argument(_flag(name), dest=name, required=name in required, **options)
 
 
 def _help(schema: dict[str, Any], kind: str | None) -> str:
@@ -94,8 +124,6 @@ def _help(schema: dict[str, Any], kind: str | None) -> str:
 
 
 def _yaml(value: str) -> Any:
-    if value == argparse.SUPPRESS:
-        return argparse.SUPPRESS  # argparse passes the default of an absent positional through its type
     try:
         return api.load_value(value)
     except api.KernelError as exc:

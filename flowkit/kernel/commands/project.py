@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Iterable
 
 from ..context.maps import description_of
 from ..errors import KernelError
@@ -39,8 +39,18 @@ def describe_extensions(kernel: Kernel) -> list[dict[str, Any]]:
             node.update(version=extension.version, code_approved=kernel.approvals.code_approved(extension))
         except KernelError as exc:
             node["problem"] = {"code": exc.code, "message": exc.message}
+        if not pin.portable:
+            node["portable"] = False
         result.append(node)
     return result
+
+
+def _not_portable(pins: Iterable[ExtensionPin]) -> str:
+    """Say which extensions other machines cannot install from what the project records, or nothing."""
+    found = [f"{pin.id} ({pin.path or pin.source})" for pin in pins if not pin.portable]
+    return (f"The project names a folder that exists only on one machine for {', '.join(found)}, so sync cannot "
+            f"install it elsewhere. In {PROJECT_FILE} write the folder relative to the project, or a git+<url>."
+            ) if found else ""
 
 
 def _origin(pin: ExtensionPin) -> dict[str, Any]:
@@ -96,6 +106,8 @@ def _hints(kernel: Kernel, storage: StorageService) -> dict[str, str]:
     hints = {}
     if kernel.open_state(storage).driver_missing():
         hints["git_hint"] = GIT_HINT
+    if message := _not_portable(storage.project.config.extensions.values()):
+        hints["source_hint"] = message
     if not is_named(kernel.root):
         hints["agents_hint"] = (f"Neither {AGENTS} nor {CLAUDE} names FlowKit, so agents without its plugin do not "
                                 f"find it. Add this line to {AGENTS}: {LINE}")
@@ -188,10 +200,10 @@ def _sync(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     ask(kernel, "Install the extensions of this project where they are missing; their code stays unapproved",
         {"project": kernel.root}, {"extensions": (_declared({"id": pin.id, **_origin(pin)}) for pin in pins)})
     results = [_restore(kernel, pin) for pin in pins]
-    failed = [item["id"] for item in results if item["status"] == "failed"]
+    failed, hint = [item["id"] for item in results if item["status"] == "failed"], _not_portable(pins)
     if failed:
-        raise KernelError("sync_failed", f"Could not restore: {', '.join(failed)}.", extensions=results)
-    return {"extensions": results}
+        raise KernelError("sync_failed", f"Could not restore: {', '.join(failed)}. {hint}".strip(), extensions=results)
+    return {"extensions": results, **({"source_hint": hint} if hint else {})}
 
 
 def _restore(kernel: Kernel, pin: ExtensionPin) -> dict[str, Any]:

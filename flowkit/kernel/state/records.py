@@ -6,11 +6,10 @@ from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
 from ..extensions.contracts import load_contract
-from ..extensions.manifest import STATE_CONTRACTS
+from ..extensions.state_parts import PartForm
 from ..fields import local_name
 from ..schema import validate
-from .ops import Op
-from .parts import Part, Update
+from .parts import Kind, Part, Update
 
 if TYPE_CHECKING:
     from .api import StateService
@@ -20,11 +19,12 @@ def _schema(part: Part) -> dict[str, Any]:
     return load_contract(part.instance.extension, part.declaration["fields"]).schema
 
 
-class RecordsKind:
+class RecordsKind(Kind):
     """Independent records. Their contract comes from the extension."""
 
-    contract = STATE_CONTRACTS["records"]
-    nested = False
+    form = PartForm(contract="fields")
+    record = "record"
+    removable = True
 
     def load(self, part: Part, data: dict[str, Any]) -> dict[str, Any]:
         """Require mappings; the contract is checked when a record changes."""
@@ -45,16 +45,6 @@ class RecordsKind:
         for name, record in self.load(part, content).items():
             validate(schema, record, label=f"{part.name}.{name}")
         return content
-
-    def record_path(self, part: Part, record: str | None) -> tuple[str, ...]:
-        """Require the name of a record."""
-        if not record:
-            raise KernelError("invalid_request", f"Name a record: {part.name}.<name>.", part=part.name)
-        return (record,)
-
-    def prepare(self, part: Part, op: Op) -> Op:
-        """Accept any field; the contract judges the complete record."""
-        return op
 
     def commit(self, state: StateService, part: Part, update: Update) -> dict[str, Any]:
         """Write one record. A record without any field left is removed."""

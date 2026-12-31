@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
 from ..io.files import list_entries, read_text, write_text
@@ -13,9 +13,10 @@ from ..io.git import near_repository, run_git
 from ..io.paths import join
 from ..project.instance import load_instance
 from ..project.mapfile import MAP_FILE
-from ..project.tree import Project
-from .closing import ARCHIVE_FILE
 from .parts import parts_of
+
+if TYPE_CHECKING:
+    from .service import State
 
 ATTRIBUTES = ".gitattributes"
 DRIVER = "flowkit"
@@ -25,16 +26,14 @@ _BEGIN = "# FlowKit merges these files by record and field. The command setup-gi
 _END = "# End of the FlowKit list."
 
 
-def merged_files(project: Project) -> list[str]:
+def merged_files(state: State) -> list[str]:
     """List the files of the project that FlowKit can merge, relative to its root."""
+    project = state.storage.project
     files = {project.root / join(path, MAP_FILE) for path in project.addresses}
     for broken in project.broken.values():
         files.update(_files_of_broken(project.root, broken.path))
     for instance in project.instances.values():
-        parts = parts_of(instance)
-        files.update(part.file for part in parts.values())
-        if any(part.kind == "works" for part in parts.values()):
-            files.add(instance.places["archive"] / ARCHIVE_FILE)
+        files.update(file for part in parts_of(instance).values() for file in state.files_of(part))
     # Places outside the project belong to another repository, if to any.
     return sorted(file.relative_to(project.root).as_posix() for file in files if file.is_relative_to(project.root))
 
@@ -76,12 +75,12 @@ def _in_repository(root: Path) -> bool:
         raise
 
 
-def setup_git(project: Project) -> dict[str, Any]:
+def setup_git(state: State) -> dict[str, Any]:
     """Name the merge driver in ``.gitattributes`` and in the local configuration. Safe to repeat."""
-    root = project.root
+    root = state.storage.root
     if not _in_repository(root):
         raise KernelError("not_a_repository", "The project does not lie in a git repository.", root=str(root))
-    files = merged_files(project)
+    files = merged_files(state)
     block = "\n".join([_BEGIN, *(f"{_pattern(path)} merge={DRIVER}" for path in files), _END]) + "\n"
     current = _attributes(root)
     updated = _with_block(current, block)
@@ -101,14 +100,15 @@ def _attributes(root: Path) -> str:
         return ""
 
 
-def refresh_git(project: Project) -> dict[str, Any]:
+def refresh_git(state: State) -> dict[str, Any]:
     """Keep the list in ``.gitattributes`` right after instances changed, if the project has one.
 
     The instances are changed already, so a failure is returned under ``git_problem``.
     """
+    root = state.storage.root
     try:
-        if near_repository(project.root) and _BEGIN in _attributes(project.root):
-            setup_git(project)
+        if near_repository(root) and _BEGIN in _attributes(root):
+            setup_git(state)
     except KernelError as exc:
         return {"git_problem": exc.as_dict()}
     return {}

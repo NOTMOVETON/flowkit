@@ -132,7 +132,7 @@ def run_handler(path: Path, root: Path, request: dict, timeout: float) -> dict:
     """Give a request to a handler as JSON and return its checked proposal.
 
     ``root`` is the folder of the extension. The proposal has ``result`` and maybe ``state`` with
-    the new content of parts by name.
+    the new content of parts by name, and ``files`` with the paths of the files it wrote.
     """
     payload = json_text(request).encode("utf-8")
     try:
@@ -166,10 +166,14 @@ def _proposal(response: bytes) -> dict:
                               parse_constant=_finite_number, parse_float=_finite_number)
     except (UnicodeError, ValueError, RecursionError) as exc:
         raise KernelError("invalid_proposal", "An operation must print exactly one strict JSON object.") from exc
-    if (not isinstance(proposal, dict) or proposal.keys() - {"result", "state"}
+    if (not isinstance(proposal, dict) or proposal.keys() - {"result", "state", "files"}
             or not isinstance(proposal.get("result"), dict)):
-        raise KernelError("invalid_proposal", "An operation must answer with result and, if it changes state, state.")
+        raise KernelError("invalid_proposal", "An operation must answer with result and, if it has changed them, "
+                          "state and files.")
     state = proposal.get("state", {})
     if not isinstance(state, dict) or not all(isinstance(content, dict) for content in state.values()):
         raise KernelError("invalid_proposal", "The state in the answer of an operation must map parts to mappings.")
+    files = proposal.get("files", [])
+    if not isinstance(files, list) or not all(isinstance(path, str) for path in files):
+        raise KernelError("invalid_proposal", "The files in the answer of an operation must be a list of paths.")
     return proposal

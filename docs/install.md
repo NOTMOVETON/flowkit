@@ -9,11 +9,12 @@ git clone https://github.com/NOTMOVETON/flowkit.git ~/flowkit
 ~/flowkit/scripts/install.sh
 ```
 
-The script installs `flowkit` for your user with `uv tool install` and prints the commands for the plugins without running them. It has two options:
+The script installs `flowkit` for your user with `uv tool install` and prints the commands for the plugins without running them. It has these options:
 
 | Option | Effect |
 |---|---|
 | `--git [REF]` | Install from the git repository, at a branch or tag, instead of the checkout |
+| `--semantic` | Also install the packages for [search by meaning](#semantic-search), and print the command that downloads its model |
 | `--force` | Replace a `flowkit` that is already installed |
 
 Check it with `flowkit --version`. If the shell does not find the program, run `uv tool update-shell` and open a new terminal. If a plugin should use another program than the `flowkit` on `PATH`, name it in the environment variable `FLOWKIT_BIN`.
@@ -71,17 +72,18 @@ The table describes what the plugins are built for. They have been tested agains
 
 Search by words needs nothing more. Search by meaning finds notes that use other words, and is off until its parts are there.
 
-**On your machine.** `flowkit search` and `flowkit index` name what is missing under `unavailable` or `methods`, together with the command that helps. The first one installs the packages into the environment of the program:
+**On your machine.** Install the packages, then download the model, `intfloat/multilingual-e5-small`. Together they take about 320 MB. The download works only in your terminal and asks first, because FlowKit runs the files of the model on your computer.
+
+```sh
+~/flowkit/scripts/install.sh --force --semantic
+flowkit fetch-model
+flowkit index sync
+```
+
+`flowkit search` and `flowkit index` name what is still missing under `unavailable` or `methods`, together with the command that helps. For the packages this is one that adds them to an installed program; run it as it is printed:
 
 ```
   enable: uv pip install --python <python of flowkit> 'fastembed>=0.9,<1' 'numpy>=1.26,<3'
-```
-
-Run the command as it is printed, then download the model, `intfloat/multilingual-e5-small`. Packages and model take about 320 MB.
-
-```sh
-flowkit index fetch-model
-flowkit index sync
 ```
 
 After the download nothing uses the network. In a project of a FlowKit checkout the same packages are the extra `semantic`.
@@ -109,7 +111,7 @@ claude plugin update flowkit@flowkit
 codex plugin marketplace upgrade flowkit-local
 ```
 
-Take the line for your environment, start a new session, and in Codex review the hooks again. If you use semantic search on your machine, run the command from `flowkit index` once more when it reports the packages as missing. Extensions are upgraded [per project](using.md#extensions).
+Take the line for your environment, start a new session, and in Codex review the hooks again. If you use semantic search on your machine, add `--semantic` to the second line; the model stays. Extensions are upgraded [per project](using.md#extensions).
 
 ## Uninstalling
 

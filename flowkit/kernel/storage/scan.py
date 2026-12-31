@@ -79,16 +79,30 @@ def _own_files(project: Project, instance: Instance) -> set[Path]:
     return {instance.folder / INSTANCE_FILE, instance.folder / MAP_FILE, project.root / PROJECT_FILE}
 
 
+def _configured_files(project: Project) -> set[Path]:
+    """Return the files that the project and its instances name in their configuration: rules, replaced
+    texts and templates. They are given to agents as what they are and need no place in a map."""
+    found = [(project.root, project.config.instructions.file if project.config.instructions else None)]
+    for instance in project.instances.values():
+        config, folder = instance.config, instance.folder
+        found += [(folder, source.file) for source in (config.rules, *(rules.add for rules in config.skills.values()))
+                  if source is not None]
+        found += [(folder, section.get("file")) for rules in config.skills.values()
+                  for section in rules.replace.values()]
+        found += [(folder, node.get("template")) for node in config.types.values()]
+    return {Path(os.path.normpath(folder / file)) for folder, file in found if file is not None}
+
+
 def scan(project: Project, instance: Instance, ignore: Iterable[str], hidden: Collection[str] = ()) -> list[str]:
     """List the files that may be notes, relative to the instance and sorted.
 
-    Left out are FlowKit's own files and places, nested instances, names starting with a dot,
-    links, ignored files and names that cannot be written as a path in a map. ``hidden`` names more
-    files and folders to leave out, relative to the project.
+    Left out are FlowKit's own files and places, files that the configuration names, nested instances,
+    names starting with a dot, links, ignored files and names that cannot be written as a path in a map.
+    ``hidden`` names more files and folders to leave out, relative to the project.
     """
     rules = Ignore(ignore)
     closed = {*_places(project), *_nested(project, instance)}
-    own = _own_files(project, instance)
+    own = _own_files(project, instance) | _configured_files(project)
     found: list[str] = []
 
     def visit(folder: Path, prefix: str) -> None:
@@ -121,8 +135,11 @@ def _writable(path: str) -> bool:
         return False
 
 
-def note_path(project: Project, instance: Instance, value: str) -> str:
-    """Normalize a path given for a note and refuse files that never are notes of the instance."""
+def note_path(project: Project, instance: Instance, value: str, registered: Collection[str]) -> str:
+    """Normalize a path given for a note and refuse files that never are notes of the instance.
+
+    A file that was registered before the configuration named it stays the note it is.
+    """
     path = relative_path(value, "note path")
     if path == ".":
         raise KernelError("invalid_path", "Name a file or folder inside the instance.", path=path)
@@ -135,6 +152,9 @@ def note_path(project: Project, instance: Instance, value: str) -> str:
             or any(target.is_relative_to(place) for place in _places(project))):
         raise KernelError("ignored_path", f"{path} is not a note: it is hidden, a link or belongs to FlowKit itself.",
                           path=path)
+    if path not in registered and target in _configured_files(project):
+        raise KernelError("ignored_path", f"{path} is not a note: the configuration of the project or an instance uses "
+                          "it as rules, a replaced text or a template.", path=path)
     return path
 
 

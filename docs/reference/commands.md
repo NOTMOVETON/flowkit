@@ -6,7 +6,7 @@
 
 **Where.** A command works on the project of the current folder: the nearest folder above it with `flowkit.yaml`. `config`, `extensions`, `validate`, `install` and others that concern the user work anywhere.
 
-**Options of every command.**
+**Options of every command.** They may stand anywhere on the line.
 
 | Option | Meaning |
 |---|---|
@@ -310,7 +310,7 @@ For agents and people.
 
 ### `ack`
 
-Confirm that an answer of open arrived. Wrappers call it after delivering the text.
+Confirm that an answer of open, wait or changed arrived. Wrappers call it after delivering the text.
 
 ```
 flowkit ack <token>
@@ -374,6 +374,7 @@ For agents and people.
 |---|---|---|
 | `<instance>`, required | text | Address of the instance you work in. |
 | `<notes>`, required | one or more texts | Paths in the instance, or ids. |
+| `--moved-from` | text | Former path of the one file given, or its name &lt;address>:&lt;id> in another instance, when the note was moved after the edit. |
 
 ### `revert`
 
@@ -619,8 +620,8 @@ For agents and people.
 |---|---|---|
 | `<instance>`, required | text | Address of the instance. |
 | `<target>`, required | text | &lt;part>.&lt;record>, or &lt;part> for a single document. |
-| `<changes>` | one or more texts | field=value, field+=item and field-=item for lists, field= to clear. A value is plain text, taken as it is; only a quoted value, [list], {mapping}, number, true, false or null is read as YAML. In a document a field may be a dotted path. status=done or cancelled closes a work. |
-| `--remove` | switch | Remove the whole record. Only for parts of the kind records. |
+| `<changes>` | one or more texts | Needed unless the record is removed. field=value, field+=item and field-=item for lists, field= to clear. A value is plain text, taken as it is; only a quoted value, [list], {mapping}, number, true, false or null is read as YAML. In a document a field may be a dotted path. status=done or cancelled closes a work. |
+| `--remove` | switch | Remove the whole record. Works are closed instead. |
 
 ### `reopen`
 
@@ -845,7 +846,7 @@ For agents and people.
 
 ### `index`
 
-Show the state of the search index, update or rebuild it, or download the local search model.
+Show the state of the search index, update or rebuild it.
 
 ```
 flowkit index [<action>]
@@ -855,13 +856,23 @@ For agents and people.
 
 | Argument | Value | Meaning |
 |---|---|---|
-| `<action>` | `status`, `sync`, `rebuild`, `fetch-model` | status (default), sync: index everything now, rebuild: start from nothing, fetch-model: download the model for semantic search. |
+| `<action>` | `status`, `sync`, `rebuild` | status (default), sync: index everything now, rebuild: start from nothing. |
+
+### `fetch-model`
+
+Download the model for search by meaning on this computer.
+
+```
+flowkit fetch-model
+```
+
+For a person in a terminal.
 
 ## Changes
 
 ### `wait`
 
-Wait until somebody changes one of the notes, and get the difference. Every session that waits for a note or watches it is told about an edit once.
+Wait until somebody changes one of the notes, and get the difference. Every session that waits for a note or watches it is told about an edit.
 
 ```
 flowkit wait <instance> <paths>...

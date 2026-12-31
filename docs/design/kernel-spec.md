@@ -109,7 +109,11 @@ search: {external: false}                      # optional project override, see 
   children are not prefixed by its name). An instance folder may not be the same as, or
   inside, the `state`/`archive` place of another instance.
 - `source` kinds: `git+<url>[@ref][#subdir]`, a local folder path, `bundled`. Recorded so the
-  project can be restored on another machine with `flowkit sync`.
+  project can be restored on another machine with `flowkit sync`. A folder is written relative to the
+  project root when it lies inside the project or was given to `install` as a relative path; the index of
+  the store keeps `relative: true` for the second case. Any other folder stays absolute. An absolute
+  `source` or `path` is not portable: `status` marks the extension with `portable: false`, and `status`,
+  `sync` and its error `sync_failed` name it in a `source_hint` or in the message.
 
 ### 3.2 `instance.yaml`
 
@@ -178,7 +182,10 @@ files:
 - Never scanned as notes: `instance.yaml`, `map.yaml`, the state and archive places, folders of
   nested connected instances, `.git`, `.flowkit`, dot-files, and `ignore` globs. In a git repository
   also what git ignores, except for the folder of the instance and the folders its map describes. In a
-  folder with an `instance.yaml` that is not connected, FlowKit's own files are left out as well.
+  folder with an `instance.yaml` that is not connected, FlowKit's own files are left out as well. Nor are
+  the files that the configuration names: `instructions` of the project, and `rules`, `add`, `replace` and
+  type templates of any instance. `register` refuses them with `ignored_path`, unless the map had the file
+  before the configuration named it.
 
 ### 3.4 References
 
@@ -285,13 +292,15 @@ settings:                  # assignment value, else instance setting, else this 
   referenced file exists, contracts are valid, assemblies expand, handlers exist).
 - Working mode: `extensions: {x: {path: ...}}` reads the folder directly on every load, no copy,
   no version pin. Instances of it are reported as "working".
-- `connect <extension> <folder> [--name] [--description]`: create the folder if missing, write `instance.yaml`,
-  write `map.yaml` with the extension `layout`, create empty state parts, add the instance and
-  (if absent) the extension to `flowkit.yaml`. Nothing existing is moved or overwritten; if
-  `instance.yaml` already exists the instance is reconnected as is, but for a new description. The result always offers a
-  skill for getting to know the instance: `initialize` is the address to open, the instance's own
-  skill or, when its extension has none or the instance switched it off, `ext:core.initialize`. In
-  the second case `initialize_from` is the value for `from`.
+- `connect <extension> <folder> [--name] [--description]`: create the folder if missing, write
+  `instance.yaml`, write `map.yaml` with the extension `layout`, create empty state parts, add the instance
+  and (if absent) the extension to `flowkit.yaml`. Nothing existing is moved or overwritten; if
+  `instance.yaml` already exists the instance is reconnected as is, but for a new description. The notice
+  `existing_content` tells that the folder had files of its own. FlowKit's files, a rules file with nothing
+  but its line, dot-files, folders of other instances, empty folders and what git ignores are none. The result
+  always offers a skill for getting to know the instance: `initialize` is the address to open, the instance's
+  own skill or, when its extension has none or the instance switched it off, `ext:core.initialize`. In the
+  second case `initialize_from` is the value for `from`.
 - Notes that the enclosing instance has in the folder move to the new instance (5.6):
   `transferred: {from, notes, references, renamed}`.
 - `disconnect <address>`: remove the entry from `flowkit.yaml`; the folder stays. The extension
@@ -356,7 +365,9 @@ While a mark stands, `register` fails with `changed_outside`: `notes` has the di
 message the three choices. `accept` or `revert` clears it; so does another registered text. Edits that
 later checks find are the session's own, and so are those of notes it has registered itself. Notes with
 an effective `on_change` rule are never marked: the owner is expected to edit them. Marks are kept per
-session; without a session key there are none.
+session; without a session key there are none. A mark belongs to the note and follows it when the note is
+moved, gets another id or changes its instance. So `register --moved-from` fails with `changed_outside` for
+a marked note as well, and `accept --moved-from` takes the text once the owner has agreed.
 
 `register <path...> [id=] [type=] [about=]`: new file → add an entry with edition 1; changed
 file → edition + 1, new digest, shadow copy updated. `accept` is `register` for a change made
@@ -371,7 +382,8 @@ state and archive places or in a nested instance, dot-files (`.git`, `.flowkit`)
 links fail with `ignored_path`. So does a new file that the `ignore` globs of the map or git leave out;
 only this can be overridden, with `force`. `moved_from` names the former path of one file that
 was moved and edited, so that it keeps its id; a former path that was no note changes nothing. A note
-of another instance is named `<address>:<id>` (5.6).
+of another instance is named `<address>:<id>` (5.6). `accept` takes `moved_from` too; there a former path
+that was no note is `unknown_note`.
 
 `ignore <address> [--add glob...] [--remove glob...]` shows and edits these globs. Adding a present
 glob or removing an absent one changes nothing. Registered notes stay in the map also when a glob
@@ -401,10 +413,10 @@ to notify (10.3), and, after a move, notes whose prose still points to the old p
 
 ### 5.3 Reading
 
-`read <ref>` returns path, entry, status after a check and, for `@N` of an archived edition,
-the archived path. With `@N`, `edition` is N and `current_edition` the one in the map. `map <address> [path-prefix] [--type] [--limit]` lists folders and entries.
-`types <address>` lists the note types and relations available in the instance with their
-descriptions (Core + extension + instance).
+`read <ref>` returns path, entry, status after a check and, for `@N` of an archived edition, the archived
+path. With `@N`, `edition` is N and `current_edition` the one in the map. `map <address> [path-prefix]
+[--type] [--limit]` lists folders and entries. `types <address>` lists the note types and relations available
+in the instance with their descriptions (Core + extension + instance).
 
 ### 5.4 Problems
 
@@ -448,14 +460,18 @@ new instance uses, or keeps editions of, gets a numeric suffix and is reported. 
   its digest is in another: `crossed: [{from, to, path}]`;
 - with `register <address> <path> --moved-from <address>:<id>` for a file that was edited as well.
 
-A rule inherited from a folder of the former instance does not come along.
+A rule inherited from a folder of the former instance does not come along. Pending notices and marks
+of edits from outside follow the note, here and with `relink`.
 
 ## 6. State
 
 ### 6.1 Parts
 
 An extension declares parts under `state`. Kinds are a registry
-(`flowkit.kernel.state.kinds`): `works`, `records`, `document`.
+(`flowkit.kernel.state.kinds`): `works`, `records`, `document`. What a kind can do is said by the kind itself
+(13.3), and nothing else asks for its name: what its declaration may contain, whether it has records, whether
+they can be removed, which fields hold references to notes, whether records are closed into the archive, how
+versions are merged and what entries list.
 
 - `works`: declared by Core as `works`; included by `works: core.works`, or with extra fields
   by `works: {include: core.works, fields: {name: description}}`. File `works.yaml` in the
@@ -528,12 +544,12 @@ works:
 
 ### 6.4 Merge
 
-`flowkit merge-file <base> <ours> <theirs> <path>` is a three-way merge for `map.yaml`,
-state part files and archive files: by entry/record and then by field. Lists merge as sets
-preserving order. A field changed differently on both sides is a conflict: the merged file
-keeps ours, the command exits 1 and prints the conflicting fields with both values; `--take
-theirs|ours` resolves all of them. `flowkit setup-git` writes `.gitattributes` entries and the
-local git merge-driver configuration; `init` does it in a repository.
+`flowkit merge-file <base> <ours> <theirs> <path>` is a three-way merge for `map.yaml`, state part files and
+archive files: by entry/record and then by field. Lists merge as sets preserving order. A field changed
+differently on both sides is a conflict: the merged file keeps ours, the command exits 1 and prints the
+conflicting fields with both values; `--take theirs|ours` resolves all of them. What a list, a counter or a
+date does is said by the kind of the part. `flowkit setup-git` writes `.gitattributes` entries and the local
+git merge-driver configuration; `init` does it in a repository.
 
 `merge-file` is a command for git, not for agents (audience `tool`). `<path>` must be a map, a state part
 or an archive file of an instance of the project that the current folder belongs to or contains. The
@@ -616,8 +632,9 @@ different project than the one bound to the parent session.
 - Operations keep the engine protocol: separate Python process (`python -I -B -X utf8`), cwd =
   extension folder, empty environment, stdin JSON, stdout JSON, 1 MiB per stream, process group
   killed on timeout. stdin: `{inputs, state: {<part>: <content>}, system: {instance, folder,
-  root}}`. stdout: `{result, state?: {<part>: <new content>}}`. `request_id` replay and
-  receipts are kept. Callers no longer pass `expected_revision`.
+  root}}`. stdout: `{result, state?: {<part>: <new content>}, files?: [<path>]}`. `request_id` replay and
+  receipts are kept. Callers no longer pass `expected_revision`. `files` names the notes that the handler
+  wrote, relative to the instance folder; it matters for change rules (10.2).
 - The project lock is held while the state is read and while it is written, not while the handler runs, so
   a long operation holds up nobody. Returned parts are validated and merged by field (6.4): base is what
   the handler was given, ours what is stored now, theirs what it returned. Changes of others to other
@@ -675,7 +692,8 @@ Python ≥ 3.11 and is heavy even with extraction switched off).
   `intfloat/multilingual-e5-small` (384 dimensions, `query: `/`passage: ` prefixes, mean
   pooling, L2 normalisation). Vectors are a float32 matrix stored next to the SQLite chunk
   table and searched by brute-force cosine with NumPy. The model is downloaded only by the
-  explicit command `index fetch-model`; normal runs never touch the network.
+  explicit human command `fetch-model`, because the model
+  is a file that is run; normal runs never touch the network.
 - Remote: `HttpEmbedder` for any OpenAI-compatible `/embeddings` endpoint (OpenRouter
   confirmed). Opt-in only, never a fallback.
 - Fusion: reciprocal rank fusion (k = 60), top 50 from each retriever; type and folder filters
@@ -686,7 +704,8 @@ Python ≥ 3.11 and is heavy even with extraction switched off).
 - Incremental: vectors are keyed by hash(embedder id, chunk text); orphans are deleted;
   embedding is resumable; lexical search works immediately while embedding catches up.
 - Without the optional dependency or the model, search returns lexical results and says so,
-  with the command that enables semantic search.
+  with the command that enables semantic search. The one for the model is for a person, and the message
+  says so.
 
 `Embedder` protocol: `id` (backend + model + revision + prefixes; a change triggers a rebuild),
 `dim`, `max_tokens`, `embed_documents(texts)`, `embed_query(text)`.
@@ -719,19 +738,24 @@ wins: file, then nearest folder, then type. Values: `notify`, `{hint: text}`,
 On `register`/`accept`, on `check` when a change is found, and inside `wait`. Changes made
 by a hook operation do not fire hooks.
 
+Such changes are the files that the operation names under `files` in its answer. They are registered
+without firing hooks if they had no unregistered edit before the run and still are as they were right after
+it. Otherwise they stay unregistered and the effect lists them under `unregistered`. Notes that changed
+during the run and are not named are never taken for work of the operation, because somebody may have edited
+them at the same time. They are listed under `changed_meanwhile` and handled like any other edit.
+
 `wait <path...> [--timeout seconds]` blocks until one of the files changes on disk or the
 timeout passes (default 600, max 3600), then returns the changed path, a unified diff against
 the shadow copy and the hook result. Wrappers that can watch files ask the kernel for
 `watchlist` (all paths with an effective `on_change`) and call `changed <path>` on an event.
 
-Shapes: `watchlist` → `{paths: [{path, instance, id, on_change}], declared_in: [path]}` with
-absolute paths (wrappers ask for `all`); `declared_in` are the files whose change can change the list.
-`changed {path}` (absolute or root-relative) → `{changed, watched, instance, id, edition, diff,
-effects, text}` where `text` is the message for the agent and `watched` tells whether the file
-has a rule. `wait {instance, paths, timeout}` returns the
-same shape plus `timed_out`. A change found by `wait` or `changed` in a file that has an
-effective `on_change` rule is registered automatically (the owner's edit of a watched file is
-expected input).
+Shapes: `watchlist` → `{paths: [{path, instance, id, on_change}], declared_in: [path]}` with absolute paths
+(wrappers ask for `all`); `declared_in` are the files whose change can change the list. `changed {path}`
+(absolute or root-relative) → `{changed, watched, instance, id, edition, diff, effects, text}` where `text` is
+the message for the agent and `watched` tells whether the file has a rule. `wait {instance, paths, timeout}`
+returns the same shape plus `timed_out`. Both add `token` when the answer holds reports that the session has
+not seen. A change found by `wait` or `changed` in a file that has an effective `on_change` rule is registered
+automatically (the owner's edit of a watched file is expected input).
 
 Such an edit is registered once and reported once to every session. The first `wait` or
 `changed` that notices it registers it, fires its hooks and keeps the report in the project
@@ -740,26 +764,31 @@ missed reports are joined. A session follows changes from its first `open`, `wat
 `wait`; one that did none of these gets everything still kept. Reports are kept for a day, at
 most 200. What agents register themselves is not reported to other sessions this way.
 
+A report counts as seen only when the wrapper confirms with `ack <token>` that the answer was written, as
+for `open`. An answer that got lost, or was dropped because the call was cancelled, comes again.
+
 A caller may give a waiting call up: `dispatch` takes `cancelled`, a function without arguments that
 tells so. `wait` asks it at every poll, and `open` before it gives its answer out. The command then
-ends with the error `cancelled` and marks nothing as seen; an edit that was registered just before is
-reported to this session as well the next time.
+ends with the error `cancelled`. A cancel that comes later finds the answer unconfirmed, so nothing is
+marked as seen in either case.
 
 ### 10.3 Dependents
 
 When a note's edition grows, every note that links to it gets a notice in its own instance
 (coalesced per target): "X changed, edition 3 → 4; Y relies on it". Notices are stored in the
-project store and shown in the instance entry until acknowledged by `notices --ack`.
+project store and shown in the instance entry until acknowledged by `notices --ack`. When a note or an
+address changes its name, pending notices name the new one.
 
 ## 11. Rules the kernel enforces
 
 - Human-only actions (cannot be relaxed by an extension or an instance): approving a project,
   approving extension code, enabling an external service, approving a path outside the project.
-- These commands are not exposed to MCP. In the CLI they require an interactive terminal. Each first
-  shows exactly what is approved or changed: project path; extension id, version, digest and operations
-  with their handler files; outside path; service address. Then it reads `yes` from the controlling
-  terminal (`/dev/tty`) and only then acts; anything else is `not_confirmed`. There is no option that
-  skips the question. An installed copy is shown from the files that will be stored.
+- These commands are not exposed to MCP. In the CLI they require an interactive terminal. Each first shows
+  exactly what is approved or changed: project path; extension id, version, digest and operations with their
+  handler files; outside path; the service and that note texts will be sent to it; the model and where it is
+  downloaded from. Then it reads `yes` from the controlling terminal (`/dev/tty`) and only then acts; anything
+  else is `not_confirmed`. There is no option that skips the question. `human_required` gives an agent the
+  command line for the person. An installed copy is shown from the files that will be stored.
 - Every configured or given path is resolved through symbolic links before it is checked, so a link in
   the project that leads out needs the same approval as the place it leads to. FlowKit's own per-user
   folders are never used as a path. A refused path names the `allow-path` command that works.
@@ -782,7 +811,7 @@ a name, a JSON schema for arguments, an audience (`agent`, `human` or `tool`) an
 | storage | `check`, `register`, `accept`, `revert`, `describe`, `forget`, `read`, `map`, `types`, `link`, `unlink`, `links`, `relink`, `ignore`, `problems` | |
 | state | `state`, `set`, `reopen`, `move`, `setup-git` | |
 | work | `call`, `assignments.{create,get,resume,complete,problem,correct,attachment}` | |
-| search | `search`, `index` (status/rebuild) | |
+| search | `search`, `index` (status/sync/rebuild) | `fetch-model` |
 | hooks | `wait`, `watchlist`, `changed`, `notices` | |
 | config | `settings` (show/set instance settings), `rules` | `config` |
 
@@ -801,23 +830,24 @@ texts on only after the edit. After it, they register the file when it is a `can
 Every agent command takes the session key from the wrapper. Human commands may also be run by
 an agent's shell but refuse to work without an interactive terminal.
 
-`rules <address>` shows the configuration of an instance in effect: description, visible extensions,
-places, settings, state parts, skills with additions, replacements and routes, own types, local rules
-and project facts. Each has `from`: `instance.yaml`, `extension` or `default`. `rules <address>
---check` reads `instance.yaml` as it is on disk, also of a broken instance, and returns `valid`,
-`problems` with everything that is wrong (fields, names, files, settings, routes, and placeholders
-once the rest is right) and `warnings` for project facts that cannot be used. Agents edit the file
-directly, after the owner agreed; there is no command for single fields.
+`rules <address>` shows the configuration of an instance in effect: description, visible extensions, places,
+settings, state parts, skills with additions, replacements and routes, own types, local rules and project
+facts. Each has `from`: `instance.yaml`, `extension` or `default`. `rules <address> --check` reads
+`instance.yaml` as it is on disk, also of a broken instance, and returns `valid`, `problems` (a file that is
+missing is named with its field) with everything that is wrong (fields, names, files, settings, routes, and
+placeholders once the rest is right) and `warnings` for project facts that cannot be used. Agents edit the
+file directly, after the owner agreed; there is no command for single fields.
 
-On the command line the key comes from `--session`, else from `FLOWKIT_SESSION`, else from the
-terminal: all commands of one terminal session share a key made of the process id and start time
-of its first process. Commands without a controlling terminal share one key per user and project,
-and `open` then says so. Agents that work at the same time therefore need keys of their own.
+On the command line `--root`, `--session` and `--json` may stand anywhere before `--`. The key comes from
+`--session`, else from `FLOWKIT_SESSION`, else from the terminal: all commands of one terminal session share a
+key made of the process id and start time of its first process. Commands without a controlling terminal share
+one key per user and project, and `open` then says so. Agents that work at the same time therefore need keys
+of their own.
 
-The MCP server runs every tool call in a thread, so a waiting call holds up nobody. An `open` is
-acknowledged after its answer was written. Where the host limits the time of a call, `wait` ends
-before that and its description tells the agent to call it again. `notifications/cancelled` reaches
-the running command as `cancelled` (10.2), and its answer is dropped.
+The MCP server runs every tool call in a thread, so a waiting call holds up nobody. An `open`, `wait` or
+`changed` is acknowledged after its answer was written, and not if it was cancelled meanwhile. Where the host
+limits the time of a call, `wait` ends before that and its description tells the agent to call it again.
+`notifications/cancelled` reaches the running command as `cancelled` (10.2), and its answer is dropped.
 
 ## 13. Code layout
 
@@ -829,7 +859,8 @@ flowkit/kernel/
   fields.py            names, versions and fields of YAML descriptions
   schema.py            JSON Schema validation, short contract form
   config.py            settings of the user
-  extensions/          manifest.py, checks.py, store.py, sources.py, approvals.py, contracts.py, assemblies.py
+  extensions/          manifest.py, state_parts.py (how state is declared), checks.py, store.py, sources.py,
+                       approvals.py, contracts.py, assemblies.py
   project/             config.py (flowkit.yaml), instance.py, tree.py (addresses, visibility), connect.py,
                        moved.py (lost instance folders), pointer.py (the line in AGENTS.md)
   storage/             api.py (public), service.py (default service), model.py (exchanged data); inside: map.py,
@@ -908,8 +939,13 @@ section 3: a hook, git and the text index read the files of notes themselves.
 | entry sections, reader of state for texts | `context/providers.py` | `kernel.providers` |
 | agent environment | `Host`, described in `flowkit/adapters/hosts.py` | `HOSTS` in the same module |
 
-Areas also tell each other what happens through lists of the kernel: `change_observers` (called for every
-registered change), `open_observers` (called for every `open`), `reference_sources` (who else keeps
+A kind derives from `Kind` and overrides what differs from a part that is one document: `form` (what a manifest
+says about it, a `PartForm`), `record`, `nested`, `removable`, `references`, `closes`, `merging` (a `MergeForm`) and
+`listed`, and the methods that load, check, commit and list its content. The rest of the kernel asks only these.
+
+Areas also tell each other what happens through lists of the kernel: `change_observers` (called once for each
+command with all changes it registered), `rename_observers` (called with the old and new names when an address, an
+id or the instance of a note changes), `open_observers` (called for every `open`), `reference_sources` (who else keeps
 references to notes and pins editions) and `reference_rewriters` (correct them when an address or a note
 changes).
 
@@ -920,10 +956,10 @@ may replace whatever the others registered. Registrations belong to one `Kernel`
 
 ### 13.4 Areas that are not replaced
 
-- `errors`, `io`, `fields`, `schema`, `config`, `extensions` and `project` are the shared foundation: error codes, safe
-  file access, and the formats of section 3 as values. Everything is written in their terms, so another
-  implementation would be another FlowKit. Other areas import their public names directly. The one part of them
-  with variants, extension sources, has a registry.
+- `errors`, `io`, `fields`, `schema`, `config`, `extensions` and `project` are the shared foundation: error
+  codes, safe file access, and the formats of section 3 as values. Everything is written in their terms, so
+  another implementation would be another FlowKit. Other areas import their public names directly. The one
+  part of them with variants, extension sources, has a registry.
 - `context`, `sessions`, `operations` and `hooks` have one implementation each, and only higher layers use them,
   directly. What varies in them is an entry in the tables above. `commands` is replaced by module, in `AREAS`.
 

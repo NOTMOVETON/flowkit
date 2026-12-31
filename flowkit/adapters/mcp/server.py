@@ -105,13 +105,17 @@ class _Connection:
             message = _error(request, -32602, str(exc))
         except Exception as exc:  # One broken call must not end the connection.
             message = _error(request, -32603, f"Internal error: {type(exc).__name__}")
+        if not cancelled.is_set():
+            self._send(message, confirm, cancelled)
         with self._state:
             self._running.pop(request, None)
-        if not cancelled.is_set():
-            self._send(message, confirm)
 
-    def _send(self, message: Mapping[str, Any], confirm: Callable[[], None] | None = None) -> None:
-        """Write a message. The confirmation belongs to the same step: the next call waits for it."""
+    def _send(self, message: Mapping[str, Any], confirm: Callable[[], None] | None = None,
+              cancelled: Event | None = None) -> None:
+        """Write a message. The confirmation belongs to the same step: the next call waits for it.
+
+        A client ignores the answer to a request that it cancelled meanwhile, so that one is not confirmed.
+        """
         line = json.dumps(message, allow_nan=False) + "\n"
         with self._output:
             try:
@@ -119,7 +123,7 @@ class _Connection:
                 self._stdout.flush()
             except (OSError, ValueError):
                 return  # The client is gone, so nothing was delivered.
-            if confirm is not None:
+            if confirm is not None and not (cancelled is not None and cancelled.is_set()):
                 confirm()
 
 

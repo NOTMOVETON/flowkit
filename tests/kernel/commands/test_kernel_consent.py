@@ -1,9 +1,13 @@
 """What a person is shown before a command for people acts, and that a refusal changes nothing."""
 
+from dataclasses import replace
+
 import pytest
 from test_kernel_dispatch import HUMAN
 
 from flowkit.kernel import api
+from flowkit.kernel.search.defaults import default_parts
+from flowkit.kernel.search.models import DEFAULT_MODEL, LocalModel
 
 
 def snapshot(*folders):
@@ -11,7 +15,7 @@ def snapshot(*folders):
 
 
 @pytest.fixture
-def prepared(sample, make_extension, tmp_path):
+def prepared(sample, make_extension, tmp_path, monkeypatch):
     """Arguments with which every command for people has something to do, and what they have to be shown."""
     second = make_extension("second-src", id="second")
     sample.ok("install", source=str(make_extension("newer", version="1.1.0")))
@@ -19,6 +23,10 @@ def prepared(sample, make_extension, tmp_path):
     outside, approved = tmp_path / "elsewhere", tmp_path / "approved"
     approved.mkdir()
     sample.ok("allow-path", path=str(approved))
+    # A model without files is complete once its folder is there, so nothing is downloaded.
+    model = LocalModel("tiny", "0123456789abcdef", "https://example.org/", {}, "", 3, 512)
+    monkeypatch.setattr(LocalModel, "is_fetched", lambda self, models: self.folder(models).is_dir())
+    monkeypatch.setattr(api, "default_parts", lambda: replace(default_parts(), models={DEFAULT_MODEL: model}))
     root = str(sample.root)
     operation = "record (scripts/record.py): Save a source"
     return sample, {
@@ -31,6 +39,7 @@ def prepared(sample, make_extension, tmp_path):
         "approve": ({"path": str(second)}, [f"folder: {second}", operation]),
         "unapprove": ({"extension": "sample@1.0.0"}, ["sample@1.0.0"]),
         "upgrade": ({"extension": "sample"}, ["from: sample@1.0.0", "extension: sample@1.1.0", "digest: "]),
+        "fetch-model": ({}, ["Download the search model", model.name, model.url]),
         "config": ({"key": "search.external", "value": True}, ["search.external", "external service"]),
     }
 
@@ -65,3 +74,22 @@ def test_a_text_cannot_control_the_terminal(project, make_extension):
 
 def test_looking_at_the_settings_needs_no_answer(project):
     assert api.dispatch("config", {}, human=True, root=project.root, confirm=lambda text: False)["ok"]
+
+
+def asked(project, key, value):
+    shown = []
+    api.dispatch("config", {"key": key, "value": value}, human=True, root=project.root,
+                 confirm=lambda text: shown.append(text) or True)
+    return shown[0]
+
+
+def test_what_is_allowed_is_said_in_plain_words(project):
+    asked(project, "search.http.url", "https://example.org/embed")
+    allowed = asked(project, "search.external", True)
+    assert allowed.startswith("Allow search to send the text of your notes") and "https://example.org/embed" in allowed
+    assert "new:" not in allowed and "True" not in allowed
+    assert "may be sent to an external service" in asked(project, "search.semantic", "http")
+    stopped = asked(project, "search.external", False)
+    assert stopped.startswith("Stop search from sending") and "False" not in stopped
+    whole = asked(project, "search", {"external": True, "http": {"url": "https://example.org/x"}})
+    assert "allow search to send the text of your notes" in whole and '"external": true' in whole.replace('":true', '": true')

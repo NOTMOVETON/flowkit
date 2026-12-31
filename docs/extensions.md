@@ -332,15 +332,18 @@ The handler reads one JSON object from standard input and writes one to standard
 |---|---|
 | `result` | The answer, checked against the contract |
 | `state` | Optional. Each part that changes, complete. Parts that stay the same are left out |
+| `files` | Optional, for an operation of a [change rule](#change-rules). Paths of the notes it wrote, relative to the instance folder |
 
 - The process has isolated Python, no environment variables, the extension folder as its working directory, 10 seconds unless `timeout` says up to 300, and 1 MiB for its output. Use the standard library only.
 - Return an expected refusal in `result`. When the process fails, the caller gets the exit code and the end of standard error.
-- Other sessions may change the state meanwhile. Changes to different fields are combined; if both changed the same field, the call fails with `state_changed` and nothing is stored.
+- The project is not locked while an operation runs, and other sessions may change the state meanwhile. Changes to different fields are combined; if both changed the same field, the call fails with `state_changed` and nothing is stored.
 - `--request-id` makes a repeated call safe: the same id returns the stored answer with `replayed: true` instead of running again. Files the handler writes itself are not undone when something fails.
 
 ## Change rules
 
 `on_change` of a type says what happens when a note of this type changes: `notify` shows the difference, `{hint: <text>}` adds advice, `{operation: <name>}` runs an operation with the inputs `path`, `id`, `event` and `edition`, all of which its contract must declare. The owner can set another rule for a folder or note. Prefer a hint: it needs no approval.
+
+If the operation of a rule writes notes, it names them under `files` in its answer. FlowKit then registers them without setting off their rules. A note that changed during the run and is not named counts as somebody else's edit: it stays unregistered and the agent is told.
 
 ## Calling other skills
 

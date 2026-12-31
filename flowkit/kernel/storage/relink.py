@@ -62,6 +62,7 @@ def relink(storage: Storage, old: str, new: str) -> dict[str, Any]:
              *(item for rewriter in storage.reference_rewriters for item in rewriter(storage.project, change))]
     replace_files(storage.root, {item.file: item.text.encode("utf-8") for item in files})
     moved = storage.shadows.readdress(old, new, storage.maps.all()[new].files.values())
+    storage.renamed({(old, note): (new, note) for note in storage.maps.all()[new].paths})
     unresolved = _unresolved(storage.reread(), new)
     return {"from": old, "to": new, "references": sum(item.references for item in files),
             "changed": [{"instance": item.instance, "kind": item.kind, "file": str(item.file),

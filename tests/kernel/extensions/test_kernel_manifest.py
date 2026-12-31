@@ -4,7 +4,9 @@ import pytest
 
 from flowkit.kernel.errors import KernelError
 from flowkit.kernel.extensions.manifest import parse_external, parse_manifest, satisfies
+from flowkit.kernel.state.kinds import KINDS
 
+FORMS = {name: kind.form for name, kind in KINDS.items()}
 MINIMAL = {"format": 2, "id": "tiny", "version": "0.1.0", "description": "Tiny",
            "skills": {"do": {"description": "Do it", "instructions": "do.md"}}}
 OPERATION = {"description": "x", "inputs": "a.yaml", "outputs": "a.yaml", "handler": "a.py"}
@@ -19,7 +21,7 @@ def skill(**changes):
 
 
 def test_smallest_manifest_gets_defaults():
-    parsed = parse_manifest(MINIMAL)
+    parsed = parse_manifest(MINIMAL, FORMS)
     assert parsed["skills"]["do"] == {"description": "Do it", "instructions": {"file": "do.md"}, "use": {},
                                       "operations": []}
     assert parsed["state"] == parsed["layout"] == parsed["types"] == {}
@@ -27,20 +29,20 @@ def test_smallest_manifest_gets_defaults():
 
 
 def test_process_is_ignored():
-    assert parse_manifest(manifest(process="research")) == parse_manifest(MINIMAL)
+    assert parse_manifest(manifest(process="research"), FORMS) == parse_manifest(MINIMAL, FORMS)
 
 
 def test_input_is_not_changed():
     source = manifest(operations={"op": OPERATION}, skills=skill(use=["do"]))
     before = deepcopy(source)
-    parse_manifest(source)
+    parse_manifest(source, FORMS)
     assert source == before
 
 
 def test_shorthand_forms():
     parsed = parse_manifest(manifest(
         assemblies={"a": "a.md", "b": ["a"], "c": {"assemble": "local", "local": {"text": "t"}}}, entry="a",
-        skills=skill(instructions=["a", "core.flowkit"], use=["do"], delegation={"context": "b"})))
+        skills=skill(instructions=["a", "core.flowkit"], use=["do"], delegation={"context": "b"})), FORMS)
     assert parsed["assemblies"] == {"a": {"file": "a.md"}, "b": {"assemble": ["a"]},
                                     "c": {"assemble": ["local"], "local": {"text": "t"}}}
     assert parsed["entry"] == {"assemble": ["a"]}
@@ -57,7 +59,7 @@ def test_operations_state_and_definitions():
         types={"report": {"description": "r", "on_change": {"operation": "op"}}},
         relations={"supports": {"description": "s", "from": ["core.note", "tiny.report"], "to": ["report"]}},
         state={"works": "core.works", "queue": {"kind": "records", "fields": "q.yaml"},
-               "plan": {"kind": "document", "schema": "p.yaml", "file": "p/plan.yaml"}}))
+               "plan": {"kind": "document", "schema": "p.yaml", "file": "p/plan.yaml"}}), FORMS)
     assert parsed["operations"]["op"]["timeout"] == 10
     assert parsed["initialize"] == "initialize" and parsed["migrate"] == "op"
     assert parsed["relations"]["supports"]["from"] == ["core.note", "report"]
@@ -99,14 +101,14 @@ def test_operations_state_and_definitions():
 ])
 def test_rejected_manifests(changes, code):
     with pytest.raises(KernelError) as caught:
-        parse_manifest(manifest(**changes))
+        parse_manifest(manifest(**changes), FORMS)
     assert caught.value.code == code
 
 
 @pytest.mark.parametrize("key", ["format", "id", "version", "description", "skills"])
 def test_required_keys(key):
     with pytest.raises(KernelError):
-        parse_manifest({name: value for name, value in MINIMAL.items() if name != key})
+        parse_manifest({name: value for name, value in MINIMAL.items() if name != key}, FORMS)
 
 
 @pytest.mark.parametrize(("release", "requirement", "expected"), [

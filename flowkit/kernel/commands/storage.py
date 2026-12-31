@@ -35,8 +35,9 @@ _ATTENTION = ("unlinked_prose", "broken_prose", "stale_prose", "dependents")
 
 
 def setup(kernel: Kernel) -> None:
-    """Join the entries with the outcome of a check."""
+    """Join the entries with the outcome of a check, and let the marks of outside edits follow their notes."""
     kernel.providers.register("storage", _attention, order=ATTENTION_ORDER)
+    kernel.rename_observers.append(lambda project, names: OutsideEdits(kernel.database, None).rename(project, names))
 
 
 def open_storage(kernel: Kernel) -> StorageService:
@@ -98,7 +99,8 @@ def _check_one(kernel: Kernel, session: str | None, storage: StorageService, ins
     crossed = storage.follow(instance)
     found, moves = storage.check(instance)
     files = storage.maps.of(instance).files
-    outside = outside_edits(storage, OutsideEdits(kernel.database, session), instance, found.changed)
+    outside = outside_edits(storage, OutsideEdits(kernel.database, session), instance, found.changed,
+                            found.missing)
     lists = {
         "changed": [{"path": path, "id": files[path].id, **({"outside": True} if path in outside else {})}
                     for path in found.changed],
@@ -126,7 +128,8 @@ def _attention(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
                 instance = storage.project.instance(address)
                 storage.follow(instance)
                 found, _ = storage.check(instance)
-                outside = outside_edits(storage, OutsideEdits(kernel.database, session), instance, found.changed)
+                outside = outside_edits(storage, OutsideEdits(kernel.database, session), instance, found.changed,
+                            found.missing)
             except KernelError as exc:
                 lines.append(f"- `{address}` — cannot be checked: {one_line(exc.message)}")
                 continue
@@ -173,11 +176,14 @@ def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
     with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
         moved_from = args.get("moved_from")
-        crossed = storage.arrivals(instance, args["paths"], moved_from)
+        marks, paths = OutsideEdits(kernel.database, session), [storage.note_path(instance, path)
+                                                                for path in args["paths"]]
+        # Before anything is handed over, because that would register half of what is refused.
+        refuse_outside(storage, marks, instance, paths,
+                       storage.origin(instance, paths[0], args.get("id"), moved_from) if len(paths) == 1 else None)
+        crossed = storage.arrivals(instance, paths, moved_from)
         if crossed:
             result["crossed"], moved_from = crossed, None
-        marks = OutsideEdits(kernel.database, session)
-        refuse_outside(storage, marks, instance, [storage.note_path(instance, path) for path in args["paths"]])
         done = storage.register(instance, args["paths"], values, force=args.get("force", False),
                                 moved_from=moved_from)
         marks.own(instance.path, [item.entry.id for item in done])
@@ -187,9 +193,20 @@ def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
 
 def _accept(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {"instance": args["instance"]}
+    notes, moved_from = args["notes"], args.get("moved_from")
+    if len(notes) > 1 and moved_from is not None:
+        raise KernelError("invalid_request", "Give moved_from to one file at a time.")
     with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
-        done = storage.register(instance, args["notes"], {}, accept=True)
+        if moved_from is not None:
+            path = storage.note_path(instance, notes[0])
+            if storage.origin(instance, path, None, moved_from) is None:
+                raise KernelError("unknown_note", f"{moved_from} is no note whose file is gone, so {path} cannot be "
+                                  "accepted for it.", note=moved_from, path=path)
+            crossed = storage.arrivals(instance, [path], moved_from)
+            if crossed:
+                result["crossed"], moved_from = crossed, None
+        done = storage.register(instance, notes, {}, accept=True, moved_from=moved_from)
         OutsideEdits(kernel.database, session).own(instance.path, [item.entry.id for item in done])
         result.update(summary(storage.describe_registered(done), _ATTENTION, args, _ONE_LIMIT))
     return {**result, **_shown_effects(result, args, _ONE_LIMIT)}
@@ -391,7 +408,10 @@ COMMANDS: tuple[Command, ...] = (
                       ["instance", "paths"]),
             _register, positional=("instance", "paths")),
     Command("accept", "Register edits made outside the session, after the owner agreed.",
-            arguments({"instance": _INSTANCE, "notes": _NOTES}, ["instance", "notes"]), _accept,
+            arguments({"instance": _INSTANCE, "notes": _NOTES,
+                       "moved_from": text("Former path of the one file given, or its name <address>:<id> in another "
+                                          "instance, when the note was moved after the edit.")},
+                      ["instance", "notes"]), _accept,
             positional=("instance", "notes")),
     Command("revert", "Restore the registered text of edited or missing files, after the owner agreed.",
             arguments({"instance": _INSTANCE, "notes": _NOTES}, ["instance", "notes"]), _revert,

@@ -16,6 +16,8 @@ from flowkit.adapters.common.agent import Services
 from flowkit.adapters.common.host import Host
 from flowkit.adapters.hosts import HOSTS
 from flowkit.adapters.mcp import serve
+from flowkit.adapters.mcp.calls import Caller
+from flowkit.adapters.mcp.server import _Connection
 from flowkit.adapters.mcp.tools import ADDITIVE, READ_ONLY, describe_tools
 from flowkit.kernel import api
 
@@ -287,6 +289,28 @@ def test_a_cancelled_wait_tells_the_edit_to_the_next_one(client, space):
     assert space.notes()["plan.md"]["edition"] == 1
     text, failed = server.call("flowkit_wait", instance="notes", paths=["plan"], timeout=20)
     assert not failed and "+two" in text
+
+
+@pytest.mark.parametrize(("cancelled", "confirmed"), [(False, [{"token": "t"}]), (True, [])])
+def test_an_answer_that_nobody_reads_is_not_confirmed(space, fake, cancelled, confirmed):
+    """The call can be cancelled after ``wait`` has looked for that the last time, even while its answer is written."""
+    kernel, prepared = fake(status={"approved": True}, wait={"text": "+two", "token": "t"}, ack={})
+    written = Event()
+
+    class Output(io.StringIO):
+        def flush(self):
+            if cancelled:
+                connection.receive(json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled",
+                                               "params": {"requestId": 1}}))
+            written.set()
+
+    stdout = Output()
+    connection = _Connection(stdout, Host(), Caller(Host(), prepared, {}))
+    connection.receive(json.dumps(_call(1, "flowkit_wait", project_root=str(space.root), instance="notes",
+                                        paths=["a.md"])))
+    connection.finish(10)
+    assert written.is_set() and '"token"' not in stdout.getvalue() and "+two" in stdout.getvalue()
+    assert kernel.named("ack") == confirmed
 
 
 HUMAN = [command.name for command in api.COMMANDS if command.audience == "human"]

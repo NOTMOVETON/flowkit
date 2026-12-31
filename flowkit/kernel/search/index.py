@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Collection, Iterable, Iterator
+from typing import Any, Collection, ContextManager, Iterable, Iterator
 
 from ..errors import KernelError
 from ..storage.api import StorageService
@@ -34,6 +34,10 @@ class SearchIndex:
                 self.retrievers[name] = build(catalogue, context)
             except KernelError as exc:
                 self.unavailable[name] = exc
+
+    def changing(self) -> ContextManager[None]:
+        """Make several changes in one transaction, all or none."""
+        return self.catalogue.writing()
 
     def put(self, document: Document) -> None:
         """Add a document or replace its previous version."""

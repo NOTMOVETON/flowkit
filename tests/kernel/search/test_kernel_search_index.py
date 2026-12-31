@@ -154,3 +154,23 @@ def test_index_commands(one, note):
     assert one.ok("index", action="sync")["updated"] == 0
     assert one.ok("index", action="rebuild")["updated"] == 1
     one.fails("index", "schema_validation", action="drop")
+
+
+def test_many_registered_notes_take_one_transaction(one, monkeypatch):
+    from flowkit.kernel.search import catalogue
+    statements = []
+    real = catalogue._connect
+
+    def connect(folder, busy_seconds):
+        db = real(folder, busy_seconds)
+        db.set_trace_callback(statements.append)
+        return db
+    monkeypatch.setattr(catalogue, "_connect", connect)
+    names = [f"n{number}.md" for number in range(5)]
+    for name in names:
+        one.write(f"a/{name}", f"motor {name}\n")
+    one.ok("register", instance="a", paths=names)
+    assert statements.count("BEGIN IMMEDIATE") <= 2, "One to create the tables and one for all notes"
+    statements.clear()
+    assert len(one.ok("search", instance="a", query="motor")["results"]) == 5
+    assert "BEGIN IMMEDIATE" not in statements, "Nothing was left for the search"

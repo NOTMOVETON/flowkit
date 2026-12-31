@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
 from datetime import date
+import os
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,7 @@ from .kinds import KINDS
 from .memory import Memory
 from .merge import Conflict, Side
 from .ops import pick
-from .parts import Kind, Part
+from .parts import Kind, Part, part_of, parts_of
 from .work_rules import OPEN, Works, begin, cancelled_prerequisites, live_work
 
 
@@ -67,10 +68,6 @@ class State:
             raise KernelError("invalid_value", f"The state part {part.name} must be a mapping.", part=part.name)
         return self.kinds[part.kind].validate(part, content)
 
-    def replace(self, part: Part, content: Any) -> None:
-        """Check complete new content and write it."""
-        self.write(part, self.checked(part, content))
-
     def text(self, part: Part, content: dict[str, Any]) -> str:
         """Return the text of the file of a part with this content."""
         return yaml.dump(self.kinds[part.kind].dump(part, content))
@@ -93,21 +90,35 @@ class State:
 
     # Works.
 
-    def closed(self, instance: Instance) -> Works:
-        """Return the closed works of an instance."""
-        return closing.read_archive(self.storage.root, instance.places["archive"])
+    def works_parts(self, instance: Instance, *, disabled: bool = False) -> list[Part]:
+        """Return the parts of an instance that hold works, normally without those it switched off."""
+        return [part for part in parts_of(instance, disabled=disabled).values() if self.kinds[part.kind].closes]
 
-    def closed_file(self, instance: Instance) -> Path:
-        """Return where the closed works of an instance lie."""
-        return instance.places["archive"] / closing.ARCHIVE_FILE
+    def works_part(self, instance: Instance, work: str) -> Part:
+        """Return the part in which a work lives; for an unknown name the first one that holds works."""
+        declared = self.works_parts(instance, disabled=True)
+        if not declared:
+            raise KernelError("unknown_part", f"{instance.extension.id} keeps no works.", address=instance.address)
+        enabled = self.works_parts(instance)
+        if len(enabled) > 1:
+            return next((part for part in enabled if work in self.read(part)), enabled[0])
+        return part_of(instance, (enabled or declared)[0].name)
+
+    def closed(self, part: Part) -> Works:
+        """Return the closed works of a part."""
+        return closing.read_archive(self.storage.root, self.closed_file(part))
+
+    def closed_file(self, part: Part) -> Path:
+        """Return where the closed works of a part lie."""
+        return part.instance.places["archive"] / part.declaration["file"]
 
     def live_work(self, part: Part, name: str) -> dict[str, Any]:
         """Return a live work or say why there is none."""
-        return live_work(self.read(part), self.closed(part.instance), name)
+        return live_work(self.read(part), self.closed(part), name)
 
     def begun(self, part: Part, name: str, skill: str) -> BegunWork:
         """Return a live work as it is once ``skill`` was opened for it, without writing it."""
-        works, archive = self.read(part), self.closed(part.instance)
+        works, archive = self.read(part), self.closed(part)
         record = begin(works, archive, name, skill)
         waiting = works[name]["status"] == OPEN
         return BegunWork(record, cancelled_prerequisites(works, archive, record) if waiting else [])
@@ -115,7 +126,7 @@ class State:
     def begin(self, part: Part, name: str, skill: str) -> None:
         """Note in a work which skill was opened for it."""
         works = self.read(part)
-        record = begin(works, self.closed(part.instance), name, skill)
+        record = begin(works, self.closed(part), name, skill)
         if record != works[name]:
             self.write(part, {**works, name: {**record, "updated": self.today}})
 
@@ -128,11 +139,11 @@ class State:
         return closing.move(self, part, name, other, after=after)
 
     def held_refs(self) -> Iterator[HeldRef]:
-        """List the materials of all works, live and closed; closed ones pin editions."""
+        """List the notes that state refers to; closed works pin editions."""
         return held.held_refs(self)
 
     def rewrite_refs(self, change: Correction) -> Iterator[Rewritten]:
-        """Correct the materials of all works, live and closed, after an address or an id changed."""
+        """Correct the references in state, also of closed works, after an address or an id changed."""
         return held.rewrite_refs(self, change)
 
     # Merging, also by git.
@@ -140,23 +151,30 @@ class State:
     def merged(self, part: Part, base: dict[str, Any], ours: dict[str, Any],
                theirs: dict[str, Any]) -> tuple[dict[str, Any], list[Conflict]]:
         """Merge three versions of the content of a part and return it with the conflicts."""
-        return merge_files.merge_contents(part.kind, base, ours, theirs)
+        return merge_files.merge_contents(self.kinds[part.kind].merging, base, ours, theirs)
 
-    def merge_texts(self, base: str, ours: str, theirs: str, path: str, prefer: Side = "ours") -> Merged:
-        """Merge three versions of the map, state or archive file at ``path``."""
-        return merge_files.merge_texts(base, ours, theirs, path, prefer)
+    def merge_texts(self, base: str, ours: str, theirs: str, file: Path, prefer: Side = "ours") -> Merged:
+        """Merge three versions of the map, state or archive file at an absolute path."""
+        declared = next((self.kinds[part.kind].merging for instance in self.storage.project.instances.values()
+                         for part in parts_of(instance, disabled=True).values() if file in self.files_of(part)), None)
+        return merge_files.merge_texts(base, ours, theirs, os.path.relpath(file, self.storage.root), prefer,
+                                       declared=declared, known=[kind.merging for kind in self.kinds.values()])
+
+    def files_of(self, part: Part) -> list[Path]:
+        """List where a part lies: its file and, for works, that of the closed ones."""
+        return [part.file, *([self.closed_file(part)] if self.kinds[part.kind].closes else [])]
 
     def merged_files(self) -> list[str]:
         """List the files of the project that FlowKit can merge, relative to its root."""
-        return git.merged_files(self.storage.project)
+        return git.merged_files(self)
 
     def setup_git(self) -> dict[str, Any]:
         """Name the merge driver in ``.gitattributes`` and in the local configuration. Safe to repeat."""
-        return git.setup_git(self.storage.project)
+        return git.setup_git(self)
 
     def refresh_git(self) -> dict[str, Any]:
         """Keep the list in ``.gitattributes`` right after instances changed, if the project has one."""
-        return git.refresh_git(self.storage.project)
+        return git.refresh_git(self)
 
     def driver_missing(self) -> bool:
         """Tell whether ``.gitattributes`` names the merge driver but git does not know it here."""

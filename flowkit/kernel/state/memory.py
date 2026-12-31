@@ -22,7 +22,12 @@ _TABLES = Area("state", ((
     """CREATE TABLE presence (
         instance TEXT NOT NULL, work TEXT NOT NULL, session TEXT NOT NULL, at REAL NOT NULL,
         PRIMARY KEY(instance, work, session)) WITHOUT ROWID""",
-),))
+), (
+    "DROP TABLE presence",
+    """CREATE TABLE presence (
+        instance TEXT NOT NULL, part TEXT NOT NULL, work TEXT NOT NULL, session TEXT NOT NULL, at REAL NOT NULL,
+        PRIMARY KEY(instance, part, work, session)) WITHOUT ROWID""",
+)))
 
 
 def _leaves(value: Any, path: FieldPath) -> Iterator[tuple[FieldPath, str]]:
@@ -78,21 +83,23 @@ class Memory:
             return
         now = time.time()
         with self._store.transaction(_TABLES) as db:
-            db.execute("INSERT OR REPLACE INTO presence VALUES (?, ?, ?, ?)",
-                       (part.instance.path, work, self._session, now))
+            db.execute("INSERT OR REPLACE INTO presence VALUES (?, ?, ?, ?, ?)",
+                       (part.instance.path, part.name, work, self._session, now))
             db.execute("DELETE FROM presence WHERE at < ?", (now - RECENT_SECONDS,))
 
     def leave(self, part: Part, work: str) -> None:
         """Forget who was busy with a work that was closed."""
         with self._store.transaction(_TABLES) as db:
-            db.execute("DELETE FROM presence WHERE instance=? AND work=?", (part.instance.path, work))
+            db.execute("DELETE FROM presence WHERE instance=? AND part=? AND work=?",
+                       (part.instance.path, part.name, work))
 
-    def elsewhere(self) -> set[tuple[str, str]]:
-        """Return the works other sessions touched recently, as instance folder and name."""
+    def elsewhere(self) -> set[tuple[str, str, str]]:
+        """Return the works other sessions touched recently, as instance folder, part and name."""
         with self._store.transaction(_TABLES, write=False) as db:
-            rows = db.execute("SELECT DISTINCT instance, work FROM presence WHERE session IS NOT ? AND at >= ?",
+            rows = db.execute("SELECT DISTINCT instance, part, work FROM presence "
+                              "WHERE session IS NOT ? AND at >= ?",
                               (self._session, time.time() - RECENT_SECONDS)).fetchall()
-        return {(row["instance"], row["work"]) for row in rows}
+        return {(row["instance"], row["part"], row["work"]) for row in rows}
 
 
 def _seen(db: sqlite3.Connection, owner: tuple[str, str, str]) -> dict[FieldPath, str]:

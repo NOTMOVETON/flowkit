@@ -1,5 +1,10 @@
+import os
+import shutil
+import subprocess
+
 import pytest
 
+from flowkit.kernel import api
 from flowkit.kernel.project.mapfile import render_map
 
 
@@ -175,3 +180,86 @@ def test_map_is_canonical(order):
     assert text == ("format: 1\nignore:\n- build/**\nfolders: {}\nfiles:\n"
                     "  a.md:\n    id: x\n    type: note\n    edition: 1\n    digest: sha256:0\n"
                     "  b.md:\n    id: x\n    type: note\n    edition: 1\n    digest: sha256:0\n")
+
+
+def codes(result):
+    return {item["code"] for item in result.get("notices", ())}
+
+
+def test_files_of_flowkit_and_git_are_no_content(tmp_path):
+    root = tmp_path / "work"
+    root.mkdir()
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+
+    def run(command, **args):
+        result = api.dispatch(command, args, session="s1", human=True, root=root)
+        assert result["ok"], result
+        return result
+    run("init", agents_file=True)
+    (root / ".gitignore").write_text(".flowkit/\nbuild/\n*.log\n")
+    for name in ("build/out.bin", "run.log"):
+        (root / name).parent.mkdir(exist_ok=True)
+        (root / name).write_text("x")
+    (root / "empty/inner").mkdir(parents=True)
+    run("connect", extension="core", folder="group/part")
+    (root / "group/part/n.md").write_text("Of the inner instance\n")
+    assert "existing_content" not in codes(run("connect", extension="core", folder="."))
+    run("disconnect", address="core")
+    (root / "instance.yaml").unlink()
+    (root / "AGENTS.md").write_text("Our own rules\n")
+    assert "existing_content" in codes(run("connect", extension="core", folder="."))
+
+
+def test_a_folder_named_by_a_relative_path_is_recorded_relative_to_the_project(project, make_extension, monkeypatch,
+                                                                               user):
+    folder = make_extension()
+    monkeypatch.chdir(project.root)
+    project.ok("install", source=os.path.relpath(folder, project.root))
+    project.ok("connect", extension="sample", folder="a")
+    source = project.yaml("flowkit.yaml")["extensions"]["sample"]["source"]
+    assert source == os.path.relpath(folder, project.root) and "source_hint" not in project.status()
+    # Another machine has the project and the extension next to it, in another place.
+    elsewhere = project.root.parent / "other machine"
+    elsewhere.mkdir()
+    shutil.move(folder, elsewhere / folder.relative_to(project.root.parent))
+    shutil.move(project.root, elsewhere / project.root.name)
+    user.extensions.rename(user.extensions.with_name("old store"))
+    root = elsewhere / project.root.name
+    monkeypatch.chdir(elsewhere)
+    api.dispatch("allow", {}, human=True, root=root)
+    done = api.dispatch("sync", {}, human=True, root=root)
+    assert done["ok"] and done["extensions"][0]["status"] == "installed"
+
+
+def test_a_source_that_exists_on_one_machine_only_is_named(sample, user):
+    sample.ok("connect", extension="sample", folder="a")
+    source = sample.yaml("flowkit.yaml")["extensions"]["sample"]["source"]
+    assert os.path.isabs(source)
+    status = sample.status()
+    assert f"sample ({source})" in status["source_hint"] and status["extensions"][0]["portable"] is False
+    assert f"sample ({source})" in sample.ok("sync")["source_hint"]
+    user.extensions.rename(user.extensions.with_name("old store"))
+    shutil.move(source, source + "-gone")
+    assert f"sample ({source})" in sample.fails("sync", "sync_failed")["message"]
+
+
+def test_a_folder_inside_the_project_and_other_sources_are_portable(project, make_extension, user):
+    folder = make_extension()
+    inside = project.root / "extensions/sample"
+    shutil.copytree(folder, inside)
+    project.ok("install", source=str(inside))
+    project.ok("connect", extension="sample", folder="a")
+    project.ok("install", source="bundled:authoring")
+    project.ok("connect", extension="authoring", folder="b")
+    sources = {key: node["source"] for key, node in project.yaml("flowkit.yaml")["extensions"].items()}
+    assert sources == {"sample": "extensions/sample", "authoring": "bundled"}
+    assert "source_hint" not in project.status() and "source_hint" not in project.ok("sync")
+
+
+def test_a_later_relative_path_to_the_same_folder_counts(project, make_extension, monkeypatch, user):
+    folder = make_extension()
+    project.ok("install", source=str(folder))
+    monkeypatch.chdir(folder.parent)
+    assert project.ok("install", source=folder.name)["status"] == "unchanged"
+    project.ok("connect", extension="sample", folder="a")
+    assert "source_hint" not in project.status()

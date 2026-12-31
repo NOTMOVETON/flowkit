@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Mapping
+from typing import TYPE_CHECKING, Any, Iterator, Mapping, Sequence
 
 from ..errors import KernelError
 from ..io.content import read_content, unified_diff
 from ..io.files import project_lock, task_lock
 from ..io.paths import join
-from ..operations.call import Contents, current_instance, given_parts, run_in_instance, save_parts
+from ..operations.call import Outcome, current_instance, given_parts, run_in_instance, save_parts
 from ..project.tree import Instance
 from ..state.api import StateService
 from ..storage.api import Change, StorageService
@@ -26,7 +26,7 @@ _TRY_AGAIN = frozenset({"code_not_approved", "unknown_operation", "state_changed
 class HookObserver:
     """Answers every change of a note that has a rule with what the rule asks for.
 
-    The answer, an effect, has ``instance``, ``path``, ``id``, ``event``, ``edition`` and ``action``.
+    An answer, an effect, has ``instance``, ``path``, ``id``, ``event``, ``edition`` and ``action``.
     ``notify`` adds ``diff``, ``hint`` adds ``hint``, ``operation`` adds the name as ``operation`` and
     either ``result`` or ``problem``. Nothing is raised, because the change is already made.
     """
@@ -34,8 +34,14 @@ class HookObserver:
     def __init__(self, kernel: Kernel) -> None:
         self._kernel = kernel
 
-    def __call__(self, change: Change) -> dict[str, Any] | None:
-        """Observe one change."""
+    def __call__(self, changes: Sequence[Change]) -> Iterator[dict[str, Any]]:
+        """Observe the changes of one command."""
+        for change in changes:
+            effect = self._observe(change)
+            if effect is not None:
+                yield effect
+
+    def _observe(self, change: Change) -> dict[str, Any] | None:
         if change.event not in _FIRING and not (change.event == "moved" and change.grown):
             return None
         rule = effective_rule(self._kernel.core, change.instance, change.map, change.path)
@@ -88,22 +94,23 @@ class HookObserver:
             answer: dict[str, Any] = {"operation": name}
             inputs = {"path": change.path, "id": change.entry.id, "event": change.event,
                       "edition": change.entry.edition}
-            contents: Contents = {}
+            outcome = Outcome({}, {}, {})
             try:
-                answer["result"], contents = run_in_instance(kernel, state, instance, name, inputs, given)
+                outcome = run_in_instance(kernel, state, instance, name, inputs, given)
+                answer["result"] = outcome.result
             except KernelError as exc:
                 answer["problem"] = exc.as_dict()
             with project_lock(kernel.root):
                 state, instance = self._state(change.instance)
                 try:
-                    saved = save_parts(state, instance, given, contents)
+                    saved = save_parts(state, instance, given, outcome.contents)
                 except KernelError as exc:
                     answer = {"operation": name, "problem": exc.as_dict()}
                 else:
                     answer.update({"saved": sorted(saved)} if saved else {})
                 if found and answer.get("problem", {}).get("code") not in _TRY_AGAIN:
                     log.record(folder, change.path, digest, "failed" if "problem" in answer else "ran")
-                answer.update(_adopt(state.storage, instance, before, log))
+                answer.update(_adopt(state.storage, instance, before, outcome.files, log))
         state.storage.publish()
         return answer
 
@@ -118,20 +125,24 @@ def repeats(effect: Mapping[str, Any]) -> bool:
     return effect["action"] != "operation" or effect.get("problem", {}).get("code") in _TRY_AGAIN
 
 
-def _adopt(storage: StorageService, instance: Instance, before: Mapping[str, str],
+def _adopt(storage: StorageService, instance: Instance, before: Mapping[str, str], written: Mapping[str, str],
            log: HookLog) -> dict[str, list[str]]:
-    """Register the notes that an operation has edited and remember its other files.
+    """Register the notes that an operation says it has edited, and remember its other files.
 
     A new file needs a type and a description from the agent, and a note that had an unregistered
     edit before is still up to the owner. Both stay unregistered, but no hook fires for these texts.
+    ``written`` holds the files the operation named with their digests right after it ended. Any
+    other file that changed meanwhile may be the work of somebody else, so it is only reported.
     """
     files = storage.maps.of(instance).files
     edited = {path: digest for path, digest in storage.file_digests(instance).items()
               if digest != before.get(path) and not (path in files and files[path].digest == digest)}
-    clean = [path for path in edited if path in files and files[path].digest == before.get(path)]
+    own = [path for path, digest in edited.items() if written.get(path) == digest]
+    clean = [path for path in own if path in files and files[path].digest == before.get(path)]
     if clean:
         storage.register(instance, clean, {})
-    left = [path for path in edited if path not in clean]
+    left, others = [path for path in own if path not in clean], [path for path in edited if path not in own]
     for path in left:
         log.record(instance.path, path, edited[path], "made")
-    return {**({"registered": clean} if clean else {}), **({"unregistered": left} if left else {})}
+    return {key: paths for key, paths in (("registered", clean), ("unregistered", left), ("changed_meanwhile", others))
+            if paths}

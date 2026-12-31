@@ -41,7 +41,13 @@ class Catalogue:
 
     @contextmanager
     def writing(self) -> Iterator[None]:
-        """Change the index in one transaction. One process writes at a time, the others wait."""
+        """Change the index in one transaction. One process writes at a time, the others wait.
+
+        Inside another ``writing`` the changes belong to its transaction.
+        """
+        if self.db.in_transaction:
+            yield
+            return
         self.db.execute("BEGIN IMMEDIATE")
         try:
             yield

@@ -71,3 +71,41 @@ def test_status_counts_broken_instances_and_creates_no_database(project, make_ex
     project.ok("uninstall", extension="sample@1.0.0")
     assert project.status()["counts"] == {"instances": 0, "broken": 1, "notices": 0}
     assert {path for path in (project.root / ".flowkit").rglob("*.sqlite3")} == before
+
+
+def test_notices_follow_a_note_that_was_handed_over(linked):
+    edit(linked, "two\n")
+    (linked.root / "a/n.md").rename(linked.root / "b/n.md")
+    linked.ok("check", instance="b")
+    [notice] = linked.ok("notices", instance="b")["notices"]
+    assert notice["target"] == "n" and [item["note"] for item in notice["notes"]] == ["far", "other"]
+    [own] = linked.ok("notices", instance="a")["notices"]
+    assert own["target"] == "b:n" and own["text"].startswith("`b:n` changed")
+
+
+def test_notices_follow_the_notes_that_rely_on_the_changed_one(linked):
+    edit(linked, "two\n")
+    # The id is taken in the other instance, so the note gets another one there.
+    linked.write("b/near.md", "of b\n")
+    linked.ok("register", instance="b", paths=["near.md"])
+    (linked.root / "b/sub").mkdir()
+    (linked.root / "a/near.md").rename(linked.root / "b/sub/near.md")
+    [moved] = linked.ok("check", instance="b")["instances"][0]["crossed"]
+    [notice] = linked.ok("notices", instance="b")["notices"]
+    assert [item["note"] for item in notice["notes"]] == ["far", "other", moved["to"].partition(":")[2]]
+    assert (notice["from"], notice["to"]) == (1, 2)
+    assert linked.ok("notices", instance="a")["notices"] == []
+
+
+def test_notices_follow_a_renamed_note_and_a_relinked_instance(linked):
+    linked.ok("unlink", instance="b", note="other", relation="based_on", targets=["a:n@1"])
+    edit(linked, "two\n")
+    linked.ok("describe", instance="b", note="far", id="distant")
+    assert [item["note"] for item in linked.ok("notices", instance="b")["notices"][0]["notes"]] == ["distant"]
+    (linked.root / "a").rename(linked.root / "c")
+    linked.write("flowkit.yaml", linked.read("flowkit.yaml").replace("- a\n", "- c\n"))
+    assert linked.ok("notices", instance="b")["notices"] == []
+    linked.ok("relink", old="a", new="c")
+    [notice] = linked.ok("notices", instance="b")["notices"]
+    assert notice["target"] == "c:n" and notice["to"] == 2
+    assert [item["target"] for item in linked.ok("notices", instance="c")["notices"]] == ["n"]

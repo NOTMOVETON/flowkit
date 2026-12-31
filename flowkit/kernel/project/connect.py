@@ -10,9 +10,10 @@ from ..errors import KernelError
 from ..extensions.approvals import Approvals, approval_command
 from ..extensions.contracts import skill_inputs
 from ..extensions.model import CORE_ID, Extension
-from ..extensions.store import ExtensionStore
+from ..extensions.store import ExtensionStore, Installed
 from ..fields import is_name, local_name, split_ref
 from ..io.files import ensure_dir, list_entries, write_text
+from ..io.git import ignored_by_git
 from ..io.paths import PROJECT_FILE, join, real_path
 from .config import (
     ExtensionPin, InstanceEntry, ProjectConfig, add_instance, instance_path, parse_config, read_config_text,
@@ -20,6 +21,7 @@ from .config import (
 )
 from .instance import INSTANCE_FILE, new_instance, parse_instance, read_instance_text, set_description
 from .mapfile import MAP_FILE, new_map, render_map
+from .pointer import written_by_us
 from .tree import Instance, Project, load_pinned, load_project, load_working
 
 
@@ -58,7 +60,7 @@ def _choose_pin(reference: str, root: Path, config: ProjectConfig, store: Extens
         record = store.index().get(ref)
         if record is None:
             raise store.not_installed(ref)
-        pin = ExtensionPin(identifier, split_ref(ref)[1], portable_source(record.source, root))
+        pin = ExtensionPin(identifier, split_ref(ref)[1], portable_source(record, root))
     declared = config.extensions.get(identifier)
     if declared is not None and (declared.version != pin.version or (
             pin.path is not None and real_path(root, str(declared.path)) != real_path(root, pin.path))):
@@ -68,14 +70,38 @@ def _choose_pin(reference: str, root: Path, config: ProjectConfig, store: Extens
     return declared or pin
 
 
-def portable_source(source: str, root: Path) -> str:
-    """Write a folder source inside the project relative to it, so that it survives a move."""
-    if os.path.isabs(source) and Path(source).is_relative_to(root):
-        return Path(source).relative_to(root).as_posix()
-    return source
+def portable_source(record: Installed, root: Path) -> str:
+    """Return the source to write into a project, with a folder relative to it where that may help elsewhere.
+
+    This is a folder inside the project, or one that a person named by a relative path, such as a
+    checkout next to the project. Any other folder stays absolute.
+    """
+    if os.path.isabs(record.source) and (record.relative or Path(record.source).is_relative_to(root)):
+        return Path(os.path.relpath(record.source, root)).as_posix()
+    return record.source
 
 
-def _notices(instance: Instance, existing: list[str], core: Extension, approvals: Approvals,
+def _content(project: Project, path: str, existing: list[str]) -> list[str]:
+    """Choose the entries of a folder that a person put there for themselves.
+
+    FlowKit's own files, folders of other instances, what git ignores and empty folders are none.
+    """
+    root, folder = project.root, project.root / path
+    own = {folder / INSTANCE_FILE, folder / MAP_FILE, root / PROJECT_FILE,
+           *(root / file for file in written_by_us(root)),
+           *(root / other for other in project.addresses if other != path)}
+    hidden = ignored_by_git(root)
+
+    def counts(entry: str) -> bool:
+        place = root / entry
+        if place in own or entry in hidden:
+            return False
+        return (not place.is_dir() or place.is_symlink()
+                or any(counts(join(entry, inner)) for inner in list_entries(root, entry)))
+    return [entry for entry in existing if counts(join(path, entry))]
+
+
+def _notices(instance: Instance, existing: list[str], content: list[str], core: Extension, approvals: Approvals,
              ) -> tuple[dict[str, str], ...]:
     notices = [{"code": warning.code, "message": warning.message} for warning in instance.warnings]
     extension = instance.extension
@@ -94,7 +120,7 @@ def _notices(instance: Instance, existing: list[str], core: Extension, approvals
     if used:
         notices.append({"code": "existing_place", "message": "These folders existed before and now hold FlowKit's own "
                         f"files: {', '.join(used)}. Set places in {INSTANCE_FILE} to use others."})
-    if existing:
+    if content:
         notices.append({"code": "existing_content", "message":
                         "The folder already had files. Nothing was moved; describe its folders and notes in the map."})
     return tuple(notices)
@@ -134,6 +160,7 @@ def connect(root: Path, reference: str, folder: str, name: str | None, store: Ex
     after = load_project(root, store, approvals, config=parse_config(updated), pending={path: own})
     instance = _checked(after, before, path)
 
+    content = _content(after, path, existing)
     ensure_dir(root, path)
     if created != written or not reconnected:
         write_text(root, join(path, INSTANCE_FILE), created, exclusive=not reconnected)
@@ -144,7 +171,7 @@ def connect(root: Path, reference: str, folder: str, name: str | None, store: Ex
         write_text(root, join(path, MAP_FILE), render_map(new_map(extension.manifest["layout"])), exclusive=True)
     write_text(root, PROJECT_FILE, updated)
     return Connected(instance, reconnected, moved_addresses(before, after),
-                     () if reconnected else _notices(instance, existing, store.core, approvals))
+                     () if reconnected else _notices(instance, existing, content, store.core, approvals))
 
 
 def _checked(after: Project, before: Project, path: str) -> Instance:

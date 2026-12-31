@@ -34,7 +34,9 @@ def _outcome(effect: Mapping[str, Any]) -> str:
         return effect["hint"]
     if effect["action"] == "operation":
         files = [f"{label} {', '.join(effect[key])}" for key, label in (
-            ("registered", "edited and registered"), ("unregistered", "left for you to register")) if key in effect]
+            ("registered", "edited and registered"), ("unregistered", "left for you to register"),
+            ("changed_meanwhile", "changed meanwhile, but not named by the operation, so maybe by somebody else:"))
+            if key in effect]
         return f"The operation `{effect['operation']}` ran" + (f"; {'; '.join(files)}" if files else "") + "."
     return ""
 

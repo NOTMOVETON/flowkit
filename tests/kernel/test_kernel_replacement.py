@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 import pytest
+import yaml
 
 from flowkit.kernel import api
 from flowkit.kernel.errors import KernelError
 from flowkit.kernel.extensions.sources import Fetched
+from flowkit.kernel.extensions.state_parts import PartForm
 from flowkit.kernel.search.api import Request, SearchContext
-from flowkit.kernel.state.api import Op, Part, StateService, Update
+from flowkit.kernel.state.api import Kind, Listed, MergeForm, Part, StateService, Update
+from flowkit.kernel.state.works import WorksKind
 from flowkit.kernel.storage.api import Change, StorageService
 
 
@@ -106,17 +109,14 @@ class PlainSearch:
                           if item is not None and item.text and request.text in item.text]
         return {"results": [{"ref": ref} for ref in found]}
 
-    def follow(self, change: Change) -> None:
-        self._followed.append((change.event, change.entry.id))
+    def follow(self, changes: Sequence[Change]) -> None:
+        self._followed += [(change.event, change.entry.id) for change in changes]
 
     def status(self, storage: StorageService) -> dict[str, Any]:
         return {"outdated": 0}
 
     def update(self, storage: StorageService, *, rebuild: bool = False) -> dict[str, Any]:
         return {"rebuilt": rebuild}
-
-    def fetch_model(self) -> dict[str, Any]:
-        raise KernelError("invalid_request", "There is no model.")
 
 
 def test_another_search_answers_follows_changes_and_reads_closed_works(one):
@@ -139,7 +139,6 @@ def test_another_search_answers_follows_changes_and_reads_closed_works(one):
     assert find(archive=True) == ["a:x", "a:works.w"]
     assert project.ok("index")["outdated"] == 0
     assert project.ok("index", action="rebuild")["rebuilt"] is True
-    assert project.call("index", action="fetch-model")["error"]["message"] == "There is no model."
     assert not (one.root / ".flowkit/index").exists()
 
 
@@ -167,14 +166,8 @@ def test_everything_that_concerns_state_goes_through_the_state_service(one):
         assert expected in calls, command
 
 
-class TallyKind:
+class TallyKind(Kind):
     """A state part that counts: every field is a whole number and never gets smaller."""
-
-    contract = None
-    nested = False
-
-    def load(self, part: Part, data: dict[str, Any]) -> dict[str, Any]:
-        return data
 
     def dump(self, part: Part, content: dict[str, Any]) -> dict[str, Any]:
         return dict(sorted(content.items()))
@@ -184,12 +177,6 @@ class TallyKind:
             if not isinstance(value, int):
                 raise KernelError("invalid_value", f"{name} must be a whole number.", field=name)
         return content
-
-    def record_path(self, part: Part, record: str | None) -> tuple[str, ...]:
-        return ()
-
-    def prepare(self, part: Part, op: Op) -> Op:
-        return op
 
     def commit(self, state: StateService, part: Part, update: Update) -> dict[str, Any]:
         after = self.validate(part, update.after)
@@ -219,6 +206,108 @@ def test_a_new_kind_of_state_works_from_the_manifest_to_the_command(project, mak
     changed.fails("set", "invalid_value", instance="a", target="votes", changes=["yes=1"])
     changed.fails("set", "invalid_value", instance="a", target="votes", changes=["yes=many"])
     assert "yes: 2" in changed.ok("open", address="a")["text"]
+
+
+class TicketsKind(WorksKind):
+    """Works that no extension includes: each declares its own part and may add fields."""
+
+    form = PartForm(described=True)
+
+
+class LoansKind(Kind):
+    """Records that can be removed, refer to notes, are listed in entries and count how often they were renewed."""
+
+    form = PartForm(contract="terms")
+    record = "loan"
+    removable = True
+    listed = True
+    references = ("covers",)
+    merging = MergeForm(rules={"renewed": lambda name, ours, theirs: ours[name] + theirs[name]})
+
+    def validate(self, part: Part, content: dict[str, Any]) -> dict[str, Any]:
+        return content
+
+    def commit(self, state: StateService, part: Part, update: Update) -> dict[str, Any]:
+        content = state.read(part)
+        if update.after:
+            state.write(part, {**content, update.record: update.after})
+            return {}
+        state.write(part, {name: fields for name, fields in content.items() if name != update.record})
+        return {"status": "removed"}
+
+    def overview(self, content: dict[str, Any]) -> list[Listed]:
+        return [Listed(name, fields, active="due" in fields) for name, fields in sorted(content.items())]
+
+
+def _with_kinds(kernel: api.Kernel) -> None:
+    kernel.state_kinds.update(tickets=TicketsKind(), loans=LoansKind())
+
+
+@pytest.fixture
+def desk(project, make_extension):
+    """A project whose instance has a part of a works-like and one of a records-like kind from outside."""
+    source = make_extension(
+        state={"works": "core.works", "tickets": {"kind": "tickets", "fields": {"room": "Where it is"}},
+               "loans": {"kind": "loans", "terms": "contracts/loans.yaml"}},
+        files={"contracts/loans.yaml": "properties: {}\n"},
+        assemblies={"order": {"text": "Order"}, "method": "instructions/method.md"})
+    changed = Changed(project, _with_kinds)
+    changed.ok("install", source=str(source))
+    changed.ok("connect", extension="sample", folder="a")
+    project.write("a/book.md", "Pages about tides\n")
+    changed.ok("register", instance="a", paths=["book.md"])
+    return changed
+
+
+def _give_the_book_away(desk: Changed) -> None:
+    desk.ok("connect", extension="sample", folder="b")
+    (desk.root / "a/book.md").rename(desk.root / "b/book.md")
+    desk.ok("register", instance="b", paths=["book.md"], moved_from="a:book")
+
+
+def test_a_works_like_kind_from_outside_does_all_that_works_do(desk):
+    def change(target: str, *changes: str, **args: Any) -> dict[str, Any]:
+        return desk.ok("set", instance="a", target=target, changes=list(changes), **args)
+
+    change("tickets.leak", "title=Stop the leak", "room=Cellar", "materials+=book")
+    change("tickets.paint", "title=Paint it", "after+=leak")
+    assert desk.ok("move", instance="a", target="tickets.paint", place="before", other="leak")["order"] == [
+        "paint", "leak"]
+    assert "Stop the leak" in desk.ok("open", address="a.check", work="leak")["text"]
+    assert "leak" in desk.ok("open")["text"]
+    other = api.dispatch("state", {"instance": "a"}, session="s2", root=desk.root, setup=_with_kinds)
+    assert other["open_in_another_session"] == ["tickets.paint", "tickets.leak"]
+    assert desk.call("forget", instance="a", note="book")["error"]["code"] == "note_in_use"
+    # Works of the same name in both parts do not touch each other.
+    change("works.leak", "title=Another leak")
+    closed = change("tickets.leak", "status=done", "outcome=The valve was old")
+    assert closed["file"].endswith("a/archive/tickets.yaml") and closed["fields"]["materials"] == ["book@1"]
+    assert desk.ok("state", instance="a", target="works.leak")["state"]["works.leak"]["title"] == "Another leak"
+    assert desk.ok("state", instance="a", target="tickets.leak")["state"]["tickets.leak"]["status"] == "done"
+    found = desk.ok("search", instance="a", query="valve", archive=True)["results"]
+    assert [item["ref"] for item in found] == ["tickets.leak"]
+    _give_the_book_away(desk)
+    assert desk.ok("reopen", instance="a", target="tickets.leak")["fields"]["materials"] == ["b:book"]
+    desk.fails("set", "invalid_request", instance="a", target="tickets.leak", remove=True)
+
+
+def test_a_records_like_kind_from_outside_is_removed_listed_referred_to_and_merged(desk, monkeypatch):
+    desk.ok("set", instance="a", target="loans.atlas", changes=["title=Atlas", "due=2027-01-02", "covers+=book"])
+    desk.ok("set", instance="a", target="loans.bird", changes=["title=Bird"])
+    entry = desk.ok("open", address="a")["text"]
+    assert "## Loans" in entry and entry.index("`atlas` — Atlas") < entry.index("`bird` — Bird")
+    assert "`a` · `atlas` — Atlas" in desk.ok("open")["text"]
+    assert desk.ok("state", instance="a", target="loans", limit=1)["counts"] == {"loans": 2}
+    assert "loan a: atlas" in str(desk.call("forget", instance="a", note="book")["error"])
+    _give_the_book_away(desk)
+    assert desk.ok("state", instance="a", target="loans.atlas")["state"]["loans.atlas"]["covers"] == ["b:book"]
+    desk.fails("reopen", "invalid_request", instance="a", target="loans.atlas")
+    for name, count in (("base", 1), ("ours", 2), ("theirs", 5)):
+        desk.write(f"{name}.yaml", f"bird: {{title: Bird, renewed: {count}}}\n")
+    monkeypatch.chdir(desk.root)
+    desk.ok("merge-file", base="base.yaml", ours="ours.yaml", theirs="theirs.yaml", path="a/state/loans.yaml")
+    assert yaml.safe_load((desk.root / "ours.yaml").read_text()) == {"bird": {"title": "Bird", "renewed": 7}}
+    assert desk.ok("set", instance="a", target="loans.bird", remove=True)["status"] == "removed"
 
 
 # Extension sources.

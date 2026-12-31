@@ -10,7 +10,7 @@ from types import MappingProxyType
 from typing import Any, Callable, Iterable, Mapping
 
 from .commands import config, context, extensions, hooks, project, search, state, storage, work
-from .commands.base import Command
+from .commands.base import Command, command_line
 from .config import UserConfig, merge_search
 from .context.entry import default_providers
 from .context.fitting import text_size
@@ -20,6 +20,7 @@ from .extensions.approvals import Approvals
 from .extensions.checks import load_extension
 from .extensions.model import CORE_ID, Extension
 from .extensions.sources import Sources, default_sources
+from .extensions.state_parts import Forms
 from .extensions.store import ExtensionStore
 from .io.paths import PROJECT_FILE, UserPaths, discover
 from .io.store import Store
@@ -33,7 +34,7 @@ from .search.service import Search
 from .state.api import Kind, StateFactory, StateService
 from .state.kinds import KINDS
 from .state.service import State
-from .storage.api import Observer, ReferenceSource, Rewriter, StorageFactory, StorageService
+from .storage.api import Observer, ReferenceSource, RenameObserver, Rewriter, StorageFactory, StorageService
 from .storage.service import Storage
 
 __all__ = ["BUNDLED", "COMMANDS", "Command", "Kernel", "KernelError", "Services", "Setup", "UserPaths", "discover",
@@ -99,6 +100,7 @@ class Kernel:
         self.services = default_services()
         self.providers = default_providers()
         self.change_observers: list[Observer] = []
+        self.rename_observers: list[RenameObserver] = []
         self.reference_sources: list[ReferenceSource] = []
         self.reference_rewriters: list[Rewriter] = []
         self.open_observers: list[OpenObserver] = []
@@ -133,13 +135,16 @@ class Kernel:
     @cached_property
     def core(self) -> Extension:
         """The bundled Core."""
-        return load_extension(self.bundled / CORE_ID, "bundled")
+        return load_extension(self.bundled / CORE_ID, "bundled", forms=self._part_forms())
 
     @cached_property
     def store(self) -> ExtensionStore:
         """Extensions installed for the user."""
-        return ExtensionStore(self.user.extensions, self.core, self.bundled,
-                              {name: kind.contract for name, kind in self.state_kinds.items()})
+        return ExtensionStore(self.user.extensions, self.core, self.bundled, self._part_forms())
+
+    def _part_forms(self) -> Forms:
+        """What extensions may declare for the kinds of state parts that are registered."""
+        return {name: kind.form for name, kind in self.state_kinds.items()}
 
     @cached_property
     def database(self) -> Store:
@@ -157,7 +162,8 @@ class Kernel:
         """
         return self.services.storage(
             project or self.project(), observers=[item for item in self.change_observers if item is not without],
-            reference_sources=self.reference_sources, reference_rewriters=self.reference_rewriters)
+            rename_observers=self.rename_observers, reference_sources=self.reference_sources,
+            reference_rewriters=self.reference_rewriters)
 
     def open_state(self, storage: StorageService) -> StateService:
         """Open the state of the project whose notes these are."""
@@ -166,10 +172,12 @@ class Kernel:
     @cached_property
     def search(self) -> SearchService:
         """The search of the project."""
-        return self.services.search(self.root, self._search_context)
+        return self.services.search(self.root, self.search_context)
 
-    def _search_context(self) -> SearchContext:
-        settings = merge_search(self.config.load().get("search", {}), load_config(self.root).search)
+    def search_context(self) -> SearchContext:
+        """What search is built from now; outside a project only the settings of the user count."""
+        project = load_config(self.root).search if self.has_project else {}
+        settings = merge_search(self.config.load().get("search", {}), project)
         return SearchContext(settings, self.search_parts, self.user.models, os.environ)
 
     def require_approved(self) -> None:
@@ -213,8 +221,8 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
         if spec is None:
             raise KernelError("unknown_command", f"Unknown command {command!r}.", known=sorted(_TABLE))
         if spec.audience == "human" and not human:
-            raise KernelError("human_required", f"Only a person can run {command}, in an interactive terminal.",
-                              command=command)
+            raise KernelError("human_required", f"Only a person can run {command}, in an interactive terminal: "
+                              f"{command_line(spec, args)}", command=command)
         validate(spec.arguments, args, label=command)
         kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
                         confirm=confirm, setup=setup)

@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
 import time
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Collection, Iterable, Iterator, Sequence
 
 from ..context.providers import Opened, Scope, Section
-from ..errors import KernelError
 from ..hooks.changelog import ChangeLog
 from ..hooks.effects import HookObserver
 from ..hooks.rules import declarations, watchlist
@@ -33,10 +32,12 @@ _MAX_SHOWN = 10
 def setup(kernel: Kernel) -> None:
     """Join the kernel: every registered change makes notices and fires hooks, entries show the notices,
     and a session follows changes since it opened something."""
-    def notify_dependents(change: Change) -> None:
-        Notices(kernel.database).add(change)
+    def notify_dependents(changes: Sequence[Change]) -> tuple[()]:
+        Notices(kernel.database).add(changes)
+        return ()
 
     kernel.change_observers += [notify_dependents, HookObserver(kernel)]
+    kernel.rename_observers.append(lambda project, names: Notices(kernel.database).rename(project, names))
     kernel.providers.register("notices", _notices_sections, order=NOTICES_ORDER)
     kernel.open_observers.append(_follow)
 
@@ -93,19 +94,20 @@ def _changed(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     place = place_of(storage.project, args["path"])
     if place is None:
         return _answer(nothing(), [])
+    key = session_key(session) if session is not None else None
     instance, path = place
     note = storage.maps.of(instance).files.get(path)
     with _reporting(kernel, instance.path, [note.id] if note else []):
         def look(storage: StorageService) -> Observed:
             entry = storage.maps.of(instance).files.get(path)
             return observe(storage, instance, entry.id) if entry else Observed(nothing(instance.address, path))
-        return _report(kernel, session, instance.path, path, look)
+        return _tokened(kernel, key, *_report(kernel, key, instance.path, path, look))
 
 
 def _wait(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     seconds = args.get("timeout", _DEFAULT_SECONDS)
     deadline = time.monotonic() + seconds
-    log = ChangeLog(kernel.database)
+    key, log = session_key(session) if session is not None else None, ChangeLog(kernel.database)
     storage = open_storage(kernel)
     instance = storage.project.instance(args["instance"])
     known = storage.maps.of(instance)
@@ -114,23 +116,23 @@ def _wait(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
         with changing(kernel, {}) as storage:
             instance = storage.project.instance(args["instance"])
             notes = [watch(storage, instance, note) for note in args["paths"]]
-        if session is not None:
-            log.begin(session_key(session))
+        if key is not None:
+            log.begin(key)
         kernel.stop_if_cancelled()
         # What was registered since the last call must not be missed between two calls.
         for note in notes:
-            missed = log.take(session, instance.path, note.path, note.id)
+            missed = log.unseen(key, instance.path, note.path, note.id)
             if missed:
-                return {**_together(missed), "timed_out": False}
+                return {**_tokened(kernel, key, _together(list(missed.values())), missed), "timed_out": False}
     while (found := wait_for_change(kernel.root, notes, deadline, kernel.stop_if_cancelled)) is not None:
-        answer = _look(kernel, session, instance.path, found)
+        answer, told = _look(kernel, key, instance.path, found)
         if answer["changed"]:
-            return {**answer, "timed_out": False}
+            return {**_tokened(kernel, key, answer, told), "timed_out": False}
     return {**nothing(args["instance"]), "effects": [], "timed_out": True,
             "text": f"None of these files changed within {seconds:g} seconds."}
 
 
-def _look(kernel: Kernel, session: str | None, folder: str, note: Watched) -> dict[str, Any]:
+def _look(kernel: Kernel, session: str | None, folder: str, note: Watched) -> tuple[dict[str, Any], Collection[int]]:
     """Take a change that was noticed into the map as far as its rule allows."""
     kernel.stop_if_cancelled()
     with _reporting(kernel, folder, [note.id]):
@@ -139,27 +141,31 @@ def _look(kernel: Kernel, session: str | None, folder: str, note: Watched) -> di
 
 
 def _report(kernel: Kernel, session: str | None, folder: str, path: str,
-            look: Callable[[StorageService], Observed]) -> dict[str, Any]:
+            look: Callable[[StorageService], Observed]) -> tuple[dict[str, Any], Collection[int]]:
     """Tell a session about a file: what others registered that it has not seen, and what is new.
 
-    A cancelled call leaves an edit that it has just registered in the log for every session, its own included.
+    Return the answer and the numbers of the reports in it. An edit that this call has just registered is
+    in the log for every session, its own included, until the answer is confirmed.
     """
     log, published = ChangeLog(kernel.database), {}
     with changing(kernel, published) as storage:
         seen = look(storage)
     answer = _answer(seen.result, published.get("effects", []))
-    try:
-        kernel.stop_if_cancelled()
-    except KernelError:
-        if seen.taken:
-            log.add(None, folder, path, answer["id"], answer)
-        raise
-    missed = log.take(session, folder, path, answer["id"])
     if seen.taken:
-        log.add(session, folder, path, answer["id"], answer)
-    # Without a change of its own the last look only confirms what the log tells in more detail.
-    confirms = not seen.taken and (answer["registered"] or not answer["changed"])
-    return _together(missed if missed and confirms else [*missed, answer])
+        log.add(folder, path, answer["id"], answer)
+    kernel.stop_if_cancelled()
+    missed = log.unseen(session, folder, path, answer["id"])
+    # The log has this edit too, and without one the last look only confirms what the log tells in more detail.
+    known = seen.taken or answer["registered"] or not answer["changed"]
+    reports = list(missed.values())
+    return _together(reports if reports and known else [*reports, answer]), missed
+
+
+def _tokened(kernel: Kernel, session: str | None, answer: dict[str, Any], told: Collection[int]) -> dict[str, Any]:
+    """Add the token that confirms the reports in an answer."""
+    if session is None or not told:
+        return answer
+    return {**answer, "token": ChangeLog(kernel.database).prepare(session, told)}
 
 
 def _answer(seen: dict[str, Any], effects: list[dict[str, Any]]) -> dict[str, Any]:
@@ -188,7 +194,7 @@ def _notices(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
 
 COMMANDS: tuple[Command, ...] = (
     Command("wait", "Wait until somebody changes one of the notes, and get the difference. Every session that "
-            "waits for a note or watches it is told about an edit once.",
+            "waits for a note or watches it is told about an edit.",
             arguments({
                 "instance": text("Address of the instance with the notes."),
                 "paths": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": r"\S"},

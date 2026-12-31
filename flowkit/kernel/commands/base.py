@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, Literal, Sequence
+import shlex
+from typing import TYPE_CHECKING, Any, Callable, Literal, Mapping, Sequence
+
+from ..schema import json_text
 
 if TYPE_CHECKING:
     from ..api import Kernel
@@ -28,6 +31,20 @@ class Command:
     audience: Literal["agent", "human", "tool"] = "agent"
     project: Literal["required", "optional", "new"] = "required"
     positional: tuple[str, ...] = ()
+
+
+def command_line(command: Command, args: Mapping[str, Any]) -> str:
+    """Write a call as a person types it. Arguments that make no sense there are left out."""
+    known = {name: value for name, value in args.items() if name in command.arguments["properties"]}
+    words = [_word(known.pop(name)) for name in command.positional if name in known]
+    for name, value in known.items():
+        option = "--" + name.replace("_", "-")
+        words += [option] if value is True else [option, _word(value)] if value is not False else []
+    return " ".join(["flowkit", command.name, *words])
+
+
+def _word(value: Any) -> str:
+    return shlex.quote(value if isinstance(value, str) else json_text(value))
 
 
 def arguments(properties: dict[str, dict], required: Sequence[str] = ()) -> dict[str, Any]:

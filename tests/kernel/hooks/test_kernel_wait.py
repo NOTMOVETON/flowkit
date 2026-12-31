@@ -108,7 +108,7 @@ def test_changed_registers_a_watched_file(lab, note, absolute):
     same = lab.ok("changed", path=given)
     assert (same["changed"], same["id"], same["text"], same["effects"]) == (False, "n", "", [])
     lab.write("a/n.md", "two\n")
-    result = lab.ok("changed", path=given)
+    result = told(lab, "s1", path=given)
     assert SHAPE <= result.keys() and "timed_out" not in result
     assert (result["changed"], result["instance"], result["id"], result["edition"]) == (True, "a", "n", 2)
     assert "+two" in result["text"] and "Look again" in result["text"] and "edition 2" in result["text"]
@@ -137,18 +137,35 @@ def test_changed_finds_the_nearest_instance(lab, note):
 def test_an_operation_result_reaches_the_message(lab, note):
     note("n.md", rule={"operation": "react"})
     lab.write("a/n.md", "edit\n")
-    result = lab.ok("changed", path="a/n.md")
+    result = told(lab, "s1")
     [effect] = result["effects"]
     assert effect["result"]["seen"]["event"] == "accepted" and "n.md" in effect["registered"]
     assert "The operation `react` ran" in result["text"]
     assert lab.ok("changed", path="a/n.md")["changed"] is False
 
 
-def told(lab, session, command="changed", **args):
-    """Run a command in a session of its own and return the result."""
-    result = api.dispatch(command, {"path": "a/n.md"} if command == "changed" else args, session=session, root=lab.root)
+def told(lab, session, command="changed", *, path="a/n.md", **args):
+    """Run a command in a session of its own, confirm the answer as a wrapper does, and return the result."""
+    result = api.dispatch(command, {"path": path} if command == "changed" else args, session=session, root=lab.root)
     assert result["ok"], result
+    if "token" in result:
+        confirmed = api.dispatch("ack", {"token": result.pop("token")}, session=session, root=lab.root)
+        assert confirmed["acknowledged"] is True
     return result
+
+
+def test_an_answer_that_was_not_confirmed_comes_again(lab, note):
+    note("n.md", rule="notify")
+    lab.ok("watchlist")
+    lab.write("a/n.md", "two\n")
+    waiting = {"instance": "a", "paths": ["n"], "timeout": 0.4}
+    lost = [lab.ok("changed", path="a/n.md"), lab.ok("wait", **waiting)]
+    assert all(answer["changed"] and "+two" in answer["diff"] for answer in lost)
+    assert lab.yaml("a/map.yaml")["files"]["n.md"]["edition"] == 2, "It is registered once all the same"
+    assert api.dispatch("ack", {"token": lost[1]["token"]}, session="other", root=lab.root)["acknowledged"] is False
+    assert lab.ok("ack", token=lost[1]["token"])["acknowledged"] is True
+    assert lab.ok("ack", token=lost[1]["token"])["acknowledged"] is False
+    assert lab.ok("wait", **waiting)["timed_out"] is True
 
 
 def test_every_session_is_told_once(lab, note):
@@ -245,12 +262,15 @@ def test_old_events_are_pruned(lab, note, monkeypatch):
     note("n.md", rule="notify")
     log = ChangeLog(Store(lab.root))
     for number in range(205):
-        log.add("one", "a", "n.md", "n", {"number": number})
-    assert [item["number"] for item in log.take("two", "a", "n.md", None)] == list(range(5, 205))
+        log.add("a", "n.md", "n", {"number": number})
+    unseen = log.unseen("two", "a", "n.md", None)
+    assert [item["number"] for item in unseen.values()] == list(range(5, 205))
+    assert log.acknowledge("two", log.prepare("two", unseen))
     now = time.time()
     monkeypatch.setattr("flowkit.kernel.hooks.changelog.time.time", lambda: now + 2 * 24 * 3600)
-    log.add(None, "a", "n.md", "n", {"number": "new"})
-    assert log.take("three", "a", "n.md", None) == [{"number": "new"}]
+    log.add("a", "n.md", "n", {"number": "new"})
+    unseen = log.unseen("three", "a", "n.md", None)
+    assert list(unseen.values()) == [{"number": "new"}] and log.acknowledge("three", log.prepare("three", unseen))
     with sqlite3.connect(lab.root / ".flowkit/store.sqlite3") as db:
         assert db.execute("SELECT COUNT(*) FROM change_seen").fetchone() == (1,)
 

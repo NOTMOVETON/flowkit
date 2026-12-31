@@ -4,12 +4,13 @@ from flowkit.kernel.errors import KernelError
 from flowkit.kernel.extensions.assemblies import used_assemblies
 from flowkit.kernel.extensions.checks import load_extension
 from flowkit.kernel.extensions.contracts import declared_settings, operation_contract, skill_inputs, skill_outputs
+from flowkit.kernel.state.kinds import KINDS
 
 ONE = {"do": {"description": "x", "instructions": "method"}}
 
 
 def load(folder, core):
-    return load_extension(folder, "working", core=core)
+    return load_extension(folder, "working", core=core, forms={name: kind.form for name, kind in KINDS.items()})
 
 
 def test_sample_loads(make_extension, core):

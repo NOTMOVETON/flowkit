@@ -75,6 +75,7 @@ def transfer(storage: Storage, moves: Sequence[NoteMove], *, folders: bool = Fal
         storage.shadows.remove(move.source.address, entry.id)
         for file in archive.editions_of(storage, move.source, entry.id).values():
             remove_file(*anchored(storage.root, file))
+    storage.renamed(names)
     return Transferred(names, paths, references)
 
 

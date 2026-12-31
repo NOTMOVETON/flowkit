@@ -9,12 +9,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
+from ..io.content import read_content
 from ..io.paths import join, within
 from ..project.tree import Instance
 from .check import unregistered
-from .model import NoteMove, Transferred
+from .model import NoteMove, Origin, Transferred
 from .refs import Ref
-from .scan import note_path
+from .register import lost_entry
 from .transfer import transfer
 
 if TYPE_CHECKING:
@@ -99,12 +100,29 @@ def follow(storage: Storage, instance: Instance, paths: Sequence[str] | None = N
 def arrivals(storage: Storage, instance: Instance, paths: Sequence[str],
              moved_from: str | None) -> list[dict[str, Any]]:
     """Hand over the notes that came from other instances to the paths being registered."""
-    found = [note_path(storage.project, instance, path) for path in paths]
+    found = [storage.note_path(instance, path) for path in paths]
     move = _moved_note(storage, instance, found[0], moved_from) if moved_from is not None else None
     if move is not None:
         return _described([move], transfer(storage, [move]))
     new = [path for path in found if path not in storage.maps.of(instance).files]
     return follow(storage, instance, new) if new else []
+
+
+def origin(storage: Storage, instance: Instance, path: str, note: str | None, moved_from: str | None) -> Origin | None:
+    """Find the note that a file being registered is, when it lay elsewhere before.
+
+    ``note`` is the id given for it and ``moved_from`` its former path or name. A file whose text is
+    registered elsewhere is found without them.
+    """
+    file = join(instance.path, path)
+    move = _moved_note(storage, instance, path, moved_from) if moved_from is not None else None
+    if move is not None:
+        return Origin(move.source, move.old_path, file)
+    content, found = storage.maps.of(instance), read_content(storage.root, file)
+    if found is None or path in content.files:
+        return None
+    former = lost_entry(storage, instance, content, found, note, moved_from)
+    return Origin(instance, former, file) if former is not None else None
 
 
 def _described(moves: Sequence[NoteMove], done: Transferred) -> list[dict[str, Any]]:

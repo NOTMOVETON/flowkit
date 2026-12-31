@@ -135,4 +135,4 @@ While the work was active, every new session saw it and where it stopped. Closed
 
 ## Status
 
-Version 0.10.0, developed on Linux. The plugins have been tested against the documented hook and MCP messages of Claude Code and Codex, not inside the running programs.
+Developed on Linux. `flowkit --version` shows the version. The plugins have been tested against the documented hook and MCP messages of Claude Code and Codex, not inside the running programs.

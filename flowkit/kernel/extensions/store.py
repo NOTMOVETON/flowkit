@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from functools import partial
 from hashlib import sha256
@@ -12,16 +12,16 @@ from pathlib import Path
 import shutil
 import stat
 from tempfile import TemporaryDirectory
-from typing import Any, Callable, Iterator, Literal, Mapping
+from typing import Any, Callable, Iterator, Literal
 
 from ..errors import KernelError
-from ..fields import fields, mapping, split_ref, string, version_key
+from ..fields import boolean, fields, mapping, split_ref, string, version_key
 from ..io import yaml
 from ..io.files import ensure_dir, lock, read_bytes, read_text, write_text
 from .checks import load_extension
-from .manifest import STATE_CONTRACTS
 from .model import CORE_ID, Extension, excluded
 from .sources import Sources
+from .state_parts import Forms
 
 _INDEX = "index.yaml"
 _LOCK = ".lock"
@@ -81,23 +81,26 @@ def folder_digest(folder: Path, *, installed: bool = False, copy_to: Path | None
 
 @dataclass(frozen=True)
 class Installed:
-    """An index record: where an installed version came from and what was copied."""
+    """An index record: where an installed version came from and what was copied.
+
+    ``relative`` marks a local folder that was named relative to where the person was.
+    """
 
     ref: str
     source: str
     digest: str
     installed: str
+    relative: bool = False
 
 
 class ExtensionStore:
-    """Installed extension versions of one user. ``contracts`` are the known kinds of state parts."""
+    """Installed extension versions of one user. ``forms`` are the known kinds of state parts."""
 
-    def __init__(self, directory: Path, core: Extension, shipped: Path,
-                 contracts: Mapping[str, str | None] = STATE_CONTRACTS) -> None:
+    def __init__(self, directory: Path, core: Extension, shipped: Path, forms: Forms) -> None:
         self.directory = directory
         self.core = core
         self._shipped = shipped
-        self._read = partial(load_extension, core=core, contracts=contracts)
+        self._read = partial(load_extension, core=core, forms=forms)
 
     def bundled(self) -> list[Extension]:
         """Return the extensions that come with FlowKit, without Core. They have to be installed like others."""
@@ -127,14 +130,16 @@ class ExtensionStore:
         records = {}
         for ref, node in mapping(data.get("extensions"), _INDEX).items():
             keys = ("source", "digest", "installed")
-            fields(mapping(node, ref), keys, f"{_INDEX} {ref}", required=keys)
+            fields(mapping(node, ref), (*keys, "relative"), f"{_INDEX} {ref}", required=keys)
             if split_ref(ref)[1] is None:
                 raise KernelError("extension_integrity", f"Invalid reference {ref!r} in the extension index.")
-            records[ref] = Installed(ref, *(string(node[key], f"{_INDEX} {ref} {key}") for key in keys))
+            records[ref] = Installed(ref, *(string(node[key], f"{_INDEX} {ref} {key}") for key in keys),
+                                     relative=boolean(node.get("relative", False), f"{_INDEX} {ref} relative"))
         return dict(sorted(records.items(), key=lambda item: _order(item[0])))
 
     def _write_index(self, records: dict[str, Installed]) -> None:
-        extensions = {ref: {"source": item.source, "digest": item.digest, "installed": item.installed}
+        extensions = {ref: {"source": item.source, "digest": item.digest, "installed": item.installed,
+                            **({"relative": True} if item.relative else {})}
                       for ref, item in sorted(records.items(), key=lambda item: _order(item[0]))}
         write_text(self.directory, _INDEX, yaml.dump({"format": 1, "extensions": extensions}))
 
@@ -191,11 +196,12 @@ class ExtensionStore:
             raise KernelError("reserved_id", "The id core belongs to the bundled Core.", path=str(folder))
         return extension
 
-    def install(self, folder: Path, source: str, *, expected: str | None = None, agree: Agree | None = None,
-                ) -> tuple[Extension, InstallStatus]:
+    def install(self, folder: Path, source: str, *, relative: bool = False, expected: str | None = None,
+                agree: Agree | None = None) -> tuple[Extension, InstallStatus]:
         """Copy a validated extension into the store and record its source.
 
-        ``agree`` is called with exactly the copy that will be installed and stops it by raising.
+        ``relative`` tells that the source was named as a relative path. ``agree`` is called with
+        exactly the copy that will be installed and stops it by raising.
 
         An equal copy is left alone. A copy damaged after installation is restored. Another
         content under the same version is ``version_conflict``.
@@ -215,9 +221,10 @@ class ExtensionStore:
             if agree is not None:
                 agree(extension, source)
             with self._locked():
-                return self._publish(stage, extension, source)
+                return self._publish(stage, extension, source, relative)
 
-    def _publish(self, stage: Path, extension: Extension, source: str) -> tuple[Extension, InstallStatus]:
+    def _publish(self, stage: Path, extension: Extension, source: str,
+                 relative: bool) -> tuple[Extension, InstallStatus]:
         """Move a checked copy into its place."""
         ref, digest, records = extension.ref, extension.digest, self.index()
         known = records.get(ref)
@@ -225,6 +232,8 @@ class ExtensionStore:
             raise KernelError("version_conflict", f"{ref} is already installed with other content. "
                               "Publish a new version or uninstall it first.",
                               extension=ref, installed=known.digest, candidate=digest)
+        if known is not None and known.source == source and relative and not known.relative:
+            self._write_index({**records, ref: replace(known, relative=True)})
         if known is not None and self.is_intact(ref):
             return self.load(ref), "unchanged"
         target = self._folder(ref)
@@ -234,7 +243,7 @@ class ExtensionStore:
         os.rename(stage, target)
         if known is None:
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            self._write_index({**records, ref: Installed(ref, source, digest, now)})
+            self._write_index({**records, ref: Installed(ref, source, digest, now, relative)})
         return self.load(ref), "installed" if known is None else "restored"
 
     def is_intact(self, ref: str) -> bool:
@@ -269,4 +278,4 @@ def fetch_and_install(store: ExtensionStore, sources: Sources, source: str, *, b
     """Fetch a source and install what it provides. ``expected`` fixes the ``id@version``, ``agree`` may refuse."""
     extension_id = split_ref(expected)[0] if expected else None
     with sources.fetch(source, base=base, extension_id=extension_id) as fetched:
-        return store.install(fetched.folder, fetched.source, expected=expected, agree=agree)
+        return store.install(fetched.folder, fetched.source, relative=fetched.relative, expected=expected, agree=agree)

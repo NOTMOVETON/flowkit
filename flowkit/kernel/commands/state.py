@@ -11,7 +11,7 @@ from ..errors import KernelError
 from ..io.files import project_lock, read_text, write_text
 from ..io.store import session_key
 from ..project.tree import Instance, Project, load_project
-from ..state.api import Part, SessionMemory, StateService, find_part, parts_of, works_part
+from ..state.api import Part, SessionMemory, StateService, find_part, parts_of
 from .base import Command, arguments, flag, text
 from .closed_works import ClosedWorks
 from .limits import page, paging
@@ -56,9 +56,9 @@ def _begin_work(kernel: Kernel, session: str, opened: Opened) -> None:
     """Note in the work which skill was opened for it."""
     if opened.skill is None or opened.skill.instance is None or opened.work is None:
         return
-    part = works_part(opened.skill.instance)
     with project_lock(kernel.root):
         state = kernel.open_state(open_storage(kernel))
+        part = state.works_part(opened.skill.instance, opened.work)
         state.begin(part, opened.work, opened.skill.name)
     state.memory(session).enter(part, opened.work)
 
@@ -76,13 +76,14 @@ def _show(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
         return {"instance": instance.address, **_contents(state, memory, {part.name: part}, args)}
     path = tuple(rest.split("."))
     value = state.read_item(part, rest)
-    if value is None and part.kind == "works":
-        value = state.closed(instance).get(rest)
+    holds_works = state.kinds[part.kind].closes
+    if value is None and holds_works:
+        value = state.closed(part).get(rest)
     elif value is not None:
         memory.show(part, {path: value})
     if value is None:
         raise KernelError("unknown_record", f"{part.name} has no {rest!r}.", part=part.name, record=rest)
-    works = [(part, path[0])] if part.kind == "works" else []
+    works = [(part, path[0])] if holds_works else []
     return {"instance": instance.address, "state": {args["target"]: value}, **_elsewhere(memory, works)}
 
 
@@ -91,22 +92,22 @@ def _contents(state: StateService, memory: SessionMemory, parts: Mapping[str, Pa
     """Show whole parts, but of many works or records only a page. Only what is shown counts as seen."""
     contents, counts, works = {}, {}, []
     for name, part in parts.items():
-        content = state.read(part)
-        shown = content if part.kind == "document" else dict(page(list(content.items()), args))
+        content, kind = state.read(part), state.kinds[part.kind]
+        shown = dict(page(list(content.items()), args)) if kind.record else content
         if len(shown) < len(content):
             counts[name] = len(content)
             memory.show(part, {(key,): value for key, value in shown.items()})
         else:
             memory.show(part, {(): content})
         contents[name] = shown
-        works += [(part, key) for key in shown] if part.kind == "works" else []
+        works += [(part, key) for key in shown] if kind.closes else []
     return {"state": contents, **({"counts": counts} if counts else {}), **_elsewhere(memory, works)}
 
 
 def _elsewhere(memory: SessionMemory, works: list[tuple[Part, str]]) -> dict[str, list[str]]:
     """Name the works that another session has touched recently."""
     touched = memory.elsewhere() if works else set()
-    names = [f"{part.name}.{name}" for part, name in works if (part.instance.path, name) in touched]
+    names = [f"{part.name}.{name}" for part, name in works if (part.instance.path, part.name, name) in touched]
     return {"open_in_another_session": names} if names else {}
 
 
@@ -121,9 +122,10 @@ def _set(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str,
         part, record = find_part(state.storage.project.instance(args["instance"]), args["target"])
         result = (state.update(key, part, record or None, args["changes"]) if "changes" in args
                   else state.remove(key, part, record or None))
-        works = state.read(part) if part.kind == "works" else {}
+        holds_works = state.kinds[part.kind].closes
+        works = state.read(part) if holds_works else {}
     memory = state.memory(key)
-    if part.kind == "works":
+    if holds_works:
         (memory.enter if record in works else memory.leave)(part, record)
     return {"instance": args["instance"], "target": args["target"], **result,
             **(_elsewhere(memory, [(part, record)]) if record in works else {})}
@@ -133,7 +135,7 @@ def _work_of(kernel: Kernel, args: dict[str, Any]) -> tuple[StateService, Part, 
     """Resolve ``<instance> <part>.<name>`` for commands that only works have."""
     state = kernel.open_state(open_storage(kernel))
     part, name = find_part(state.storage.project.instance(args["instance"]), args["target"])
-    if part.kind != "works" or not name:
+    if not state.kinds[part.kind].closes or not name:
         raise KernelError("invalid_request", f"Name a work, for example works.<name>, not {args['target']!r}.",
                           target=args["target"])
     return state, part, name
@@ -177,7 +179,7 @@ def _merge_file(kernel: Kernel, session: str | None, args: dict[str, Any]) -> di
                                   args["path"], kernel.approvals, open_state)
     texts = {name: read_text(*file) for name, file in files.items()}
     take = args.get("take")
-    merged = state.merge_texts(texts["base"], texts["ours"], texts["theirs"], args["path"], take or "ours")
+    merged = state.merge_texts(texts["base"], texts["ours"], texts["theirs"], Path.cwd() / args["path"], take or "ours")
     if merged.text != texts["ours"]:
         write_text(*files["ours"], merged.text)
     conflicts = [conflict.as_dict() for conflict in merged.conflicts]
@@ -206,11 +208,11 @@ COMMANDS: tuple[Command, ...] = (
     Command("set", "Change fields of a work, a record or a document, all or none. Creates what does not exist.",
             arguments({"instance": _INSTANCE, "target": text("<part>.<record>, or <part> for a single document."),
                        "changes": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "="},
-                                   "description": "field=value, field+=item and field-=item for lists, field= to "
-                                   "clear. A value is plain text, taken as it is; only a quoted value, [list], "
+                                   "description": "Needed unless the record is removed. field=value, field+=item and "
+                                   "field-=item for lists, field= to clear. A value is plain text, taken as it is; only a quoted value, [list], "
                                    "{mapping}, number, true, false or null is read as YAML. In a document a field may "
                                    "be a dotted path. status=done or cancelled closes a work."},
-                       "remove": flag("Remove the whole record. Only for parts of the kind records.")},
+                       "remove": flag("Remove the whole record. Works are closed instead.")},
                       ["instance", "target"]), _set, positional=("instance", "target", "changes")),
     Command("reopen", "Move a closed work back from the archive.",
             arguments({"instance": _INSTANCE, "target": _WORK}, ["instance", "target"]), _reopen,

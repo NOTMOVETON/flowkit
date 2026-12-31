@@ -5,6 +5,7 @@ from threading import Thread
 
 import pytest
 
+from flowkit.kernel import api
 from flowkit.kernel.config import SearchConfig, merge_search
 from flowkit.kernel.errors import KernelError
 from flowkit.kernel.search.embedders import HttpEmbedder
@@ -151,11 +152,11 @@ def test_the_local_model_must_be_installed_and_fetched(one, note, without, user)
     assert reason(one) == "semantic_not_installed"
     without()
     result = one.ok("search", instance="a", query="x")["unavailable"][0]
-    assert (result["code"], result["enable"]) == ("model_not_fetched", "flowkit index fetch-model")
+    assert (result["code"], result["enable"]) == ("model_not_fetched", "flowkit fetch-model")
     assert DEFAULT_MODEL in result["message"] and not user.models.exists()
     one.write("flowkit.yaml", one.read("flowkit.yaml") + "search: {model: other}\n")
     assert reason(one) == "unknown_model"
-    one.fails("index", "unknown_model", action="fetch-model")
+    one.fails("fetch-model", "unknown_model")
 
 
 @pytest.fixture
@@ -170,10 +171,13 @@ def tiny(parts, service) -> LocalModel:
 
 
 def test_fetching_a_model(one, tiny, user, service):
-    done = one.ok("index", human=False, action="fetch-model")
+    refused = one.fails("fetch-model", "human_required", human=False)
+    assert refused["message"].endswith(": flowkit fetch-model") and not service.requests
+    one.fails("index", "schema_validation", action="fetch-model")
+    done = one.ok("fetch-model")
     assert done["fetched"] is True and done["folder"] == str(tiny.folder(user.models))
     assert (tiny.folder(user.models) / "onnx/model.onnx").read_bytes() == b"weights"
-    assert one.ok("index", action="fetch-model")["fetched"] is False and len(service.requests) == 2
+    assert one.ok("fetch-model")["fetched"] is False and len(service.requests) == 2
 
 
 @pytest.mark.parametrize("damage", ["changed", "missing"])
@@ -182,5 +186,12 @@ def test_an_incomplete_download_leaves_nothing(one, tiny, user, service, damage)
         service.files["/onnx/model.onnx"] = b"other"
     else:
         del service.files["/onnx/model.onnx"]
-    one.fails("index", "model_download_failed", action="fetch-model")
+    one.fails("fetch-model", "model_download_failed")
     assert list(user.models.iterdir()) == []
+
+
+def test_a_model_is_fetched_outside_a_project_too(tiny, tmp_path, monkeypatch):
+    shown = []
+    done = api.dispatch("fetch-model", {}, human=True, confirm=lambda text: shown.append(text) or True)
+    assert done["fetched"] is True and tiny.url in shown[0] and done["folder"] in shown[0]
+    assert api.dispatch("fetch-model", {}, human=True, confirm=lambda text: False)["fetched"] is False

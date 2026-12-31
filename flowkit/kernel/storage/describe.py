@@ -74,7 +74,7 @@ def _folder_path(storage: Storage, instance: Instance, content: InstanceMap, val
         return path
     if path == "." or path in content.files or not (instance.folder / path).is_dir():
         return None
-    return note_path(storage.project, instance, path)
+    return storage.note_path(instance, path)
 
 
 def describe(storage: Storage, instance: Instance, target: str,
@@ -92,6 +92,7 @@ def describe(storage: Storage, instance: Instance, target: str,
         storage.maps.save(instance, content.with_file(path, entry))
         if entry.id != previous.id:
             storage.shadows.rename(instance.address, previous, entry.id)
+            storage.renamed({(instance.address, previous.id): (instance.address, entry.id)})
         storage.record([change_of(storage, instance, "described", path, entry, previous)])
     return path, entry
 

@@ -6,12 +6,14 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Mapping
 
 from ..errors import KernelError
-from ..extensions.manifest import STATE_CONTRACTS
+from ..extensions.state_parts import PartForm
 from ..fields import local_name
+from ..io import yaml
 from ..storage.api import parse_ref
-from .closing import close, read_archive
+from .closing import close
+from .merge import Merge, MergeForm, larger
 from .ops import Op, same
-from .parts import Part, Update
+from .parts import Kind, Listed, Part, Update
 from .work_rules import (
     ACTIVE, CLOSED, DONE, FIELDS, FILLED, FORMAT, LISTS, LIVE, OPEN, Works, check_work, closed_error, live_work,
     cancelled_prerequisites, parse_works, require_free, works_file,
@@ -25,11 +27,25 @@ def _extra(part: Part) -> dict[str, str]:
     return part.declaration.get("fields", {})
 
 
-class WorksKind:
+def _load_file(data: dict[str, Any]) -> dict[str, Any]:
+    """Read a file of live or closed works for a merge, whatever fields an extension has added."""
+    return works_file(parse_works(data, statuses=(*LIVE, *CLOSED), extra=None)) if data else {}
+
+
+def _render_file(merged: dict[str, Any], ours: dict[str, Any], merge: Merge) -> str:
+    return yaml.dump(works_file(merged.get("works") or {}))
+
+
+class WorksKind(Kind):
     """Works with nesting and dependencies. Closed ones move to the archive of the instance."""
 
-    contract = STATE_CONTRACTS["works"]
-    nested = False
+    form = PartForm(described=True, include="core.works", file="works.yaml")
+    record = "work"
+    references = ("materials",)
+    closes = True
+    merging = MergeForm(rules={"updated": larger, "closed": larger}, depths={"works": 2}, load=_load_file,
+                        render=_render_file, recognizes=lambda data: "format" in data and "works" in data)
+    listed = True
 
     def load(self, part: Part, data: dict[str, Any]) -> Works:
         """Read live works strictly, because the rules below rely on their form."""
@@ -42,12 +58,6 @@ class WorksKind:
     def validate(self, part: Part, content: dict[str, Any]) -> Works:
         """Check complete works. An operation cannot close one by replacing them."""
         return parse_works({"format": FORMAT, "works": content}, statuses=LIVE, extra=_extra(part))
-
-    def record_path(self, part: Part, record: str | None) -> tuple[str, ...]:
-        """Require the name of a work."""
-        if not record:
-            raise KernelError("invalid_request", f"Name a work: {part.name}.<name>.", part=part.name)
-        return (record,)
 
     def prepare(self, part: Part, op: Op) -> Op:
         """Check the field and the form of its value."""
@@ -72,7 +82,7 @@ class WorksKind:
 
     def commit(self, state: StateService, part: Part, update: Update) -> dict[str, Any]:
         """Apply the rules of works, then write the work or move it to the archive."""
-        works, archive = state.read(part), read_archive(state.storage.root, part.instance.places["archive"])
+        works, archive = state.read(part), state.closed(part)
         name = str(update.record)
         before = update.before or {}
         if update.before is None:
@@ -101,6 +111,19 @@ class WorksKind:
             return {**close(state, part, changed, archive, name), **report}
         state.write(part, changed)
         return report
+
+    def overview(self, content: Works) -> list[Listed]:
+        """List children after their parent and siblings in their order."""
+        children: dict[str | None, list[str]] = {}
+        for name, record in content.items():
+            parent = record.get("parent")
+            children.setdefault(parent if parent in content else None, []).append(name)
+        result, todo = [], [(name, 0) for name in reversed(children.get(None, []))]
+        while todo:
+            name, depth = todo.pop()
+            result.append(Listed(name, content[name], depth, active=content[name]["status"] == ACTIVE))
+            todo += [(child, depth + 1) for child in reversed(children.get(name, []))]
+        return result
 
 
 def _unpinned(text: str, part: Part) -> str:

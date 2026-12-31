@@ -50,7 +50,7 @@ flowkit connect core . --name wiki --description "Общие заметки"
 flowkit connect core robotics --description "Робототехника"
 ```
 
-`connect` creates the folder if it is missing and never moves or overwrites what is there. If the folder already has files, ask the agent to get to know it: the answer of `connect` names the skill for that under `initialize`.
+`connect` creates the folder if it is missing and never moves or overwrites what is there. If the folder already has files of yours, the answer says so; ask the agent to get to know it with the skill named under `initialize`.
 
 A project that came from somewhere else, such as a clone or a new git worktree, is not approved yet, and agents get nothing from it. Look at it, then run in your terminal, in its folder:
 
@@ -71,6 +71,8 @@ Four things need a person. Such a command works only in an interactive terminal,
 | code | `install`, `approve <id>`, `approve --path <folder>` | Agents may run the operations of this extension as programs on your computer, with your rights | `unapprove` |
 | an outside path | `allow-path <path>` | This project may use a folder or file outside it | `revoke-path <path>` |
 | an external service | `config search.external true` | Texts of your notes may be sent to the embedding service you configured | `config search.external false` |
+
+`config`, `sync`, `upgrade`, `uninstall` and `fetch-model`, which downloads the model for [search by meaning](install.md#semantic-search), work only in your terminal too.
 
 An approval holds for one user on one machine and is never stored in the project. Code approval belongs to the exact files that were installed. A working folder is approved once, and later changes in it run without another question.
 
@@ -114,7 +116,7 @@ reconnected: false
 initialize: robotics.reading.initialize
 ```
 
-`flowkit.yaml` now names the version and its source, so that `sync` can restore it elsewhere. A source that is a folder outside the project is recorded as an absolute path and exists only on your machine; install from git what you want to share.
+`flowkit.yaml` now names the version and its source, so that `sync` can restore it elsewhere. For that a folder has to be found from the project: one inside it, or one that you gave to `install` as a relative path, is recorded relative to the project. Any other folder is recorded as an absolute path and exists only on your machine; `status` and `sync` then name the extension under `source_hint`. Install from git what you want to share.
 
 **Disconnect** removes the instance from the project. The folder with notes, map, state and rules stays, and connecting it again picks everything up.
 
@@ -622,6 +624,7 @@ problems:
 |---|---|
 | `project_not_approved` | Look at the project, then run `flowkit allow` in its folder |
 | `code_not_approved` | Run the `flowkit approve` command from the message |
+| `sync` fails for a `source_hint` | The project names a folder of another machine. Write a path relative to the project or a `git+` address into `flowkit.yaml` |
 | `extension_not_installed` | `flowkit sync`, or `flowkit install <source>` when the project does not name the source |
 | `path_not_approved` | Run the `flowkit allow-path` command from the message, or correct the path |
 | A broken instance with `invalid_…` or `missing_file` | `flowkit rules <address> --check` lists everything to correct |

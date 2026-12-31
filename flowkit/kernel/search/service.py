@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 from ..errors import KernelError
 from ..storage.api import Change, StorageService
 from .api import Key, Request, SearchContext
 from .catalogue import discard
 from .index import SearchIndex, open_index
-from .models import choose_model, fetch
 from .notes import NOTES, note_document
 from .pipeline import search
 from .scope import scope_of
@@ -37,13 +36,15 @@ class Search:
         with open_index(self._root, self._context) as index:
             return search(index, storage, request, scope)
 
-    def follow(self, change: Change) -> None:
-        """Take in one registered change. A failure is not reported: the next search finds what was missed."""
-        if change.event == "found":
-            return  # Nobody has registered this edit yet.
+    def follow(self, changes: Sequence[Change]) -> None:
+        """Take in registered changes. A failure is not reported: the next search finds what was missed."""
+        registered = [change for change in changes if change.event != "found"]  # Nobody has registered a found edit yet.
+        if not registered:
+            return
         try:
-            with open_index(self._root, self._context, busy_seconds=_OBSERVER_SECONDS) as index:
-                self._take_in(index, change)
+            with open_index(self._root, self._context, busy_seconds=_OBSERVER_SECONDS) as index, index.changing():
+                for change in registered:
+                    self._take_in(index, change)
         except (KernelError, OSError):
             pass
 
@@ -75,13 +76,6 @@ class Search:
             for name in list(index.retrievers):
                 index.catch_up(name, None, None)
             return {**updated, **_described(index)}
-
-    def fetch_model(self) -> dict[str, Any]:
-        """Download the local model that the settings name."""
-        context = self._context
-        model = choose_model(context.parts.models, context.config.model)
-        fetched = fetch(model, context.models_folder)
-        return {"model": model.name, "fetched": fetched, "folder": str(model.folder(context.models_folder))}
 
 
 def _described(index: SearchIndex) -> dict[str, Any]:

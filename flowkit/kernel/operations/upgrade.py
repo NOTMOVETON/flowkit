@@ -62,7 +62,7 @@ def upgrade(kernel: Kernel, identifier: str, to: str) -> dict[str, Any]:
     answer = {"extension": identifier, "from": pin.version, "to": target.version}
     if target.version == pin.version:
         return {**answer, "status": "unchanged"}
-    source = portable_source(kernel.store.index()[target.ref].source, kernel.root)
+    source = portable_source(kernel.store.index()[target.ref], kernel.root)
     updated = pin_version(text, ExtensionPin(identifier, target.version, source))
     before = load_project(kernel.root, kernel.store, kernel.approvals, config=config)
     after = load_project(kernel.root, kernel.store, kernel.approvals, config=parse_config(updated))

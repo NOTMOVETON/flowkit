@@ -50,7 +50,7 @@ def test_a_nested_instance_does_not_inherit_rules(lab):
 
 def test_facts_that_cannot_be_used_are_explained(lab):
     lab.instance("code", "project: {docs: ../none}\n")
-    ordered(lab.text("code"), "## What it works on", "- Not available: Missing file or directory")
+    ordered(lab.text("code"), "## What it works on", "- Not available: project docs names ../none, which does not exist")
 
 
 def test_an_unreadable_map_does_not_close_the_instance(lab):

@@ -119,9 +119,11 @@ def _wake(payload: Mapping[str, Any], services: Services) -> Reply:
     agent = watched_agent(services, _key(payload), folder_field(payload))
     if agent is None:
         return Reply()
-    result = change_result(services, agent, path)
+    answer = change_result(services, agent, path)
+    result = answer.result
     if not result["ok"]:
         raise RuntimeError(result["error"]["message"])
     # Only the files of the watch list may wake: a changed declaration is watched for the list alone.
-    news = result["text"] if result["watched"] and result["changed"] else ""
-    return Reply(wake=fit_lines(news, _BUDGET, _CUT))
+    if not result["watched"] or not result["changed"]:
+        return Reply()
+    return Reply(wake=fit_lines(result["text"], _BUDGET, _CUT), confirm=answer.confirm)

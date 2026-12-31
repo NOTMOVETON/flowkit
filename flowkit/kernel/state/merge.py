@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, Mapping
 
+from ..io import yaml
 from .ops import FieldPath, same
 
 Side = Literal["ours", "theirs"]
@@ -82,6 +83,29 @@ class Merge:
             return self.rules[path[-1]](path[-1], our_entry, their_entry)
         self.conflicts.append(Conflict(path, base, ours, theirs))
         return ours if self.prefer == "ours" else theirs
+
+
+@dataclass(frozen=True)
+class MergeForm:
+    """How the files of one kind are taken apart for a merge and written again.
+
+    ``rules``, ``depths`` and ``whole`` are those of :class:`Merge`. ``load`` turns the YAML of a file, empty
+    when there was none, into what is merged, and ``render`` the merged content into the text of the
+    file, given also our version and the merge. ``recognizes`` tells such a file by its content alone, for
+    a file whose instance cannot be read now.
+    """
+
+    rules: Mapping[str, Rule] = field(default_factory=dict)
+    depths: Mapping[str, int] = field(default_factory=dict)
+    whole: frozenset[str] = frozenset()
+    load: Callable[[dict[str, Any]], dict[str, Any]] = lambda data: data
+    render: Callable[[dict[str, Any], dict[str, Any], Merge], str] = lambda merged, ours, merge: yaml.dump(merged)
+    recognizes: Callable[[Mapping[str, Any]], bool] = lambda data: False
+
+
+def larger(name: str, ours: Mapping[str, Any], theirs: Mapping[str, Any]) -> Any:
+    """Settle a field by its larger value: a rule for dates and counters."""
+    return max(ours[name], theirs[name])
 
 
 def _equal(left: Any, right: Any) -> bool:

@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Any, Iterator, Sequence
+from typing import TYPE_CHECKING, Iterator, Sequence
 
 from ..errors import KernelError
 from ..project.tree import Instance
-from ..state.api import ACTIVE, Part, SessionMemory, StateService, Works, parts_of, works_part
+from ..state.api import Kind, Listed, Part, SessionMemory, StateService, parts_of
 from .document import fenced_value, one_line
 from .providers import Scope, Section
 
@@ -20,7 +20,7 @@ _ELSEWHERE = "also open in another session"
 
 def require_work(state: StateService, instance: Instance, name: str) -> None:
     """Require a live work of the instance."""
-    state.live_work(works_part(instance), name)
+    state.live_work(state.works_part(instance, name), name)
 
 
 def works_sections(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
@@ -36,24 +36,27 @@ def works_sections(kernel: Kernel, session: str, scope: Scope) -> Iterator[Secti
             yield from _record(scope.state, memory, scope.instance, scope.work, scope.skill.name)
 
 
-def _parts(instance: Instance) -> list[Part]:
-    return [part for part in parts_of(instance).values() if part.kind == "works"]
+def _listed(state: StateService, instance: Instance) -> Iterator[tuple[Part, Kind]]:
+    """Go through the parts whose records entries list."""
+    for part in parts_of(instance).values():
+        if state.kinds[part.kind].listed:
+            yield part, state.kinds[part.kind]
 
 
 def _project(memory: SessionMemory, scope: Scope) -> Iterator[Section]:
     elsewhere = memory.elsewhere()
     found, unreadable = [], []
     for instance in scope.project.instances.values():
-        for part in _parts(instance):
+        for part, kind in _listed(scope.state, instance):
             try:
-                works = scope.state.read(part)
+                items = kind.overview(scope.state.read(part))
             except KernelError as exc:
                 unreadable.append(f"- `{instance.address}` — not available: {one_line(exc.message)}")
                 continue
-            found += [(part, name, record) for name, record in works.items() if record["status"] == ACTIVE]
-    found.sort(key=lambda item: not item[2].get("urgent", False))
+            found += [(part, item) for item in items if item.active]
+    found.sort(key=lambda pair: not pair[1].record.get("urgent", False))
     shown = found[:MAX_LISTED]
-    lines = [f"- `{part.instance.address}` · {_line(part, name, record, elsewhere)}" for part, name, record in shown]
+    lines = [f"- `{part.instance.address}` · {_line(part, item, elsewhere)}" for part, item in shown]
     if len(found) > len(shown):
         lines.append(f"- {len(found) - len(shown)} more; `state <instance>` shows them")
     if lines or unreadable:
@@ -62,62 +65,52 @@ def _project(memory: SessionMemory, scope: Scope) -> Iterator[Section]:
 
 
 def _instance(state: StateService, memory: SessionMemory, instance: Instance) -> Iterator[Section]:
-    for part in _parts(instance):
+    for part, kind in _listed(state, instance):
+        heading = f"## {part.name.capitalize()}"
         try:
-            works = state.read(part)
+            items = kind.overview(state.read(part))
         except KernelError as exc:
-            yield Section(part.name, f"## Works\n\nNot available: {exc.message}")
+            yield Section(part.name, f"{heading}\n\nNot available: {exc.message}")
             continue
-        if not works:
+        if not items:
             continue
         elsewhere = memory.elsewhere()
-        shown = list(_tree(works))[:MAX_LISTED]
-        lines = [f"{'  ' * depth}- {_line(part, name, works[name], elsewhere, status=True)}" for name, depth in shown]
-        more = f"\n- {len(works) - len(shown)} more" if len(works) > len(shown) else ""
-        yield Section(part.name, f"## Works\n\nIn the order of the queue; `state {instance.address} "
+        shown = items[:MAX_LISTED]
+        lines = [f"{'  ' * item.depth}- {_line(part, item, elsewhere, status=True)}" for item in shown]
+        more = f"\n- {len(items) - len(shown)} more" if len(items) > len(shown) else ""
+        yield Section(part.name, f"{heading}\n\nIn the order of the queue; `state {instance.address} "
                       f"{part.name}.<name>` shows one completely.\n\n" + "\n".join(lines) + more,
-                      partial(_remember, memory, [(part, name, works[name]) for name, _ in shown]))
+                      partial(_remember, memory, [(part, item) for item in shown]))
 
 
-def _tree(works: Works) -> Iterator[tuple[str, int]]:
-    """Go through works with their depth: children follow their parent, siblings keep their order."""
-    children: dict[str | None, list[str]] = {}
-    for name, record in works.items():
-        parent = record.get("parent")
-        children.setdefault(parent if parent in works else None, []).append(name)
-    todo = [(name, 0) for name in reversed(children.get(None, []))]
-    while todo:
-        name, depth = todo.pop()
-        yield name, depth
-        todo += [(child, depth + 1) for child in reversed(children.get(name, []))]
-
-
-def _line(part: Part, name: str, record: dict[str, Any], elsewhere: set[tuple[str, str]], *,
-          status: bool = False) -> str:
-    marks = [record["status"]] if status else []
+def _line(part: Part, item: Listed, elsewhere: set[tuple[str, str, str]], *, status: bool = False) -> str:
+    record = item.record
+    marks = [record["status"]] if status and "status" in record else []
     marks += ["urgent"] if record.get("urgent") else []
-    text = f"`{name}`{' [' + ', '.join(marks) + ']' if marks else ''} — {one_line(record['title'])}"
+    text = f"`{item.name}`{' [' + ', '.join(marks) + ']' if marks else ''}"
+    if "title" in record:
+        text += f" — {one_line(record['title'])}"
     if "now" in record:
         text += f" — now: {one_line(record['now'])}"
     if status and "after" in record:
         text += f" — after {', '.join(record['after'])}"
-    return text + (f" — {_ELSEWHERE}" if (part.instance.path, name) in elsewhere else "")
+    return text + (f" — {_ELSEWHERE}" if (part.instance.path, part.name, item.name) in elsewhere else "")
 
 
-def _remember(memory: SessionMemory, listed: Sequence[tuple[Part, str, dict[str, Any]]]) -> None:
+def _remember(memory: SessionMemory, listed: Sequence[tuple[Part, Listed]]) -> None:
     """Note the fields that a list gave completely."""
-    for part, name, record in listed:
-        given = {(name, key): record[key] for key in ("title", "now")
-                 if key in record and one_line(record[key]) == record[key]}
-        memory.show(part, {**given, (name, "status"): record["status"]})
+    for part, item in listed:
+        record = item.record
+        memory.show(part, {(item.name, key): record[key] for key in ("title", "now", "status")
+                           if key in record and one_line(record[key]) == record[key]})
 
 
 def _record(state: StateService, memory: SessionMemory, instance: Instance, name: str,
             skill: str) -> Iterator[Section]:
     """Show the work as it is once the skill is open; the state command area writes that change."""
-    part = works_part(instance)
+    part = state.works_part(instance, name)
     begun = state.begun(part, name, skill)
-    note = f"\n\nThis work is {_ELSEWHERE}." if (instance.path, name) in memory.elsewhere() else ""
+    note = f"\n\nThis work is {_ELSEWHERE}." if (instance.path, part.name, name) in memory.elsewhere() else ""
     if begun.cancelled:
         reasons = "; ".join(f"`{item['work']}`" + (f" ({one_line(item['outcome'])})" if "outcome" in item else "")
                             for item in begun.cancelled)

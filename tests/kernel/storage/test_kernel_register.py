@@ -294,10 +294,10 @@ def test_observers_see_changes_after_the_lock_is_released(two, note, monkeypatch
     two.ok("link", instance="b", note="y", relation="based_on", targets=["a:x@1"])
     seen = []
 
-    def observer(change):
-        seen.append(change)
+    def observer(changes):
+        seen.extend(changes)
         inner = two.ok("check", instance="b") if len(seen) == 1 else {}  # would hang inside the lock
-        return {"hint": change.path} if inner else None
+        return [{"hint": change.path} for change in changes if inner]
 
     monkeypatch.setattr(api.hooks, "setup", lambda kernel: kernel.change_observers.append(observer), raising=False)
     two.write("a/x.md", "Edited\n")
@@ -354,3 +354,18 @@ def test_the_ignore_globs_are_edited_by_command(one):
     assert one.ok("check", instance="a")["instances"][0]["new"] == ["build/out.md"]
     for pattern in ("/build/**", "./build/**", "../b/*"):
         one.fails("ignore", "invalid_path", instance="a", add=[pattern])
+
+
+def test_files_named_by_the_configuration_are_no_notes(one, note):
+    note(one, "a", "early.md", "Registered before the configuration named it\n")
+    for name in ("rules.md", "method.md", "more.md", "tpl.md", "project.md", "real.md"):
+        one.write(f"a/{name}", f"{name}\n")
+    one.write("a/instance.yaml", "format: 1\nextension: sample\nrules: {file: ./rules.md}\nskills:\n  investigate:\n"
+              "    add: {file: more.md}\n    replace: {method: {file: method.md}}\n"
+              "types: {diary: {description: A day, template: tpl.md}, log: {description: A log, template: early.md}}\n")
+    one.write("flowkit.yaml", one.read("flowkit.yaml") + "instructions: {file: a/project.md}\n")
+    [found] = one.ok("check", instance="a")["instances"]
+    assert found["new"] == ["real.md"] and "other_unregistered" not in found
+    assert "uses it as rules" in one.fails("register", "ignored_path", instance="a", paths=["rules.md"])["message"]
+    one.write("a/early.md", "Edited\n")
+    assert one.ok("register", instance="a", paths=["early.md"])["notes"][0]["edition"] == 2

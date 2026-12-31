@@ -1,79 +1,115 @@
-"""The note references that works keep, for the storage area: listing and correcting them."""
+"""The note references that state keeps, for the storage area: listing and correcting them."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator
+from typing import TYPE_CHECKING, Any, Iterator, Mapping, Sequence
 
 from ..errors import KernelError
 from ..io import yaml
+from ..io.files import list_entries, read_yaml
+from ..io.paths import anchored
 from ..project.instance import load_instance
-from ..project.tree import Project
+from ..project.tree import BrokenInstance
 from ..storage.api import Correction, HeldRef, Rewritten, parse_ref
-from .closing import ARCHIVE_FILE, read_archive
-from .parts import Part, parts_of
+from .closing import read_archive
+from .parts import Kind, Part, parts_of
 from .work_rules import Works, works_file
 
 if TYPE_CHECKING:
-    from .api import StateService
+    from .service import State
+
+_CLOSED = "closed"
 
 
-def held_refs(state: StateService) -> Iterator[HeldRef]:
-    """List the materials of all works, live and closed; closed ones pin editions."""
-    project = state.storage.project
-    for part in _live(project):
-        yield from _materials(part.instance.address, "work", state.read(part))
-    for address, place in _archives(project):
-        yield from _materials(address, "closed work", read_archive(project.root, place))
+def held_refs(state: State) -> Iterator[HeldRef]:
+    """List the notes that records refer to; those of closed works pin editions."""
+    for part, kind in _holding(state):
+        yield from _refs(part.instance.address, _name(kind), _records(kind, state.read(part)), kind.references)
+    for address, _, works, kind in _archives(state):
+        yield from _refs(address, f"{_CLOSED} {_name(kind)}", works, kind.references)
 
 
-def rewrite_refs(state: StateService, change: Correction) -> Iterator[Rewritten]:
-    """Correct the materials of all works, live and closed, after an address or an id changed."""
-    project = state.storage.project
-    for part in _live(project):
-        works, count = _corrected(state.read(part), change, part.instance.address)
+def rewrite_refs(state: State, change: Correction) -> Iterator[Rewritten]:
+    """Correct the references of records, also of closed works, after an address or an id changed."""
+    for part, kind in _holding(state):
+        records, count = _corrected(_records(kind, state.read(part)), change, part.instance.address, kind.references)
         if count:
-            yield Rewritten(part.instance.address, "works", part.file, state.text(part, works), count)
-    for address, place in _archives(project):
-        works, count = _corrected(read_archive(project.root, place), change, address)
+            content = records if kind.record else records[""]
+            yield Rewritten(part.instance.address, part.name, part.file, state.text(part, content), count)
+    for address, file, works, kind in _archives(state):
+        works, count = _corrected(works, change, address, kind.references)
         if count:
-            yield Rewritten(address, "closed works", place / ARCHIVE_FILE, yaml.dump(works_file(works)), count)
+            yield Rewritten(address, f"{_CLOSED} {file.stem}", file, yaml.dump(works_file(works)), count)
 
 
-def _live(project: Project) -> Iterator[Part]:
-    """List the parts with live works, also those switched off, because their files remain."""
+def _holding(state: State) -> Iterator[tuple[Part, Kind]]:
+    """List the parts that refer to notes, also those switched off, because their files remain."""
+    for instance in state.storage.project.instances.values():
+        for part in parts_of(instance, disabled=True).values():
+            if state.kinds[part.kind].references:
+                yield part, state.kinds[part.kind]
+
+
+def _archives(state: State) -> Iterator[tuple[str, Path, Works, Kind]]:
+    """List the closed works of every instance, working or broken, by address."""
+    project = state.storage.project
     for instance in project.instances.values():
-        yield from (part for part in parts_of(instance, disabled=True).values() if part.kind == "works")
-
-
-def _archives(project: Project) -> Iterator[tuple[str, Path]]:
-    """List the archive folder of every instance, working or broken, by address."""
-    for instance in project.instances.values():
-        yield instance.address, instance.places["archive"]
+        for part in state.works_parts(instance, disabled=True):
+            yield instance.address, state.closed_file(part), state.closed(part), state.kinds[part.kind]
     for broken in project.broken.values():
-        yield broken.address, _archive_place(project.root, broken.path)
+        for file, kind in _broken_archives(state, broken):
+            yield broken.address, file, read_archive(project.root, file), kind
 
 
-def _corrected(works: Works, change: Correction, address: str) -> tuple[Works, int]:
-    result, total = dict(works), 0
-    for name, record in works.items():
-        materials, count = change.rewrite(record.get("materials", ()), address)
-        if count:
-            result[name], total = {**record, "materials": materials}, total + count
+def _broken_archives(state: State, broken: BrokenInstance) -> Iterator[tuple[Path, Kind]]:
+    """Find the files of closed works of an instance whose extension is not known now.
+
+    A file with the usual name of a kind counts even when it is damaged, any other by its content.
+    """
+    root = state.storage.root
+    try:
+        place = load_instance(root, broken.path).places["archive"]
+    except KernelError:
+        place = "archive"
+    folder = Path(os.path.abspath(root / broken.path / place))
+    kinds = [kind for kind in state.kinds.values() if kind.closes]
+    for name in list_entries(*anchored(root, folder)):
+        if name.endswith(".yaml"):
+            kind = next((kind for kind in kinds if name == kind.form.file or _recognized(kind, folder, name)), None)
+            if kind is not None:
+                yield folder / name, kind
+
+
+def _recognized(kind: Kind, folder: Path, name: str) -> bool:
+    try:
+        return kind.merging.recognizes(read_yaml(*anchored(folder, folder / name)))
+    except KernelError:
+        return False
+
+
+def _name(kind: Kind) -> str:
+    return kind.record or "document"
+
+
+def _records(kind: Kind, content: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Return the records of a part; a document is one record without a name."""
+    return content if kind.record else {"": content}
+
+
+def _corrected(records: Mapping[str, dict[str, Any]], change: Correction, address: str,
+               names: Sequence[str]) -> tuple[dict[str, dict[str, Any]], int]:
+    result, total = dict(records), 0
+    for record in records:
+        for name in names:
+            refs, count = change.rewrite(result[record].get(name, ()), address)
+            if count:
+                result[record], total = {**result[record], name: refs}, total + count
     return result, total
 
 
-def _materials(address: str, kind: str, works: Works) -> Iterator[HeldRef]:
-    for name, record in works.items():
-        for text in record.get("materials", ()):
-            yield HeldRef(address, parse_ref(text), f"{kind} {address}: {name}")
-
-
-def _archive_place(root: Path, path: str) -> Path:
-    """Return the archive of an instance that cannot be loaded, the default one if its file is unreadable."""
-    try:
-        place = load_instance(root, path).places["archive"]
-    except KernelError:
-        place = "archive"
-    return Path(os.path.abspath(root / path / place))
+def _refs(address: str, kind: str, records: Mapping[str, dict[str, Any]], names: Sequence[str]) -> Iterator[HeldRef]:
+    for record, fields in records.items():
+        for text in (text for name in names for text in fields.get(name, ())):
+            yield HeldRef(address, parse_ref(text), f"{kind} {address}: {record}" if record else f"{kind} {address}")

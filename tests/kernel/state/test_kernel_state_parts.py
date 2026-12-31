@@ -5,15 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from kernel_state import TODAY
 
-from flowkit.kernel.extensions.manifest import STATE_CONTRACTS
 from flowkit.kernel.state import memory
-from flowkit.kernel.state.kinds import KINDS
 from flowkit.kernel.state.api import part_of
 from flowkit.kernel.state.service import State
-
-
-def test_every_declared_kind_is_registered():
-    assert KINDS.keys() == STATE_CONTRACTS.keys()
 
 
 def test_records_follow_their_contract(lab):
@@ -154,14 +148,15 @@ def test_an_operation_replaces_a_part_after_validation(lab):
     storage = open_storage(Kernel(lab.root, UserPaths.from_environment()))
     state, instance = State(storage), storage.project.instance("a")
     works, queue, plan = (part_of(instance, name) for name in ("works", "queue", "plan"))
-    state.replace(works, {"x": {"status": "open", "title": "X"}})
-    state.replace(queue, {"r": {"level": 1, "due": "x"}})
-    state.replace(plan, {"goal": "Ship"})
+    for part, content in ((works, {"x": {"status": "open", "title": "X"}}),
+                          (queue, {"r": {"level": 1, "due": "x"}}),
+                          (plan, {"goal": "Ship"})):
+        state.write(part, state.checked(part, content))
     assert state.read(works) == {"x": {"title": "X", "status": "open"}} and state.read(plan) == {"goal": "Ship"}
     for part, content in ((works, {"x": {"title": "X", "status": "done"}}), (queue, {"r": {}}), (queue, {"r": 1}),
                           (plan, {"mood": 1}), (plan, [])):
         with pytest.raises(KernelError):
-            state.replace(part, content)
+            state.checked(part, content)
     assert state.read(queue) == {"r": {"due": "x", "level": 1}}
 
 

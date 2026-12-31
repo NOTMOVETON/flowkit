@@ -120,3 +120,67 @@ def test_notes_that_git_ignores_on_purpose_stay_notes(lab, note):
     assert "new" not in lab.ok("check", instance="b")["instances"][0]
     lab.ok("describe", instance="b", note="private", about="Private notes")
     assert lab.ok("check", instance="b")["instances"][0]["new"] == ["private/n.md"]
+
+
+@pytest.fixture
+def edited_outside(lab, note):
+    """The owner edited ``a:n``, session s2 has seen that, moved the file and went on editing."""
+    note("n.md", "one\n")
+    lab.write("a/n.md", "owner\n")
+    run(lab, "s2", "check", instance="a")
+    return lab
+
+
+def move(lab, place):
+    (lab.root / "a/n.md").rename(lab.root / place)
+    lab.write(place, "owner and agent\n")
+
+
+@pytest.mark.parametrize("given", [{"moved_from": "n.md"}, {"id": "n"}])
+def test_the_mark_follows_a_file_that_moved(edited_outside, given):
+    lab = edited_outside
+    move(lab, "a/m.md")
+    run(lab, "s2", "check", instance="a")  # Says that the file is missing, which settles nothing.
+    refused = register(lab, "s2", "m.md", **given)["error"]
+    assert refused["code"] == "changed_outside" and "accept a m.md --moved-from n.md" in refused["message"]
+    [found] = refused["details"]["notes"]
+    assert found["path"] == "m.md" and "+owner and agent" in found["diff"]
+    assert list(lab.yaml("a/map.yaml")["files"]) == ["n.md"]
+    [done] = run(lab, "s2", "accept", instance="a", notes=["m.md"], moved_from="n.md")["notes"]
+    assert (done["path"], done["id"], done["edition"]) == ("m.md", "n", 2)
+    lab.write("a/m.md", "agent\n")
+    assert register(lab, "s2", "m.md")["ok"]
+
+
+def test_the_mark_follows_a_file_to_another_instance(edited_outside):
+    lab = edited_outside
+    move(lab, "b/n.md")
+    args = {"instance": "b", "paths": ["n.md"], "moved_from": "a:n"}
+    refused = run(lab, "s2", "register", **args)["error"]
+    assert refused["code"] == "changed_outside" and "accept b n.md --moved-from a:n" in refused["message"]
+    assert "n.md" in lab.yaml("a/map.yaml")["files"], "Nothing is handed over before the owner has decided"
+    done = run(lab, "s2", "accept", instance="b", notes=["n.md"], moved_from="a:n")
+    assert done["crossed"][0]["to"] == "b:n" and done["notes"][0]["edition"] == 2
+
+
+def test_the_mark_of_a_note_that_was_handed_over_stays(edited_outside):
+    lab = edited_outside
+    (lab.root / "a/n.md").rename(lab.root / "b/n.md")
+    # Another session, which did not see the edit of the owner, hands the note over and does not register the edit.
+    lab.write("b/n.md", "one\n")
+    assert run(lab, "s3", "check", instance="b")["instances"][0]["crossed"]
+    lab.write("b/n.md", "owner\n")
+    assert register(lab, "s2", "n.md")["error"]["code"] == "missing_file"
+    assert run(lab, "s2", "register", instance="b", paths=["n.md"])["error"]["code"] == "changed_outside"
+
+
+def test_a_file_that_was_no_note_cannot_be_accepted(lab, note):
+    lab.write("a/m.md", "x\n")
+    assert run(lab, "s2", "accept", instance="a", notes=["m.md"], moved_from="n.md")["error"]["code"] == "unknown_note"
+
+
+def test_moving_an_unmarked_note_needs_nobody(lab, note):
+    note("n.md", "one\n")
+    run(lab, "s2", "check", instance="a")
+    move(lab, "a/m.md")
+    assert register(lab, "s2", "m.md", moved_from="n.md")["notes"][0]["edition"] == 2
