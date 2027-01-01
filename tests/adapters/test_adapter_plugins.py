@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 
 import pytest
@@ -151,6 +152,26 @@ def test_install_from_the_checkout(machine):
                  f"claude plugin marketplace add '{REPOSITORY}'", "claude plugin install flowkit@flowkit"):
         assert line in done.stdout
     assert str(tools / "flowkit") in done.stdout
+
+
+def test_install_prints_usable_commands_for_a_checkout_with_quotes(machine, tmp_path):
+    bin_dir, _, _ = machine
+    checkout = tmp_path / "it's a \"local checkout\""
+    (checkout / "plugins/claude").mkdir(parents=True)
+    (checkout / "pyproject.toml").touch()
+    installer = checkout / "scripts/install.sh"
+    installer.parent.mkdir()
+    shutil.copy2(INSTALL, installer)
+
+    done = run(installer, path=bin_dir)
+    assert done.returncode == 0, done.stderr
+    for name in ("codex", "claude"):
+        program(bin_dir / name, 'printf "%s\\n" "$@"')
+        prefix = f"  {name} plugin marketplace add "
+        command, = (line for line in done.stdout.splitlines() if line.startswith(prefix))
+        called = run("sh", "-c", command, path=bin_dir)
+        assert called.returncode == 0, called.stderr
+        assert called.stdout.splitlines() == ["plugin", "marketplace", "add", str(checkout)]
 
 
 def test_install_does_not_overwrite(machine):

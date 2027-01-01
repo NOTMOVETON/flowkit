@@ -74,16 +74,19 @@ if [ "$(command -v flowkit || true)" != "$program" ]; then
     printf '%s\n' "$bin is not on PATH, or another flowkit comes first. Run: uv tool update-shell" >&2
 fi
 
+# A single quote ends the quoted argument, then is escaped before reopening it.
+marketplace_arg=$(printf '%s\n' "$marketplace" | sed "s/'/'\\\\''/g")
+
 cat <<TEXT
 
 FlowKit is installed: $program
 
 Add the plugin to Codex, then start Codex again and review the hooks with /hooks:
-  codex plugin marketplace add '$marketplace'
+  codex plugin marketplace add '$marketplace_arg'
   codex plugin add flowkit-v2@flowkit-local
 
 Add the plugin to Claude Code, then start a new session:
-  claude plugin marketplace add '$marketplace'
+  claude plugin marketplace add '$marketplace_arg'
   claude plugin install flowkit@flowkit
 
 Approve a project you trust, in its folder:
