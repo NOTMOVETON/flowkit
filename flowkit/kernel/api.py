@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from functools import cached_property
 import os
 from pathlib import Path
+import time
 from types import MappingProxyType
 from typing import Any, Callable, ContextManager, Iterable, Iterator, Mapping
 
 from .commands import (
-    config, context, extensions, following, hooks, programs, project, search, secrets, state, storage, work,
+    config, context, extensions, feedback, following, hooks, programs, project, search, secrets, state, storage, work,
 )
 from .commands.base import Command, command_line
 from .config import UserConfig, merge_search
@@ -48,7 +49,7 @@ __all__ = ["BUNDLED", "COMMANDS", "Command", "Kept", "Kernel", "KernelError", "S
            "discover", "dispatch", "dump", "load_value", "text_size"]
 
 BUNDLED = Path(__file__).resolve().parents[1] / "extensions"
-AREAS = (project, extensions, context, storage, state, work, search, following, hooks, config, secrets, programs)
+AREAS = (project, extensions, context, storage, state, work, search, following, hooks, config, secrets, programs, feedback)
 COMMANDS: tuple[Command, ...] = tuple(command for area in AREAS for command in area.COMMANDS)
 
 
@@ -82,6 +83,8 @@ def default_services() -> Services:
 
 
 Setup = Callable[["Kernel"], None]
+# Hears the name, arguments, error code (None for success) and elapsed milliseconds after a command.
+CommandObserver = Callable[["Kernel", Command, Mapping[str, Any], "str | None", int], None]
 # Sees the state of an instance right before and after a change of it.
 StateGuard = Callable[[StateService, Instance], ContextManager[None]]
 # Hears that an instance lies in another folder, given with the former and the new one. What an area keeps by
@@ -102,7 +105,7 @@ class Kernel:
                  sources: Sources | None = None, cancelled: Callable[[], bool] | None = None,
                  confirm: Callable[[str], bool] | None = None, enter: Callable[[str], str] | None = None,
                  progress: Progress | None = None, kept: Kept | None = None, setup: Setup | None = None,
-                 session: str | None = None) -> None:
+                 session: str | None = None, session_info: Mapping[str, str] | None = None) -> None:
         self._root = root
         self.user = user
         self.bundled = bundled
@@ -115,12 +118,14 @@ class Kernel:
         self.kept = kept or Kept()
         # The session whose work the changes of this command are; nobody's when it only notices an edit.
         self.author = session
+        self.session_info = session_info or {}
         self.approvals = Approvals(user.approvals, (user.config, user.data, user.cache))
         self.config = UserConfig(user.config_file)
         # Extension points. An area joins in from the optional ``setup(kernel)`` function of its
         # commands module, so adding or replacing an area never means editing another one.
         self.services = default_services()
         self.providers = default_providers()
+        self.command_observers: list[CommandObserver] = []
         self.change_observers: list[Observer] = []
         self.rename_observers: list[RenameObserver] = []
         self.folder_observers: list[FolderObserver] = []
@@ -271,6 +276,7 @@ def _needs_a_person(command: Command, args: Mapping[str, Any]) -> KernelError:
 
 
 def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, human: bool = False,
+             session_info: Mapping[str, str] | None = None,
              root: Path | None = None, cancelled: Callable[[], bool] | None = None,
              confirm: Callable[[str], bool] | None = None, enter: Callable[[str], str] | None = None,
              progress: Progress | None = None, kept: Kept | None = None, setup: Setup | None = None) -> dict[str, Any]:
@@ -283,8 +289,11 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
     showing it. ``cancelled`` tells whether the caller has given the call up; commands that take long, wait or tell
     something only once ask it. ``progress`` hears how far a long command is. A process that runs many commands owns
     one :class:`Kept` and passes it as ``kept`` every time, so that a loaded model serves all of them.
+    ``session_info`` is session metadata supplied by the wrapper, separate from command arguments.
     ``setup`` may replace or add parts of the kernel before the command runs.
     """
+    started = time.monotonic()
+    kernel = None
     try:
         spec = _TABLE.get(command)
         if spec is None:
@@ -296,7 +305,7 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
             validate(spec.arguments, args, label=command)
             kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
                             confirm=confirm, enter=enter, progress=progress, kept=kept, setup=setup,
-                            session=session)
+                            session=session, session_info=session_info)
             allowed = not refused or (spec.standing is not None and spec.standing(kernel, args))
         except KernelError as exc:
             if refused:
@@ -306,9 +315,14 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
             raise _needs_a_person(spec, args)
         result = {"ok": True, **spec.run(kernel, session, args)}
         json_text(result)
-        return result
     except KernelError as exc:
-        return {"ok": False, "error": exc.as_dict()}
+        result = {"ok": False, "error": exc.as_dict()}
     except OSError as exc:
-        return {"ok": False, "error": KernelError(
+        result = {"ok": False, "error": KernelError(
             "file_error", f"A file could not be accessed: {exc.strerror}.", path=str(exc.filename or "")).as_dict()}
+    if kernel is not None and spec is not None:
+        duration_ms = round((time.monotonic() - started) * 1000)
+        code = None if result["ok"] else result["error"]["code"]
+        for observer in kernel.command_observers:
+            observer(kernel, spec, args, code, duration_ms)
+    return result

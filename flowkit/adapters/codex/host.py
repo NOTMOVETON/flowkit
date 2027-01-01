@@ -15,7 +15,7 @@ from ..common.entry import Message, Seat, session_entry, worker_entry
 from ..common.host import Host, Reply, context_reply, refuse_once
 from ..common.payload import InvalidPayload, folder_field, text_field
 from ..common.registration import register_edits, warn_before_edits
-from ..common.sessions import agent_key
+from ..common.sessions import agent_key, host_session
 
 # Codex estimates four bytes per token. The plugin raises the limit of the entry to 4,000 tokens; every
 # other text has the default of about 2,500.
@@ -42,8 +42,12 @@ class CodexHost(Host):
         """The thread that made the call; Codex sends it although its documentation does not mention it."""
         return agent_key(self.name, meta.get("threadId"))
 
+    def process_key(self, environ: Mapping[str, str]) -> str | None:
+        """Use the Codex thread of a shell command, so the hook, MCP and shell share a session."""
+        return agent_key(self.name, environ.get("CODEX_THREAD_ID"))
+
     def process_folder(self, environ: Mapping[str, str]) -> Path | None:
-        """Nothing: Codex may start the server of a plugin in the folder of the plugin."""
+        """An MCP process can start in a plugin directory. Use the thread binding or an explicit project."""
         return None
 
 
@@ -54,18 +58,19 @@ def _key(identifier: object) -> str:
     return key
 
 
-def _seat(payload: Mapping[str, Any], thread: object) -> Seat:
-    return Seat(_key(thread), folder_field(payload), f"{CodexHost.name}:<agent id>", CodexHost.fills_session_key)
+def _seat(payload: Mapping[str, Any], thread: object, transcript: object = None) -> Seat:
+    info = host_session(CodexHost.name, thread, transcript)
+    return Seat(_key(thread), folder_field(payload), f"{CodexHost.name}:<agent id>", CodexHost.fills_session_key, info)
 
 
 def _session_start(payload: Mapping[str, Any], services: Services) -> Reply:
-    seat = _seat(payload, payload.get("session_id"))
+    seat = _seat(payload, payload.get("session_id"), payload.get("transcript_path"))
     return context_reply("SessionStart", session_entry(services, seat, text_field(payload, "source"), _ENTRY_BUDGET))
 
 
 def _subagent_start(payload: Mapping[str, Any], services: Services) -> Reply:
-    """Events of a subagent carry the session of its parent and the thread of its own in ``agent_id``."""
-    seat = _seat(payload, payload.get("agent_id"))
+    """Codex gives the parent's session id and the worker's agent id and transcript path."""
+    seat = _seat(payload, payload.get("agent_id"), payload.get("transcript_path"))
     return context_reply("SubagentStart", worker_entry(services, seat, _key(payload.get("session_id"))))
 
 

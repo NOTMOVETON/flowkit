@@ -77,6 +77,20 @@
 - [Какой текст побеждает и чего экземпляр изменить не может?](contracts/local-rules.md)
 - [Как посмотреть и проверить местные правила экземпляра?](contracts/local-rules-check.md)
 - [Какие чужие расширения и заметки видит экземпляр?](contracts/visibility.md)
+- [Что разовый вызов получает от вызывающего экземпляра?](contracts/caller-context.md)
+
+**Замечания и свои правила**
+
+- [Что такое замечание?](concepts/feedback.md)
+- [Как записать замечание по ходу работы?](scenarios/feedback-add.md)
+- [Как разобрать и закрыть замечание?](scenarios/feedback-fix.md)
+- [Как добавить правило для всех экземпляров расширения?](scenarios/adjust-extension-rules.md)
+- [Как сделать свою копию установленного расширения?](scenarios/copy-extension.md)
+- [Что попадает в замечание и кто его видит?](contracts/feedback.md)
+- [Какие команды сессии остаются в журнале?](contracts/command-history.md)
+- [Как действуют правила пользователя для расширения?](contracts/extension-rules.md)
+- [Какую копию расширения создаёт copy-extension?](contracts/copying-extensions.md)
+- [Как расширение указывает адрес для замечаний?](contracts/extension-feedback-address.md)
 
 **Что вы разрешаете**
 
@@ -314,6 +328,7 @@
 
 **Устройство: что получает агент и как доходят новости**
 
+- [Как из одной сессии получается замечание для другой?](architecture/feedback.md)
 - [Как собирается ответ `open`?](architecture/opening.md)
 - [Как FlowKit не повторяет сессии одно и то же?](architecture/delivery-once.md)
 - [Что FlowKit знает о сессии?](architecture/sessions.md)
@@ -409,6 +424,12 @@
 - [Почему у типов и связей нет своих версий, а у расширения есть?](decisions/one-version-per-extension.md)
 - [Почему расширение можно пробовать прямо из папки?](decisions/easy-extensions.md)
 - [Почему плагин один, а расширения ставятся отдельно?](decisions/one-plugin.md)
+
+**Замечания**
+
+- [Почему замечание записывают и разбирают только по просьбе?](decisions/feedback-on-request.md)
+- [Почему замечания хранятся в папке данных пользователя?](decisions/feedback-in-user-data.md)
+- [Почему замечание можно обработать без исходников расширения?](decisions/feedback-without-source.md)
 
 **Заметки, карта, связи**
 

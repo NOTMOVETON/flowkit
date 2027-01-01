@@ -17,6 +17,8 @@ def test_it_is_installed_by_a_person(place):
     ("create", {"practice": "Reviewing drawings"},
      ["practice: Reviewing drawings", "# Turn a practice", "## Cutting a practice", "## Try it out", "operation.start"]),
     ("port", {"source": "skills/review"}, ["# Port existing instructions", "mapping:", "## Try it out"]),
+    ("fix", {"target": "review", "remarks": ["42"]},
+     ["target: review", "42", "# Fix what remarks are about", "feedback.show", "feedback.close"]),
     ("manifest", {}, ["# extension.yaml", "core.write_note", "## Parts an instance may replace"]),
     ("contracts", {}, ["# Contracts", "caller.project.code", "format: reference"]),
     ("operations", {}, ["# State and operations", "core.works", "migrate"]),

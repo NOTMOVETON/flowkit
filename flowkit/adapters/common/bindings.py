@@ -6,7 +6,7 @@ one small private file per session in the user's FlowKit data folder and the ser
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import fcntl
 from hashlib import sha256
 import json
@@ -18,15 +18,18 @@ from typing import Callable
 
 from flowkit.kernel import api
 
+from .sessions import SessionInfo, host_session, with_plugin_version
+
 _KEEP_SECONDS = 30 * 24 * 3600
 
 
 @dataclass(frozen=True)
 class Binding:
-    """The project of a session and the folder the session was started in, when known."""
+    """The project, starting folder and identity the host gave for one session."""
 
     root: Path
     cwd: str | None = None
+    session_info: SessionInfo = field(default_factory=dict)
 
 
 class Bindings:
@@ -45,13 +48,18 @@ class Bindings:
             if data["session"] != key:
                 return None
             root = Path(data["project"])
-            return Binding(root, data.get("cwd")) if api.discover(root) == root else None
+            raw = data.get("session_info")
+            info: SessionInfo = {}
+            if isinstance(raw, dict):
+                info = host_session(raw.get("host"), raw.get("id"), raw.get("transcript_path"))
+                info = with_plugin_version(info, raw.get("plugin_version"))
+            return Binding(root, data.get("cwd"), info) if api.discover(root) == root else None
         except (OSError, ValueError, KeyError, TypeError, api.KernelError):
             return None
 
     def save(self, key: str, binding: Binding) -> None:
         """Bind a session. Without a writable folder the session only has to name its project itself."""
-        data = {"session": key, "project": str(binding.root), "cwd": binding.cwd}
+        data = {"session": key, "project": str(binding.root), "cwd": binding.cwd, "session_info": binding.session_info}
         try:
             self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             self._forget_old()

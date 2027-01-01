@@ -1,4 +1,4 @@
-"""Commands that install, approve and connect extensions."""
+"""Commands that install, copy, approve and connect extensions."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
 from ..extensions.approvals import approval_command
+from ..extensions.copies import copy_installed
 from ..extensions.model import CORE_ID, Extension
+from ..extensions.origin import describe_installed, source_description
 from ..extensions.store import fetch_and_install
 from ..fields import split_ref
 from ..io.files import project_lock
@@ -38,33 +40,42 @@ def _approved(extension: Extension) -> dict[str, list[dict[str, Any]]]:
             **({"approved_programs": programs} if programs else {})}
 
 
+def describe_source(kernel: Kernel, extension: Extension) -> dict[str, Any]:
+    """Describe the loaded extension's source and its contact for feedback."""
+    return source_description(kernel.store, kernel.sources, extension)
+
+
 def _list(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     installed = []
     for record in kernel.store.index().values():
         node: dict[str, Any] = {"extension": record.ref, "source": record.source}
+        origin = describe_installed(kernel.sources, record)
         try:
             extension = kernel.store.load(record.ref)
             node.update(description=extension.description, skills=list(extension.manifest["skills"]),
                         code_approved=kernel.approvals.code_approved(extension))
+            if "feedback" in extension.manifest:
+                node["feedback"] = extension.manifest["feedback"]
             if extension.modified:
                 node["modified"] = True
         except KernelError as exc:
             node["problem"] = {"code": exc.code, "message": exc.message}
-        installed.append(node)
+        installed.append({**node, **origin})
     result: dict[str, Any] = {"core": kernel.core.ref, "installed": installed}
     known = {split_ref(ref)[0] for ref in kernel.store.index()}
-    available = [_available(extension) for extension in kernel.store.bundled() if extension.id not in known]
+    available = [_available(kernel, extension) for extension in kernel.store.bundled() if extension.id not in known]
     if available:
         result["available"] = available
     if kernel.has_project and kernel.approvals.project_allowed(kernel.root):
-        result["project"] = describe_extensions(kernel)
+        result["project"] = describe_extensions(kernel, with_sources=True)
+    result["core_source"] = describe_source(kernel, kernel.core)
     return result
 
 
-def _available(extension: Extension) -> dict[str, str]:
+def _available(kernel: Kernel, extension: Extension) -> dict[str, Any]:
     """Describe an extension that comes with FlowKit and is not installed yet."""
     return {"extension": extension.ref, "description": extension.description,
-            "install": f"flowkit install bundled:{extension.id}"}
+            "install": f"flowkit install bundled:{extension.id}", **describe_source(kernel, extension)}
 
 
 def _validate(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -208,6 +219,13 @@ def _install(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
             "source": record.source, "digest": record.digest, **_approved(extension)}
 
 
+def _copy(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    kernel.require_approved()
+    with project_lock(kernel.root):
+        return copy_installed(kernel.store, kernel.sources, kernel.approvals, kernel.root,
+                              args["extension"], args["folder"])
+
+
 def _uninstall(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     ref = kernel.store.resolve(args["extension"])
     ask(kernel, "Remove this extension for all your projects; those that use it will report it as missing",
@@ -290,6 +308,10 @@ COMMANDS: tuple[Command, ...] = (
     Command("install", "Install an extension for all projects of this user and approve its code.",
             arguments({"source": text("Folder, git+<url>[@ref][#folder] or bundled:<id>.")}, ["source"]), _install,
             "human", "optional", ("source",)),
+    Command("copy-extension", "Make an editable copy of an installed version in a new project folder.",
+            arguments({"extension": _INSTALLED,
+                       "folder": text("New destination folder relative to the project root.")}, ["extension", "folder"]),
+            _copy, positional=("extension", "folder")),
     Command("uninstall", "Remove an installed extension version.",
             arguments({"extension": _INSTALLED}, ["extension"]), _uninstall, "human", "optional", ("extension",)),
     Command("approve", "Let the operations of an extension run.", _CODE, _approve, "human", "optional",

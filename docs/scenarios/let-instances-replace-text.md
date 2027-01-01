@@ -145,7 +145,7 @@ valid: true
 problems: []
 ```
 
-Без `--check` команда `flowkit rules choices` показывает каждую часть настройки и откуда она: из расширения или из `instance.yaml`. Теперь откройте навык:
+Без `--check` команда `flowkit rules choices` показывает [действующие значения и их источники](../contracts/local-rules-check.md). Теперь откройте навык.
 
 <!-- run -->
 ```sh
@@ -157,7 +157,7 @@ flowkit open choices.decide --inputs '{question: "Какой DDS взять?"}'
 ...
 ## Instructions
 
-When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the rules of the instance and of its repository, then the instructions of the assignment.
+When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the user rules for the extension, then the rules of the instance and of its repository, then the instructions of the assignment.
 
 ### From the extension `decisions`
 

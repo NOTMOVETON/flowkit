@@ -30,7 +30,7 @@ LAYERS = (
     {"context"},
     {"sessions"},
     {"operations", "programs"},
-    {"hooks"},
+    {"hooks", "feedback"},
     {"commands"},
     {"api"},
 )

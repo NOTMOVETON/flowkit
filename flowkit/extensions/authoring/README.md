@@ -7,9 +7,12 @@ flowkit install bundled:authoring
 flowkit connect authoring authoring
 ```
 
-Then ask the agent for what you want:
+Ask the agent for the result you need.
 
 - "Make an extension out of the way we review drawings" opens `authoring.create`.
 - "Port this skill folder to FlowKit" opens `authoring.port`.
+- "Fix the recorded remark about the drawings extension" opens `authoring.fix`.
+
+To fix a remark without connecting an authoring instance, install the extension and run `flowkit open ext:authoring.fix --inputs '{target: drawings}'`. To select specific remarks, pass the ids as strings, for example `remarks: ["42"]`.
 
 The skills `manifest`, `contracts`, `operations` and `testing` are the reference for the format. New extensions are written to `extensions/<id>` of the project; `template/` is what they start from.

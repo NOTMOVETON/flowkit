@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import os
 from pathlib import Path
 from typing import Callable
 
@@ -10,6 +11,7 @@ from .agent import Agent, Services
 from .bindings import Binding
 from .budget import Budget
 from .projects import approval_request, is_approved, session_root
+from .sessions import PLUGIN_VERSION_ENV, SessionInfo, with_plugin_version
 
 # After these events the host may have dropped texts that the session received before.
 _LOST_HISTORY = frozenset({"resume", "clear", "compact"})
@@ -27,6 +29,7 @@ class Seat:
     folder: Path
     worker_key: str = ""
     fills_key: bool = False
+    session_info: SessionInfo = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,11 @@ def _identity(seat: Seat) -> str:
             "`flowkit_assignments_create` with `delegate` hands it work.")
 
 
+def _bind(services: Services, seat: Seat, root: Path) -> None:
+    info = with_plugin_version(seat.session_info, os.environ.get(PLUGIN_VERSION_ENV))
+    services.bindings.save(seat.key, Binding(root, str(seat.folder), info))
+
+
 def session_entry(services: Services, seat: Seat, source: str, budget: Budget) -> Message:
     """Give a starting session the entry of its project, as many whole sections as the host passes on."""
     root = session_root(services, seat.key, seat.folder)
@@ -54,7 +62,7 @@ def session_entry(services: Services, seat: Seat, source: str, budget: Budget) -
         return Message()
     if not is_approved(services.dispatch, root):
         return Message(approval_request(root))
-    services.bindings.save(seat.key, Binding(root, str(seat.folder)))
+    _bind(services, seat, root)
     agent = Agent(services.dispatch, seat.key, root)
     if source in _LOST_HISTORY:
         agent.run("reset")
@@ -71,7 +79,7 @@ def worker_entry(services: Services, seat: Seat, parent: str) -> Message:
     root = session_root(services, parent, seat.folder)
     if root is None or not is_approved(services.dispatch, root):
         return Message()
-    services.bindings.save(seat.key, Binding(root, str(seat.folder)))
+    _bind(services, seat, root)
     own = ("This subagent works under its own identity, separate from its parent; use the tools, not the command "
            "line." if seat.fills_key else
            f"This subagent has a FlowKit session key of its own, `{seat.key}`; every call takes it as `_session`. The "

@@ -13,7 +13,7 @@ from ..errors import KernelError
 from ..project.tree import Instance, Project
 from ..state.api import StateService
 from ..storage.api import StorageService
-from .document import Document
+from .document import Document, TextOrigin
 from .routing import Extensions, ResolvedSkill
 from .sources import Sources
 from .state import PartTexts
@@ -30,12 +30,15 @@ class Section:
     of a slot twice unless it asks for it. Sections of a skill are always given. ``shown`` is called
     only when the section is really given out, which a size limit may prevent. ``results`` are the numbers of
     kept results of change rules in the section; they are dropped once the answer is confirmed.
+    ``origin`` marks a text to include in diagnostics. ``delivery_slot`` lets entries share a slot.
     """
 
     slot: str
     text: str
     shown: Callable[[], None] | None = None
     results: tuple[int, ...] = ()
+    origin: TextOrigin | None = None
+    delivery_slot: str = ""
 
 
 @dataclass(frozen=True)
@@ -127,5 +130,7 @@ class Providers:
         for item in self._registrations:
             for section in item.provider(kernel, session, scope):
                 name = slot_name(scope, item.name, section.slot)
-                document.add(name, section.text, slot="" if scope.skill else name, repeat=scope.requested,
-                             shown=section.shown, results=section.results)
+                slot = section.delivery_slot or name
+                document.add(name, section.text, slot="" if scope.skill else slot,
+                             repeat=scope.requested and not section.delivery_slot,
+                             shown=section.shown, results=section.results, origin=section.origin)

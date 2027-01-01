@@ -2,11 +2,11 @@
 
 `flowkit mcp` отдаёт агентам каждую команду одним инструментом MCP с теми же аргументами, проверками и отказами, что в оболочке. `flowkit mcp claude` и `flowkit mcp codex` добавляют нужное этим средам; их запускают плагины. Команд, которые может запускать только человек, среди инструментов нет, и вызвать их нельзя ни под каким именем. Долгие и одновременные вызовы описаны [отдельно](mcp-long-calls.md).
 
-Сказанное о `flowkit mcp codex` следует документации Codex и покрыто тестами, но на работающем Codex не проверено. Исключение — номер беседы, по которому берётся [ключ сессии](session-keys.md): в документации Codex его нет, он покрыт только тестами.
+В codex-cli 0.180.0 проверены подключение сервера, выбор проекта и вызовы из сессии и субагента. Как выбирать [ключ сессии](session-keys.md) и какие есть [ограничения проверки](environments.md#что-наблюдали-в-работающей-программе), описано отдельно.
 
 ## Имена и аргументы
 
-Имя инструмента — `flowkit_` и команда, где `_` вместо точек и дефисов: `assignments.create` — это `flowkit_assignments_create`, `setup-git` — `flowkit_setup_git`. Тексты FlowKit называют команды как в оболочке, а имеется в виду инструмент. Инструментов 49.
+Имя инструмента — `flowkit_` и команда, где `_` вместо точек и дефисов: `assignments.create` — это `flowkit_assignments_create`, `setup-git` — `flowkit_setup_git`. Тексты FlowKit называют команды как в оболочке, а имеется в виду инструмент. У [команд замечаний](feedback.md) пробел в командной строке тоже становится подчёркиванием, например `flowkit_feedback_add` для `flowkit feedback add`.
 
 Схема входа — схема команды плюс два поля:
 
@@ -80,7 +80,7 @@ echo '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"flowkit_al
 |---|---|
 | `flowkit mcp` | Проект, закреплённый за сессией, иначе проект папки, где запущен процесс |
 | `flowkit mcp claude` | Проект, закреплённый за сессией, иначе проект папки проекта Claude Code |
-| `flowkit mcp codex` | Проект, закреплённый за сессией. Папка процесса не считается: Codex может запустить сервер в папке плагина (вживую не проверено) |
+| `flowkit mcp codex` | Проект, закреплённый за сессией. Папка самого процесса не определяет, в каком проекте начата беседа |
 
 Если проекта не нашлось, ответ — `project_required`. Сессия закрепляется за первым разрешённым проектом, которым пользуется. `project_root` в другом проекте отвергается с `project_mismatch`, чтобы субагент или неверный путь не смешали два проекта в одном разговоре. За неразрешённым проектом сессия не закрепляется, ответ — `project_not_approved`. Относительный путь отвергается с `invalid_path`, папка без проекта над ней — с `project_not_found`.
 
@@ -92,12 +92,12 @@ echo '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"flowkit_al
 
 | Пометка | Инструменты |
 |---|---|
-| `readOnlyHint: true` | `status`, `extensions`, `validate`, `brief`, `read`, `map`, `types`, `links`, `problems`, `state`, `rules`, `assignments.get`, `assignments.resume`, `assignments.attachment`, `search`, `secrets`, `programs` |
-| `readOnlyHint: false`, `destructiveHint: false`, `openWorldHint: false` | `open`, `reset`, `ack`, `check`, `register`, `link`, `assignments.create`, `assignments.complete`, `assignments.problem`, `watchlist`, `follow` |
-| нет | Все остальные, например `call`, `set`, `revert`, `forget` |
+| `readOnlyHint: true` | `status`, `extensions`, `validate`, `brief`, `read`, `map`, `types`, `links`, `problems`, `state`, `rules`, `assignments.get`, `assignments.resume`, `assignments.attachment`, `search`, `secrets`, `programs`, `feedback.list`, `feedback.show`, `feedback.report` |
+| `readOnlyHint: false`, `destructiveHint: false`, `openWorldHint: false` | `open`, `reset`, `ack`, `check`, `register`, `link`, `assignments.create`, `assignments.complete`, `assignments.problem`, `watchlist`, `follow`, `feedback.add` |
+| нет | Все остальные, например `call`, `set`, `revert`, `forget`, `feedback.close`, `extension-rules`, `copy-extension` |
 
-Пометки говорят о проекте. «Только чтение» не значит, что в `.flowkit` ничего не пишется: `search` обновляет свой индекс. В Claude Code `open` ещё помечен как загружаемый с самого начала, а `open` и `brief` могут отдать до 400 000 знаков, не унося ответ в файл.
+Пометки говорят о проекте. «Только чтение» не значит, что в `.flowkit` ничего не пишется: `search` обновляет свой индекс, завершённые команды могут попасть в [журнал сессии](command-history.md). В Claude Code `open` ещё помечен как загружаемый с самого начала, а `open` и `brief` могут отдать до 400 000 знаков, не унося ответ в файл.
 
 ## Как увидеть нарушение
 
-`tools/list` должен давать 49 инструментов и ни одного для команды, которую `flowkit help <command>` помечает как команду для человека, а также для `note-status` и `merge-file`, которые вызывают программы. Текст инструмента должен совпадать с тем, что оболочка печатает при тех же аргументах и ключе.
+`tools/list` должен давать по одному инструменту на каждую [команду для агентов](command-arguments.md) и ни одного для команды, которую `flowkit help <command>` помечает как команду для человека, а также для `note-status` и `merge-file`, которые вызывают программы. Текст инструмента должен совпадать с тем, что оболочка печатает при тех же аргументах и ключе.

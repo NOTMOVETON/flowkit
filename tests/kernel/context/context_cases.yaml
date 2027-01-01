@@ -51,8 +51,8 @@
 - name: Entries are repeated only when they are missing or changed
   steps:
     - address: code.discuss
-      ordered: [Working with FlowKit, The example project publishes, Record decisions in the lab documentation,
-                Treat this checkout as read-only, Compare the options with the user]
+      ordered: [Working with FlowKit, The example project publishes, Compare the options with the user,
+                Record decisions in the lab documentation, Treat this checkout as read-only]
     - address: code.discuss
       contains: [Compare the options with the user]
       absent: [Working with FlowKit, The example project publishes, Record decisions, Treat this checkout]

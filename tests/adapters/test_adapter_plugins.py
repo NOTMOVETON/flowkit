@@ -39,26 +39,62 @@ def test_claude_marketplace_and_manifest():
 def test_codex_marketplace_keeps_the_old_plugin():
     entries = {item["name"]: item for item in load(REPOSITORY / ".agents/plugins/marketplace.json")["plugins"]}
     assert entries["flowkit"]["source"]["path"] == "./plugins/flowkit"
-    manifest = load(CODEX / "plugin.json")
+    manifest = load(CODEX / ".codex-plugin/plugin.json")
     assert (REPOSITORY / entries[manifest["name"]]["source"]["path"]).resolve() == CODEX
-    assert (CODEX / manifest["extensions"]["com.openai"]["hooks"]).is_file()
+    assert (CODEX / manifest["hooks"]).is_file()
+    assert (CODEX / manifest["mcpServers"]).is_file()
+    assert (CODEX / manifest["skills"] / "flowkit/SKILL.md").is_file()
 
 
-def test_every_hook_and_server_starts_the_launcher():
+def test_every_claude_hook_and_the_server_start_the_launcher():
     parser, _ = build_parser()
-    commands = []
-    for _, _, handler in handlers(CLAUDE):
-        commands.append((CLAUDE, handler["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(CLAUDE)), handler["args"]))
-    for _, _, handler in handlers(CODEX):
-        quoted, *args = handler["command"].split(" ")
-        commands.append((CODEX, quoted.strip('"').replace("${PLUGIN_ROOT}", str(CODEX)), args))
     server = load(CLAUDE / ".mcp.json")["mcpServers"]["flowkit"]
-    commands.append((CLAUDE, server["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(CLAUDE)), server["args"]))
-    server = load(CODEX / "mcp.json")["mcpServers"]["flowkit"]
-    commands.append((CODEX, str(CODEX / server["command"]), server["args"]))
-    for plugin, program, args in commands:
-        assert Path(program).resolve() == plugin / "scripts/launch.sh" and os.access(program, os.X_OK)
-        assert parser.parse_args(args).host == plugin.name
+    for entry in [*(handler for _, _, handler in handlers(CLAUDE)), server]:
+        launcher = entry["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(CLAUDE))
+        assert Path(launcher).resolve() == CLAUDE / "scripts/launch.sh" and os.access(launcher, os.X_OK)
+        assert parser.parse_args(entry["args"]).host == CLAUDE.name
+
+
+@pytest.mark.parametrize("custom", [False, True])
+def test_codex_mcp_gets_the_same_home_and_program_as_the_hooks(tmp_path, custom):
+    """Codex only forwards the environment names that the plugin lists for its MCP process."""
+    server = load(CODEX / ".mcp.json")["mcpServers"]["flowkit"]
+    assert set(server["env_vars"]) == {"FLOWKIT_BIN", "FLOWKIT_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
+                                      "XDG_CACHE_HOME"}
+    where = tmp_path / "with spaces" / "flowkit" if custom else tmp_path / "flowkit"
+    binary = program(where, 'printf "%s\\n" "$FLOWKIT_HOME" "$@"')
+    given = {"FLOWKIT_HOME": str(tmp_path / "chosen home"), **({"FLOWKIT_BIN": str(binary)} if custom else {})}
+    done = run(server["command"], *server["args"], path=tmp_path, **given, **server["env"])
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines() == [given["FLOWKIT_HOME"], "mcp", "codex"]
+    for _, _, handler in handlers(CODEX):
+        done = run("sh", "-c", handler["command"], path=tmp_path, **given)
+        assert done.returncode == 0, done.stderr
+        assert done.stdout.splitlines() == [given["FLOWKIT_HOME"], "hook", "codex"]
+
+
+@pytest.mark.parametrize("plugin", [CLAUDE, CODEX], ids=lambda path: path.name)
+def test_mcp_plugin_version_matches_manifest(plugin):
+    manifest = load(plugin / f".{plugin.name}-plugin/plugin.json")
+    server = load(plugin / ".mcp.json")["mcpServers"]["flowkit"]
+    assert server["env"]["FLOWKIT_PLUGIN_VERSION"] == manifest["version"]
+
+
+@pytest.mark.parametrize("plugin", [CLAUDE, CODEX], ids=lambda path: path.name)
+def test_start_hooks_pass_the_plugin_manifest_version(plugin, tmp_path):
+    manifest = load(plugin / f".{plugin.name}-plugin/plugin.json")
+    binary = program(tmp_path / "with spaces" / "flowkit", 'printf "%s\\n" "$FLOWKIT_PLUGIN_VERSION" "$@"')
+    starts = {event: handler for event, _, handler in handlers(plugin) if event in ("SessionStart", "SubagentStart")}
+    assert set(starts) == {"SessionStart", "SubagentStart"}
+    for handler in starts.values():
+        if plugin == CLAUDE:
+            command = handler["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(plugin))
+            args = handler["args"]
+        else:
+            command, args = "sh", ["-c", handler["command"]]
+        done = run(command, *args, path=tmp_path, FLOWKIT_BIN=str(binary), FLOWKIT_PLUGIN_VERSION="old")
+        assert done.returncode == 0, done.stderr
+        assert done.stdout.splitlines() == [manifest["version"], "hook", plugin.name]
 
 
 def test_hook_events_and_matchers():
@@ -75,15 +111,23 @@ def test_hook_events_and_matchers():
         assert re.search(matcher, "apply_patch") and not re.search(matcher, "Bash")
 
 
-def test_both_plugins_carry_the_same_skill():
-    text = (CLAUDE / "skills/flowkit/SKILL.md").read_text(encoding="utf-8")
-    assert text == (CODEX / "skills/flowkit/SKILL.md").read_text(encoding="utf-8")
-    assert (CLAUDE / "scripts/launch.sh").read_bytes() == (CODEX / "scripts/launch.sh").read_bytes()
-    _, front, body = text.split("---\n", 2)
-    assert set(yaml.safe_load(front)) == {"name", "description"} and yaml.safe_load(front)["name"] == "flowkit"
-    assert len(body.splitlines()) < 40
+def test_both_plugins_carry_the_flowkit_skill():
+    assert not (CODEX / "scripts/launch.sh").exists()
     for plugin in (CLAUDE, CODEX):
         assert [path.parent.name for path in plugin.glob("skills/*/SKILL.md")] == ["flowkit"]
+        text = (plugin / "skills/flowkit/SKILL.md").read_text(encoding="utf-8")
+        _, front, body = text.split("---\n", 2)
+        metadata = yaml.safe_load(front)
+        assert set(metadata) == {"name", "description"} and metadata["name"] == "flowkit"
+        assert "record, review or fix feedback" in metadata["description"] and len(body.splitlines()) < 40
+        assert all(tool in body for tool in ("flowkit_open", "flowkit_register", "flowkit_feedback_add",
+                                             "flowkit_feedback_list", "flowkit_feedback_show", "ext:authoring.fix"))
+        if plugin == CLAUDE:
+            assert all(word in body for word in ("`Edit`", "`Write`", "`NotebookEdit`", "session key", "wake"))
+        else:
+            assert all(word in body for word in ("`apply_patch`", "`/hooks`", "private FlowKit data",
+                                                 "When asked to wait", "flowkit_wait", "flowkit_changed",
+                                                 "`$flowkit-v2:flowkit`"))
 
 
 def program(path: Path, body: str) -> Path:
@@ -98,9 +142,8 @@ def run(command, *args, path: Path, **environ):
                           env={"PATH": f"{path}:/usr/bin:/bin", "HOME": os.environ["HOME"], **environ})
 
 
-@pytest.mark.parametrize("plugin", [CLAUDE, CODEX], ids=lambda path: path.name)
-def test_the_launcher_finds_the_program(plugin, tmp_path):
-    launcher, bin_dir = plugin / "scripts/launch.sh", tmp_path / "bin"
+def test_the_launcher_finds_the_program(tmp_path):
+    launcher, bin_dir = CLAUDE / "scripts/launch.sh", tmp_path / "bin"
     bin_dir.mkdir()
     missing = run(launcher, "mcp", path=bin_dir)
     assert missing.returncode == 1 and "was not found: flowkit" in missing.stderr

@@ -17,7 +17,7 @@ from typing import Any, Callable, Iterator, Literal
 from ..errors import KernelError
 from ..fields import boolean, fields, mapping, split_ref, string, version_key
 from ..io import yaml
-from ..io.files import ensure_dir, lock, read_bytes, read_text, write_text
+from ..io.files import checked_path, ensure_dir, lock, read_bytes, read_text, write_text
 from ..io.paths import PROJECT_FILE
 from .checks import load_extension
 from .model import CORE_ID, Extension, excluded
@@ -186,6 +186,17 @@ class ExtensionStore:
             raise KernelError("extension_integrity", f"The folder of {ref} now contains {extension.ref}.",
                               extension=ref)
         return extension
+
+    def copy_installed(self, ref: str, stage: Path) -> Installed:
+        """Copy the bytes of an installed version and verify them against its index record."""
+        record = self.index().get(ref)
+        if record is None:
+            raise self.not_installed(ref)
+        folder = checked_path(self._folder(ref), directory=True)
+        if folder_digest(folder, installed=True, copy_to=stage) != record.digest:
+            raise KernelError("extension_integrity", f"The files of {ref} changed after installation. Restore "
+                              "the installed version and try again.", extension=ref)
+        return record
 
     def read_folder(self, folder: Path) -> Extension:
         """Check a working folder, which may be that of Core, and return what it holds."""

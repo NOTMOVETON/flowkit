@@ -66,8 +66,13 @@ class _Saved(NamedTuple):
 
 def _owner_identity(owner: Owner) -> dict[str, Any]:
     # A working folder has no digest: its texts may change at any time, its contracts are compared below.
+    config = asdict(owner.instance.config) if owner.instance else None
+    if config is not None:
+        # Keep the same definition for existing assignments after adding user rule switches.
+        for rules in config["skills"].values():
+            rules["enabled"] = rules.pop("switch") is not False
     return {"address": owner.address, "extension": owner.extension.ref, "digest": owner.extension.digest,
-            "config": asdict(owner.instance.config) if owner.instance else None}
+            "config": config}
 
 
 def _step_identity(step: ResolvedSkill) -> dict[str, Any]:
@@ -213,7 +218,7 @@ class Assignments:
         document = Document({}, limit_bytes)
         for item in answer.fragments:
             document.add(item.source, item.text, slot=item.slot, shown=item.shown, stands_for=item.stands_for,
-                         results=item.results)
+                         results=item.results, origin=item.origin)
         document.add("assignment", _progress(record))
         return Context(document.finish().fragments, answer.opened)
 
@@ -288,7 +293,7 @@ class Assignments:
     def _resolve(self, address: str, caller: str | None) -> tuple[ResolvedSkill, str]:
         """Resolve an address and fingerprint everything on the way that shapes the task."""
         project = self._project
-        router = Router(project, Extensions(project, self._kernel.store, self._kernel.approvals))
+        router = Router(project, Extensions(project, self._kernel.store, self._kernel.approvals, self._kernel.user.config))
         origin = project.instance(caller) if caller else None
         target = router.resolve(address, origin)
         owner, path = router.locate(address, origin)

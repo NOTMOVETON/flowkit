@@ -34,7 +34,7 @@ assemblies:
 skills:
   decide:
     description: Compare the options for one question and recommend one
-    instructions: [method, evidence]
+    instructions: [method, evidence, core.write_note]
     use:
       check:
         target: ext:reading-list.read
@@ -58,6 +58,13 @@ skills:
 <!-- run -->
 ```sh
 flowkit connect ./extensions/decisions choices --description "Решения по роботу"
+cat >> choices/instance.yaml <<'YAML'
+rules: Называй единицы измерения.
+skills:
+  decide:
+    replace:
+      core.write_note: {text: Записывай основания решений по одному на заметку.}
+YAML
 flowkit open choices.decide --inputs '{task: "Какой DDS взять?"}'
 ```
 
@@ -100,11 +107,15 @@ required: [source]
 
 <!-- run -->
 ```sh
-flowkit open choices.decide.check --inputs '{source: "https://example.org/dds", question: "Что там про задержку?"}'
+flowkit --session reading open choices.decide.check --inputs '{source: "https://example.org/dds", question: "Что там про задержку?"}'
 ```
 
 <!-- output -->
 ```
+...
+## The project of the caller
+
+Instance: `choices`
 ...
 # choices.decide.check
 
@@ -117,6 +128,14 @@ Read one source for a question and keep a summary of it
 ### From the calling skill
 
 Read only what bears on the decision.
+
+### Rules of the calling instance `choices`
+
+Называй единицы измерения.
+
+### Writing notes for `choices.decide`
+
+Записывай основания решений по одному на заметку.
 ...
 ```
 
@@ -127,10 +146,10 @@ sequenceDiagram
     a->>f: open choices.decide
     f-->>a: метод decide и контракты use.check
     a->>f: open choices.decide.check с постановкой
-    f-->>a: метод read и добавка от decide
+    f-->>a: метод read и правила вызывающего
 ```
 
-Метод `read` приходит только вторым ответом. Цель здесь взята без экземпляра `reading-list`, разовым вызовом: без состояния, с настройками по умолчанию и без значений `instance.*`, поэтому `folder` не заполнен ([метод на один раз](use-method-once.md)). Берётся версия `reading-list`, объявленная в проекте, а если такой нет — самая новая из установленных, поэтому не полагайтесь на мелочи одной версии. Маршрут может вести и в подключённый экземпляр, если владелец привяжет его в `instance.yaml` ([настроить экземпляр](adjust-instance.md)).
+Метод `read` приходит только вторым ответом. Цель здесь взята без экземпляра `reading-list`, разовым вызовом: без состояния, с настройками по умолчанию и без значений `instance.*`, поэтому `folder` не заполнен ([метод на один раз](use-method-once.md)). Контекст и местные правила для работы даёт `choices`. Правило о записи заметок приходит отдельно от метода `read`, потому что его задал вызывающий навык `choices.decide`. Берётся версия `reading-list`, объявленная в проекте, а если такой нет — самая новая из установленных, поэтому не полагайтесь на мелочи одной версии. Маршрут может вести и в подключённый экземпляр, если владелец привяжет его в `instance.yaml` ([настроить экземпляр](adjust-instance.md)).
 
 Цель достигнута: `decide` предлагает чтение с его контрактом, а читают по методу `reading-list` с вашим ограничением. Без обязательного на маршруте поля ничего не выдаётся:
 

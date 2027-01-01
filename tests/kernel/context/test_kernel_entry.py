@@ -81,7 +81,7 @@ def test_entry_parts_are_remembered_separately(lab):
     ordered(text, "# code", "Discuss before you design.", "# code.discuss")
     lab.instance("code", "description: Current design work\nrules: Ask first.\n")
     text = lab.text("code.discuss", ack=True)
-    ordered(text, "## Rules of `code`", "Ask first.", "# code.discuss")
+    ordered(text, "# code.discuss", "### Rules of the instance `code`", "Ask first.")
     assert "Discuss before you design." not in text and "## Skills" not in text
 
 
@@ -102,7 +102,8 @@ def test_unconfirmed_and_foreign_deliveries_do_not_count(lab):
     assert lab.ok("ack", token=first["token"])["acknowledged"] is True
     assert lab.ok("ack", token=first["token"])["acknowledged"] is False
     warm = lab.ok("open", address="code.discuss")
-    assert "token" not in warm and len(warm["text"]) < len(first["text"])
+    assert len(warm["text"]) < len(first["text"])
+    assert lab.ok("ack", token=warm["token"])["acknowledged"] is True
     assert lab.ok("open", address="code.discuss", full=True)["text"] == first["text"]
     assert lab.ok("reset") == {"ok": True, "reset": True}
     assert lab.ok("open", address="code.discuss")["text"] == first["text"]

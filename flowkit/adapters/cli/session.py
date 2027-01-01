@@ -6,8 +6,11 @@ import os
 from pathlib import Path
 
 from .. import hosts
+from ..common.agent import Services
+from ..common.projects import find_root
+from ..common.sessions import PLUGIN_VERSION_ENV, SessionInfo, host_session, valid_key, with_plugin_version
 
-RULE = ("Without a key, the shell of a Claude Code session uses the key of that session, as its tools do. Elsewhere "
+RULE = ("Without a key, shells of Claude Code and Codex use their session key when available. Elsewhere "
         "the commands of one terminal window share one, and all commands without a terminal share another one per "
         "user and project.")
 
@@ -33,6 +36,18 @@ def default_key() -> str:
 def is_shared(key: str | None) -> bool:
     """Tell whether unrelated conversations may use this key as well."""
     return key == f"user:{os.getuid()}"
+
+
+def feedback_session(key: str, root: Path | None) -> SessionInfo:
+    """Read the identity of this shell session for the project where feedback will be recorded."""
+    version = os.environ.get(PLUGIN_VERSION_ENV)
+    binding = Services.of_user().bindings.find(key) if valid_key(key) else None
+    if binding and binding.root == find_root(root or Path.cwd()):
+        return with_plugin_version(binding.session_info, version)
+    for host in hosts.HOSTS.values():
+        if host.process_key(os.environ) == key:
+            return with_plugin_version(host_session(host.name, key.partition(":")[2]), version)
+    return with_plugin_version({}, version)
 
 
 def _has_terminal() -> bool:

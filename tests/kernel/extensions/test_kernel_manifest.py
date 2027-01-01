@@ -146,3 +146,10 @@ def test_requirements(release, requirement, expected):
 def test_external_targets():
     assert parse_external("ext:research.investigate") == ("research", "investigate")
     assert parse_external("research.investigate") is None
+
+
+@pytest.mark.parametrize("address", ["", "  ", 42, "first\nsecond", "line\n"])
+def test_feedback_contact_must_be_one_nonempty_line(project, make_extension, address):
+    folder = make_extension(feedback=address)
+    error = project.fails("validate", "invalid_value", folder=str(folder))
+    assert error["details"]["field"] == "feedback"

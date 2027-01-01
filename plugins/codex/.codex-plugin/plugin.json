@@ -1,0 +1,14 @@
+{
+  "name": "flowkit-v2",
+  "version": "2.0.4",
+  "description": "Methods, notes and state of a project: opens instructions, registers edits and coordinates assignments through FlowKit.",
+  "repository": "https://github.com/NOTMOVETON/flowkit",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "FlowKit 2",
+    "shortDescription": "Methods, notes and state of a project",
+    "category": "Productivity"
+  }
+}

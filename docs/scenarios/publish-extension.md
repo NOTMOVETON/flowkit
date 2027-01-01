@@ -167,4 +167,4 @@ approved: true
 | [`minimal`](../../examples/extensions/minimal/extension.yaml) | Файл расширения и одна инструкция |
 | [`reading-list`](../../examples/extensions/reading-list/extension.yaml) | Постановка с системными полями и настройкой, навык `frame`, типы заметок с шаблонами, связь, подсказка при изменении, начальные папки, работы и очередь, операция, программа, навык `initialize` |
 | [`signature`](../../examples/extensions/signature/extension.yaml) | Операция с секретом |
-| [`authoring`](../../flowkit/extensions/authoring/README.md) | Навыки, объясняющие агентам файл расширения, контракты, операции и проверку |
+| [`authoring`](../../flowkit/extensions/authoring/README.md) | Навыки создания и проверки расширений, справка о формате и [разбор замечаний](feedback-fix.md) |

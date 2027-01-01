@@ -86,10 +86,10 @@ def test_switched_off_skills(lab):
 def test_one_off_call(lab):
     lab.ok("settings", address="research", name="depth", value="deep")
     text = lab.text("ext:study.investigate", **{"from": "code"}, inputs={"question": "Why?"})
-    # No instance: no folder, no local settings; the caller supplies its own facts.
-    ordered(text, "The example project publishes", "# ext:study.investigate", f"code: {lab.root}/src", "mode: human",
-            "depth: normal", "Reconcile conflicting records.", "## use.check · `ext:study.investigate.check`")
-    for absent in ("folder: /", "Shared evidence", "Record decisions", "Current design work"):
+    ordered(text, "The example project publishes", "## The project of the caller", f"Folder: `{lab.root}/code`",
+            "# ext:study.investigate", f"code: {lab.root}/src", "mode: human", "depth: normal",
+            "Reconcile conflicting records.", "Record decisions", "## use.check · `ext:study.investigate.check`")
+    for absent in ("folder: /", "Shared evidence", "Current design work"):
         assert absent not in text
     assert "Compare the cited wording." in lab.text("ext:study.investigate.check", **{"from": "code"})
     alone = lab.text("ext:study.investigate", inputs={"question": "Why?"})

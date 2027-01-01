@@ -48,7 +48,7 @@ flowkit open
 ```
 # Working with FlowKit
 
-FlowKit gives you the methods, notes and state of this project through commands. An extension is a method made of skills; an instance is an extension applied in one folder, with its own notes, map, state and rules.
+An extension supplies skills. An instance applies an extension in one folder with its own notes, map, state and rules.
 ...
 ## What you decide
 ...

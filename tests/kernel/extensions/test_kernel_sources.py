@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import subprocess
 
 import pytest
@@ -132,3 +133,35 @@ def test_git_messages_lose_passwords(project, monkeypatch):
     monkeypatch.setattr(sources.subprocess, "run", run)
     error = project.fails("install", "source_failed", source="git+https://e.org/x")
     assert "https://ann@e.org/x/" in error["message"] and "s3cret" not in str(error)
+
+
+def test_extensions_report_registered_source_kinds(project, make_extension, repository, monkeypatch):
+    folder = make_extension("archive-payload", id="archived", feedback="mailto:author@example.org")
+
+    class ArchiveSource:
+        name = "archive"
+
+        def accepts(self, source):
+            return source == "archive:local"
+
+        def fetch(self, source, base, extension_id):
+            return nullcontext(sources.Fetched(folder, source))
+
+    def with_archive(shipped):
+        registered = default_sources(shipped)
+        registered.register(ArchiveSource())
+        return registered
+
+    monkeypatch.setattr(api, "default_sources", with_archive)
+    project.ok("install", source="archive:local")
+    project.ok("install", source="bundled:authoring")
+    project.ok("install", source=repository)
+    listed = project.ok("extensions")
+    assert listed["core_source"] == {"extension": "core@1.0.0", "kind": "bundled"}
+    by_id = {node["extension"].split("@")[0]: node for node in listed["installed"]}
+    assert by_id["authoring"]["kind"] == "bundled"
+    assert by_id["sample"]["kind"] == "git"
+    assert by_id["sample"]["source"] == repository
+    assert by_id["archived"]["kind"] == "archive"
+    assert by_id["archived"]["source"] == "archive:local"
+    assert by_id["archived"]["feedback"] == "mailto:author@example.org"

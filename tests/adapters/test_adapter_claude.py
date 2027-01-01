@@ -32,7 +32,8 @@ def test_a_session_starts_with_the_project_entry(space, services):
     assert text.startswith("# Working with FlowKit") and "- `notes`" in text
     assert "tools named `flowkit_<command>`" in text and "`flowkit_assignments_create` with `delegate`" in text
     assert "claude:abc123" not in text and "`_session`" not in text and "session key" not in text
-    assert services.bindings.find("claude:abc123") == Binding(space.root, str(space.root / "notes"))
+    assert services.bindings.find("claude:abc123") == Binding(
+        space.root, str(space.root / "notes"), {"host": "claude", "id": "abc123", "transcript_path": "/t.jsonl"})
 
 
 def test_the_entry_is_confirmed(space, services):

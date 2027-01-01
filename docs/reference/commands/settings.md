@@ -39,7 +39,7 @@ For agents and people.
 
 ## `rules`
 
-Show the configuration of an instance in effect and where each part comes from, or check instance.yaml after editing it.
+Show the configuration of an instance in effect and where each part comes from, or check its local and user rules after editing them.
 
 ```
 flowkit rules <instance>
@@ -50,4 +50,20 @@ For agents and people.
 | Argument | Value | Meaning |
 |---|---|---|
 | `<instance>`, required | text | Instance address. |
-| `--check` | switch | Report everything that is wrong in instance.yaml, also of a broken instance. |
+| `--check` | switch | Report problems with local and user rules, also of a broken instance. |
+
+## `extension-rules`
+
+Show the user rules for all instances of an extension. Append only on the owner's explicit request.
+
+```
+flowkit extension-rules <extension>
+```
+
+For agents and people.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<extension>`, required | text | Extension id. |
+| `--skill` | text | Restrict the view or addition to this skill. |
+| `--add` | text | Text to append to the extension rules or to the selected skill. |

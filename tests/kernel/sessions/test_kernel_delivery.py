@@ -1,10 +1,13 @@
 """Two-phase delivery: an answer counts only after it was confirmed."""
 
+from hashlib import sha256
+
 import pytest
 
+from flowkit.kernel.context.document import TextDiagnostic
 from flowkit.kernel.errors import KernelError
-from flowkit.kernel.sessions.delivery import Delivery
-from flowkit.kernel.io.store import Store
+from flowkit.kernel.io.store import Area, Store
+from flowkit.kernel.sessions.delivery import Delivery, _TABLES
 
 
 @pytest.fixture
@@ -34,6 +37,45 @@ def test_a_late_confirmation_adds_what_is_missing(delivery):
     delivery.acknowledge("s", earlier)
     assert delivery.acknowledge("s", earlier) is False
     assert delivery.received("s") == {"a": "1", "b": "3", "c": "4"}
+
+
+def _text(name, text, version="1.0.0"):
+    return TextDiagnostic(name=name, digest=sha256(text.encode("utf-8")).hexdigest(),
+                          extension=f"demo@{version}", instance="a", skill="check")
+
+
+def test_diagnostics_keep_the_latest_text_and_opening_when_acknowledged_out_of_order(delivery):
+    old_intro = _text("intro", "Old intro")
+    other = _text("rules", "Only the earlier answer contains this")
+    old_opening = {"instance": "a", "skill": "check", "extension": "demo@1.0.0"}
+    early = delivery.prepare("s", {}, texts=[old_intro, other], opening=old_opening)
+    new_intro = _text("intro", "New intro", "2.0.0")
+    another_intro = _text("intro", "Another part of the same assembly", "2.0.0")
+    new_opening = {"instance": "a", "skill": "check", "extension": "demo@2.0.0"}
+    late = delivery.prepare("s", {}, texts=[new_intro, another_intro], opening=new_opening)
+    assert delivery.diagnostics("s") == {"texts": []}
+    assert delivery.acknowledge("s", late) is True
+    assert delivery.acknowledge("s", early) is True
+    assert delivery.diagnostics("s") == {**new_opening, "texts": [other, new_intro, another_intro]}
+
+    pending = delivery.prepare("s", {}, texts=[old_intro], opening=old_opening)
+    delivery.reset("s")
+    assert delivery.acknowledge("s", pending) is False
+    assert delivery.diagnostics("s") == {"texts": []}
+
+
+def test_existing_delivery_state_and_pending_tokens_survive_migration(tmp_path):
+    store = Store(tmp_path)
+    token = "1" * 32
+    with store.transaction(Area("delivery", (_TABLES.migrations[0],))) as db:
+        db.execute("INSERT INTO pending (token, session, slots) VALUES (?, ?, ?)", (token, "s", '{"entry":"new"}'))
+        db.execute("INSERT INTO delivered (session, slot, digest, seq) VALUES (?, ?, ?, ?)", ("s", "previous", "old", 0))
+
+    delivery = Delivery(store)
+    assert delivery.diagnostics("s") == {"texts": []}
+    assert delivery.acknowledge("s", token) is True
+    assert delivery.received("s") == {"entry": "new", "previous": "old"}
+    assert delivery.diagnostics("s") == {"texts": []}
 
 
 def test_tokens_belong_to_one_session_and_one_project(tmp_path):

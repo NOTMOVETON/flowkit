@@ -29,10 +29,14 @@ flowkit extensions
 core: core@1.0.0
 installed: []
 available:
-- extension: authoring@1.0.0
-  description: Make FlowKit extensions out of a practice, existing instructions or a third-party skill
+- extension: authoring@1.1.0
+...
   install: flowkit install bundled:authoring
+  kind: bundled
 project: []
+core_source:
+  extension: core@1.0.0
+  kind: bundled
 ```
 
 `core` есть всегда. `installed` — то, что установлено на машине, `available` — то, что идёт вместе с FlowKit и ещё не установлено, `project` — то, чем пользуется этот проект. Подключение неустановленного расширения ничего не меняет:
@@ -163,12 +167,15 @@ installed:
   - read
   - initialize
   code_approved: true
+  kind: folder
 ...
 project:
 - id: reading-list
   version: 1.0.0
   source: /home/you/flowkit/examples/extensions/reading-list
   code_approved: true
+  extension: reading-list@1.0.0
+  kind: folder
   portable: false
 ```
 

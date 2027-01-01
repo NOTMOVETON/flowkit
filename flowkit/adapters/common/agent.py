@@ -11,6 +11,7 @@ from typing import Any, Callable, Mapping
 from flowkit.kernel import api
 
 from .bindings import Bindings
+from .sessions import SessionInfo
 
 Dispatch = Callable[..., dict[str, Any]]
 # Commands that remember what they told, but only once it is confirmed that the answer arrived.
@@ -53,11 +54,13 @@ class Agent:
     key: str | None
     root: Path | None
     cancelled: Callable[[], bool] | None = None
+    session_info: SessionInfo | None = None
 
     def run(self, command: str, args: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Run a command and return its result as it is."""
+        extra = {} if self.session_info is None else {"session_info": self.session_info}
         return self.dispatch(command, dict(args or {}), session=self.key, root=self.root,
-                             cancelled=self.cancelled)
+                             cancelled=self.cancelled, **extra)
 
     def answer(self, command: str, args: Mapping[str, Any] | None = None) -> Answer:
         """Run a command whose result goes to the agent."""

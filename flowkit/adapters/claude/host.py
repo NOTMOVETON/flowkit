@@ -16,7 +16,7 @@ from ..common.entry import Message, Seat, session_entry, worker_entry
 from ..common.host import Host, Reply, context_reply, refuse_once
 from ..common.payload import InvalidPayload, folder_field, text_field
 from ..common.registration import register_edits, warn_before_edits
-from ..common.sessions import SESSION_ARGUMENT, agent_key
+from ..common.sessions import SESSION_ARGUMENT, agent_key, host_session
 from ..common.watching import news_after, watch_paths, watched_agent
 
 TOOL_PREFIX = "mcp__plugin_flowkit_flowkit__"
@@ -68,7 +68,11 @@ def _key(payload: Mapping[str, Any]) -> str:
 
 
 def _seat(payload: Mapping[str, Any]) -> Seat:
-    return Seat(_key(payload), folder_field(payload), fills_key=ClaudeHost.fills_session_key)
+    worker = payload.get("agent_id")
+    # SubagentStart carries the main session's transcript.
+    info = host_session(ClaudeHost.name, worker or payload.get("session_id"),
+                        None if worker else payload.get("transcript_path"))
+    return Seat(_key(payload), folder_field(payload), fills_key=ClaudeHost.fills_session_key, session_info=info)
 
 
 def _session_start(payload: Mapping[str, Any], services: Services) -> Reply:
