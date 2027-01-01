@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Collection, Mapping, Sequence
 
 from ..errors import KernelError
 from ..io.content import Content, read_content
-from ..io.files import write_bytes
+from ..io.files import checked_path, write_bytes
 from ..io.paths import join, relative_path
 from ..project.tree import Instance
 from . import archive
@@ -34,7 +34,7 @@ def _current(storage: Storage, instance: Instance, path: str) -> Content:
     return found
 
 
-def lost_entry(storage: Storage, instance: Instance, content: InstanceMap, found: Content,
+def lost_entry(instance: Instance, content: InstanceMap, found: Content,
                 wanted_id: str | None, moved_from: str | None) -> str | None:
     """Return the old path of a file that moved to a path being registered.
 
@@ -47,7 +47,14 @@ def lost_entry(storage: Storage, instance: Instance, content: InstanceMap, found
         same = [content.paths[wanted_id]] if wanted_id in content.paths else []
     else:
         same = [path for path, entry in content.files.items() if entry.digest == found.digest]
-    lost = [path for path in same if read_content(storage.root, join(instance.path, path)) is None]
+    lost = []
+    for path in same:
+        try:
+            checked_path(instance.folder / path, directory=False)
+        except KernelError as exc:
+            if exc.code not in ("missing_file", "invalid_path"):
+                raise
+            lost.append(path)
     return lost[0] if len(lost) == 1 else None
 
 
@@ -74,6 +81,12 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
     """
     content, steps = plan_steps(storage, instance, storage.maps.of(instance), paths, values, accept=accept,
                                 force=force, moved_from=moved_from)
+    return write_steps(storage, instance, content, steps)
+
+
+def write_steps(storage: Storage, instance: Instance, content: InstanceMap,
+                steps: Mapping[str, _Step]) -> list[Registered]:
+    """Write a registration that was checked in full against the current map."""
     if any(step.event for step in steps.values()):
         storage.maps.save(instance, content)
     names = {(instance.address, step.previous.id): (instance.address, step.entry.id) for step in steps.values()
@@ -92,27 +105,43 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
 
 def plan_steps(storage: Storage, instance: Instance, content: InstanceMap, paths: Sequence[str],
                values: Mapping[str, Any], *, accept: bool, force: bool, moved_from: str | None = None,
-               former: Mapping[str, Name] = MappingProxyType({})) -> tuple[InstanceMap, dict[str, _Step]]:
+               former: Mapping[str, Name] = MappingProxyType({}), edited: Collection[str] = (),
+               required: Collection[str] = (), skipped: dict[str, KernelError] | None = None,
+               ) -> tuple[InstanceMap, dict[str, _Step]]:
     """Check a whole registration against ``content`` without writing and return the map it leads to.
 
     ``former`` gives, by id, the names that notes in ``content`` have before they are handed over.
+    For a folder, record refusals to read individual inputs in ``skipped``. ``required`` paths
+    were named explicitly and must succeed. ``edited`` paths keep their map fields.
     """
     steps: dict[str, _Step] = {}
+    new_paths = (not accept or moved_from is not None) and any(path not in content.files for path in paths)
+    hidden = storage.hidden(instance, content) if new_paths and not force else ()
     for given in paths:
-        path = content.locate(given) if accept and moved_from is None else storage.note_path(instance, given)
-        if path not in steps:
+        try:
+            path = content.locate(given) if accept and moved_from is None else storage.note_path(instance, given)
+            if path in steps:
+                continue
             if not force and path not in content.files:
-                require_not_ignored(instance, path, content.ignore, storage.hidden(instance, content))
-            steps[path] = _plan(storage, instance, content, path, values, accept, moved_from, former)
-            content = content.with_file(path, steps[path].entry, moved_from=steps[path].previous_path)
+                require_not_ignored(instance, path, content.ignore, hidden)
+            found = _current(storage, instance, path)
+        except KernelError as exc:
+            if skipped is None or given in required or exc.code not in {
+                "file_error", "missing_file", "ignored_path", "invalid_path",
+            }:
+                raise
+            skipped[given] = exc
+            continue
+        step = _plan(storage, instance, content, path, found, {} if path in edited else values, accept, moved_from,
+                     former)
+        steps[path] = step
+        content = content.with_file(path, step.entry, moved_from=step.previous_path)
     return content, steps
 
 
-def _plan(storage: Storage, instance: Instance, content: InstanceMap, path: str, values: Mapping[str, Any],
-          accept: bool, moved_from: str | None, former: Mapping[str, Name]) -> _Step:
-    found = _current(storage, instance, path)
-    old = path if path in content.files else lost_entry(storage, instance, content, found, values.get("id"),
-                                                                  moved_from)
+def _plan(storage: Storage, instance: Instance, content: InstanceMap, path: str, found: Content,
+          values: Mapping[str, Any], accept: bool, moved_from: str | None, former: Mapping[str, Name]) -> _Step:
+    old = path if path in content.files else lost_entry(instance, content, found, values.get("id"), moved_from)
     if old is None:
         entry = apply_fields(storage, instance, content, Entry(default_id(path, content.paths), found.digest), values)
         # An id used before may still have pinned editions; their numbers are never used again.

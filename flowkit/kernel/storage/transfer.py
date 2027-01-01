@@ -50,6 +50,14 @@ class Handover:
     kept: Sequence[tuple[NoteMove, Entry]]
 
 
+class HandoverInputError(KernelError):
+    """An individual arrival has an edition that cannot be carried over."""
+
+    def __init__(self, path: str, error: KernelError) -> None:
+        self.path = path
+        super().__init__(error.code, error.message, **error.details)
+
+
 def transfer(storage: Storage, moves: Sequence[NoteMove], *, folders: bool = False) -> Transferred:
     """Hand notes over and correct every reference to them in the project.
 
@@ -182,9 +190,13 @@ def _editions(storage: Storage, kept: Sequence[tuple[NoteMove, Entry]],
         _, name = names[move.source.address, entry.id]
         present = archive.editions_of(storage, move.target, name)
         for number, file in archive.editions_of(storage, move.source, entry.id).items():
-            data = read_bytes(*anchored(storage.root, file))
-            if number in present and read_bytes(*anchored(storage.root, present[number])) != data:
-                raise KernelError("version_conflict", f"{move.source.address} and {move.target.address} both keep an "
-                                  f"edition {number} of {move.new_path}, with different texts.", path=move.new_path)
+            try:
+                data = read_bytes(*anchored(storage.root, file))
+                if number in present and read_bytes(*anchored(storage.root, present[number])) != data:
+                    raise KernelError("version_conflict", f"{move.source.address} and {move.target.address} both keep "
+                                      f"an edition {number} of {move.new_path}, with different texts.",
+                                      path=move.new_path)
+            except KernelError as exc:
+                raise HandoverInputError(move.new_path, exc) from exc
             result[archive.edition_file(move.target, name, number, file.suffix)] = data
     return result

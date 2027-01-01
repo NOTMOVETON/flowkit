@@ -46,7 +46,16 @@ def read_content(root: Path, path: str) -> Content | None:
             return None
         if exc.code != "file_too_large":
             raise
-        return Content(_digest_large(root / path), None)
+        try:
+            return Content(_digest_large(root / path), None)
+        except FileNotFoundError:
+            return None
+        except KernelError as error:
+            if error.code not in ("missing_file", "invalid_path"):
+                raise
+            return None
+        except OSError as error:
+            raise KernelError("file_error", f"Cannot access {path}: {error.strerror}", path=path) from error
     return Content(digest_of(data), data)
 
 

@@ -33,7 +33,7 @@ For agents and people.
 | Argument | Value | Meaning |
 |---|---|---|
 | `<instance>`, required | text | Address of the instance you work in. |
-| `<paths>`, required | one or more texts | Files or folders, relative to the instance folder. Of a folder all files are taken that nothing ignores; . is the whole instance. |
+| `<paths>`, required | one or more texts | Files or folders, relative to the instance folder. A folder takes eligible files and reports individual refusals; . is the whole instance. |
 | `--id` | text | Short permanent name, unique in the instance. |
 | `--type` | text | Note type; see types. |
 | `--about` | text | What it is about, in one line. Empty text removes it from a note. |

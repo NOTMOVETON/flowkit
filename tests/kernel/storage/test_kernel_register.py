@@ -5,6 +5,10 @@ import pytest
 
 from flowkit.kernel import api
 from flowkit.kernel.commands.storage import open_storage
+from flowkit.kernel.errors import KernelError
+from flowkit.kernel.io import content
+from flowkit.kernel.storage import prose_index, register
+from flowkit.kernel.storage.maps import ProjectMaps
 
 
 def files(workspace, instance="a"):
@@ -384,7 +388,8 @@ def test_a_folder_registers_every_file_below_it(one, note):
     assert files(one)["wiki/old.md"]["type"] == "note" and "rest.md" not in files(one)
     everything = one.ok("register", instance="a", paths=["."])
     assert [item["path"] for item in everything["notes"]] == ["rest.md"] and everything["unchanged"] == 3
-    assert one.ok("register", instance="a", paths=[".", "wiki", "rest.md"])["notes"][0]["status"] == "unchanged"
+    mixed = one.ok("register", instance="a", paths=[".", "wiki", "rest.md"])
+    assert mixed["notes"][0]["status"] == "unchanged" and mixed["unchanged"] == 3
 
 
 def test_a_big_folder_gives_counts(one):
@@ -393,6 +398,95 @@ def test_a_big_folder_gives_counts(one):
     done = one.ok("register", instance="a", paths=["wiki"])
     assert done["summary"] == {"new": 30} and [item["id"] for item in done["notes"]] == ["n7"]
     assert len(files(one)) == 30
+
+
+def test_a_folder_reports_missing_and_unreadable_files(one, monkeypatch):
+    for path in ("wiki/access.md", "wiki/vanishes.md", "wiki/good.md"):
+        one.write(f"a/{path}", path)
+    read, current = content.read_bytes, register._current
+
+    def unreadable(root, path):
+        if path == "a/wiki/access.md":
+            raise KernelError("file_error", f"Cannot access {path}: Permission denied", path=path)
+        return read(root, path)
+
+    def disappears(storage, instance, path):
+        if path == "wiki/vanishes.md":
+            (instance.folder / path).unlink()
+        return current(storage, instance, path)
+
+    monkeypatch.setattr(content, "read_bytes", unreadable)
+    monkeypatch.setattr(register, "_current", disappears)
+    done = one.ok("register", instance="a", paths=["wiki"])
+    assert [item["path"] for item in done["notes"]] == ["wiki/good.md"]
+    assert done["skipped"]["count"] == 2
+    assert done["skipped"]["files"] == [
+        {"path": "wiki/access.md", "code": "file_error", "message": "Cannot access a/wiki/access.md: Permission denied"},
+        {"path": "wiki/vanishes.md", "code": "missing_file", "message": "No regular file at wiki/vanishes.md in a."},
+    ]
+    assert set(files(one)) == {"wiki/good.md"}
+
+
+def test_a_folder_limits_the_skipped_list(one, monkeypatch):
+    for number in range(25):
+        one.write(f"a/wiki/n{number:02}.md", f"Text {number}")
+
+    def unreadable(storage, instance, path):
+        raise KernelError("file_error", f"Cannot access {path}.", path=path)
+
+    monkeypatch.setattr(register, "_current", unreadable)
+    done = one.ok("register", instance="a", paths=["wiki", "."])
+    assert done["notes"] == [] and done["skipped"]["count"] == 25
+    assert [item["path"] for item in done["skipped"]["files"]] == [f"wiki/n{n:02}.md" for n in range(20)]
+    assert files(one) == {}
+
+
+@pytest.mark.parametrize("named", ["missing.md", "wiki/named.md"])
+def test_a_named_file_is_required_even_with_a_folder(one, named, monkeypatch):
+    one.write("a/wiki/good.md", "Good")
+    one.write("a/wiki/named.md", "Named")
+    current = register._current
+
+    def unreadable(storage, instance, path):
+        if path == "wiki/named.md":
+            raise KernelError("missing_file", f"Missing {path}.", path=path)
+        return current(storage, instance, path)
+
+    monkeypatch.setattr(register, "_current", unreadable)
+    one.fails("register", "missing_file", instance="a", paths=["wiki", named])
+    assert files(one) == {}
+
+
+def test_a_folder_checks_the_requested_type_without_new_files(one, note):
+    note(one, "a", "wiki/old.md")
+    before = one.read("a/map.yaml")
+    one.fails("register", "unknown_type", instance="a", paths=["wiki"], type="unknown")
+    assert one.read("a/map.yaml") == before
+
+
+def test_a_mixed_selection_applies_type_to_an_explicit_note_and_new_files(one, note):
+    note(one, "a", "wiki/edit.md")
+    note(one, "a", "wiki/named.md")
+    one.write("a/wiki/edit.md", "An edit")
+    one.write("a/wiki/new.md", "A new note")
+    done = one.ok("register", instance="a", paths=["wiki", "wiki/named.md"], type="report")
+    assert {item["path"]: (item["status"], item["type"]) for item in done["notes"]} == {
+        "wiki/edit.md": ("changed", "note"),
+        "wiki/named.md": ("described", "report"),
+        "wiki/new.md": ("new", "report"),
+    }
+    assert "unchanged" not in done
+
+
+def test_a_folder_reports_write_errors_as_command_errors(one, monkeypatch):
+    one.write("a/wiki/note.md", "Ready")
+
+    def refused(maps, instance, content):
+        raise KernelError("file_error", "Cannot write the map.", path="a/map.yaml")
+
+    monkeypatch.setattr(ProjectMaps, "save", refused)
+    assert one.fails("register", "file_error", instance="a", paths=["wiki"])["message"] == "Cannot write the map."
+    assert files(one) == {}
 
 
 def test_a_folder_leaves_out_what_is_no_note(sample):
@@ -450,9 +544,51 @@ def test_a_folder_does_not_accept_edits_of_others(one, note):
     assert refused["error"]["code"] == "changed_outside"
 
 
+def test_a_folder_does_not_claim_a_preexisting_edit_when_the_file_becomes_readable(one, note, monkeypatch):
+    note(one, "a", "wiki/theirs.md", "Known text")
+    one.write("a/wiki/theirs.md", "An edit made before the session arrived")
+    args = {"instance": "a", "paths": ["wiki"]}
+    with monkeypatch.context() as blocked:
+        def unreadable(root, path):
+            raise KernelError("file_error", f"Cannot access {path}.", path=path)
+
+        blocked.setattr(content, "read_bytes", unreadable)
+        first = api.dispatch("register", args, session="later", root=one.root)
+    assert first["ok"], first
+    assert first["skipped"]["files"][0]["path"] == "wiki/theirs.md" and "changed_outside" not in first
+    again = api.dispatch("register", args, session="later", root=one.root)
+    assert again["ok"], again
+    assert again["changed_outside"]["paths"] == ["wiki/theirs.md"] and "skipped" not in again
+    assert files(one)["wiki/theirs.md"]["edition"] == 1
+
+
 def test_a_file_moved_into_a_registered_folder_keeps_its_id(one, note):
     note(one, "a", "n.md", id="kept")
     (one.root / "a/wiki").mkdir()
     (one.root / "a/n.md").rename(one.root / "a/wiki/renamed.md")
     done = one.ok("register", instance="a", paths=["wiki"])["notes"]
     assert [(item["id"], item["status"]) for item in done] == [("kept", "moved")]
+
+
+def test_a_folder_reports_a_move_alongside_a_skipped_note(one, note, monkeypatch):
+    note(one, "a", "wiki/unread.md", "[Old path](../previous.md)")
+    note(one, "a", "previous.md", "The moved note")
+    (one.root / "a/previous.md").rename(one.root / "a/wiki/moved.md")
+    read, read_prose = content.read_bytes, prose_index.read_text
+
+    def read_note(root, path):
+        if path == "a/wiki/unread.md":
+            raise KernelError("file_error", f"Cannot access {path}.", path=path)
+        return read(root, path)
+
+    def read_links(root, path):
+        if path == "a/wiki/unread.md":
+            raise KernelError("file_error", f"Cannot access {path}.", path=path)
+        return read_prose(root, path)
+
+    monkeypatch.setattr(content, "read_bytes", read_note)
+    monkeypatch.setattr(prose_index, "read_text", read_links)
+    done = one.ok("register", instance="a", paths=["wiki"])
+    [moved] = done["notes"]
+    assert moved["status"] == "moved" and moved["previous_path"] == "previous.md"
+    assert done["skipped"]["files"][0]["path"] == "wiki/unread.md"

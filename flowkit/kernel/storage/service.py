@@ -164,12 +164,24 @@ class Storage:
         self.digests.save()
         return "missing" if digest is None else "unchanged" if digest == entry.digest else "changed"
 
-    def file_digests(self, instance: Instance) -> dict[str, str]:
-        """Return the digest of every file that is or could be a note."""
+    def file_digests(self, instance: Instance, *, failed: dict[str, KernelError] | None = None) -> dict[str, str]:
+        """Return the digests of note files, optionally keeping failures to read individual inputs."""
         content = self.maps.of(instance)
-        paths = {*content.files, *check.unregistered(self, instance, content)}
-        return {path: digest for path in sorted(paths)
-                if (digest := self.digests.of(join(instance.path, path))) is not None}
+        seen = set(scan.scan(self.project, instance, content.ignore, self.hidden(instance, content)))
+        result = {}
+        for path in sorted(seen | content.files.keys()):
+            try:
+                digest = self.digests.of(join(instance.path, path))
+                if digest is not None:
+                    result[path] = digest
+                elif failed is not None and path in seen:
+                    failed[path] = KernelError("missing_file", f"No regular file at {path} in {instance.address}.",
+                                               path=path)
+            except KernelError as exc:
+                if failed is None or exc.code != "file_error":
+                    raise
+                failed[path] = exc
+        return result
 
     def diff(self, instance: Instance, path: str) -> str | None:
         """Compare a registered file with its registered text.
@@ -210,6 +222,12 @@ class Storage:
                  force: bool = False, moved_from: str | None = None) -> list[Registered]:
         """Register new files and edits, all or none."""
         return register.register(self, instance, paths, values, accept=accept, force=force, moved_from=moved_from)
+
+    def register_folder_files(self, instance: Instance, named: Sequence[str], new: Sequence[str],
+                              edited: Collection[str], values: Mapping[str, Any], seen: Mapping[str, str],
+                              ) -> tuple[list[Registered], list[dict[str, Any]], dict[str, KernelError]]:
+        """Register a folder selection and individually named files, reporting refused folder paths."""
+        return crossing.register_folder_files(self, instance, named, new, edited, values, seen)
 
     def revert(self, instance: Instance, notes: Sequence[str]) -> list[tuple[str, bool]]:
         """Restore registered texts. Return each path and whether the file had to be written."""
@@ -269,9 +287,10 @@ class Storage:
         """List the problems of instances by address and kind, or say why one cannot be looked at."""
         return problems.problems(self, instances)
 
-    def describe_registered(self, items: Sequence[Registered]) -> list[dict[str, Any]]:
-        """Describe the outcome of registering or accepting files."""
-        return report.registrations(self, items)
+    def describe_registered(self, items: Sequence[Registered], *, unavailable: Collection[str] = (),
+                            ) -> list[dict[str, Any]]:
+        """Describe registered files, leaving unavailable paths out of the prose analysis."""
+        return report.registrations(self, items, unavailable=unavailable)
 
     def describe_moves(self, changes: Sequence[Change]) -> list[dict[str, Any]]:
         """Describe the moves found by a check."""

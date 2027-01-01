@@ -72,6 +72,10 @@ def test_a_note_is_not_handed_over_while_references_are_unknown(three, path):
         names(error["details"], path)
     assert snapshot(three) == before
     three.write("b/other.md", "Something else\n")
+    before = snapshot(three)
+    error = three.fails("register", code_of(path), instance="b", paths=["."])
+    names(error["details"], path)
+    assert snapshot(three) == before
     three.ok("register", instance="b", paths=["other.md"])
     three.write(path, text)
     done = three.ok("check", instance="b")

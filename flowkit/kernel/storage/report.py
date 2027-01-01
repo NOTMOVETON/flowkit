@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Sequence
+from typing import TYPE_CHECKING, Any, Collection, Sequence
 
 from .model import Change, Registered
 from .prose_index import Note, ProseIndex
@@ -12,9 +12,10 @@ if TYPE_CHECKING:
     from .service import Storage
 
 
-def registrations(storage: Storage, items: Sequence[Registered]) -> list[dict[str, Any]]:
-    """Describe the outcome of registering or accepting files."""
-    index = ProseIndex(storage)
+def registrations(storage: Storage, items: Sequence[Registered], *, unavailable: Collection[str] = (),
+                  ) -> list[dict[str, Any]]:
+    """Describe registrations using the prose of the available files."""
+    index = ProseIndex(storage, unavailable=unavailable)
     return [{"status": item.change.event if item.change else "unchanged", "path": item.path,
              **item.entry.shown(), **index.report(item.instance, item.path),
              **(_consequences(index, item.change) if item.change else {})} for item in items]

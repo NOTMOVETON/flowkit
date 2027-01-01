@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 import posixpath
-from typing import TYPE_CHECKING, Any, Iterator, Literal
+from typing import TYPE_CHECKING, Any, Collection, Iterator, Literal
 import unicodedata
 
 from ..errors import KernelError
@@ -58,13 +58,13 @@ def _named(name: str, path: str) -> bool:
 class ProseIndex:
     """All registered notes of a project by path and by name. Build it after maps are saved."""
 
-    def __init__(self, storage: Storage) -> None:
+    def __init__(self, storage: Storage, *, unavailable: Collection[str] = ()) -> None:
         self.storage = storage
         self.notes: list[Note] = []
         self._paths: dict[str, Note] = {}
         self._names: dict[str, list[Note]] = {}
         self._files: dict[str, list[str]] = {}
-        self._links: dict[str, list[ProseLink]] = {}
+        self._links: dict[str, list[ProseLink]] = {path: [] for path in unavailable}
         folders = {address: path for path, address in storage.project.addresses.items()}
         # Inner instances come last, so that a file belongs to the innermost one.
         for address in sorted(storage.maps.all(), key=lambda item: len(folders[item])):

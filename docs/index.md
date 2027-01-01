@@ -419,6 +419,8 @@
 - [Почему у заметки есть постоянное имя и ссылка ведёт на текущую редакцию?](decisions/permanent-note-names.md)
 - [Почему старая редакция хранится, только пока на неё ссылаются?](decisions/old-editions-in-archive.md)
 - [Почему тип заметки не привязан к папке?](decisions/types-without-folders.md)
+- [Почему смена типа сохраняет связи заметки?](decisions/describe-type-links.md)
+- [Почему регистрация папки пропускает отдельные файлы с отказом?](decisions/register-folder-skips.md)
 
 **Изменения и сессии**
 
