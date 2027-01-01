@@ -62,7 +62,7 @@ A result may also have `brief` (the brief actually used), `assumptions` and `ope
 
 ## Instructions
 
-When these texts disagree, the later one wins: the instructions of the extension, then the rules of the instance and of its repository, then the instructions of the assignment.
+When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the rules of the instance and of its repository, then the instructions of the assignment.
 
 ### From the extension `reading-list`
 ...
@@ -112,7 +112,7 @@ Placeholders `{{task.<field>}}` in the instructions are filled from this brief. 
 ## Whose instructions stand there
 
 - **The extension:** the text the skill declares, with the assemblies that the instance [replaces](local-rules.md) already replaced.
-- **The calling skill:** what a route adds under `instructions`, if the skill was reached through one. The sentence about priority does not name this origin; it ranks [with the extension](local-rules.md).
+- **The calling skill:** what a route adds under `instructions`, if the skill was reached through one. It ranks [between the extension and the instance](local-rules.md).
 - **The instance:** the `add` for this skill in `instance.yaml`. The general `rules` of the instance and the repository rules are not repeated here, because the entry in front has given them. An executor in another session has no such entry; for it the `rules` stand [in this place](delegated-context.md), before the `add`.
 - **The assignment:** its own `instructions`, if the skill was opened through one.
 

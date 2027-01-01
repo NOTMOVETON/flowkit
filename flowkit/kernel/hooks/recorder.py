@@ -44,7 +44,8 @@ class Recorder:
         reported = Noticed(kernel.database).take(folder, change.path)
         if reported is not None and (change.event == "new" or reported == change.entry.digest):
             return  # Told already, when the text was only saved.
-        self._tell(change.instance, change.path, note, rule, _report(kernel, change, effect))
+        self._tell(change.instance, change.path, note, rule,
+                   _report(kernel, change, effect, watched=rule is not None))
 
     def saved(self, instance: Instance, path: str, note: str, rule: Rule | None, digest: str,
               report: Mapping[str, Any]) -> None:
@@ -74,11 +75,11 @@ class Recorder:
                                  rule is not None), self._known_materials())
 
 
-def _report(kernel: Kernel, change: Change, effect: Mapping[str, Any] | None) -> dict[str, Any]:
+def _report(kernel: Kernel, change: Change, effect: Mapping[str, Any] | None, *, watched: bool) -> dict[str, Any]:
     """Describe a change the way ``wait`` does for one it has noticed itself."""
     address = change.instance.address
     result = {**nothing(address, change.path), "changed": True, "id": change.entry.id, "edition": change.entry.edition,
-              "registered": True, "watched": True, "effects": [effect] if effect is not None else []}
+              "registered": True, "watched": watched, "effects": [effect] if effect is not None else []}
     if change.event == "new":
         result["new"] = True
     elif change.event == "moved" and not change.grown:

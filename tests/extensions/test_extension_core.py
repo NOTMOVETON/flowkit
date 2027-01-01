@@ -12,6 +12,9 @@ def test_a_session_starts_with_the_entry_and_what_it_may_decide(place):
     assert entry.startswith("# Working with FlowKit")
     assert entry.index("ext:core.use-flowkit") < entry.index("## What you decide") < entry.index("# Project")
     assert "Only a person can approve a project" in entry
+    # Notes do not limit an answer, and what is not recorded is not invented.
+    answer = entry.partition("## What you answer")[2].partition("# Project")[0]
+    assert "invent nothing" in answer and "your own view" in answer
     # What a new work needs, which an agent otherwise learns from errors.
     assert 'title="<title>"' in entry and "letters, digits, `_` and `-`" in entry
     # Whether the commands are tools depends on how the agent got here; the wrapper tells that.

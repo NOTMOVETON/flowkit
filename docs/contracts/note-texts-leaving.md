@@ -61,11 +61,10 @@ methods:
 unavailable:
 - method: semantic
   code: external_not_allowed
-  message: 'Note texts may not be sent to an external service: a person must set search.external to true, and the project must not forbid it.'
-  enable: flowkit config search.external true
+  message: 'The project forbids sending note texts to an external service, with search.external: false in its flowkit.yaml.'
 ```
 
-The search was done by words, and nothing was sent. The command under `enable` does not help here, because it is the project that forbids.
+The search was done by words, and nothing was sent. There is no command under `enable`, because no setting of yours changes what the project forbids.
 
 The opposite is refused as soon as the file is read. Otherwise a cloned project could send the notes of its reader away:
 

@@ -20,7 +20,7 @@ These places of a project may name a path. Each is relative to the folder of the
 
 | Written in | Field | If the path cannot be used |
 |---|---|---|
-| `flowkit.yaml` | `instructions: {file: …}` | `open` answers with the error, also for every instance; `status` does not report it |
+| `flowkit.yaml` | `instructions: {file: …}` | `open` answers with the error, also for every instance; `status` shows it under `warnings` |
 | `flowkit.yaml` | `path` of an extension: a working folder | the instances of this extension are disabled |
 | `flowkit.yaml` | `source` of an extension: a folder | `sync` reports this extension as failed |
 | `instance.yaml` | `rules`, `add` and `replace` with `{file: …}`, `template` of a type | this instance is disabled |
@@ -85,7 +85,7 @@ instance: arm
 
 `flowkit revoke-path` takes the approval back, and the instance is disabled again from the next command on. The file itself is not touched. How long an approval holds is in [What must a person approve, and how long does it hold?](approvals.md)
 
-If the path does not exist yet, the message names the nearest folder above it that exists. If that folder would contain the project itself, it proposes to create the folder first, because an approval of such a folder would open far too much. For a missing file write the file first; the proposed `mkdir` is right for a folder only. Here an archive is meant to lie outside:
+If the path does not exist yet, the message names the nearest folder above it that exists. If that folder would contain the project itself, it proposes to create the missing folder or file first, because an approval of such a folder would open far too much. A missing file is proposed as an empty one (`touch`), to be filled by you. Here an archive is meant to lie outside:
 
 <!-- file: robotics/arm/instance.yaml -->
 ```yaml

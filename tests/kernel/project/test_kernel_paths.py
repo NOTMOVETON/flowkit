@@ -1,5 +1,6 @@
 """Configured paths: links are followed before a path is checked, and places belong to one instance."""
 
+import shlex
 import subprocess
 
 import pytest
@@ -104,13 +105,14 @@ def test_the_suggested_approval_works(sample, tmp_path, monkeypatch):
     sample.ok("connect", extension="sample", folder="a")
     for extra, suggested in ((f"rules: {{file: {folder}/AGENTS.md}}", folder / "AGENTS.md"),
                              (f"places: {{state: {folder}/new/state}}", folder),
-                             (f"places: {{state: {tmp_path}/fresh/state}}", tmp_path / "fresh/state")):
+                             (f"places: {{state: {tmp_path}/fresh/state}}", tmp_path / "fresh/state"),
+                             (f"rules: {{file: {tmp_path}/rules.md}}", tmp_path / "rules.md"),
+                             (f"rules: {{file: {tmp_path}/my texts/rules.md}}", tmp_path / "my texts/rules.md")):
         sample.write("a/instance.yaml", f"format: 1\nextension: sample\n{extra}\n")
         message = sample.status()["broken"][0]["reason"]["message"]
-        prepare, _, command = message.rpartition("flowkit ")
-        assert command == f"allow-path {suggested}"
-        if "mkdir" in prepare:
-            subprocess.run(["mkdir", "-p", str(suggested)], check=True)
+        prepare, _, command = message.partition("approve it with: ")[2].rpartition("flowkit ")
+        assert command == f"allow-path {shlex.quote(str(suggested))}"
+        subprocess.run(["sh", "-c", f"{prepare} true"], check=True)
         sample.ok("allow-path", path=str(suggested))
         assert sample.status()["broken"] == []
         sample.ok("revoke-path", path=str(suggested))

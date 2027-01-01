@@ -60,6 +60,7 @@ extensions:
   reading-list:
     version: 1.0.0
     source: /home/you/flowkit/examples/extensions/reading-list
+    digest: <digest>
 format: 1
 extension: reading-list
 description: Что прочитать о роботах
@@ -82,7 +83,7 @@ state
 | `map.yaml` in the folder, with the folders that the extension proposes and without notes | there is none yet |
 | the folder for the state | the extension has state |
 | the instance in `flowkit.yaml` | always; this comes last |
-| the extension with version and source in `flowkit.yaml` | the project does not declare it yet |
+| the extension with version, source and digest in `flowkit.yaml` | the project does not declare it yet |
 | the list of FlowKit files in `.gitattributes` | the project uses the merge driver of FlowKit |
 
 Everything else in `flowkit.yaml` stays, comments too. The proposed folders are only described in the map: `summaries` appears when the first note is put there. Files that were in the folder are not registered. The skill named in `initialize` helps to do that.
@@ -96,9 +97,10 @@ Everything else in `flowkit.yaml` stays, comments too. The proposed folders are 
 | `working` | `true` for an extension used from its folder; otherwise absent |
 | `initialize` | the skill to open next |
 | `initialize_from` | present if that skill is the one of Core for an extension without its own: open it with `--from` this address |
-| `addresses_changed` | old and new addresses of instances that now lie inside this one |
+| `addresses_changed` | old and new addresses of instances that now lie inside this one, and of this one if [its folder was moved](#connecting-a-folder-that-was-moved) |
 | `stale_references` | for each old address, how many references still use it; see [What happens to references when the address of an instance changes?](changed-addresses.md) |
 | `transferred` | notes in the folder that belonged to the instance around it and were taken over; `transfer_problem` says why that failed. See [What does a note keep when it moves to another instance?](notes-changing-instance.md) |
+| `not_checked` | damaged files and broken instances whose references could be neither counted nor corrected, as `{instance, problem}`; only together with `addresses_changed` or `transferred` |
 | `notices` | what is worth knowing; nothing in it is an error |
 
 The notices are:
@@ -111,6 +113,22 @@ The notices are:
 | `missing_fact` | a skill needs a fact of the project, such as the folder with the code, that `instance.yaml` does not name |
 
 A problem in the local rules that does not stop the instance is listed here with its own code.
+
+## Connecting a folder that was moved
+
+What this machine remembers about an instance is kept by its folder: [what binds sessions](bindings.md), events that were not told yet, [marks of edits from outside](change-detection.md), [notices](dependents.md), and what [change rules](change-rules.md) have done. If you moved the folder and connect it at the new place, all this goes along. FlowKit recognizes the move only when all of these hold:
+
+- the folder has at least one note, and its map has the same ids with the same registered texts as the map of another folder when FlowKit last looked at that one;
+- that other folder belonged to the same extension and has no `instance.yaml` any more, whether it was disconnected or not;
+- exactly one folder fits.
+
+Otherwise nothing is handed over, and the instance begins anew for every session. So a copy beside its original takes nothing, and neither does a new instance in which the same notes are registered again. FlowKit looks at a folder when it is connected, and at each `open`, `check`, `register`, `accept`, `revert` and `follow`.
+
+The same commands recognize a folder whose path was corrected by hand in `flowkit.yaml`, or came corrected with `git pull`. Until the first of them runs there, notices are not shown and bound sessions hear nothing.
+
+If the address is another one now, `addresses_changed` names it, and `stale_references` counts what [`relink`](changed-addresses.md) has to correct. Run it also when the count is 0 and a note has an unregistered edit: `relink` brings the copies along that `revert` needs.
+
+Not taken along are the fields of the state that a session has seen, so its next `set` there may answer [`field_changed`](set-state.md) once; running programs and [services](services.md); and [permissions for secrets](secret-grants.md).
 
 ## Connecting a folder again
 
@@ -228,7 +246,9 @@ state
 | `extension_removed` | the extension whose declaration left `flowkit.yaml`, because nothing else used it. It stays installed for the user |
 | `notes_left` | number of notes whose entries now stand only in the `map.yaml` of the folder. `now_unregistered_in` is the instance around it, which from now on sees them as files without an entry |
 | `transferred` | with `--merge-into-parent`: how many notes and references went to the instance around it |
+| `services_left` | programs of the instance that a person handed to the [service manager](services.md). They are not stopped: `programs`, and `commands` with which the person removes each service. Absent when there are none |
 | `addresses_changed`, `stale_references` | as for `connect`: instances inside the removed one get shorter addresses |
+| `not_checked` | as for `connect` |
 
 The declaration of the extension stays while another instance belongs to it, while a route leads to it as `ext:<id>.<skill>`, and while the file of a broken instance cannot be read, because then nobody knows what it uses.
 
@@ -267,5 +287,5 @@ Maps change in one case only: when notes are handed over between an instance and
 
 - **Links to a disconnected instance are not removed.** Notes of other instances keep them, and they lead nowhere until the folder is connected again. [What does flowkit problems report?](problems.md) lists them.
 - **The content is not understood.** `connect` does not look into the files that it finds. Which of them are notes, and of which type, is decided when they are registered.
-- **A service goes on running.** A program that `service-enable` handed to the system is not stopped, only its next start fails. End it before you disconnect, or afterwards [by the folder](services.md) of the instance.
+- **A service goes on running.** A program that `service-enable` handed to the system is not stopped, only its next start fails. `services_left` in the answer has the command for the person who [ends it](services.md#taking-it-back).
 - **Works are not closed.** Open works stay in the state of the folder; nobody sees them in lists while it is disconnected.

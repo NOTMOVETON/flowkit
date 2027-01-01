@@ -28,12 +28,14 @@ class Section:
 
     ``slot`` names the part within its provider and scope. A session does not get the same text
     of a slot twice unless it asks for it. Sections of a skill are always given. ``shown`` is called
-    only when the section is really given out, which a size limit may prevent.
+    only when the section is really given out, which a size limit may prevent. ``results`` are the numbers of
+    kept results of change rules in the section; they are dropped once the answer is confirmed.
     """
 
     slot: str
     text: str
     shown: Callable[[], None] | None = None
+    results: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -126,4 +128,4 @@ class Providers:
             for section in item.provider(kernel, session, scope):
                 name = slot_name(scope, item.name, section.slot)
                 document.add(name, section.text, slot="" if scope.skill else name, repeat=scope.requested,
-                             shown=section.shown)
+                             shown=section.shown, results=section.results)

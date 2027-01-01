@@ -277,3 +277,35 @@ def test_an_instance_that_is_gone_afterwards_stops_the_call(lab, meanwhile):
 def test_no_locks_are_left_behind(lab):
     lab.ok("call", **arguments())
     assert list((lab.root / ".flowkit/tasks").iterdir()) == []
+
+
+PATCH = """
+import json, sys
+request = json.load(sys.stdin)
+works = request["state"]["works"]
+for name, fields in json.loads(request["inputs"]["done"]).items():
+    works[name] = {**works.get(name, {"title": name, "status": "open"}), **fields}
+print(json.dumps({"result": {"done": "yes"}, "state": {"works": works}}))
+"""
+
+
+def test_works_of_an_operation_follow_the_rules_of_names_and_relations(project, make_extension, meanwhile):
+    project.ok("install", source=str(make_extension(**with_handler(PATCH))))
+    project.ok("connect", extension="sample", folder="first")
+    for target, *changes in (("old", "title=Old", "status=done", "outcome=Yes"), ("one", "title=One"),
+                             ("two", "title=Two")):
+        project.ok("set", instance="first", target=f"works.{target}", changes=changes)
+    before = project.read("first/state/works.yaml")
+    for code, patch in (("work_closed", {"old": {}}), ("unknown_work", {"one": {"after": ["none"]}}),
+                        ("unknown_work", {"one": {"parent": "none"}}),
+                        ("work_cycle", {"one": {"after": ["two"]}, "two": {"after": ["one"]}})):
+        project.fails("call", code, **arguments(json.dumps(patch)))
+        assert project.read("first/state/works.yaml") == before
+    # Each side alone makes sense.
+    change = {"instance": "first", "target": "works.two", "changes": ["after=[one]"]}
+    meanwhile(lambda: api.dispatch("set", change, session="s2", root=project.root))
+    project.fails("call", "work_cycle", **arguments(json.dumps({"one": {"after": ["two"]}})))
+    assert "after" not in project.yaml("first/state/works.yaml")["works"]["one"]
+    # Disorder from elsewhere does not stop an operation that leaves it alone.
+    project.write("first/state/works.yaml", before.replace("title: One", "title: One\n    after: [gone, one]"))
+    assert project.ok("call", **arguments(json.dumps({"two": {"now": "Going on", "after": ["old"]}})))["saved"]

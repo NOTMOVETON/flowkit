@@ -131,6 +131,7 @@ The key is the id of the extension. The value has one of two forms, and mixing t
 |---|---|---|
 | `version` | exactly `X.Y.Z`, required | The version from the store of this machine. Numbers without leading zeros; no ranges and no `latest` |
 | `source` | text | Where [`flowkit sync`](../reference/commands/project.md#sync) gets this version on a machine that does not have it |
+| `digest` | text | Digest of the files of this version. `sync` refuses other files under the same version. Without it nothing is compared. An extension with the source `bundled` has none, because its files come with FlowKit itself |
 
 **A working folder**, which is [working mode](../concepts/working-mode.md):
 
@@ -151,7 +152,7 @@ The declaration does not install anything and does not approve anything. An exte
 | folder relative to the project | `../methods/reading-list` | works if the folder is there too, for example as a checkout beside the project |
 | absolute folder | `/home/you/methods/reading-list` | does not work |
 
-`connect` and `upgrade` write the source for you. They write a folder relative to the project when it lies inside the project, or when the person who installed the extension named it by a relative path; any other folder stays absolute. The text of a source is not checked when the file is read, only when it is used: a wrong one shows up as `source_failed` or `unsupported_source` in the answer of `sync`. What `sync` does with it is described in [What is guaranteed when an extension is installed](installing-extensions.md).
+`connect` and `upgrade` write the source and the digest for you, for `bundled` only the source. They write a folder relative to the project when it lies inside the project, or when the person who installed the extension named it by a relative path; any other folder stays absolute. The text of a source is not checked when the file is read, only when it is used: a wrong one shows up as `source_failed` or `unsupported_source` in the answer of `sync`. What `sync` does with it is described in [What is guaranteed when an extension is installed](installing-extensions.md).
 
 A declaration without `source` is allowed. On a machine that has the version nothing changes. Elsewhere `sync` cannot get it and a person has to install it by hand.
 
@@ -215,7 +216,7 @@ A project may restrict and cannot permit. It may not say `external: true`, and i
 | `version` that is not `X.Y.Z` | `invalid_version` |
 | Id of an extension or name of an instance that breaks the rule for names, also a folder such as `my notes` without `name` | `invalid_name` |
 | Folder of an instance that is absolute, contains `..`, or has `.git`, `.flowkit` or `.secrets` in its path | `invalid_path` |
-| Blank `description`, `instructions`, `source` or `path`; a list or mapping of the wrong kind | `invalid_value` |
+| Blank `description`, `instructions`, `source`, `digest` or `path`; a list or mapping of the wrong kind | `invalid_value` |
 | Anything not listed above under `search` | `schema_validation` |
 | `flowkit.yaml` is a symbolic link or has a second hard link | `invalid_project` |
 

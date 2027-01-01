@@ -31,7 +31,7 @@ files:
 - robotics/archive/works.yaml
 - robotics/map.yaml
 - robotics/state/works.yaml
-driver: flowkit merge-file -- %O %A %B %P
+driver: 'o=$(flowkit merge-file -- %O %A %B %P 2>&1); s=$?; case $s in 126|127) o=''flowkit does not run here'';; esac; printf ''%%s\n'' "$o" >&2; case $s:$o in 0:*|1:*''code: merge_conflict''*) ;; *) git merge-file -L ours -L base -L theirs %A %O %B; echo "flowkit did not merge this file, so git merged it by line. Finish it by hand, or remove the cause and repeat in the top folder of the repository: git checkout --merge -- ''"%P"''" >&2; s=1;; esac; exit $s'
 # FlowKit merges these files by record and field. The command setup-git keeps this list.
 /robotics/archive/works.yaml merge=flowkit
 /robotics/map.yaml merge=flowkit
@@ -42,12 +42,13 @@ driver: flowkit merge-file -- %O %A %B %P
 | Where | What | Goes into git |
 |---|---|---|
 | `.gitattributes` in the project folder | One line for each map, state file and archive file of each instance, between two comment lines. Lines outside them are yours and stay untouched | Yes |
+| `.gitignore` in the project folder | The line `.flowkit/`, if it lacks it; the answer then has `gitignore_updated`, or `gitignore_problem` if the file cannot be read | Yes |
 | The local configuration of the repository | `merge.flowkit.name` and `merge.flowkit.driver`, the command that git calls | No, git never takes a command from a clone |
 
 The list names files that may not exist yet, so the first work of a branch is covered. State parts that are [switched off](state-parts.md) and places outside the project are not in it. The extension of a broken instance may be unknown; then all YAML files that lie in its state and archive folders are listed.
 
-- `connect` and `disconnect` bring the list up to date when the project has one. If that fails, the instance is connected all the same and the answer has `git_problem`; run `setup-git` again.
-- Nothing else changes the list. Run `setup-git` yourself after an upgrade that brings a new state part, and after you change `places` or switch a part on.
+- `connect`, `disconnect` and `upgrade` bring the list up to date when the project has one. After an `upgrade` that changed it the answer has `gitattributes_updated: true`. If it fails, the command is done all the same and the answer has `git_problem`; run `setup-git` again.
+- Nothing else changes the list. Run `setup-git` yourself after you change `places` or switch a part on.
 - The command can be repeated at any time; `changed: false` says that the list was right already.
 - Without a git repository it gives `not_a_repository`. Other failures of git, or a call of git that takes longer than 30 seconds, give `git_failed` with the text of git.
 - The project may be a folder inside a larger repository. `.gitattributes` then lies in the project folder, where git finds it as well.
@@ -71,7 +72,7 @@ git_hint: '.gitattributes asks for the merge driver of FlowKit, but git does not
 ...
 ```
 
-git starts `flowkit` through `PATH`. When it finds no such program during a merge, it prints `not found` and reports a conflict, but the file holds only **our** version: nothing of the other branch is in it, and it has no marks. Make `flowkit` available, then repeat the merge of the file with `git checkout --merge -- <file>`.
+git starts `flowkit` through `PATH`. When it cannot be started, or cannot merge the file, for example because one side is no valid YAML or has a newer format, the same driver lets git merge the file by line. It prints the reason, `flowkit does not run here` for a missing program, and `flowkit did not merge this file, so git merged it by line`, and reports a conflict even if the lines fitted together, so that nobody commits the file unseen. Where they did not fit, the file has the [marks of git](#conflict-marks-in-a-file). Finish the file by hand, or remove the cause and repeat the merge with `git checkout --merge -- <file>`.
 
 ## What merges by itself
 
@@ -144,7 +145,7 @@ Some fields are bookkeeping, and FlowKit settles them:
 
 **Closed works.** A work that one branch closed leaves `works.yaml` and appears in the archive file. If the other branch only read it, this merges without a question. If the other branch changed it, `works.yaml` has a conflict about the whole record, while the archive holds the closed one. Decide whether it is closed: then take the living record out, otherwise the archived one.
 
-The rules apply to each file alone. FlowKit does not check during a merge what holds between files or records, for example that two branches together made a circle of `after`, or that a work was closed in one branch while the other gave it a child. `flowkit state` and `flowkit problems` show what came out.
+The rules apply to each file alone. FlowKit does not check during a merge what holds between files or records, for example that two branches together made a circle of `after`, or that a work was closed in one branch while the other gave it a child. `flowkit problems` lists such circles under `work_circles`, and names that lead to no work under `unknown_works`.
 
 ## A conflict
 
@@ -239,11 +240,11 @@ flowkit state robotics
 ```
 error:
   code: broken_instance
-  message: 'robotics is disabled: Unresolved git merge in robotics/state/works.yaml. Either run flowkit setup-git and then: git checkout --merge -- robotics/state/works.yaml. Or write the three versions (git show :1:./robotics/state/works.yaml, :2: and :3:) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/state/works.yaml and put the result in its place.'
+  message: 'robotics is disabled: Unresolved git merge in robotics/state/works.yaml. In the project folder either run flowkit setup-git and then: git checkout --merge -- robotics/state/works.yaml. Or write the three versions (git show :1:./robotics/state/works.yaml, :2: and :3:; without the first, an empty file) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/state/works.yaml and put the result in its place. If the marks are committed already, keep what is right in the file and delete the lines with the marks.'
 ...
 ```
 
-The message names both ways out. The usual one sets the driver up and lets git repeat the merge of this file, which leaves either a merged file or a conflict without marks:
+The message names the ways out. The usual one sets the driver up and lets git repeat the merge of this file, which leaves either a merged file or a conflict without marks:
 
 <!-- run -->
 ```sh
@@ -348,7 +349,7 @@ error:
 ...
 ```
 
-The code is `unresolved_merge` as well. With marks in `flowkit.yaml` the **whole project** is unavailable, with marks in an `instance.yaml` only that instance. The two ways that the message names do not help here: `setup-git` does not list these files, so git repeats the same merge by line, and `merge-file` refuses them with `invalid_path`. Open the file, keep what is right, which for connected instances is usually both lines, and take the marks out:
+The code is `unresolved_merge` as well. With marks in `flowkit.yaml` the **whole project** is unavailable, with marks in an `instance.yaml` only that instance. The message says what to do, which is not what it says for maps and state: `setup-git` does not list these files, and `merge-file` refuses them with `invalid_path`. Open the file, keep what is right, which for connected instances is usually both lines, and take the marks out:
 
 <!-- run -->
 ```sh

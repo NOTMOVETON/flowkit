@@ -145,17 +145,28 @@ def test_a_model_that_fails_leaves_search_by_words(one, note, local, monkeypatch
     assert result["unavailable"][0]["code"] == "embedding_failed" and "no such operator" in str(result["unavailable"])
 
 
-def test_the_local_reranker_reads_the_question_with_each_text(one, note, parts, user, libraries):
+def test_the_local_reranker_reads_the_question_with_each_text(one, note, parts, user, libraries, without):
     one.ok("config", key="search.semantic", value="off")
     note(one, "a", "n.md", "abc")
     model = parts.reranker_model = ModelFiles("maker/judge", "1" * 40, "https://example.org/", "MIT", 1,
                                               {"tokenizer.json": "", "model.onnx": ""}, "model.onnx", 64)
-    [missing] = [item for item in one.ok("search", instance="a", query="abc", careful=True)["unavailable"]
-                 if item["method"] == "careful"]
-    assert (missing["code"], missing["enable"]) == ("model_not_fetched", "flowkit fetch-model --reranker")
+
+    def missing() -> tuple[str, str]:
+        [found] = [item for item in one.ok("search", instance="a", query="abc", careful=True)["unavailable"]
+                   if item["method"] == "careful"]
+        return found["code"], found["enable"]
+    fetch = "flowkit fetch-model --reranker"
+    without("onnxruntime")
+    code, both = missing()
+    assert code == "semantic_not_installed" and both.startswith("uv pip install") and both.endswith(f" && {fetch}")
+    without()
+    assert missing() == ("model_not_fetched", fetch)
     for name in model.files:
         (model.folder(user.models) / name).parent.mkdir(parents=True, exist_ok=True)
         (model.folder(user.models) / name).touch()
+    without("onnxruntime")
+    assert missing() == ("semantic_not_installed", both.removesuffix(f" && {fetch}"))
+    without()
 
     class Judge(Session):
         def run(self, outputs, feed):

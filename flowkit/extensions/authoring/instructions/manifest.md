@@ -35,7 +35,7 @@ Agents choose by descriptions alone. For a skill say which result it gives, in o
 
 - `instructions`, `entry`, `delegation.context` and each assembly are sections. A section is `{text: ...}`, `{file: ...}`, `{assemble: [names]}` or `{state_fields: [parts]}`.
 - Short forms: a string that ends in `.md` is a file, any other string or a list names assemblies.
-- `core.<name>` includes a text of Core: `core.flowkit` (how to work with FlowKit), `core.behaviour` (what an agent decides by itself), `core.framing` (the brief and when to frame first), `core.write_note`, `core.initialize`.
+- `core.<name>` includes a text of Core: `core.flowkit` (how to work with FlowKit), `core.behaviour` (what an agent decides by itself and how it answers), `core.framing` (the brief and when to frame first), `core.write_note`, `core.initialize`.
 - `project.description`, `project.instructions`, `project.code`, `project.docs`, `project.rules` and `instance.metadata` insert facts of the project and the instance, and nothing when there are none.
 - `{{task.<field>}}` in an instruction inserts a field of the brief. It works only for fields of the skill's own input contract, so do not use it in a text that several skills share. An entry has no brief. The complete brief is shown above the instructions anyway.
 - The entry is read by every session that enters an instance. Keep it to the order of work, below 1,500 characters if you can.

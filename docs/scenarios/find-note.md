@@ -152,6 +152,8 @@ flowkit search robotics.arm "почему рука дёргается" --also "�
 
 The answer always says which methods it used, under `methods`, and what it could not use, under `unavailable`, with the command that helps. A failing method never fails the search. `truncated: true` means there were more results than `--limit`, 20 by default and at most 100. Everything a search returns and how it ranks is [in the contract of search](../contracts/search.md).
 
+What was found is the record, not the limit of the answer: to an exact question the agent gives what is recorded or can be looked up, or says that there is nothing, and in a discussion it [adds its own view beside them](../decisions/own-view-beside-notes.md).
+
 Installing search by meaning changes the first example: it finds notes that share no word with the question ([how to switch it on](search-by-meaning.md)). Several formulations still help then.
 
 ## If the note was never registered

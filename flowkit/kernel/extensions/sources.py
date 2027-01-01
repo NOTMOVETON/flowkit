@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import os
 from pathlib import Path
+import re
 import subprocess
 from tempfile import TemporaryDirectory
 from typing import ContextManager, Iterator, Protocol, Sequence
@@ -18,6 +19,22 @@ from ..io.paths import real_path, relative_path
 
 _GIT_SCHEMES = ("https", "http", "ssh", "git", "file")
 _GIT_TIMEOUT = 600
+BUNDLED = "bundled"  # the recorded source of what comes with FlowKit
+# ``user:password@`` where an address names its host. The second form is a password with ``/``, ``?`` or ``#`` in it,
+# which nothing but a port before the path may look like.
+_PASSWORD = re.compile(r"(?:(?<=://)|(?<=git\+))([^\s/?#@:\[\]]*):(?:[^\s/?#]*|(?!\d*(?:[/?#]|$))\S*)@")
+# Tokens of GitHub and GitLab, which their own instructions put in the place of the user name.
+_TOKEN_NAME = re.compile(r"(?<=://)(?:gh[a-z]_|github_pat_|glpat-)[^\s/?#@]*@")
+_GIT_QUERY = re.compile(r"(git\+[^\s?#]*)\?[^\s#]*")
+
+
+def without_password(text: str) -> str:
+    """Return a text with the passwords and known tokens taken out of the addresses in it; a user name stays.
+
+    Of a git source the query goes too: FlowKit accepts none, and it is another place for a token.
+    """
+    text = _TOKEN_NAME.sub("", text)
+    return _GIT_QUERY.sub(r"\1", _PASSWORD.sub(lambda found: found[1] and f"{found[1]}@", text))
 
 
 @dataclass(frozen=True)
@@ -96,18 +113,24 @@ class GitSource:
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise KernelError("source_failed", f"Cannot run git: {exc}", source=source) from exc
         if done.returncode:
-            raise KernelError("source_failed", f"git failed: {done.stderr.strip()[-1000:]}", source=source)
+            # An address may get a password from the configuration of git.
+            raise KernelError("source_failed", f"git failed: {without_password(done.stderr).strip()[-1000:]}",
+                              source=source)
 
 
 def parse_git(source: str) -> tuple[str, str, str]:
     """Split a git source into URL, revision and folder inside the repository."""
-    parts = urlsplit(source[len("git+"):])
+    wrong = KernelError("unsupported_source", "Expected git+<url>[@ref][#folder] with one of the schemes "
+                        f"{', '.join(_GIT_SCHEMES)}.", source=without_password(source))
+    try:
+        parts = urlsplit(source[len("git+"):])
+    except ValueError as exc:
+        raise wrong from exc
     path, at, ref = parts.path.rpartition("@")
     if not at:
         path, ref = parts.path, ""
     if parts.scheme not in _GIT_SCHEMES or not path or parts.query or ref.startswith("-") or ":" in ref:
-        raise KernelError("unsupported_source", "Expected git+<url>[@ref][#folder] with one of the schemes "
-                          f"{', '.join(_GIT_SCHEMES)}.", source=source)
+        raise wrong
     subdir = relative_path(parts.fragment, "folder inside the repository") if parts.fragment else "."
     return urlunsplit((parts.scheme, parts.netloc, path, "", "")), ref or "HEAD", subdir
 
@@ -115,14 +138,14 @@ def parse_git(source: str) -> tuple[str, str, str]:
 class BundledSource:
     """An extension shipped with FlowKit: ``bundled:<id>``, or ``bundled`` when the id is known."""
 
-    name = "bundled"
+    name = BUNDLED
 
     def __init__(self, directory: Path) -> None:
         self.directory = directory
 
     def accepts(self, source: str) -> bool:
         """Accept ``bundled`` and ``bundled:<id>``."""
-        return source == "bundled" or source.startswith("bundled:")
+        return source == BUNDLED or source.startswith(f"{BUNDLED}:")
 
     @contextmanager
     def fetch(self, source: str, base: Path, extension_id: str | None) -> Iterator[Fetched]:
@@ -130,7 +153,7 @@ class BundledSource:
         identifier = source.partition(":")[2] or extension_id
         if not is_name(identifier) or not (self.directory / str(identifier)).is_dir():
             raise KernelError("source_failed", "Name a bundled extension as bundled:<id>.", source=source)
-        yield Fetched(self.directory / str(identifier), "bundled")
+        yield Fetched(self.directory / str(identifier), BUNDLED)
 
 
 class Sources:
@@ -144,11 +167,17 @@ class Sources:
         self.kinds = (kind, *self.kinds)
 
     def fetch(self, source: str, *, base: Path, extension_id: str | None = None) -> ContextManager[Fetched]:
-        """Open a source with the kind that understands it."""
+        """Open a source with the kind that understands it. One with a password in it is refused."""
+        shown = without_password(source)
+        if shown != source:
+            raise KernelError("unsupported_source", "The address has a password, a token or a query in it, and FlowKit "
+                              f"would record it in files that others read. Leave it out: {shown}. Git gets a password "
+                              "from its credential helper; git+ssh:// needs none.", source=shown)
         for kind in self.kinds:
             if kind.accepts(source):
                 return kind.fetch(source, base, extension_id)
-        raise KernelError("unsupported_source", f"Unknown extension source {source!r}.", source=source,
+        shown = source.partition("?")[0]
+        raise KernelError("unsupported_source", f"Unknown extension source {shown!r}.", source=shown,
                           kinds=[kind.name for kind in self.kinds])
 
 

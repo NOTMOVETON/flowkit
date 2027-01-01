@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Literal, Mapping, Protocol, Sequence
 
+from ..errors import KernelError
 from ..project.tree import Instance, Project
 from .map import Entry, InstanceMap
 from .refs import Ref
@@ -181,6 +182,24 @@ class HeldRef:
 
 
 @dataclass(frozen=True)
+class Unread:
+    """Something of the instance at ``address`` that cannot be read, so nobody knows what it refers to.
+
+    ``file`` is the damaged file, relative to the project. It is absent when the whole instance is broken.
+    """
+
+    address: str
+    error: KernelError
+    file: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the address and the reason, which names the file."""
+        named = self.file is None or self.file in self.error.message
+        return {"instance": self.address, "problem": {
+            "code": self.error.code, "message": self.error.message if named else f"{self.file}: {self.error.message}"}}
+
+
+@dataclass(frozen=True)
 class Rewritten:
     """The new text of one file and how many references in it were corrected."""
 
@@ -215,7 +234,8 @@ Observer = Callable[[Sequence[Change]], "Iterable[dict[str, Any]]"]
 # Hears of notes that got another address or id: each with its name before and after. What an area
 # remembers about a note moves along. The caller holds the project lock.
 RenameObserver = Callable[[Project, Mapping[Name, Name]], None]
-# Names every reference that some other store keeps; pinned ones keep archived editions alive.
-ReferenceSource = Callable[[Project], Iterable[HeldRef]]
+# Names every reference that some other store keeps, and its files that cannot be read. Pinned references keep
+# archived editions alive.
+ReferenceSource = Callable[[Project], "Iterable[HeldRef | Unread]"]
 # Lets another area correct the references it keeps in files of its own.
 Rewriter = Callable[[Project, Correction], Iterable[Rewritten]]

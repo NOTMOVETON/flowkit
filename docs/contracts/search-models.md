@@ -35,7 +35,7 @@ None of the files comes from the authors of the models. The first two are Embedd
 
 ## The packages
 
-Local models need the optional packages `numpy`, `onnxruntime` and `tokenizers`, together the extra `semantic` of FlowKit. PyTorch is not needed. If they are missing, `unavailable` has the code `semantic_not_installed`, and `enable` is the exact command for the Python that FlowKit runs in. A [remote service](note-texts-leaving.md) needs only `numpy`.
+Local models need the optional packages `numpy`, `onnxruntime` and `tokenizers`, together the extra `semantic` of FlowKit. PyTorch is not needed. If they are missing, `unavailable` has the code `semantic_not_installed`, and `enable` is the exact command for the Python that FlowKit runs in, followed by `&& flowkit fetch-model` (for `--careful` with `--reranker`) when the model is not there either. A [remote service](note-texts-leaving.md) needs only `numpy`.
 
 ## The download
 
@@ -86,24 +86,22 @@ value: multilingual-e5-small
 
 Then `flowkit fetch-model` brings the files and `flowkit index sync` computes the vectors, all of them; the answer of `config` says under `waiting` how many there are and about how long it takes, once the files are there. The old ones are of no use, because [vectors of two models cannot be compared](search-index.md). Until then search finds the rest by words. The setting holds for all projects of the user. A project may choose its own model in [`flowkit.yaml`](flowkit-yaml.md); the files must be on every machine that works with it.
 
-A preset can also be named by its model, for example `intfloat/multilingual-e5-small`. Any other name is stored without a complaint, and only the use of it fails:
+A preset can also be named by its model, for example `intfloat/multilingual-e5-small`. Any other name is refused, and the setting stays as it was:
 
-<!-- run -->
+<!-- run: fails -->
 ```sh
-flowkit config search.semantic local > /dev/null
-flowkit config search.model gemma | tail -5
+flowkit config search.model gemma
 ```
 
 <!-- output -->
 ```
-unavailable:
-- method: semantic
-  available: false
+error:
   code: unknown_model
-  message: FlowKit knows no local search model 'gemma'.
+  message: 'FlowKit knows no local search model ''gemma''. Choose one of: embeddinggemma-2, embeddinggemma-2-full, multilingual-e5-small.'
+...
 ```
 
-Search then goes on by words. Another model than these needs code: [adding a model](../scenarios/replace-search-part.md).
+A name that is written into `config.yaml` or `flowkit.yaml` by hand is not checked there; search then goes on by words and says `unknown_model`. Another model than these needs code: [adding a model](../scenarios/replace-search-part.md).
 
 ## When the default changes
 
@@ -124,10 +122,10 @@ It is built for Russian and English, has 156 MB to download, and reads the first
 
 | Code | Meaning | What helps |
 |---|---|---|
-| `semantic_off` | `search.semantic` is `off` | `flowkit config search.semantic local` |
+| `semantic_off` | `search.semantic` is `off` in your settings, or in `flowkit.yaml` | `flowkit config search.semantic local`. If the project switched it off, the message says so, there is no `enable`, and only a change of `flowkit.yaml` helps |
 | `semantic_not_installed` | The packages are missing | The command under `enable` |
 | `model_not_fetched` | The files are not on this machine | A person runs `flowkit fetch-model`, for `--careful` with `--reranker` |
-| `unknown_model` | `search.model` names no preset | Choose one of the table |
+| `unknown_model` | `search.model` names no preset | Choose one that the message names |
 | `model_download_failed` | The download was interrupted or a file has another digest | Repeat it; nothing was left behind |
 | `embedding_failed` | The model could not be loaded or run | Read the message. If a file is damaged, delete the folder of the model and download it again |
 

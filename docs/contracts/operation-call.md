@@ -185,7 +185,7 @@ Without `PATH`, Python finds another program only in `/bin` and `/usr/bin`. Star
 
 Any other key is refused. The output must be one strict JSON object: no text before or after it, no key twice, no `NaN` or `Infinity`. Use standard error for messages. If the text of a delivered secret stands in the answer, FlowKit [replaces it](secret-delivery.md) before the checks.
 
-A returned part is checked as a whole: each record and the document against its contract, works against the [rules for their form](works-yaml.md). An operation **cannot close a work**: it may change `now` or `status: paused`, but `done` and `cancelled` are refused, because closing also writes the archive. Ask the agent to close it with `set`.
+A returned part is checked as a whole: each record and the document against its contract, works against the [rules for their form](works-yaml.md). What it changed in `parent` and `after` must name existing works and make no circle, and a new work cannot take the name of a closed one, [as for `set`](works.md). An operation **cannot close a work**: it may change `now` or `status: paused`, but `done` and `cancelled` are refused, because closing also writes the archive. Ask the agent to close it with `set`.
 
 FlowKit compares the parts with what it gave. An equal part is not written and does not appear in `saved`; when nothing changed, `saved` is missing. A changed order of works counts as a change, since it is their queue.
 
@@ -239,6 +239,7 @@ error:
 | `schema_validation` | The `result` or a returned part does not fit its contract; `label` and `pointer` name the place |
 | `unknown_part`, `part_disabled` | The answer has a part that the extension does not declare, or that the instance switched off |
 | `invalid_value`, `invalid_fields` | A returned list of works breaks the form of works |
+| `unknown_work`, `work_cycle`, `work_closed` | A returned work names a `parent` or a work in `after` that does not exist or would wait for itself, or a new one has the name of a closed one |
 | `invalid_path` | A path in `files` that is not relative or leads out of the instance |
 
 After each of them **the state is as it was**, and the request leaves no receipt, so the same `--request-id` may be used again. What the process did outside the state remains: a file it wrote, a message it sent. FlowKit cannot undo that. An operation that does such things should do them last, or be able to recognize that they are done already.
@@ -260,4 +261,4 @@ Receipts work as with an instance.
 
 ## What a call does not do
 
-It does not make the agent wait in a queue behind other operations: two operations of one project may run at the same time, and the project is not locked while they do. It does not tell the caller about progress; the answer comes at the end. And it is no way to keep something running; for that there are [programs](programs.md). A child process that keeps the output of the operation open makes FlowKit wait until the `timeout`, which ends them all. A child that has closed its output goes on after the answer, and nobody lists it or stops it: end what you start.
+It does not make the agent wait in a queue behind other operations: two operations of one project may run at the same time, and the project is not locked while they do. It does not tell the caller about progress; the answer comes at the end. And it is no way to keep something running; for that there are [programs](programs.md). When the operation ends, FlowKit ends all processes that it started and left behind. A child that keeps the output of the operation open makes FlowKit wait for it until the `timeout`. Only a process that leaves the process group, for example with `start_new_session`, goes on, and nobody lists it or stops it.

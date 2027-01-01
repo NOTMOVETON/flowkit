@@ -90,9 +90,9 @@ flowkit fetch-model
 flowkit index sync
 ```
 
-Another model means new vectors for every note, and the answer of `config` says how long that takes. A name that FlowKit does not know is stored and reported, and search goes on by words:
+Another model means new vectors for every note, and the answer of `config` says how long that takes. A name that FlowKit does not know is refused, and the setting stays as it was:
 
-<!-- run -->
+<!-- run: fails -->
 ```sh
 flowkit config search.semantic local
 flowkit config search.model multilingual-e5
@@ -101,13 +101,10 @@ flowkit config search.model multilingual-e5
 <!-- output -->
 ```
 ...
-key: search.model
-value: multilingual-e5
-unavailable:
-- method: semantic
-  available: false
+error:
   code: unknown_model
-  message: FlowKit knows no local search model 'multilingual-e5'.
+  message: 'FlowKit knows no local search model ''multilingual-e5''. Choose one of: embeddinggemma-2, embeddinggemma-2-full, multilingual-e5-small.'
+...
 ```
 
 `flowkit config search.model --unset` returns to the default.
@@ -120,12 +117,12 @@ A model uses four threads of the processor. `flowkit config search.threads 2` le
 flowkit fetch-model --reranker
 ```
 
-Without it a careful search answers in the usual order and says under `unavailable` what is missing.
+Without it a careful search answers in the usual order and names under `unavailable` everything that is missing: the packages, the model, or both in one command.
 
 ## When it does not work
 
-The search goes on by words and names the reason under `unavailable`. Run the command that stands there under `enable`: for missing packages, a missing model or a setting that is off it is the next step, and the next search names what is still missing. Two cases have no such command. After `unknown_model` set a name that exists, or `--unset`. After `embedding_failed` read the message; when a file of the model is damaged, delete the folder of the model and fetch it again. All codes stand with [the search models](../contracts/search-models.md).
+The search goes on by words and names the reason under `unavailable`. Run the command that stands there under `enable`: for missing packages, a missing model or a setting that is off it is the next step, and the next search names what is still missing. Three cases have no such command. After `unknown_model` set a name that the message offers, or `--unset`; if the name stands in `flowkit.yaml`, correct it there. After `embedding_failed` read the message; when a file of the model is damaged, delete the folder of the model and fetch it again. All codes stand with [the search models](../contracts/search-models.md).
 
-There is one case in which the command under `enable` does not help. A project may switch search by meaning off for itself, with `search: {semantic: off}` in `flowkit.yaml`, or choose another model there; its setting wins over yours. The code is then `semantic_off` too, and `enable` still names your own setting: change `flowkit.yaml` instead.
+The third case is a project that decides for itself. With `search: {semantic: off}` in `flowkit.yaml` it switches search by meaning off, or it chooses another model there; its setting wins over yours. The code is then `semantic_off` too, and the message names `flowkit.yaml`: change it there, if the project may be searched by meaning.
 
 To compute the vectors on a service instead of this machine: [an external service](search-with-external-service.md).

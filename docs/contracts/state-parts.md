@@ -160,7 +160,7 @@ cd robotics/lab/state && find . -type f | sort && cat tools/list.yaml && cd ~/wi
 
 The files lie in the state folder of the instance: `state/` inside it, unless [`places` in `instance.yaml`](instance-yaml.md) names another. Closed works lie in `works.yaml` of the archive folder. The fields of `works.yaml` and of its archive are listed in [What stands in works.yaml](works-yaml.md).
 
-- An absent or empty file is an empty part. Only the archive of works is stricter: an empty `archive/works.yaml` is refused as damaged. FlowKit creates the file with the first change and does not delete it when the part becomes empty again.
+- An absent or empty file is an empty part, and an absent or empty archive holds no closed works. FlowKit creates the file with the first change and does not delete it when the part becomes empty again.
 - The records of a `records` part are the top level of the file, without a wrapping key; a document is the file itself.
 - The fields of a record are written in the order of its contract, whatever the order of the change was. A document keeps the order in which its fields came.
 - A file is written whole or not at all, in one canonical form; the limits of size and depth are in [How does FlowKit read and write its YAML files?](yaml-files.md).
@@ -189,7 +189,7 @@ FlowKit checks the content of a part against its contract **when somebody change
 
 - In `records`, `set` checks the record it changes and no other record of the file. When an operation returns the part, all its records are checked, so one that is invalid from before makes the answer of the operation fail.
 - In `document`, the whole document is checked after the change.
-- In `works`, the changed work is checked against the [rules of works](works.md); a field that `fields` of the declaration adds takes any value.
+- In `works`, the changed work is checked against the [rules of works](works.md); a field that `fields` of the declaration adds takes any value. When an operation returns the part, the form of all works is checked, and the name of every new work and every `parent` and `after` that it changed.
 
 The new content has to be valid as a whole, so a record that lacks a required field is not created, and a wrong value changes nothing:
 
@@ -239,11 +239,12 @@ A file that is not readable YAML, whose top level or records are no mappings, or
 
 | Command | Effect |
 |---|---|
-| `forget`, and `describe` with a new `--id` | Refused with `invalid_state` ([What does registering a note do](registration.md)) |
+| `forget` without `--force`, and `describe` with a new `--id` | Refused with `invalid_state` ([What does registering a note do](registration.md)) |
 | `relink` | Refused with `invalid_state` ([changed addresses](changed-addresses.md)) |
 | `disconnect --merge-into-parent` | Refused with `invalid_state` ([notes that change their instance](notes-changing-instance.md)) |
 | `connect` of a folder with notes of the instance around it | The folder is connected, but the notes are not handed over; the answer has `transfer_problem` |
-| `problems` | Lists no `dead_materials`, for no instance, and does not name the damage ([problems](problems.md)) |
+| `check` | Does not follow a note into another instance before the repair, and names the file in `not_checked` ([notes that change their instance](notes-changing-instance.md#references-that-cannot-be-corrected)) |
+| `problems` | Names the file under `damaged_state` of its instance and in `not_checked`, and reports everything else ([problems](problems.md#what-could-not-be-looked-at)) |
 
 A damaged file of **closed** works leaves the living ones readable, in `state` and in the overview, but none of them can be changed: every change looks into the archive.
 

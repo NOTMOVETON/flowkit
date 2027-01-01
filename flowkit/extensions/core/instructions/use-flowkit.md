@@ -4,8 +4,8 @@
 
 ## Enter and choose
 
-- `flowkit open [<instance>[.<skill>]]` gives the texts for the project, an instance or a skill. Texts you already have are left out; `--full` repeats them. After losing earlier messages run `flowkit reset` first. `--budget <characters>` limits the size.
-- `flowkit brief <address>` shows what a skill or operation takes and returns, without starting it.
+- `flowkit open [<instance>[.<skill>]]` gives the texts for the project, an instance or a skill. What you ask for comes in full; texts around it that you have stay out, `--full` repeats them. After losing earlier messages run `flowkit reset` first. `--budget <characters>` limits the size.
+- `flowkit brief <address>` shows what a skill or operation takes and returns.
 
 Lists come in pages: `counts` or `total` says there is more, `--offset` gives it.
 
@@ -32,20 +32,20 @@ Lists come in pages: `counts` or `total` says there is more, `--offset` gives it
 ## Works
 
 - Create: `flowkit set <instance> works.<name> title="<title>"`, with `question="..."`, `parent=<work>` or `after=[<work>]` as needed.
-- Order: a work in `after` must be closed before this one can start. A cancelled one does not block; `cancelled_prerequisites` names it. `flowkit move <instance> works.<name> before <other>` changes the queue among siblings. `urgent=true` puts a work ahead of the queue.
+- Order: a work in `after` must be closed before this one can start. A cancelled one does not block; `cancelled_prerequisites` names it. `flowkit move <instance> works.<name> before <other>` changes the queue among siblings. `urgent=true` does not move a work: it comes first among the active ones of the project, and news of it is urgent.
 - Start: `flowkit open <instance>.<skill> --work <name>` shows the record and makes an open work active. Without a fitting skill, and to continue a paused work, use `status=active`.
 - Keep current, several fields at once: `now="..."`, `open+="<small question>"`, `open-="<the same text>"`, `materials+=<ref>`, `<field>=` to clear. Give a big question a work of its own.
 - Finish: `status=done outcome="<what came out>"`, or `status=cancelled` if the owner agreed. Close works below it first. The record moves to the archive, the parent keeps the outcome in one line. `flowkit reopen <instance> works.<name>` brings it back.
 - `flowkit state <instance> works.<name>` shows one work, closed ones too.
 - `field_changed`: the field is not what you last saw, or you never looked. The error shows its value.
 
-Values are plain text, kept as you write them. Only `[a, b]`, `{a: b}`, numbers, `true`, `false`, `null` and a value with quotes of its own are read as YAML; the text 42 is `now='"42"'`. Other parts of the state work the same way: `flowkit set <instance> <part>.<record> <field>=<value>`, and for a single document `flowkit set <instance> <part> <field>.<field>=<value>`. `flowkit set <instance> <part>.<record> --remove` deletes a record that is not a work.
+Values are plain text. Only `[a, b]`, `{a: b}`, numbers, `true`, `false`, `null` and a value with quotes of its own are read as YAML; the text 42 is `now='"42"'`. Other state parts work alike: `flowkit set <instance> <part>.<record> <field>=<value>`, and for a single document `flowkit set <instance> <part> <field>.<field>=<value>`. `flowkit set <instance> <part>.<record> --remove` deletes a record that is not a work.
 
 ## Call another method
 
 - A skill may show routes under `use.<name>`. Open the address given there; the called skill then gets what this skill adds.
 - An extension without an instance: `flowkit open ext:<extension>.<skill>`, with `--from <instance>` when it is about that one. Keep its result yourself. `flowkit extensions` lists what is installed.
-- Extension code runs only through `flowkit call <instance> <operation> '<inputs>' --request-id <key>`. Use a new key for each request and the same one when an answer was lost. After `state_changed` repeat it: others changed the same field meanwhile.
+- Extension code runs only through `flowkit call <instance> <operation> '<inputs>' --request-id <key>`. Use a new key for each request and the same one when an answer was lost. After `state_changed` repeat it: others changed the same field.
 
 ## Use a secret
 
@@ -63,7 +63,7 @@ It sees the brief, not your conversation. Where a contract asks for an object wi
 
 ## Hear of changes
 
-- When the owner wants you to work with an instance, or a skill says so, run `flowkit follow <instance>`: you hear of changes and new files under a change rule, and of works. `flowkit unfollow <instance>` ends it, `flowkit follow` lists what binds you. Opening and reading bind you to nothing.
+- When the owner wants you to work with an instance, or a skill says so, run `flowkit follow <instance>`: you hear of changes and new files under a change rule, and of works. `flowkit unfollow <instance>` ends it, `flowkit follow` lists what binds you.
 - You also hear of a work you made active, its materials, and answers in notes with a change rule that you wrote.
 - If nothing wakes you when idle, `flowkit wait <instance>` returns at the next such event, `flowkit wait <instance> <note>...` when one of the notes is saved.
 - `flowkit programs` lists programs that only the owner starts.
@@ -71,7 +71,7 @@ It sees the brief, not your conversation. Where a contract asks for an object wi
 ## Settings and local rules
 
 - `flowkit settings <instance>` lists values and defaults, `flowkit settings <instance> <name> <value>` stores one.
-- The rest is in `instance.yaml`: `description`, `project` facts, `rules` for all skills, `extensions` that are visible, `places`, `state` parts to switch off, own `types`, and for each skill under `skills` either `false` or `add`, `replace` and `use`. `flowkit rules <instance>` shows what is in effect and where it comes from. Agree on a change with the owner, edit the file, then run `flowkit rules <instance> --check`: it names what is wrong.
+- The rest is in `instance.yaml`: `description`, `project` facts, `rules` for all skills, `extensions` that are visible, `places`, `state` parts to switch off, own `types`, and for each skill under `skills` either `false` or `add`, `replace` and `use`. `flowkit rules <instance>` shows what is in effect and where it comes from. Agree on a change with the owner, edit the file, then run `flowkit rules <instance> --check`.
 - After `flowkit connect <extension> <folder>` open the address it gives in `initialize`, with `--from` when it gives `initialize_from`. Notes of the instance around it move along. `flowkit disconnect <instance>` keeps the folder; `--merge-into-parent` gives the notes back.
 
 ## Something is broken
@@ -81,4 +81,4 @@ It sees the brief, not your conversation. Where a contract asks for an object wi
 - `human_required`, `project_not_approved`, `code_not_approved`: the message names the command for the owner. Go on with what does not need it.
 - `assignment_changed`: the skill or its rules changed. Create a new assignment.
 - `merge_conflict` after a git merge: set the named fields right.
-- Search misses a note: `flowkit index sync`.
+- Search says `waiting`: `flowkit index sync`. Search finds registered text only.

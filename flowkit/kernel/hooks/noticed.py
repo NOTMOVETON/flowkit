@@ -47,6 +47,10 @@ class Noticed:
             rows = db.execute("SELECT path FROM noticed_files WHERE instance = ?", (instance,)).fetchall()
         return {row["path"] for row in rows}
 
+    def move_folder(self, old: str, new: str) -> None:
+        """Let the reported files of an instance follow its folder."""
+        self._store.rename(_TABLES, {"noticed_files": ["instance"]}, old, new)
+
     def forget(self, instance: str, paths: Collection[str]) -> None:
         """Forget files that are gone, so that a later one with the same name is new again."""
         with self._store.transaction(_TABLES) as db:

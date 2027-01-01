@@ -126,8 +126,9 @@ You may also edit the file by hand; the next command reads it. `config` keeps yo
 |---|---|
 | Unknown field, a value of another kind, `threads` outside 1 to 256, blank text | `schema_validation` |
 | No valid YAML, or an empty file; `{}` is allowed | `invalid_yaml` |
+| The file is a link or a folder; FlowKit does not follow a link here | `invalid_path` |
 
-Such an error names the place inside the file and not the file: `config/search/threads` is the field `search.threads` of `config.yaml`. `flowkit config` cannot repair a file that is already wrong, because it reads it first. Correct it in an editor:
+When the file itself is wrong, the message names the file and the field or the line, and `source` in the details is the path. A value that might be the key of the service is never repeated. `flowkit config` cannot repair such a file, because it reads it first. Correct it in an editor:
 
 <!-- setup
 echo "serch: {semantic: local}" > "$FLOWKIT_HOME/config/config.yaml"
@@ -140,21 +141,32 @@ flowkit config search.semantic local
 ```
 error:
   code: schema_validation
-  message: 'config: Additional properties are not allowed (''serch'' was unexpected)'
-  details:
-    label: config
+...
     pointer: ''
     constraint: additionalProperties
 ```
 
+The message, left out above because it contains the path, reads:
+
+> ~/.config/flowkit/config.yaml cannot be used. Additional properties are not allowed ('serch' was unexpected). A person has to correct this file in an editor; flowkit config can change it only after that.
+
 Until then `config`, `search` and `index` fail. Opening instances and skills, notes and works go on.
 
-Some mistakes are not noticed when the setting is stored, but when search needs it. Search by words goes on, and the answer of `search` says under `unavailable` why there is no search by meaning:
+`flowkit config` checks two more things in a new value, and stores nothing when one is wrong:
+
+| Mistake | Code |
+|---|---|
+| `search.model` is a name FlowKit does not know | `unknown_model` |
+| `search.http.url` does not begin with `http://` or `https://`, has no host, or has a name or password in it: the key belongs into `key_secret` | `invalid_value` |
+
+It does not judge what stood in the file before. So a wrong name written by hand does not stop a change of another setting.
+
+Other mistakes show only when search needs the setting. Search by words goes on, and the answer of `search` says under `unavailable` why there is no search by meaning:
 
 | Mistake | Code in the answer |
 |---|---|
-| `model` is a name FlowKit does not know | `unknown_model` |
+| `model`, written by hand, is a name FlowKit does not know | `unknown_model` |
 | `semantic: http` without `external: true` | `external_not_allowed` |
-| `url` or `model` of the service is missing, `url` begins with something else than `http://` or `https://`, or no key is found | `embedding_not_configured` |
+| `url` or `model` of the service is missing, `url` was written by hand and is no address, or no key is found | `embedding_not_configured` |
 
-When `flowkit config` runs inside an approved project, it shows this at once after a change below `search`, in the same field `unavailable`. Whether the address and the key are right shows only when the service is asked: `embedding_failed`.
+When `flowkit config` runs inside an approved project, it shows this at once after a change below `search`, in the same field `unavailable`, also when the `flowkit.yaml` of the project has switched search by meaning off. Whether the address and the key are right shows only when the service is asked: `embedding_failed`.

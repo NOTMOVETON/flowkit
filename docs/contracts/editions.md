@@ -38,9 +38,9 @@ The copy lies in the archive of the instance that owns the note, not of the one 
 | `dds@N`, N is the current edition | Its text is available: the file has the registered text, or this machine has its copy in `.flowkit/shadow` | Accepted; `link` copies the text to the archive |
 | `dds@N` in every other case | An older edition nobody has named, a number that was never reached, or a current text that is not available | `edition_unavailable`; `current` tells the current number |
 
-The second row also holds while the file has an edit that is not registered. The pin then gets the registered text, not what is in the file now. It fails if the machine has no copy of the registered text, as after a fresh clone in which the file was edited before the first check.
+The second row also holds while the file has an edit that is not registered. The pin then gets the registered text, not what is in the file now. It fails if the machine has no copy of the registered text, as after a fresh clone in which the file was edited before the first check. Register the present text and pin that edition.
 
-**A file over 16 MiB can never be named with an edition**, not even unchanged, because FlowKit keeps no copies of such files. `link` and `read` give `edition_unavailable`, although the number is the current one. A work that has such a note among its materials cannot be closed for the same reason; take the material out with `materials-=<reference>` in the command that closes it.
+**A file over 16 MiB can never be named with an edition**, not even unchanged, because FlowKit keeps no copies of such files. `link` and `read` give `edition_unavailable`, although the number is the current one; refer to such a note without an edition. A work that has such a note among its materials cannot be closed for the same reason; take the material out with `materials-=<reference>` in the command that closes it.
 
 <!-- run -->
 ```sh
@@ -114,7 +114,7 @@ deleted_editions:
 ```
 
 - Every other reference in the project counts, not only those of the note at hand. While one is left, the copy stays and `deleted_editions` is absent.
-- **When in doubt, nothing is deleted.** While the map of any instance, or a file of works that could hold a reference, cannot be read, FlowKit does not know what they name. The reference is removed, the copy stays.
+- **When in doubt, nothing is deleted.** While the map of any instance, or a file of works that could hold a reference, cannot be read, or an instance is broken, FlowKit does not know what they name. The reference is removed, the copy stays.
 - A copy that lost its last reference in another way stays too: after a map was edited or merged by hand, after an instance was disconnected. [`problems`](problems.md) lists such copies as `unpinned_editions` with their files. They harm nothing; delete the file by hand if you want to.
 
 Forgetting the note itself does not delete kept editions of it. As long as something names `dds@1`, the text stays, but no command finds it, because the id leads to no note: `unknown_note`. When a file is registered under the same id again, its editions go on after the highest kept one, so `dds@1` still means the old text and never the new one. For the same reason another note cannot be renamed to an id under which old editions are kept (`id_taken`).

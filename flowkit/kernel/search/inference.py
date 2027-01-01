@@ -81,8 +81,9 @@ def local_runner(context: SearchContext, model: ModelFiles, fetch_command: str, 
 
     ``failure`` is the error code for a model that cannot be loaded or run.
     """
-    require_packages("numpy", "onnxruntime", "tokenizers")
-    if not model.is_fetched(context.models_folder):
+    fetched = model.is_fetched(context.models_folder)
+    require_packages("numpy", "onnxruntime", "tokenizers", then=None if fetched else fetch_command)
+    if not fetched:
         raise KernelError("model_not_fetched", f"The search model {model.name} is not on this machine. A "
                           f"person can download it with: {fetch_command}", model=model.name, enable=fetch_command)
     return LocalModelRunner(context, model, failure)

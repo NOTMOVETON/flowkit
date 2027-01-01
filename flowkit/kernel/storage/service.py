@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from functools import cached_property
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from ..errors import KernelError
@@ -17,13 +18,15 @@ from ..io.git import ignored_by_git
 from ..io.kept import Kept
 from ..io.paths import contains, join
 from ..project.tree import Instance, Project
-from . import archive, check, crossing, definitions, describe, links, problems, register, relink, report, scan, transfer
+from . import (
+    archive, check, crossing, definitions, describe, links, problems, register, relink, report, scan, transfer, unread,
+)
 from .digests import Digests
 from .map import Entry, Folder, InstanceMap
 from .maps import ProjectMaps
 from .model import (
     Change, Check, Edge, FileState, Forgotten, HeldRef, Linked, Name, NoteMove, Observer, Origin, ReferenceSource,
-    Registered, Relation, RenameObserver, Rewriter, Target, Transferred,
+    Registered, Relation, RenameObserver, Rewriter, Target, Transferred, Unread,
 )
 from .refs import Ref
 from .shadow import Shadows
@@ -33,8 +36,8 @@ class Storage:
     """The notes of a project. To write, create it and use it inside the project lock.
 
     ``observers`` are called by :meth:`publish` after the lock is released, so that they may take
-    it themselves. The change is written by then, so an observer reports its own failures in its
-    answer instead of raising.
+    it themselves. The change is written by then, so an observer cannot refuse it; one that raises is
+    reported in the answer.
     """
 
     def __init__(self, project: Project, *, observers: Sequence[Observer] = (),
@@ -80,9 +83,13 @@ class Storage:
         for observer in self._rename_observers if names else ():
             observer(self.project, names)
 
+    def held(self) -> list[HeldRef | Unread]:
+        """Return the references kept outside maps, and the files there that cannot be read."""
+        return [item for source in self.reference_sources for item in source(self.project)]
+
     def held_refs(self) -> list[HeldRef]:
-        """Return the references kept outside maps."""
-        return [held for source in self.reference_sources for held in source(self.project)]
+        """Return the references kept outside maps, as far as they can be read."""
+        return [item for item in self.held() if isinstance(item, HeldRef)]
 
     def reread(self) -> Storage:
         """Return the storage as it is on disk now, after its files were written directly."""
@@ -129,8 +136,12 @@ class Storage:
         return relink.relink(self, old, new)
 
     def count_references(self, addresses: Iterable[str]) -> dict[str, int]:
-        """Count the stored references to each address."""
+        """Count the stored references to each address, as far as they can be read."""
         return relink.count_references(self, addresses)
+
+    def not_checked(self, *, links_only: bool = False) -> dict[str, Any]:
+        """Name what may hold references and cannot be read: the field ``not_checked`` of an answer, or nothing."""
+        return unread.not_checked(unread.unread_maps(self) if links_only else unread.unread(self))
 
     # Files and their registered texts.
 
@@ -228,9 +239,11 @@ class Storage:
         """Hand over the notes whose files crossed the border of an instance and describe them."""
         return crossing.follow(self, instance)
 
-    def arrivals(self, instance: Instance, paths: Sequence[str], moved_from: str | None) -> list[dict[str, Any]]:
+    def arrivals(self, instance: Instance, paths: Sequence[str], moved_from: str | None,
+                 values: Mapping[str, Any] = MappingProxyType({}), *, accept: bool = False,
+                 force: bool = False) -> list[dict[str, Any]]:
         """Hand over the notes that came from other instances to the paths being registered."""
-        return crossing.arrivals(self, instance, paths, moved_from)
+        return crossing.arrivals(self, instance, paths, moved_from, values, accept=accept, force=force)
 
     def origin(self, instance: Instance, path: str, note: str | None, moved_from: str | None) -> Origin | None:
         """Find the note that a file being registered is, when it lay elsewhere before. Nothing is written."""
@@ -263,6 +276,23 @@ class Storage:
         return report.moves(self, changes)
 
     def publish(self) -> list[dict[str, Any]]:
-        """Tell every observer about all recorded changes together, once, and return what they answered."""
+        """Tell every observer about all recorded changes together, once, and return what they answered.
+
+        The changes are saved, so the failure of an observer is an answer too and keeps no other one from its work.
+        """
         changes, self._pending = self._pending, []
-        return [answer for observer in self._observers for answer in observer(changes)] if changes else []
+        answers: list[dict[str, Any]] = []
+        for observer in self._observers if changes else ():
+            try:
+                for answer in observer(changes):
+                    answers.append(answer)
+            except (KernelError, OSError) as exc:
+                answers.append({"problem": _incomplete(exc).as_dict()})
+        return answers
+
+
+def _incomplete(exc: KernelError | OSError) -> KernelError:
+    code, reason = (exc.code, exc.message) if isinstance(exc, KernelError) else ("file_error", str(exc.strerror))
+    return KernelError(code, f"The change is saved, but a step after it failed ({code}): notices about it, events or "
+                       "its change rule may be missing, and repeating the command does not make up for them. "
+                       "`links` shows which notes rely on the changed one.", reason=reason)

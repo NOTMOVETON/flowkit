@@ -40,6 +40,7 @@ The database is one file, but it has no common owner. Each area declares its own
 | `receipts` | `sessions/receipts.py` | That a request was already carried out. A repeated `call` would run again |
 | `notices` | `sessions/notices.py` | Notices that a material of a note has changed |
 | `outside` | `sessions/outside.py` | Which edits count as somebody else's |
+| `homes` | `sessions/homes.py` | By which notes a moved folder is recognized |
 | `state` | `state/memory.py` | Which fields a session has seen, and who is at which work |
 | `following`, `changes`, `noticed`, `works` | `hooks/` | What a session is bound to, and events it was not told yet |
 | `hooks` | `hooks/log.py` | For which texts a change rule has already run |
@@ -131,7 +132,7 @@ Where files and memory are both written, the original comes first. If the proces
 | Action | Order | If it stops half-way |
 |---|---|---|
 | Register a note | map, then copy in `shadow/`, then observers | The note is registered. `revert` may lack its text, notices of this edition may be missing |
-| Register a note that came from another instance | handed over first, then the rest is checked | See [What does registering a note do, and what does it refuse?](../contracts/registration.md) |
+| Register a note that came from another instance | everything is checked, then the handover is written with the map it leaves last, then the registration | The note is in the new instance with the edition it had, or for a moment in both maps, which `check` names under `claimed_twice`. Register it there without `--moved-from`; see [What does registering a note do, and what does it refuse?](../contracts/registration.md) |
 | Close a work | archive, then the live file | The work is in both and never in neither. Closing it again finishes the job |
 | Save what an operation changed | state files, then the receipt | A repeated request runs the operation again |
 | Answer with texts told once | answer, then confirmation | The texts come again |

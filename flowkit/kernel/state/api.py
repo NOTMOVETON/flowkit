@@ -14,14 +14,15 @@ from typing import Any, Protocol
 
 from ..io.store import Store
 from ..project.tree import Instance
-from ..storage.api import Correction, HeldRef, Rewritten, StorageService
+from ..storage.api import Correction, HeldRef, Rewritten, StorageService, Unread
 from .merge import Conflict, MergeForm, Side
 from .ops import FieldPath, Op
 from .parts import Kind, Listed, Part, Update, find_part, part_of, parts_of
 from .work_rules import ACTIVE, Works
 
 __all__ = ["ACTIVE", "BegunWork", "Conflict", "FieldPath", "Kind", "Listed", "MergeForm", "Merged", "Op", "Part",
-           "SessionMemory", "StateFactory", "StateService", "Update", "Works", "find_part", "part_of", "parts_of"]
+           "ReopenedWork", "SessionMemory", "StateFactory", "StateService", "Update", "Works", "find_part", "part_of",
+           "parts_of"]
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,16 @@ class BegunWork:
 
     record: dict[str, Any]
     cancelled: list[dict[str, str]]
+
+
+@dataclass(frozen=True)
+class ReopenedWork:
+    """A work that was brought back, the editions that are no longer kept for it, and the values that it lost
+    because its extension does not declare their fields any more."""
+
+    record: dict[str, Any]
+    released: list[str]
+    dropped: dict[str, Any]
 
 
 class SessionMemory(Protocol):
@@ -92,8 +103,11 @@ class StateService(Protocol):
     def read_item(self, part: Part, rest: str) -> Any:
         """Return a part, or with ``rest`` what lies at that dotted path in it; ``None`` when absent."""
 
-    def checked(self, part: Part, content: Any) -> dict[str, Any]:
-        """Check complete new content, for example from an operation, and return it normalized."""
+    def checked(self, part: Part, content: Any, before: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """Check complete new content, for example from an operation, and return it normalized.
+
+        With the content ``before`` the names and relations of works that are new must make sense, as for ``set``.
+        """
 
     def text(self, part: Part, content: dict[str, Any]) -> str:
         """Return the text of the file of a part with this content."""
@@ -136,17 +150,27 @@ class StateService(Protocol):
     def begin(self, part: Part, name: str, skill: str) -> None:
         """Note in a work which skill was opened for it."""
 
-    def reopen(self, part: Part, name: str) -> tuple[dict[str, Any], list[str]]:
-        """Move a closed work back. Return it and the editions no longer kept."""
+    def reopen(self, part: Part, name: str) -> ReopenedWork:
+        """Move a closed work back."""
 
     def move(self, part: Part, name: str, other: str, *, after: bool) -> list[str]:
         """Put a work right before or after a sibling and return the new order of the siblings."""
 
-    def held_refs(self) -> Iterator[HeldRef]:
-        """List the notes that state refers to; closed works pin editions."""
+    def held_refs(self) -> Iterator[HeldRef | Unread]:
+        """List the notes that state refers to, and its files that cannot be read. Closed works pin editions."""
 
     def rewrite_refs(self, change: Correction) -> Iterator[Rewritten]:
         """Correct the references in state, also of closed works, after an address or an id changed."""
+
+    def damaged(self, instance: Instance) -> list[dict[str, str]]:
+        """List the state and archive files of an instance that cannot be read, each with the reason.
+
+        An entry has ``part``, ``code`` and ``message``; the message names the file.
+        """
+
+    def disorder(self, instance: Instance) -> dict[str, list[dict[str, Any]]]:
+        """List by kind what is wrong with the state of an instance: ``damaged_state`` as above, ``unknown_works``
+        that a living work names, and ``work_circles`` in which works wait for each other."""
 
     # Merging, also by git.
 
@@ -161,10 +185,14 @@ class StateService(Protocol):
         """List the files of the project that FlowKit can merge, relative to its root."""
 
     def setup_git(self) -> dict[str, Any]:
-        """Let git merge these files with FlowKit. Safe to repeat."""
+        """Let git merge these files with FlowKit and ignore the machine-local folder. Safe to repeat."""
 
     def refresh_git(self) -> dict[str, Any]:
-        """Keep what git knows of these files right after instances changed; report a failure in the answer."""
+        """Keep what git knows of these files right after instances or their extension changed.
+
+        Nothing happens in a project where :meth:`setup_git` has never run. The answer is what a command adds to
+        its own: ``gitattributes_updated`` when something changed, ``git_problem`` when it failed.
+        """
 
     def driver_missing(self) -> bool:
         """Tell whether the project asks git for the merge driver but git does not know it here."""

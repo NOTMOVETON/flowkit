@@ -70,9 +70,9 @@ needs:
 | `unbound` | No file, and `instance.yaml` names none | Store the secret under the name of the need, or bind the need to one that exists |
 | `missing` | `instance.yaml` names a secret that no store has | Store it, or correct the name |
 | `not_granted` | The file is there, and nobody has allowed it under these terms | `allow-secret` |
-| `invalid` | A store cannot be asked: a link leads out of it, or it is no real folder. `message` says which. In the second case `flowkit secrets` itself fails with `invalid_secret`, and only `status` and `problems` list the need | Repair the store |
+| `invalid` | The secret cannot be handed over: a link leads out of the store, the store is no real folder, or the code gets the text and the file is empty, no text or larger than 64 KiB. `message` says which | What `message` says; for the content, store it again with `command` |
 
-A need without a `problem` is ready. That the content is usable, for example not empty and not too large for a value, shows only [when the code gets it](secret-delivery.md).
+A need without a `problem` is ready. The content of a secret that is given as a `file` is not looked at, and whether the service accepts a key shows only its use. `allow-secret` may be given before the content is right, because the permission does not depend on it.
 
 `flowkit status` and `flowkit problems` list the same under `secrets`, but only what somebody misses: every required need that is not ready, and an optional one when somebody has begun to set it up, by a binding, a file or a damaged store.
 

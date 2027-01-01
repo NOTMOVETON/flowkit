@@ -77,6 +77,14 @@ def test_names_are_files_of_any_depth(stores):
     assert where.names("project") == ["glab/config.yml", "key"] and where.find("glab") is None
 
 
+@pytest.mark.parametrize("name", [".gitignore", "service/.gitkeep"])
+def test_a_file_about_the_store_is_not_replaced_by_a_secret(project, tmp_path, name):
+    kept = project.write(f".secrets/{name}", "*\n")
+    (tmp_path / "elsewhere/typed").write_text("fake")
+    project.fails("set-secret", "invalid_path", name=name, from_file="typed")
+    assert kept.read_text() == "*\n"
+
+
 def test_a_typed_value_is_stored_for_the_user_alone(project):
     prompts = []
     result = api.dispatch("set-secret", {"name": "service/key"}, human=True, root=project.root,

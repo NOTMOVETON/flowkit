@@ -36,6 +36,7 @@ grep '^##* ' opened.md
 ```
 # Working with FlowKit
 ## What you decide
+## What you answer
 # Reading list
 ## The project of the caller
 # robotics.reading.read
@@ -114,7 +115,7 @@ The layers of the instructions go from the general to the special, and the later
 
 An author of an extension closes the most common gap with `delegation.context`: a text that the skill relies on, but that stands in the overview of the instance, is named there ([How does one skill call another?](../scenarios/call-another-skill.md)). Without such a declaration the executor gets only the skill, without a word about FlowKit itself. A skill that is made to be delegated should name at least `core.flowkit` and `core.behaviour`, as `read` in the example does.
 
-These texts may use the placeholders of the brief and show parts of the state of their instance with `state_fields`. A text that a route adds cannot do the latter, because the state is private to the extension of the calling skill: opening the assignment then gives `invalid_assembly`.
+These texts may use the placeholders of the brief and show parts of the state of their instance with `state_fields`. A text that a route adds cannot do the latter, because the state is private to the extension of the calling skill: an extension with such a text is refused with `invalid_assembly`.
 
 ## Nothing is given twice
 

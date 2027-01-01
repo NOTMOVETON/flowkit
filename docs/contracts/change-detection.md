@@ -1,6 +1,6 @@
 # How does FlowKit notice a changed file, and whose edit is it?
 
-FlowKit compares the checksum of a file with the one in the map whenever a command asks for it; nothing runs in the background. A file whose bytes differ from the registered text is `changed`. The first check of an instance in a session takes every such edit for somebody else's: the note gets a mark, and `register` refuses it with `changed_outside` until `accept` or `revert`. Edits that later checks of the same session find are taken for its own and are registered without a question.
+FlowKit compares the checksum of a file with the one in the map whenever a command asks for it; nothing runs in the background. A file whose bytes differ from the registered text is `changed`. When a session meets an instance for the first time, with a check or with `register`, it takes every such edit for somebody else's: the note gets a mark, and `register` refuses it with `changed_outside` until `accept` or `revert`. Edits that later checks of the same session find are taken for its own and are registered without a question.
 
 A **check** compares all files of one instance with its map. The **mark** is what one session remembers about one note: "this text was changed by somebody else, and nobody has decided yet".
 
@@ -43,13 +43,14 @@ instances:
 | `open <instance>`, `open <instance>.<skill>` | The instance | yes | yes |
 | `open` | Every working instance | yes | yes |
 | `register <instance> <folder>` | The whole instance, also outside the folder | only into the folder | yes |
+| `register <instance> <file>` | The named files | only to the named file | yes, for these notes, if the session has never checked the instance |
 | `read <instance> <ref>` | The one note; the whole instance it belongs to when its file is gone | yes | no |
 | `note-status <path> --before-edit` | The one file | no | yes, for this note |
 | `problems` | The instance, only to report | no | no |
 
 A plugin calls `note-status` before and after each edit that an agent makes with its editing tools, so an edit that arrives in the middle of a session is noticed too. `wait` and `changed` look at single files as well; what they do with an edit is in [What do wait and changed return](waiting.md).
 
-An agent that opens an [assignment](assignments.md) in a session of its own gets no entries, so nothing is compared for it. `map`, `links` and `types` do not look at the files at all. They show what is registered.
+An agent that opens an [assignment](assignments.md) in a session of its own gets no entries and is told nothing about changed files. FlowKit still compares the instance at that moment, if the session has not looked at it before, so that it can tell the edits of the executor from earlier ones. `map`, `links` and `types` do not look at the files at all. They show what is registered.
 
 ## The statuses a file can have
 
@@ -88,7 +89,7 @@ What the three commands do is in [What does registering a note do](registration.
 
 Lists without entries are left out. Each list has at most 20 entries when an instance is named and 5 when none is; `--limit` and `--offset` give other parts, and `counts` tells the full sizes as soon as something is left out. `check` without an instance leaves out broken instances, which `status` names; `check` of a broken one fails with `broken_instance`.
 
-`effects` beside `instances` holds what [change rules](change-rules.md) gave for changed files.
+`effects` beside `instances` holds what [change rules](change-rules.md) gave for changed files. `not_checked` names damaged files and broken instances, `{instance, problem: {code, message}}`, when something is `missing`, `new` or `crossed`: a missing note or a new file may belong together with something there, and FlowKit [waits with such a note](notes-changing-instance.md#references-that-cannot-be-corrected) until the file can be read.
 
 A check itself writes maps only to follow a move, within the instance or across a border. It never raises an edition, never registers an edit and never touches the file of a note.
 
@@ -96,11 +97,12 @@ A check itself writes maps only to follow a move, within the instance or across 
 
 FlowKit cannot see who saved a file. It uses the only thing it knows: what the session could have done itself. When a session looks at an instance for the first time, every difference was there before.
 
-1. The first check of an instance in a session marks each `changed` note, except those that the session has registered itself before.
-2. `note-status --before-edit` marks the note at any time of the session, because an edit that is there *before* the agent edits is not the one it is about to make.
-3. Every other difference is the session's own.
+1. The first check of an instance in a session marks each `changed` note, except those that the session knows: it has registered them itself before, or `note-status --before-edit` found them unchanged, so the edit that followed is its own.
+2. `register` of a file marks it in the same way when the session has never checked the instance. This is no check: notes that it does not name are still looked at for the first time later.
+3. `note-status --before-edit` marks the note at any time of the session, because an edit that is there *before* the agent edits is not the one it is about to make.
+4. Every other difference is the session's own.
 
-Without a mark nobody is asked. A session that runs `register <file>` before it has looked at the instance takes the owner's edit as its own; only [a folder given to `register`](registration.md) counts as a check. A session therefore begins with `open`, which checks.
+Without a mark nobody is asked. New files are never asked about. An agent that edits a note with its own means, without a plugin, before it has looked at the instance is asked about its own edit as well; a session therefore begins with `open`, which checks.
 
 The mark holds the checksum that was registered at that moment. It stands until one of these happens:
 
@@ -156,15 +158,15 @@ flowkit register robotics обзоры/dds.md --session tomorrow
   edition: 3
 ```
 
-The second edit differs from the first in one condition only: the session had looked at the instance before. So it needs nobody.
+The second edit differs from the first in one condition only: the session had registered the text before it. So it needs nobody.
 
 **The mark belongs to the note, not to the path.** It follows the note when the file is moved, when the id changes and when the note goes to another instance. So `register --moved-from` of a marked note fails with `changed_outside` as well, before anything is handed over, and `accept <instance> <new path> --moved-from <former>` takes the text once the owner has agreed. A check that finds the file of a marked note missing keeps the mark, because the file may have been moved.
 
-**Moving the folder of the instance loses the marks.** Marks and first checks are kept by the folder of the instance. Another address does not matter to them, but a folder that was moved and connected at its new place is one the session has never looked at. A `register` before the next check then takes an owner's edit without a question, and that check marks everything that is not registered, the session's own edits too. Settle all edits before you move the folder.
+**Marks follow a folder that is moved**, if FlowKit [recognizes the move](connecting.md#connecting-a-folder-that-was-moved). If not, the instance is a new one for every session: the next check or `register` asks about everything that is not registered, the session's own edits too.
 
 **Notes with a change rule are never marked.** When a rule applies to a note, by its own entry, its folder or its type, the owner is expected to edit it, and everybody may register the edit. The same edit of the same note without the rule would wait for the owner. Which rule applies is in [Which change rule applies to a file](change-rules.md).
 
-**Marks need a session key.** They are kept for each session apart, in the project database of this machine. A call without a key marks nothing and is refused nothing. A subagent with a key of its own begins with its own first check. First checks and marks older than 30 days are removed when any session next checks an instance for the first time; for a session that has lasted longer the next check is a first one again. Deleting `.flowkit/` forgets all of them.
+**Marks need a session key.** They are kept for each session apart, in the project database of this machine. A call without a key marks nothing and is refused nothing. A subagent with a key of its own begins with its own first check. A session that has checked, registered and edited nothing for 30 days is forgotten with all its first checks and marks, when any session next checks an instance for the first time; its next check is a first one again. As long as it goes on, nothing of it expires. Deleting `.flowkit/` forgets all of them.
 
 ## What a wrapper learns about one file
 
@@ -196,7 +198,7 @@ candidate: false
 | `candidate` | Whether a wrapper may register an edit without asking: true for a registered note and for a file that `check` would list as `new` |
 | `outside` | Only with `--before-edit`, when the note has an edit already and no change rule: `path`, `id`, the difference as above, `choices` with the text of the three choices, and `first`, which is false when this session was told already |
 
-`--before-edit` also does two things for a note that is `unchanged`: it makes the copy that `revert` needs, if there is none, and removes a mark that no longer holds.
+`--before-edit` also does three things for a note that is `unchanged`: it makes the copy that `revert` needs, if there is none, removes a mark that no longer holds, and remembers that the next edit is the one of this session.
 
 ## The limits of what is noticed
 
@@ -206,4 +208,4 @@ candidate: false
 - The reverse mistake is possible too: an edit that the agent made with a shell command shortly before it used its editing tool looks like somebody else's. The message says what to do: `accept` it.
 - FlowKit does not check that the owner was asked. `accept` and `revert` are open to agents; that they ask first is a rule of the standard texts, see [What does an agent decide itself](../concepts/who-decides.md).
 
-The guarantee is broken if a `register` succeeds for a note that the same session's first check listed with `outside: true` and that nobody has accepted, reverted or registered since, or if a check raises an edition or writes into a note. The walk through an owner's edit from both sides is [What happens when I edit a note myself](../scenarios/decide-on-outside-edit.md).
+The guarantee is broken if a `register` succeeds for a note that the same session's first check listed with `outside: true` and that nobody has accepted, reverted or registered since, if a session with a key registers an edit in an instance it has never met without being asked, or if a check raises an edition or writes into a note. The walk through an owner's edit from both sides is [What happens when I edit a note myself](../scenarios/decide-on-outside-edit.md).

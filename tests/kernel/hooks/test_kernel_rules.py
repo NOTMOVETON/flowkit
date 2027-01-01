@@ -140,7 +140,6 @@ def test_entries_show_what_the_rules_gave(lab, note):
     text = lab.ok("open", address="a")["text"]
     assert "```diff\n--- registered/n.md" in text and "+two" in text
     assert "The operation `react` ran" in text and "edition: 1" in text
-    assert "`react` ran" not in lab.ok("open", address="a")["text"]
 
 
 def test_a_result_that_did_not_fit_is_shown_the_next_time(lab, note):
@@ -154,16 +153,61 @@ def test_a_result_that_did_not_fit_is_shown_the_next_time(lab, note):
     # It belongs to the instance, wherever that was moved to in the meantime, and to no other one.
     assert "`react` ran" not in lab.ok("open", address="b")["text"]
     lab.write("flowkit.yaml", lab.read("flowkit.yaml").replace("- a\n", "- {path: a, name: renamed}\n"))
-    text = lab.ok("open", address="renamed")["text"]
+    answer = lab.ok("open", address="renamed")
+    text = answer["text"]
     assert text.count("`react` ran") == 1 and "run: 2" in text and "`renamed:t`" in text
+    assert lab.ok("ack", token=answer["token"])["acknowledged"]
     assert "`react` ran" not in lab.ok("open")["text"]
 
 
 def test_a_result_is_consumed_by_the_project_entry_as_well(lab, note):
     note("t.md", type="tracked")
     lab.write("a/t.md", "fail\n")
-    assert "The operation `react` failed" in lab.ok("open")["text"]
+    answer = lab.ok("open")
+    assert "The operation `react` failed" in answer["text"]
+    assert lab.ok("ack", token=answer["token"])["acknowledged"]
     assert "`react` failed" not in lab.ok("open", address="a")["text"]
+
+
+@pytest.mark.parametrize("args", [{}, {"address": "a"}])
+def test_a_result_comes_again_until_its_answer_is_confirmed(lab, note, args):
+    note("t.md", type="tracked")
+    lab.write("a/t.md", "two\n")
+    lost, other = lab.ok("open", **args), as_other(lab, "open", **args)
+    assert "`react` ran" in lost["text"] and "`react` ran" in other["text"]
+    assert not api.dispatch("ack", {"token": lost["token"]}, session="s2", root=lab.root)["acknowledged"]
+    again = lab.ok("open", **args)
+    assert "`react` ran" in again["text"] and "run: 3" not in again["text"], "Shown again, not run again"
+    assert lab.ok("ack", token=again["token"])["acknowledged"]
+    assert not lab.ok("ack", token=again["token"])["acknowledged"]
+    assert "`react` ran" not in lab.ok("open", **args)["text"]
+    assert as_other(lab, "ack", token=other["token"])["acknowledged"], "Its texts are confirmed as before"
+
+
+def failing(lab, command, **args):
+    """Run a command with an observer that fails before all others."""
+    def setup(kernel):
+        def broken(changes):
+            raise api.KernelError("store_busy", "The project database is busy. Repeat the same request.")
+        kernel.change_observers.insert(0, broken)
+    return api.dispatch(command, args, session="s1", root=lab.root, setup=setup)
+
+
+def test_a_failure_after_the_change_does_not_hide_that_it_was_saved(lab, note):
+    note("n.md", rule={"hint": "Look"})
+    lab.write("a/n.md", "two\n")
+    result = failing(lab, "register", instance="a", paths=["n.md"])
+    assert result["ok"] and result["notes"][0]["edition"] == 2
+    [failed, rule] = result["effects"]
+    assert failed["problem"]["code"] == "store_busy" and "is saved" in failed["problem"]["message"]
+    assert rule["hint"] == "Look", "The other observers do their work"
+    lab.write("a/n.md", "three\n")
+    answer = failing(lab, "changed", path="a/n.md")
+    assert answer["ok"] and "The change is saved" in answer["text"] and answer["effects"] == [failed]
+    lab.ok("ack", token=answer["token"])
+    lab.write("a/n.md", "four\n")
+    answer = failing(lab, "wait", instance="a", paths=["n"], timeout=5)
+    assert answer["registered"] and failed in answer["effects"] and answer["text"].count("The change is saved") == 1
 
 
 @pytest.fixture

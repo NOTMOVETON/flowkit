@@ -56,6 +56,8 @@ def _dependent(item: Mapping[str, Any]) -> str:
 
 def _effect(effect: Mapping[str, Any]) -> str:
     """Tell what a change rule asks of the agent. Its own difference is no news to it."""
+    if "problem" in effect and "action" not in effect:
+        return effect["problem"]["message"]
     where = f"change rule of `{effect['id']}`" if "id" in effect else "change rule"
     if "problem" in effect:
         return f"{where} failed: {effect['problem']['message']} ({effect['problem']['code']})"

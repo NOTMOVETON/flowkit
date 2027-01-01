@@ -18,9 +18,10 @@ from ..errors import KernelError
 from ..fields import boolean, fields, mapping, split_ref, string, version_key
 from ..io import yaml
 from ..io.files import ensure_dir, lock, read_bytes, read_text, write_text
+from ..io.paths import PROJECT_FILE
 from .checks import load_extension
 from .model import CORE_ID, Extension, excluded
-from .sources import Sources
+from .sources import Sources, without_password
 from .state_parts import Forms
 
 _INDEX = "index.yaml"
@@ -133,7 +134,8 @@ class ExtensionStore:
             fields(mapping(node, ref), (*keys, "relative"), f"{_INDEX} {ref}", required=keys)
             if split_ref(ref)[1] is None:
                 raise KernelError("extension_integrity", f"Invalid reference {ref!r} in the extension index.")
-            records[ref] = Installed(ref, *(string(node[key], f"{_INDEX} {ref} {key}") for key in keys),
+            source, digest, installed = (string(node[key], f"{_INDEX} {ref} {key}") for key in keys)
+            records[ref] = Installed(ref, without_password(source), digest, installed,
                                      relative=boolean(node.get("relative", False), f"{_INDEX} {ref} relative"))
         return dict(sorted(records.items(), key=lambda item: _order(item[0])))
 
@@ -197,11 +199,12 @@ class ExtensionStore:
         return extension
 
     def install(self, folder: Path, source: str, *, relative: bool = False, expected: str | None = None,
-                agree: Agree | None = None) -> tuple[Extension, InstallStatus]:
+                digest: str | None = None, agree: Agree | None = None) -> tuple[Extension, InstallStatus]:
         """Copy a validated extension into the store and record its source.
 
-        ``relative`` tells that the source was named as a relative path. ``agree`` is called with
-        exactly the copy that will be installed and stops it by raising.
+        ``relative`` tells that the source was named as a relative path. ``expected`` and ``digest`` are
+        the version and the files that a project asks for. ``agree`` is called with exactly the copy that
+        will be installed and stops it by raising.
 
         An equal copy is left alone. A copy damaged after installation is restored. Another
         content under the same version is ``version_conflict``.
@@ -210,14 +213,18 @@ class ExtensionStore:
         with TemporaryDirectory(prefix=".install-", dir=self.directory) as temporary:
             stage = Path(temporary) / "payload"
             stage.mkdir(mode=0o700)
-            digest = folder_digest(folder, copy_to=stage)
-            extension = self._read(stage, "installed", digest=digest)
+            extension = self._read(stage, "installed", digest=folder_digest(folder, copy_to=stage))
             ref = extension.ref
             if extension.id == CORE_ID:
                 raise KernelError("reserved_id", "The id core belongs to the bundled Core.", source=source)
             if expected is not None and ref != expected:
                 raise KernelError("source_mismatch", f"Expected {expected}, but the source provides {ref}.",
                                   expected=expected, actual=ref, source=source)
+            if digest is not None and extension.digest != digest:
+                raise KernelError("source_mismatch", f"The source gives other files for {ref} than the project "
+                                  "recorded: somebody changed them without a new version. Ask for one. Or look at the "
+                                  f"files and, if they are right, put their digest into {PROJECT_FILE}: "
+                                  f"{extension.digest}", expected=digest, actual=extension.digest, source=source)
             if agree is not None:
                 agree(extension, source)
             with self._locked():
@@ -274,8 +281,13 @@ def _order(ref: str) -> tuple[str, tuple[int, ...]]:
 
 
 def fetch_and_install(store: ExtensionStore, sources: Sources, source: str, *, base: Path,
-                      expected: str | None = None, agree: Agree | None = None) -> tuple[Extension, InstallStatus]:
-    """Fetch a source and install what it provides. ``expected`` fixes the ``id@version``, ``agree`` may refuse."""
+                      expected: str | None = None, digest: str | None = None,
+                      agree: Agree | None = None) -> tuple[Extension, InstallStatus]:
+    """Fetch a source and install what it provides.
+
+    ``expected`` fixes the ``id@version`` and ``digest`` the files, ``agree`` may refuse.
+    """
     extension_id = split_ref(expected)[0] if expected else None
     with sources.fetch(source, base=base, extension_id=extension_id) as fetched:
-        return store.install(fetched.folder, fetched.source, relative=fetched.relative, expected=expected, agree=agree)
+        return store.install(fetched.folder, fetched.source, relative=fetched.relative, expected=expected,
+                             digest=digest, agree=agree)

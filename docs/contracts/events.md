@@ -91,7 +91,7 @@ An event carries a report, the same for every session. All reports have `instanc
 | `registered` | `false` for an edit that is not in the map and for a file that is gone |
 | `diff` | Unified diff against the text registered before. `null` for a new or missing file, a file above 16 MB, one that is not UTF-8, one that was saved again meanwhile, or when this machine has no copy of the former text. Empty for a move |
 | `effects` | What the change rule gave, [in the form of the change rules](change-rules.md); `[]` when none fired |
-| `watched` | `true` when a rule applies to the note. Also `true` for a material without a rule whose new text a command registered |
+| `watched` | `true` when a rule applies to the note, `false` for a material without one |
 | `new` | `true` for a note that was registered for the first time |
 | `previous_path` | The former path, for a move without an edit |
 | `missing` | `true` when the file is gone |

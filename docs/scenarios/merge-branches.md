@@ -20,7 +20,7 @@ Two things do it. `.gitattributes` names the files, and is committed like any fi
 <!-- run -->
 ```sh
 cat .gitattributes
-git config --get merge.flowkit.driver
+git config --get merge.flowkit.driver | cut -d';' -f1
 ```
 
 <!-- output -->
@@ -29,10 +29,10 @@ git config --get merge.flowkit.driver
 /robotics/arm/state/works.yaml merge=flowkit
 ...
 # End of the FlowKit list.
-flowkit merge-file -- %O %A %B %P
+o=$(flowkit merge-file -- %O %A %B %P 2>&1)
 ```
 
-The second line of output is the merge driver in the git configuration of this clone, which git does not copy to other clones. The driver runs `flowkit`, so the program must be on `PATH` where you merge. Without it git reports a conflict, and the file holds only your side, without marks: make `flowkit` available and repeat the merge of that file with `git checkout --merge -- <file>`. `connect` and `disconnect` keep the list in `.gitattributes` right; after an upgrade that brings a new state part run `flowkit setup-git` again.
+The last line of output is the beginning of the merge driver in the git configuration of this clone, which git does not copy to other clones. The driver runs `flowkit`, so the program must be on `PATH` where you merge. Without it, and when it cannot read one of the sides, git merges the file by line, says so and always reports a conflict: remove the cause and repeat the merge of that file with `git checkout --merge -- <file>`. `connect`, `disconnect` and `upgrade` keep the list in `.gitattributes` right; commit it with the rest.
 
 ## Branches that changed different things
 
@@ -174,7 +174,7 @@ flowkit state robotics.arm 2>&1 || true
 ...
 error:
   code: broken_instance
-  message: 'robotics.arm is disabled: Unresolved git merge in robotics/arm/state/works.yaml. Either run flowkit setup-git and then: git checkout --merge -- robotics/arm/state/works.yaml. Or write the three versions (git show :1:./robotics/arm/state/works.yaml, :2: and :3:) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/arm/state/works.yaml and put the result in its place.'
+  message: 'robotics.arm is disabled: Unresolved git merge in robotics/arm/state/works.yaml. In the project folder either run flowkit setup-git and then: git checkout --merge -- robotics/arm/state/works.yaml. Or write the three versions (git show :1:./robotics/arm/state/works.yaml, :2: and :3:; without the first, an empty file) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/arm/state/works.yaml and put the result in its place. If the marks are committed already, keep what is right in the file and delete the lines with the marks.'
 ...
 ```
 

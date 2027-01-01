@@ -87,7 +87,7 @@ notices: []
 acknowledged: false
 ```
 
-`--ack` answers with the notices it removes, all of them whatever `--limit` says, so that none disappears unread. It removes all notices of the instance for everybody, not only for the calling session. There is no way to confirm a single one. The next edition begins a new notice, here with `from: 3`.
+`--ack` answers with the notices it removes, all of them whatever `--limit` says, so that none disappears unread. It removes all notices that it lists for everybody, not only for the calling session. There is no way to confirm a single one. The next edition begins a new notice, here with `from: 3`.
 
 Confirm when the relying notes were checked, not when the notice was read: after `--ack` nothing remembers that the question was open. If checking takes longer, make a [work](../concepts/work.md) of it.
 
@@ -134,9 +134,9 @@ notices:
 acknowledged: false
 ```
 
-One case breaks this: notices are kept by the folder of an instance. If the folder is moved and connected at its new place under the *same* address, there is nothing to relink, and the pending notices of its notes and about them are not shown any more. Read them before you move a folder.
+Notices are kept by the folder of an instance and go along when the folder is moved and connected at its new place, if FlowKit [recognizes the move](connecting.md#connecting-a-folder-that-was-moved). If it does not, the pending notices of its notes and about them are not shown any more.
 
-It does not follow later decisions. A notice stays when the link that caused it was removed or the changed note was forgotten; confirm it. While the instance of the changed note is not connected, the notice is not shown and not counted, and it is there again when the folder is connected again. `--ack` in the meantime removes it as well, and does not list it.
+It does not follow later decisions. A notice stays when the link that caused it was removed or the changed note was forgotten; confirm it. While the instance of the changed note is not connected, the notice is not shown and not counted, and it is there again when the folder is connected again. `--ack` in the meantime does not remove it, because it only removes what it lists.
 
 ## Errors and limits
 

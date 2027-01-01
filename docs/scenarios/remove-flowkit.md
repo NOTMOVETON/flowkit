@@ -20,7 +20,7 @@ cp -a ~/wiki ~/forgotten
 
 Do this in this order, because the first step needs the program:
 
-1. Stop the programs that systemd keeps running for you, because nothing else removes them. `ls ~/.config/systemd/user/flowkit-*.service` lists them, and the line `Description` in each file names the program, the instance and the project. In that project run `flowkit service-disable <instance> <program>`. For an instance that you have [disconnected](disconnect-instance.md), give its folder instead of its address.
+1. Stop the programs that systemd keeps running for you, because nothing else removes them. `ls ~/.config/systemd/user/flowkit-*.service` lists them, and the line `Description` in each file names the program, the instance and the project. In that project run `flowkit service-disable <instance> <program>`. For an instance that you have [disconnected](disconnect-instance.md), the address in that line works too, and so does its folder.
 2. Remove the plugin:
    - Claude Code: `claude plugin uninstall flowkit@flowkit`, then `claude plugin marketplace remove flowkit`
    - Codex: `codex plugin remove flowkit-v2@flowkit-local`, then `codex plugin marketplace remove flowkit-local`
@@ -96,7 +96,7 @@ CONFLICT (content): Merge conflict in robotics/map.yaml
 Automatic merge failed; fix conflicts and then commit the result.
 ```
 
-Among the lines before stands `flowkit: not found`. **Do not commit this state.** The map has no conflict marks: it holds only the entries of your branch, so a commit would drop those of the other one without a word. `git merge --abort` returns the repository to where it was:
+Among the lines before stands `flowkit did not merge this file, so git merged it by line`. The file has the usual marks of git where both branches changed the same lines, and counts as unmerged even when there are none. You can finish the merge as in any YAML file. To let git do without FlowKit from now on, `git merge --abort` returns the repository to where it was:
 
 <!-- run -->
 ```sh

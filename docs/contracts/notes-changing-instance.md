@@ -1,6 +1,6 @@
 # What does a note keep when it moves to another instance?
 
-It keeps its type, description, own change rule, edition, checksum, links, the copy of its registered text and its archived editions, and the references to it that the project stores are rewritten to its new name; [references that cannot be read](#references-that-cannot-be-corrected) are the exception. The id stays too, unless the new instance already uses it; then a number is added. What it does not keep is what it had only because of its former place: a change rule inherited from a folder or from a type that the new instance does not know.
+It keeps its type, description, own change rule, edition, checksum, links, the copy of its registered text and its archived editions, and the references to it that the project stores are rewritten to its new name. If a damaged file may hold some, [the note is not handed over](#references-that-cannot-be-corrected). The id stays too, unless the new instance already uses it; then a number is added. What it does not keep is what it had only because of its former place: a change rule inherited from a folder or from a type that the new instance does not know.
 
 Four things hand notes over:
 
@@ -148,7 +148,7 @@ flowkit check reading
 
 - exactly one note in all working instances has lost its file and had this checksum;
 - exactly one unregistered file in all working instances has this checksum now;
-- every map of the project can be read. Otherwise the lost note might be in the unreadable one, and FlowKit waits.
+- every map and every file of works in the project can be read. Otherwise references might get lost, or the lost note might be in the unreadable map. `check` then waits and names the file. `register` of a file that no readable map knows makes a new note of it, and names the unreadable map under `not_checked`; see [below](#references-that-cannot-be-corrected).
 
 If you copy the file into two instances and delete the original, nothing is guessed: the note stays `missing` where it was, and both files are unregistered. Then, and whenever the file was **edited** as well, name the note:
 
@@ -182,6 +182,7 @@ The note is handed over first, with its edition 2, and then the edit is register
 | `invalid_request` | The file of the named note is still at its place, so it was not moved |
 | `not_registered` | The instance has no such note |
 | `broken_instance` | The instance is disabled |
+| `invalid_map`, `invalid_state` or another code of a damaged file | A file somewhere in the project that may refer to the note [cannot be read](#references-that-cannot-be-corrected) |
 | `changed_outside` | The text was edited by somebody else before the move; nothing is handed over until `accept <instance> <path> --moved-from <address>:<id>` |
 
 <!-- run: fails -->
@@ -204,19 +205,19 @@ An address that no instance has is not taken for one: the whole text counts as a
 | Part of the note | After the move |
 |---|---|
 | `id` | The same. If the new instance has a note with this id, or keeps old editions under it, `-2`, `-3` and so on is added; `renamed` or `crossed` shows it |
-| `type` | The same name, also when the new instance does not know the type. Such a note works, but its type gives it no rule and no template |
+| `type` | The same name, also when the new instance does not know the type. Such a note works, but its type gives it no rule and no template; `problems` lists it under `unknown_types` |
 | `about`, `edition`, `digest` | The same |
 | `on_change` of the note | The same. A rule that names an operation of the former extension fails with `unknown_operation` when it fires; give the note another one with `describe` |
 | `on_change` of a folder around it | Comes along only with the description of an inner folder, by `connect` or `--merge-into-parent` |
 | Links from the note | Kept; addresses are added or left out as the new place requires |
-| Links to the note, in all maps that can be read | Rewritten, pinned editions stay pinned |
-| `materials` of works and closed works in the project | Rewritten, but for the living works of a broken instance |
+| Links to the note, in all maps | Rewritten, pinned editions stay pinned |
+| `materials` of works and closed works in the project | Rewritten, but for the living works of a [broken instance](#references-that-cannot-be-corrected) |
 | Archived editions | Moved to the archive of the new instance |
 | The copy for `revert`, pending [notices](dependents.md), marks of [edits from outside](change-detection.md), bindings of sessions that wrote it | Follow the note |
 | Links in texts | Not touched. A relative path that is wrong now shows as `broken_prose` in [`problems`](problems.md) |
 | Attached skills (`use`) and addresses written in texts | Not touched; they name instances, not notes |
 
-A relation that only the former extension defines stays as a link too. It is shown and followed, but the same link could not be added anew unless one of the two sides knows the relation.
+A relation that only the former extension defines stays as a link too. It is shown and followed, but the same link could not be added anew unless one of the two sides knows the relation. `problems` then lists it under `unfit_links`.
 
 ## When both maps have the note
 
@@ -233,16 +234,26 @@ All maps, state files and editions are prepared under the lock of the project be
 
 ### References that cannot be corrected
 
+A note is handed over only when FlowKit can read every file that may refer to it.
+
 | What cannot be read | What happens to the handover |
 |---|---|
-| The file of works of a working instance, or of closed works of any instance | It fails with `invalid_state`, and nothing is changed. `connect` connects the instance and shows this under `transfer_problem` |
-| The map of a third instance | A file that was only moved is not recognized until the map is repaired. `register --moved-from`, `connect` and `--merge-into-parent` go on and leave the links in that map as they are, **without saying so** |
-| The living works of a broken instance | The handover goes on, and their materials keep the old name, without saying so |
+| The map of any instance, the file of works of a working instance, or a file of closed works of any instance | It waits or is refused, and nothing is changed |
+| The living works of a broken instance, which only its extension could find | It goes on, and the answer names the instance in `not_checked` |
 
-In the last two cases the references lead nowhere once the file is repaired, and [`problems`](problems.md) lists them as `dangling_links` and `dead_materials`. So look with `flowkit problems` whether something is broken before you hand notes over.
+What waiting means depends on who asked:
+
+| Command | While a file is damaged |
+|---|---|
+| `check`, `open` | They go on without the handover: the note is `missing` in one instance, its file `new` in the other, and `not_checked` of `check` has the reason. The first check after the repair hands the note over |
+| `register` of a file that seems to be such a note, or with `--moved-from <address>:<id>` | Refused with the code of the damaged file, such as `invalid_map` or `invalid_state`; registering the file would make a second note of it. Other files can be registered meanwhile |
+| `connect` | The instance is connected, and `transfer_problem` has the reason. The notes stay in the outer map and are listed under `claimed_twice`; after the repair use the command given there, or `disconnect` and `connect` once more, which takes all of them |
+| `disconnect --merge-into-parent` | Refused, and the instance stays connected |
+
+`not_checked` is `[{instance, problem: {code, message}}]`, as in [`problems`](problems.md#what-could-not-be-looked-at). A broken instance does not stop a handover, because it must not stop the others. Materials of its living works keep the old name; once it works again, `problems` lists them as `dead_materials`, and `set` corrects them.
 
 ### When the registration after the handover is refused
 
-The order within `register` matters in one case: the file is handed over first and registered after that. If the registration is then refused, for example because of an unknown `--type`, the note belongs to the new instance already, with its old edition. Correct the call and repeat it.
+`register` and `accept` check the whole registration before they hand anything over. If it is refused, for example because of an unknown `--type` or a path without a file, the note, its old editions and all references are still where they were. Correct the call and repeat it.
 
 The guarantee is broken if a reference in a file that could be read worked before the move and leads to another text or nowhere after it, or if an edition number stands for two texts. When a whole instance gets another address and its notes stay in it, nothing is handed over, and references are corrected only by `relink`: [What happens to references when the address of an instance changes](changed-addresses.md). When to make a folder an instance is in [When does a folder become an instance of its own](../concepts/nested-instance.md), the steps in [How do I turn a folder with notes into an instance of its own](../scenarios/nest-instance.md).

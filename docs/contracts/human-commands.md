@@ -31,7 +31,7 @@ error:
 - The exit code is 1.
 - The kernel makes this check before it looks at the project or at the meaning of the arguments. An agent therefore gets `human_required` also for a call that would fail for a person. Only the command line itself can refuse earlier, when the line cannot be parsed.
 - Nothing was read or changed. Repeating the call from the same place gives the same answer. The agent hands the line in `message` to the person and waits.
-- The line repeats the arguments, quoted for a shell. A value that is given for a setting whose name contains `key`, `token`, `secret` or `password` is replaced by `<value>`, so that it is not repeated into a conversation:
+- The line repeats the arguments, quoted for a shell. A value that is given for a setting whose name contains `key`, `token`, `secret` or `password` is replaced by `<value>`, and the password in an address is left out, so that neither is repeated into a conversation:
 
 ```
 error:
@@ -121,22 +121,21 @@ In this example the error is printed above the question only because the two wen
 | `install` | extension, version, description, source, digest, operations with their files, programs with their command lines, secrets that they ask for |
 | `approve` | the same without the source; for a working folder the folder instead of the digest |
 | `uninstall`, `unapprove` | extension with version, or the folder; for `uninstall` also the source it came from |
-| `upgrade` | project folder, version now, version to come, digest, operations and programs of the new version |
+| `upgrade` | project folder, version now, version to come, digest, operations and programs of the new version, and how to approve its code if that is not done |
 | `config` | setting, value now, new value; for `search.external` the service that would get the texts |
 | `fetch-model` | name of the model, address, licence, size |
 | `set-secret` | name, store, file, where the content comes from; never the content |
 | `allow-secret` | project, instance, extension, need, secret and its store, how it is given, which operations and programs receive it |
 | `revoke-secret` | project, instance, need |
-| `service-enable` | project, instance, extension, program, service manager, the command it will start |
-| `service-disable` | project, folder of the instance, program |
 
 `set-secret` asks for a second input, the secret itself, and reads it without showing it. If the terminal cannot hide what is typed, nothing is stored, and the error `human_required` names `--from-file`.
 
 ## Commands that go on without a question
 
-A question is asked when something is about to be allowed or changed. It is left out in three cases; the terminal is still required:
+A question is asked when something else is about to be allowed or changed. It is left out in these cases; the terminal is still required:
 
 - `run` starts the program at once. Starting it by hand is the consent, and the person sees it run and can stop it with Ctrl+C.
+- `service-enable` and `service-disable` hand a program to the service manager and take it back at once. That too is starting and stopping by hand, and the answer says what was set up.
 - `config` without a value only shows settings.
 - `upgrade` to the version that the project already has changes nothing and answers `status: unchanged`:
 

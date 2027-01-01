@@ -91,7 +91,7 @@ fields:
 | Does not mean | That the parent has to be active, or that the child inherits anything | That FlowKit starts this work when the others are closed |
 | Wrong name | `unknown_work`, or `work_closed` for a closed parent | `unknown_work` |
 
-The names are checked when they are set. An [edit of the file by hand](works-yaml.md) is not checked against other works, and no command reports a name that leads nowhere.
+The names are checked when they are set, by `set` or by an [operation](operation-call.md). An [edit of the file by hand](works-yaml.md) is not checked against other works; [`flowkit problems`](problems.md) lists a name that leads nowhere under `unknown_works`.
 
 Works of different instances cannot wait for each other. Nor can a work wait for something that is not a work.
 
@@ -114,7 +114,9 @@ error:
     - wiring
 ```
 
-One way to a circle stays open, because only a change of `parent` or `after` is checked and closed works wait for nobody: a work that is `reopen`ed keeps its `after`. If one of the works named there was made to wait for it in the meantime, both are `blocked` from then on, and each error names the other. Take one relation out with `after-=<name>`.
+`reopen` is refused in the same way. A closed work waits for nobody and keeps its relations, so in the meantime another work may have got one that leads back to it. The message then names a command that takes a relation out of a living work; after it `reopen` goes through.
+
+A circle can still come from an edit by hand, or from git: two branches may each add one half of it, and the [merge](merging.md) looks at every field alone. `flowkit problems` lists it under `work_circles`. Works in an `after` circle are `blocked`; works that are each other's parent cannot close. Take one relation out with `after-=<name>` or `parent=`.
 
 ## Starting
 
@@ -314,13 +316,13 @@ deleted_editions:
 - latency@1
 ```
 
-The work is `open` again and stands at the **end** of the queue. It keeps its `outcome`, which the next closing may replace. `closed` is gone, `materials` follow the current editions, and the line under `done` of the parent is removed. `deleted_editions` lists the kept texts that nobody else needed; the field is absent when there are none.
+The work is `open` again and stands at the **end** of the queue. It keeps its `outcome`, which the next closing may replace. `closed` is gone, `materials` follow the current editions, and the line under `done` of the parent is removed. `deleted_editions` lists the kept texts that nobody else needed; the field is absent when there are none. Nor can a living work have a field that the extension no longer declares, as a closed one can: such fields are taken out, and `dropped_fields` gives them with their values, so that you can write down what still matters.
 
 Works that started in the meantime because this one was closed go on. A parent that is closed itself stays closed; reopen it too if it should wait. `reopen` of a living work gives `invalid_request`, of an unknown one `unknown_work` with the closed works under `known`.
 
 ## The queue
 
-The order of works in the file is the order of the queue. It is a wish and blocks nobody. `urgent=true` marks a work, and the overview of the project lists urgent active works first. `move` changes the place among works with the same parent:
+The order of works in the file is the order of the queue. It is a wish and blocks nobody. `urgent=true` marks a work and does not move it; the entry of the project lists urgent active works first. `move` changes the place among works with the same parent:
 
 <!-- run -->
 ```sh
@@ -373,7 +375,7 @@ After each of these nothing has changed.
 | `open_children` | Living works below; `children` names them | Close or move them first |
 | `work_closed` | The name belongs to a closed work | `reopen`, or another name |
 | `unknown_work` | No such work; `known` lists the living ones | Correct the name |
-| `work_cycle` | A work would wait for itself; `works` shows the circle | Leave one of the relations out |
+| `work_cycle` | A work would wait for itself; `works` shows the circle | Leave one of the relations out; for `reopen` the message has the command |
 | `invalid_fields` | A new work without a title, or an unknown field | See `missing` and `known` |
 | `system_input` | `done`, `updated` or `closed` was set | FlowKit fills them; to finish, set `status` |
 | `invalid_value` | An unknown status, a title of several lines, a number where text belongs, a material with an edition | Follow the message |

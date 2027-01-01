@@ -13,7 +13,7 @@ FlowKit reads every YAML file through one strict dialect: UTF-8, one document th
 | [`works.yaml`](works-yaml.md) and the other files of the state and of the archive | [`set`](../reference/commands/state.md#set), [`move`](../reference/commands/state.md#move), [`reopen`](../reference/commands/state.md#reopen), [`open --work`](../reference/commands/context.md#open), [`call`](../reference/commands/work.md#call), `upgrade`, `relink`, and any command that hands a note over to [another instance](notes-changing-instance.md) and corrects the references to it | no | canonical |
 | [`extension.yaml`](extension-yaml.md) and [contracts](contract-files.md) | none | the author of the extension | never written by FlowKit |
 
-The last column decides what survives. A comment in `flowkit.yaml` stays as long as its entry does. A comment in `map.yaml` is lost with the next change of the map, because the file is rendered from its content. "By hand: no" is not enforced by a lock: you can repair a map or a state file in an editor, and the next command reads what you wrote and refuses it if it breaks the format. Use the commands, because they also check the rules that a file alone cannot show, such as whether the target of a link exists.
+The last column decides what survives. A comment in `flowkit.yaml` stays. A comment in `map.yaml` is lost with the next change of the map, because the file is rendered from its content. "By hand: no" is not enforced by a lock: you can repair a map or a state file in an editor, and the next command reads what you wrote and refuses it if it breaks the format. Use the commands, because they also check the rules that a file alone cannot show, such as whether the target of a link exists.
 
 `map.yaml` and the files of works are written by one more program: git, when it merges two branches. It does so through the driver that is described in [How does FlowKit merge maps and state of two branches](merging.md).
 
@@ -35,7 +35,7 @@ A file has to be all of this, or the command ends with an error and changes noth
 | No marks of an unfinished git merge, `<<<<<<<` and `>>>>>>>` | | `unresolved_merge` |
 | Fields | exactly the known ones | `invalid_fields`; `schema_validation` in `config.yaml` and under `search` of `flowkit.yaml`, `invalid_contract` in a contract |
 
-In a state file these mistakes are reported as `invalid_state`, and a wrong field of a map as `invalid_map`; the code of the table then stands under `reason`. A file in the state folder is the exception for emptiness: a missing or empty one is an empty part. The archive of works is not: it may be missing, but an empty file is refused. A missing `map.yaml` is an empty map, and a missing `config.yaml` means that nothing is set.
+In a state file these mistakes are reported as `invalid_state`, and a wrong field of a map as `invalid_map`; the code of the table then stands under `reason`. The files of the state and of the archive of works are the exception for emptiness: a missing or empty one holds nothing, and that is no mistake. A missing `map.yaml` is an empty map, and a missing `config.yaml` means that nothing is set.
 
 An error of the dialect names the place: the file, the line and column where they are known, and `pointer`, the way of keys to the value.
 
@@ -135,13 +135,14 @@ instances:
 description: "Личная вики"
 ```
 
-A comment on a line of its own, and an empty line, belong to the entry above them, whatever they are about. Two things follow. A new entry of a list lands below the comment that follows the list. And a command that removes an entry removes the comments directly below it too, also when they were meant for the next field:
+A command that removes an entry removes its lines with the comments at their ends and, if the entry has lines below it, those between them. Comments on lines of their own around the entry stay, above and below it, because FlowKit cannot tell what they are about:
 
 <!-- file: flowkit.yaml -->
 ```yaml
 format: 2
 instances:
   - robotics
+  # Сюда складываем статьи.
   - reading     # очередь чтения
 
 # Поиск только по словам: заметок мало.
@@ -160,10 +161,13 @@ connected: false
 format: 2
 instances:
   - robotics
+  # Сюда складываем статьи.
+
+# Поиск только по словам: заметок мало.
 search: {semantic: off}
 ```
 
-A comment at the end of a line stays with that line: `search: {semantic: off}   # заметок мало` would have survived. Put a comment that must not get lost there.
+Delete a line such as the first one yourself when it spoke of the removed entry. A new entry of a list lands below the comment that follows the list, even if that comment was meant for the next field.
 
 The edited text is read again before it is written. It is written only when it means exactly what the command wanted. If it does not, the command ends with `edit_failed` and the file stays as it was. This happens when a value is shared through an alias: in `a: &x {k: 1}` and `b: *x` a change of `a` would change `b` too. Write the value twice, or make the change by hand.
 

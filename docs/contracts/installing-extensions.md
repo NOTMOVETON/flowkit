@@ -111,13 +111,15 @@ A project does not move to the new version by this. That is the job of [upgrade]
 | Bundled with FlowKit | `bundled:<id>` | `flowkit extensions` lists under `available` what is not installed yet |
 | Folder | a path without `://` | relative to the current folder; `extension.yaml` lies directly in it |
 
-A repository is fetched with the `git` of the machine, with its access rights and only at the depth of one commit. Git may not ask for a password during this, and each of its commands is stopped after 600 seconds. If a repository needs a login, set it up in git first. Do not write a password or a token into the address: a git source is recorded as you gave it, and `flowkit.yaml`, which goes into git, would carry it.
+A repository is fetched with the `git` of the machine, with its access rights and only at the depth of one commit. Git may not ask for a password during this, and each of its commands is stopped after 600 seconds. If a repository needs a login, set it up in git first: a credential helper for `https`, or a key for `ssh`.
 
-A project records the source of an extension when it connects the first instance of it. Then the source has to work on other machines too. A folder that lies in the project or was installed by a relative path is recorded relative to the project; any other folder is recorded as an absolute path. For an absolute path `status` and `sync` add a `source_hint`, because it exists on one machine only. A tag in a `git+` source keeps the content the same for everybody; a branch may move on, and then `sync` finds another version.
+An address with a password or a token in it, such as `git+https://ann:<token>@example.org/methods.git`, is refused with `unsupported_source`, because the source is recorded and `flowkit.yaml` goes into git. The error repeats the address without the password. The same holds for a query after `?`. A user name alone, as in `git+ssh://git@example.org/methods.git`, is fine. A token in the place of the name is refused too when it begins like one of GitHub or GitLab, such as `ghp_`; FlowKit cannot tell another one from a name. If `flowkit.yaml` got a password by hand, `sync` refuses the source too and no answer shows the password. Take it out of the file and withdraw it, since git keeps the old text.
+
+A project records the source and the digest of an extension when it connects the first instance of it. Then the source has to work on other machines too. A folder that lies in the project or was installed by a relative path is recorded relative to the project; any other folder is recorded as an absolute path. For an absolute path `status` and `sync` add a `source_hint`, because it exists on one machine only. A tag in a `git+` source keeps the content the same for everybody; a branch may move on, and then `sync` refuses what it finds.
 
 ## Checking without installing
 
-`flowkit validate <folder>` makes the same check and installs nothing. Agents may call it, also outside a project. It checks the declaration, the contracts, that every named file exists, that every placeholder in a text has a value, and references to Core. It runs no code.
+`flowkit validate <folder>` makes the same check and installs nothing. Agents may call it, also outside a project. It checks the declaration, the contracts, that every named file exists, that every placeholder in a text has a value, that `migrate` and the operations of change rules accept what FlowKit passes to them, and references to texts, types and contracts of Core. It runs no code.
 
 <!-- run -->
 ```sh
@@ -202,7 +204,13 @@ extensions:
 
 Here `code_approved` is `true` because the extension `minimal` has no code. The `status` of each extension is `present`, `installed`, `restored`, `working` for a working folder, or `failed` with a `problem`.
 
-The source must give exactly the declared version; otherwise this extension fails with `source_mismatch`. An extension that the project declares without a `source` cannot be fetched and fails with `extension_not_installed`; a person installs it with `install`. One that fails does not stop the others. The command then answers `sync_failed` and lists all results in its details. What could be installed stays installed, and `sync` may be repeated:
+The source must give exactly the declared version, and the files whose `digest` stands in [`flowkit.yaml`](flowkit-yaml.md); otherwise this extension fails with `source_mismatch` and nothing is installed. If the files were changed without a new version, ask for one. If the changed files are the right ones, look at them and put the digest from the message into `flowkit.yaml`.
+
+A machine may already have the version with other files than the project recorded. Then the extension fails with `version_conflict`, and the message names both ways out: uninstall it and repeat `sync`, or record the digest of what is here. Only `sync` compares; other commands use the installed copy.
+
+A declaration without `digest` cannot be compared. `sync` installs what the source gives, and if it did, the answer has a `digest_hint` with the line to add to `flowkit.yaml`. An extension with the source `bundled` has no digest: its files belong to the FlowKit on each machine and may differ between two releases of FlowKit under the same version.
+
+An extension that the project declares without a `source` cannot be fetched and fails with `extension_not_installed`; a person installs it with `install`. One that fails does not stop the others. The command then answers `sync_failed` and lists all results in its details. What could be installed stays installed, and `sync` may be repeated:
 
 <!-- run: fails -->
 ```sh
@@ -253,7 +261,6 @@ An error in the declaration has the code of the rule that it breaks; [What may s
 
 ## What is not guaranteed
 
-- **No comparison with other machines.** `flowkit.yaml` records the version and the source, not the digest. If somebody changes the files at a source without raising the version, `sync` on a new machine installs the changed files and says nothing. Only a machine that already has this version refuses other content, with `version_conflict`. A tag or a commit after `@` protects from this better than a branch.
 - **No check of trust.** There are no signatures and no central list of extensions. The digest shows that files are unchanged, not who wrote them. The person decides by the source and the files.
 - **No dependencies.** An extension does not bring other extensions, packages or programs along. An operation that needs a Python package fails when it runs, not when it is installed.
 - **No updates.** FlowKit does not look for newer versions.

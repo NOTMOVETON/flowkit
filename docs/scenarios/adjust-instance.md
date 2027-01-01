@@ -221,6 +221,6 @@ settings:
 
 ## What an instance cannot change
 
-What a skill takes and returns, the meaning of types and relations, and the code of operations stay as the extension has them. That is why a skill is the same for everyone who calls it. When texts disagree, the later one wins: the instructions of the extension, then the rules of the instance and of its repository, then the instructions of one assignment ([which text wins](../contracts/local-rules.md)).
+What a skill takes and returns, the meaning of types and relations, and the code of operations stay as the extension has them. That is why a skill is the same for everyone who calls it. When texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the rules of the instance and of its repository, then the instructions of one assignment ([which text wins](../contracts/local-rules.md)).
 
 Rules can also move the line between what an agent does by itself and what it asks, for example `rules: Закрывать работы только после моего согласия.` They cannot give away [what only a person may approve](../concepts/who-decides.md). Rules of an instance do not reach the instances [nested in its folder](../concepts/nested-instance.md).

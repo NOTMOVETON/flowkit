@@ -16,6 +16,10 @@ from .programs import check_program
 from .state_parts import Forms
 from .templates import NO_BRIEF, check_template
 
+# What FlowKit passes to the operation of a change rule and to ``migrate``.
+RULE_INPUTS = ("path", "id", "event", "edition")
+MIGRATE_INPUTS = ("from", "to")
+
 
 def load_extension(folder: Path, origin: Origin, *, forms: Forms, core: Extension | None = None,
                    digest: str | None = None, modified: bool = False) -> Extension:
@@ -53,7 +57,8 @@ def check_extension(extension: Extension, core: Extension, forms: Forms) -> None
             extension.read(node["template"])
     for label, section in sections(extension.manifest):
         used_assemblies(extension, section, core, label)
-    _check_placeholders(extension, core, {skill: contract.schema for skill, contract in inputs.items()})
+    _check_texts(extension, core, {skill: contract.schema for skill, contract in inputs.items()})
+    _check_passed_inputs(extension, core)
     _check_definitions(extension, core)
 
 
@@ -70,12 +75,36 @@ def _check_skills(extension: Extension, core: Extension, inputs: Mapping[str, Co
                                   f"{', '.join(unknown)}.", field=f"skill {skill} use {alias}", fields=unknown)
 
 
-def _check_placeholders(extension: Extension, core: Extension, inputs: Mapping[str, dict]) -> None:
-    """Check ``{{task.<field>}}`` in every text against the contract it is filled from."""
+def _check_passed_inputs(extension: Extension, core: Extension) -> None:
+    """Check that the operations FlowKit itself calls accept what it passes to them."""
+    manifest = extension.manifest
+    calls = [(f"type {key} on_change", node["on_change"]["operation"], RULE_INPUTS)
+             for key, node in manifest["types"].items() if "operation" in node.get("on_change", ())]
+    if "migrate" in manifest:
+        calls.append(("migrate", manifest["migrate"], MIGRATE_INPUTS))
+    for label, operation, passed in calls:
+        contract = operation_contract(extension, operation, "inputs", core)
+        schema = contract.caller_schema
+        refused = [] if "patternProperties" in schema else sorted(set(passed) - schema.get("properties", {}).keys())
+        lacking = sorted(set(schema.get("required", ())) - {*passed, *contract.settings})
+        if refused or lacking:
+            what = [f"{text} {', '.join(names)}"
+                    for text, names in (("does not have", refused), ("also requires", lacking)) if names]
+            raise KernelError("invalid_manifest", f"{label}: FlowKit calls {operation} with the inputs "
+                              f"{', '.join(passed)}, but its contract {' and '.join(what)}.", field=label,
+                              operation=operation, fields=[*refused, *lacking])
+
+
+def _check_texts(extension: Extension, core: Extension, inputs: Mapping[str, dict]) -> None:
+    """Check ``{{task.<field>}}`` in every text against the contract it is filled from, and that no text of a route
+    shows state, which is private to the skills of one extension."""
     manifest = extension.manifest
 
-    def check(section: dict, schema: Mapping[str, Any], label: str) -> None:
+    def check(section: dict, schema: Mapping[str, Any], label: str, *, route: bool = False) -> None:
         for leaf in section_leaves(extension, section, core, label):
+            if route and leaf.state:
+                raise KernelError("invalid_assembly", f"{label} uses {leaf.content}, but a text that goes with a route "
+                                  "cannot show state. Use it in the instructions of a skill.", field=label)
             if leaf.template:
                 check_template(leaf.content, schema, f"{label}: {leaf.where}" if leaf.where != label else label)
 
@@ -88,10 +117,10 @@ def _check_placeholders(extension: Extension, core: Extension, inputs: Mapping[s
         for alias, route in node["use"].items():
             label = f"skill {skill} use {alias}"
             if "assemble" in route:
-                check({"assemble": route["assemble"]}, inputs[skill], label)
+                check({"assemble": route["assemble"]}, inputs[skill], label, route=True)
             if "instructions" in route:
                 # The contract of another extension is known only when the route is opened.
-                check(route["instructions"], inputs.get(route["target"], {}), f"{label} instructions")
+                check(route["instructions"], inputs.get(route["target"], {}), f"{label} instructions", route=True)
 
 
 def _check_definitions(extension: Extension, core: Extension) -> None:

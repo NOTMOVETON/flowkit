@@ -8,25 +8,24 @@ from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
 from ..io import yaml
-from ..io.files import read_yaml, write_text
+from ..io.files import write_text
 from ..io.paths import anchored
 from ..storage.api import StorageService, Target, parse_ref
+from .api import ReopenedWork
+from .files import read_state_file
 from .parts import Part
-from .work_rules import CANCELLED, CLOSED, DONE, OPEN, Works, live_work, ordered, parse_works, works_file
+from .work_rules import (
+    CANCELLED, CLOSED, DONE, FIELDS, OPEN, Works, circle, live_work, ordered, parse_works, works_file,
+)
 
 if TYPE_CHECKING:
     from .api import StateService
 
 
 def read_archive(root: Path, path: Path) -> Works:
-    """Return the closed works kept in a file of an archive folder; none when it is absent."""
-    try:
-        # An extension may have dropped fields since, so a closed work may have any.
-        return parse_works(read_yaml(*anchored(root, path)), statuses=CLOSED, extra=None)
-    except KernelError as exc:
-        if exc.code == "missing_file":
-            return {}
-        raise KernelError("invalid_state", f"{path}: {exc.message}", path=str(path), reason=exc.as_dict()) from exc
+    """Return the closed works kept in a file of an archive folder; none when it is absent or empty."""
+    # An extension may have dropped fields since, so a closed work may have any.
+    return read_state_file(root, path, lambda data: parse_works(data, statuses=CLOSED, extra=None))
 
 
 def _write_archive(state: StateService, part: Part, works: Works) -> None:
@@ -86,8 +85,8 @@ def _trace(record: dict[str, Any]) -> str:
     return outcome
 
 
-def reopen(state: StateService, part: Part, name: str) -> tuple[dict[str, Any], list[str]]:
-    """Move a closed work back with the status ``open``. Return it and the editions no longer kept."""
+def reopen(state: StateService, part: Part, name: str) -> ReopenedWork:
+    """Move a closed work back with the status ``open``."""
     works, archive = state.read(part), state.closed(part)
     if name in works:
         raise KernelError("invalid_request", f"The work {name} is not closed.", work=name,
@@ -96,16 +95,43 @@ def reopen(state: StateService, part: Part, name: str) -> tuple[dict[str, Any], 
         raise KernelError("unknown_work", f"There is no closed work {name!r}.", work=name, known=list(archive))
     closed = archive.pop(name)
     pinned = [parse_ref(text) for text in closed.get("materials", ())]
-    record = {key: value for key, value in closed.items() if key != "closed"}
+    # A live work may have only declared fields; with another one nobody could read the file any more.
+    dropped = {key: value for key, value in closed.items()
+               if key not in FIELDS and key not in part.declaration.get("fields", {})}
+    record = {key: value for key, value in closed.items() if key != "closed" and key not in dropped}
     record.update(status=OPEN, materials=[str(replace(ref, edition=None)) for ref in pinned], updated=state.today)
     works[name] = ordered(record)
+    _refuse_circle(part, works, name)
     parent = works.get(closed.get("parent", ""))
     if parent is not None and name in parent.get("done", {}):
         parent["done"] = {child: line for child, line in parent["done"].items() if child != name}
         parent["updated"] = state.today
     state.write(part, works)
     _write_archive(state, part, archive)
-    return works[name], state.storage.release(part.instance.address, pinned)
+    return ReopenedWork(works[name], state.storage.release(part.instance.address, pinned), dropped)
+
+
+def _refuse_circle(part: Part, works: Works, name: str) -> None:
+    """Refuse to reopen a work that would wait for itself, and say how to take the circle apart.
+
+    While it was closed nobody waited for it, so another work may have got a relation that leads back to it.
+    """
+    trail = circle(works, name)
+    if trail is None:
+        return
+    target = f"{part.instance.address} {part.name}"
+    steps = [(waiting, f"after-={other}") if other in works[waiting].get("after", ()) else (other, "parent=")
+             for waiting, other in zip(trail, trail[1:])]
+    # The work itself is closed, and only a living one can be changed.
+    living = [step for step in steps if step[0] != name]
+    if living:
+        work, change = next((step for step in living if step[1] != "parent="), living[0])
+        advice = f"Take one of these relations out first, for example: flowkit set {target}.{work} {change}"
+    else:
+        advice = (f"Both relations are in {name} itself. Close {trail[1]}, reopen {name}, run flowkit set {target}."
+                  f"{name} after-={trail[1]}, and then reopen {trail[1]}.")
+    raise KernelError("work_cycle", f"If {name} were open again, these works would wait for each other: "
+                      f"{' → '.join(trail)}. {advice}", works=trail)
 
 
 def move(state: StateService, part: Part, name: str, other: str, *, after: bool) -> list[str]:

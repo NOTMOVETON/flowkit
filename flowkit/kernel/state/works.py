@@ -15,8 +15,8 @@ from .merge import Merge, MergeForm, larger
 from .ops import Op, same
 from .parts import Kind, Listed, Part, Update
 from .work_rules import (
-    ACTIVE, CLOSED, DONE, FIELDS, FILLED, FORMAT, LISTS, LIVE, OPEN, Works, check_work, closed_error, live_work,
-    cancelled_prerequisites, parse_works, require_free, works_file,
+    ACTIVE, CLOSED, DONE, FIELDS, FILLED, FORMAT, LISTS, LIVE, OPEN, Works, cancelled_prerequisites, check_work, circle,
+    closed_error, live_work, parse_works, require_free, works_file,
 )
 
 if TYPE_CHECKING:
@@ -96,7 +96,7 @@ class WorksKind(Kind):
                             extra=_extra(part))
         changed = {**works, name: record}
         if update.touched & {"parent", "after"}:
-            _check_relations(changed, archive, name, before)
+            check_relations(changed, archive, name, before)
         for text in record.get("materials", ()):
             if text not in before.get("materials", ()):
                 state.storage.resolve(part.instance, parse_ref(text))
@@ -113,17 +113,23 @@ class WorksKind(Kind):
         return report
 
     def overview(self, content: Works) -> list[Listed]:
-        """List children after their parent and siblings in their order."""
+        """List children after their parent and siblings in their order.
+
+        Works that are each other's parent, as after a merge, begin with the first of them.
+        """
         children: dict[str | None, list[str]] = {}
         for name, record in content.items():
             parent = record.get("parent")
             children.setdefault(parent if parent in content else None, []).append(name)
-        result, todo = [], [(name, 0) for name in reversed(children.get(None, []))]
-        while todo:
-            name, depth = todo.pop()
-            result.append(Listed(name, content[name], depth, active=content[name]["status"] == ACTIVE))
-            todo += [(child, depth + 1) for child in reversed(children.get(name, []))]
-        return result
+        result: dict[str, Listed] = {}
+        for start in (*children.get(None, []), *content):
+            todo = [(start, 0)]
+            while todo:
+                name, depth = todo.pop()
+                if name not in result:
+                    result[name] = Listed(name, content[name], depth, active=content[name]["status"] == ACTIVE)
+                    todo += [(child, depth + 1) for child in reversed(children.get(name, []))]
+        return list(result.values())
 
 
 def _unpinned(text: str, part: Part) -> str:
@@ -134,7 +140,19 @@ def _unpinned(text: str, part: Part) -> str:
     return str(ref)
 
 
-def _check_relations(works: Works, archive: Works, name: str, before: Mapping[str, Any]) -> None:
+def check_replaced(state: StateService, part: Part, works: Works, before: Mapping[str, Any]) -> None:
+    """Refuse complete works in which a new name belongs to a closed work or a new relation makes no sense."""
+    changed = [name for name, record in works.items() if name not in before or any(
+        not same(record.get(field), before[name].get(field)) for field in ("parent", "after"))]
+    archive = state.closed(part) if changed else {}
+    for name in changed:
+        if name not in before and name in archive:
+            raise closed_error(archive, name)
+        check_relations(works, archive, name, before.get(name, {}))
+
+
+def check_relations(works: Works, archive: Works, name: str, before: Mapping[str, Any]) -> None:
+    """Refuse a new ``parent`` or ``after`` of a work that leads nowhere, or that makes a work wait for itself."""
     record = works[name]
     parent = record.get("parent")
     if parent is not None and not same(parent, before.get("parent")):
@@ -142,24 +160,6 @@ def _check_relations(works: Works, archive: Works, name: str, before: Mapping[st
     for item in record.get("after", ()):
         if item not in works and item not in archive and item not in before.get("after", ()):
             raise KernelError("unknown_work", f"There is no work {item!r} to wait for.", work=item, known=list(works))
-    cycle = _cycle(works, name)
+    cycle = circle(works, name)
     if cycle:
         raise KernelError("work_cycle", f"These works would wait for each other: {' → '.join(cycle)}.", works=cycle)
-
-
-def _cycle(works: Works, start: str) -> list[str] | None:
-    """Find a work that would wait for itself. A work waits for ``after`` and, to close, for its children."""
-    children: dict[str, list[str]] = {}
-    for name, record in works.items():
-        children.setdefault(record.get("parent", ""), []).append(name)
-    visited = set()
-    todo = [[start]]
-    while todo:
-        trail = todo.pop()
-        for name in (*works[trail[-1]].get("after", ()), *children.get(trail[-1], ())):
-            if name == start:
-                return [*trail, name]
-            if name in works and name not in visited:
-                visited.add(name)
-                todo.append([*trail, name])
-    return None

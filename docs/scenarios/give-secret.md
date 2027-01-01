@@ -251,9 +251,9 @@ What `flowkit secrets` reports under `problem`:
 |---|---|---|
 | `unbound` | no store has a secret with the name of the need | the two commands under `command`, or write the name of a stored secret under `secrets` in `instance.yaml` |
 | `missing` | `instance.yaml` names a secret that no store has | the two commands under `command` |
-| `invalid` | the secret is a link that leads out of its store, or the store is no real folder | put the file itself there |
+| `invalid` | the secret is a link that leads out of its store, the store is no real folder, or a value is empty, no text or larger than 64 KiB | what `message` says: put the file itself there, or store the value again with `command` |
 | `not_granted` | stored, and not allowed for these terms | `allow-secret <instance> <need>` |
 
-`flowkit secrets` does not look at the value. One that is empty, no text or larger than 64 KiB shows no `problem`; the call then fails with `invalid_secret` and names the command that stores it again.
+FlowKit looks at a value only to tell whether it can be handed over. That the service does not accept the key shows when it is used.
 
 Which code gets a permission and how it is kept: [secret permissions](../contracts/secret-grants.md). How the value reaches the program: [secret delivery](../contracts/secret-delivery.md). Arguments: [`set-secret`](../reference/commands/secrets.md#set-secret), [`allow-secret`](../reference/commands/secrets.md#allow-secret), [`secrets`](../reference/commands/secrets.md#secrets).

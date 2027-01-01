@@ -226,7 +226,7 @@ flowkit call trial count '{}' --request-id try
 count: 0
 ```
 
-Then try wrong input, the same request id twice, and the expected refusals. If the extension declares secrets, try the operation without the secret and with a made-up one; `flowkit secrets trial` lists every need. A change rule fires only on a real change, and [`validate` does not check its inputs](react-to-changed-note.md).
+Then try wrong input, the same request id twice, and the expected refusals. If the extension declares secrets, try the operation without the secret and with a made-up one; `flowkit secrets trial` lists every need. A change rule fires only on a real change, so [make one](react-to-changed-note.md).
 
 ## What else to try
 

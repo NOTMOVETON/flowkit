@@ -1,6 +1,6 @@
 # How do I publish a version whose state has another form?
 
-Raise `version`, declare an operation under `migrate` that turns the old form into the new one, and test the upgrade on a copy of a project with real state. `flowkit upgrade` runs that operation for every instance with the inputs `from` and `to` and the state as the old version left it, checks what it returns against the new contracts, and switches all instances that can be loaded, or none ([what upgrade guarantees](../contracts/upgrading-extensions.md)).
+Raise `version`, declare an operation under `migrate` that turns the old form into the new one, and test the upgrade on a copy of a project with real state. `flowkit upgrade` runs that operation for every instance with the inputs `from` and `to` and the state as the old version left it, checks what it returns against the new contracts, and switches all instances, or none ([what upgrade guarantees](../contracts/upgrading-extensions.md)).
 
 In version 1.0.0 of `decisions` a question is `waiting`, `deciding` or `decided`. Version 2.0.0 keeps only `open` and `decided`.
 

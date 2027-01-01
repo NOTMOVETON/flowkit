@@ -12,9 +12,10 @@ from ..errors import KernelError
 PACKAGES = ("numpy>=1.26,<3", "onnxruntime>=1.23,<2", "tokenizers>=0.21,<1")
 
 
-def require_packages(*names: str) -> None:
-    """Refuse to go on without optional packages."""
+def require_packages(*names: str, then: str | None = None) -> None:
+    """Refuse to go on without optional packages. ``then`` is a command for a person that is needed after them."""
     if any(find_spec(name) is None for name in names):
         command = f"uv pip install --python {quote(sys.executable)} {' '.join(map(quote, PACKAGES))}"
-        raise KernelError("semantic_not_installed", "The optional packages for semantic search are not installed.",
-                          enable=command)
+        next_step = f" After installing them a person has to run: {then}" if then else ""
+        raise KernelError("semantic_not_installed", "The optional packages for semantic search are not installed."
+                          f"{next_step}", enable=f"{command} && {then}" if then else command)

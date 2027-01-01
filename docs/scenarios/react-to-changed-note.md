@@ -197,29 +197,23 @@ This works because `index.md` was a note before the run. A file that the operati
 
 ## A contract without one of the inputs
 
-`validate` does not check the inputs of a rule. Leave `edition` out of the contract and the mistake shows only when the rule fires:
+FlowKit passes the four inputs each time the rule fires. An extension whose contract does not take them is refused before anything can fail. Leave `edition` out:
 
-<!-- run -->
+<!-- run: fails -->
 ```sh
 sed -i 's/required: \[path, id, event, edition\]/required: [path, id, event]/; /edition:/d' extensions/decisions/contracts/changed.yaml
 flowkit validate extensions/decisions
-printf '# DDS: Zenoh 1.0\n' > choices/decided/dds.md
-flowkit register choices decided/dds.md
 ```
 
 <!-- output -->
 ```
-valid: true
-...
-  action: operation
-  operation: index
-  problem:
-    code: schema_validation
-    message: 'index inputs: Additional properties are not allowed (''edition'' was unexpected)'
+error:
+  code: invalid_manifest
+  message: 'type decision on_change: FlowKit calls index with the inputs path, id, event, edition, but its contract does not have edition.'
 ...
 ```
 
-The registration stands and nothing else is lost; fix the contract and the next change runs the operation. Try the rule on a real note after you write it.
+In [working mode](../concepts/working-mode.md) the instances of the extension are disabled with this error until the contract is right. A rule that an owner writes into `instance.yaml` or a map is not checked against the contract: there the mistake shows as a `problem` of the effect when the rule fires, and the registration stands.
 
 ## Where the rule applies
 

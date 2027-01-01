@@ -20,9 +20,8 @@ _MAX_REFERENCES = 4096
 
 
 def _reference(value: object, label: str) -> str:
-    local = value[len(CORE_ID) + 1:] if isinstance(value, str) and value.startswith(CORE_ID + ".") else value
-    if value in BUILTIN_PARTS or is_name(local):
-        return value  # type: ignore[return-value]
+    if isinstance(value, str) and (value in BUILTIN_PARTS or is_name(value.removeprefix(CORE_ID + "."))):
+        return value
     raise KernelError("invalid_assembly", f"{value!r} in {label} is not an assembly name. "
                       "Write {text: ...} for literal text or a path ending in .md for a file.", field=label)
 
@@ -69,13 +68,15 @@ class Leaf:
     """One piece at the end of the references of a section.
 
     ``uses`` names the assemblies of the extension that lead to it, ``where`` the nearest reference
-    of any owner. ``template`` tells that ``content`` is a text whose placeholders are filled.
+    of any owner. ``template`` tells that ``content`` is a text whose placeholders are filled, ``state``
+    that it names a part of the state.
     """
 
     uses: tuple[str, ...]
     where: str
     content: str
     template: bool
+    state: bool = False
 
 
 class _Walk:
@@ -95,9 +96,9 @@ class _Walk:
         return KernelError(code, f"{self.label}: {message}", field=self.label, reference=reference,
                            extension=self.extension.ref)
 
-    def leaf(self, content: str, *, template: bool) -> None:
+    def leaf(self, content: str, *, template: bool, state: bool = False) -> None:
         where = self.stack[-1][1] if self.stack else self.label
-        self.leaves.append(Leaf(tuple(self.uses), where, content, template))
+        self.leaves.append(Leaf(tuple(self.uses), where, content, template, state))
 
     def section(self, owner: Extension, spec: dict, scopes: tuple[dict, ...]) -> None:
         if "text" in spec or "file" in spec:
@@ -105,7 +106,7 @@ class _Walk:
         for item in spec.get("state_fields", ()):
             if item.partition(".")[0] not in owner.manifest["state"]:
                 raise self.fail("invalid_assembly", f"unknown state part in {item!r}", item)
-            self.leaf(f"state_fields {item}", template=False)
+            self.leaf(f"state_fields {item}", template=False, state=True)
         if "assemble" in spec:
             local = {key: item for key, item in spec.items() if key != "assemble"}
             for reference in (*spec["assemble"], *local):

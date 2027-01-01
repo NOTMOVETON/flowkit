@@ -161,12 +161,13 @@ def _reopen(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     with project_lock(kernel.root):
         state, part, name = _work_of(kernel, args)
         with kernel.changing_state(state, part.instance):
-            record, released = state.reopen(part, name)
+            done = state.reopen(part, name)
     memory = state.memory(session)
-    memory.show(part, {(name,): record})
+    memory.show(part, {(name,): done.record})
     memory.enter(part, name)
-    return {"instance": args["instance"], "target": args["target"], "status": "reopened", "fields": record,
-            **({"deleted_editions": released} if released else {})}
+    return {"instance": args["instance"], "target": args["target"], "status": "reopened", "fields": done.record,
+            **({"dropped_fields": done.dropped} if done.dropped else {}),
+            **({"deleted_editions": done.released} if done.released else {})}
 
 
 def _move(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:

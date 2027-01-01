@@ -171,7 +171,7 @@ A file next to it without a rule shows the border: `wait` and `changed` leave it
 
 The codes in the third row name reasons that go away without an edit of the note. Another text starts anew, and so does the same text when it comes back after another one. FlowKit remembers for 180 days what was done with a text. An operation set off by `register`, `accept`, `wait` or `changed` that fails is not repeated by later checks: the text is registered and no longer `found`. Edit the note or [call the operation](operation-call.md) yourself.
 
-What an operation gave when `open` noticed the edit is kept until an answer of `open` has really shown it, because it does not run again. See [How does FlowKit avoid telling a session the same twice](delivery.md).
+What an operation gave when `open` noticed the edit is kept until an answer of `open` that shows it was confirmed, because it does not run again. See [How does FlowKit avoid telling a session the same twice](delivery.md).
 
 ## What stands under `effects`
 
@@ -185,11 +185,13 @@ What an operation gave when `open` noticed the edit is kept until an answer of `
 
 `problem` has `code`, `message` and `details` like every error. The command itself still answers `ok: true`, because the change was made before the rule fired: the new edition is in the map also when the operation failed. Read `effects`, not only the exit code.
 
+An entry that has only `problem` is about no rule. It says that the change is saved and that a step after it failed, for example because the project database was locked for too long: notices, events or the rule of this change may be missing, and repeating the command does not make up for them. Look yourself at the notes that rely on the changed one.
+
 `check`, `register` and `accept` show at most 20 effects of `notify` and `hint` and put the number of the others under `effects_not_shown`. Only `check` has `--limit` and `--offset` to see those. Effects of operations are always all there. The entry of an instance shows them completely, 10 of `notify` and `hint` at most; the entry of the project gives each one line.
 
 ## An operation of a rule gets the change
 
-It gets the inputs `path`, `id`, `event` and `edition` with the values of the effect. Its input contract has to accept all four, otherwise the effect has the problem `schema_validation`. FlowKit does not check this when the extension is installed, so [test the rule](../scenarios/react-to-changed-note.md) once. Fields with a [setting](../concepts/brief.md) are filled as usual; nothing else is passed.
+It gets the inputs `path`, `id`, `event` and `edition` with the values of the effect. Its input contract has to accept all four, otherwise the effect has the problem `schema_validation`. For a type of an extension `validate` and `install` check this. For a rule in `instance.yaml` or in a map nobody does, so [test it](../scenarios/react-to-changed-note.md) once. Fields with a [setting](../concepts/brief.md) are filled as usual; nothing else is passed.
 
 The code needs [the approval of a person](approvals.md) like every operation. While it runs, the project is not locked: others read, register and change state. What it returns for the state is [joined with their changes](operation-conflicts.md), and when both changed the same field, nothing of it is saved and the problem is `state_changed`.
 

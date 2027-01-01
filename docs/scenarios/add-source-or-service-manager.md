@@ -1,6 +1,6 @@
 # How do I add a source of extensions or a service manager?
 
-Both are small classes that you put into a list of the kernel. A source of extensions gets a text such as `team:reading-list` and provides a folder; FlowKit checks, copies and approves that folder as any other. A service manager starts a program of an extension with the session of the user and stops it again; FlowKit does the questions and the permissions. Neither class decides what is allowed.
+Both are small classes that you put into a list of the kernel. A source of extensions gets a text such as `team:reading-list` and provides a folder; FlowKit checks, copies and approves that folder as any other. A service manager starts a program of an extension with the session of the user and stops it again; FlowKit does the checks and the permissions. Neither class decides what is allowed.
 
 The two have nothing to do with each other, but they are added in the same way. The example is a robotics team. Its extensions lie in a folder on a shared disk, whose place differs from machine to machine, and its lab computers run `runit` instead of `systemd`. You work in a clone of FlowKit in `~/flowkit` and try things in the project `~/trial`, which has the instance `robotics`. The shared folder is `~/shared/extensions` here and holds the extension `reading-list`.
 
@@ -75,7 +75,7 @@ class TeamSource:
 | `accepts(source)` | Looks at the text only. It is asked for every source text, so it must not open anything |
 | `fetch(source, base, extension_id)` | A context manager. The folder has to exist until the `with` block ends. A source that downloads makes a temporary folder and removes it after the `yield`, as `GitSource` does. `base` is the folder that a relative path is meant from. `extension_id` is known when a project restores its extensions, and `None` at a first installation |
 
-`Fetched` holds the folder and the text to record. The text may differ from what the person typed: the kind for local folders turns a relative path into a full one. Never put a password into it, because `flowkit.yaml` is shared.
+`Fetched` holds the folder and the text to record. The text may differ from what the person typed: the kind for local folders turns a relative path into a full one. Never put a password into it, because `flowkit.yaml` is shared. An address that a person types with a password in it, `<scheme>://<user>:<password>@…`, is refused before your code sees it.
 
 Try it before you change anything else. `setup=` puts the class into the kernel of one call. This is `~/trial/team.py`:
 
@@ -110,6 +110,7 @@ ok: true
   reading-list:
     version: 1.0.0
     source: team:reading-list
+    digest: <digest>
 ```
 
 The project records `team:reading-list` and no path. A second FlowKit home shows what happens on another machine, which has the project and not the extension:
@@ -133,7 +134,7 @@ ok: true
 - address: robotics.reading
 ```
 
-`sync` gave the recorded text to the source again and installed what it got. The folder must hold the id and the version that `flowkit.yaml` names. The content itself is not recorded there: if somebody changes the shared folder under the same version, a new machine gets the changed one, and a machine that has the version already refuses it with `version_conflict`. A source that can name an exact state should therefore put it into its text, as the git source does with `@<tag>`.
+`sync` gave the recorded text to the source again and installed what it got. The folder must hold the id and the version that `flowkit.yaml` names, and the files whose digest stands there: if somebody changes the shared folder under the same version, `sync` refuses it with `source_mismatch`. A source that can name an exact state should put it into its text, as the git source does with `@<tag>`, so that it goes on giving the recorded files.
 
 `register` puts the new kind before the present ones. This matters: the kind for local folders accepts every text without `://`, `team:reading-list` too, and would look for a folder of this name. An object at the end of the list would never be asked.
 

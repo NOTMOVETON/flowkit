@@ -29,16 +29,6 @@ flowkit service-enable robotics.reading board
 
 <!-- output -->
 ```
-Keep a program running: start it now and whenever you log in:
-  project: /home/you/wiki
-  instance: robotics.reading (robotics/reading)
-  extension: reading-list@1.0.0
-  description: Keep a queue of things to read and turn each into a short summary
-  digest: <digest>
-  program: board: A page in the browser with the works and the queue
-  service manager: systemd
-...
-Type yes to go on: yes
 instance: robotics.reading
 program: board
 ...
@@ -46,7 +36,7 @@ manager: systemd
 ...
 ```
 
-The question also shows the full command of the unit, and the answer names the unit (`service`, `unit`) and the command that shows its log (`log: journalctl --user -u <unit>`). Saying `yes` gives this program of this instance a standing permission to be started without a terminal.
+No question is asked: you typed the command, and that is the consent. It gives this program of this instance a standing permission to be started without a terminal. The answer names the unit (`service`, `unit`), the full command that it starts (`command`) and the command that shows its log (`log: journalctl --user -u <unit>`).
 
 If `flowkit run` is holding the same program in a terminal, `service-enable` answers `program_running`: stop that one first.
 
@@ -98,7 +88,7 @@ How it behaves, as the unit says:
 - **You changed something the program reads at start** — installed and [upgraded](upgrade-extension.md) the extension, or stored another secret: restart the unit with `systemctl --user restart <unit>`. The running process keeps what it started with.
 - **The permission of the code is gone**, for example after `flowkit unapprove`: the next start fails with `code_not_approved`, and the log says so.
 - **The address of the instance changed**, because an instance around it was connected or disconnected: run `service-enable` again with the new address. The service still names the old one, and its next start fails with `unknown_instance`.
-- **You moved the folder of the instance**: disable the service under the old folder, as below, and enable it for the new address. FlowKit takes it for another service.
+- **You moved the folder of the instance**: disable the service of the old folder with the command that `flowkit disconnect` names, and enable it for the new place. FlowKit takes it for another service.
 - **An agent** may now run `flowkit run robotics.reading board` without arguments, because you enabled exactly that. With arguments it still needs you.
 
 ## Stop it
@@ -112,13 +102,8 @@ flowkit service-disable robotics.reading board
 
 <!-- output -->
 ```
-Stop keeping a program running:
-  project: /home/you/wiki
-  folder: robotics/reading
-  program: board
-
-Type yes to go on: yes
 instance: robotics.reading
+path: robotics/reading
 program: board
 ...
 changed: true
@@ -128,7 +113,36 @@ changed: false
 
 The unit is stopped and removed, and the permission to start without a terminal is withdrawn. A second time answers `changed: false`.
 
-`flowkit disconnect` does not stop the service of an instance. Disable it before you disconnect. When the instance is gone already, name its folder instead of the address: `flowkit service-disable robotics/reading board`. With the old address the command answers `changed: false` and the service stays. The same holds before you [remove FlowKit](remove-flowkit.md).
+`flowkit disconnect` does not stop the service of an instance, because an agent may run it. It names what stays, with the command for you:
+
+<!-- run -->
+```sh
+flowkit service-enable robotics.reading board > /dev/null
+flowkit disconnect robotics.reading
+flowkit service-disable robotics/reading board
+flowkit connect reading-list robotics/reading > /dev/null
+```
+
+<!-- output -->
+```
+address: robotics.reading
+path: robotics/reading
+connected: false
+services_left:
+  programs:
+  - board
+  commands:
+  - flowkit service-disable robotics/reading board
+  hint: The service manager still keeps these programs, but cannot start them again without the instance. Only a person can remove the services, with these commands.
+extension_removed: reading-list
+instance: robotics/reading
+path: robotics/reading
+program: board
+...
+changed: true
+```
+
+The address that the instance had works too: `flowkit service-disable robotics.reading board`. When nothing fits, the command says so and lists the services of the project. Disable all of them before you [remove FlowKit](remove-flowkit.md).
 
 ## Where there is no systemd
 

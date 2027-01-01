@@ -1,6 +1,6 @@
 # How do I find out what is broken and repair it?
 
-Run `flowkit status` in the project. It lists the instances that work, the ones that are switched off with the reason, and what else needs your hand. A fault in one instance switches off that instance alone. Most error messages name the command or the file to correct, and an agent can do most of the correcting after you agree. A damaged map or state file does not appear in `status`: for the map ask `flowkit problems`, for the state `flowkit state <address>`.
+Run `flowkit status` in the project. It lists the instances that work, the ones that are switched off with the reason, and what else needs your hand. A fault in one instance switches off that instance alone. Most error messages name the command or the file to correct, and an agent can do most of the correcting after you agree. A damaged map or state file switches nothing off; `status` lists it under `damaged`.
 
 You are the owner. An agent tells you that it cannot open `robotics.arm`. Somebody edited its `instance.yaml` by hand.
 
@@ -86,7 +86,7 @@ broken: []
 ...
 ```
 
-The goal is reached: `valid: true`, `broken` is empty, and no `secrets`, `git_hint` or `source_hint` section asks for more. No restart is needed; every command reads the files anew.
+The goal is reached: `valid: true`, `broken` is empty, and no `damaged`, `warnings`, `secrets`, `git_hint` or `source_hint` section asks for more. No restart is needed; every command reads the files anew.
 
 ## When git left a conflict
 
@@ -108,36 +108,36 @@ cp ~/map.bak robotics/map.yaml
   extension: core
   reason:
     code: unresolved_merge
-    message: 'Unresolved git merge in robotics/map.yaml. Either run flowkit setup-git and then: git checkout --merge -- robotics/map.yaml. Or write the three versions (git show :1:./robotics/map.yaml, :2: and :3:) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/map.yaml and put the result in its place.'
+    message: 'Unresolved git merge in robotics/map.yaml. In the project folder either run flowkit setup-git and then: git checkout --merge -- robotics/map.yaml. Or write the three versions (git show :1:./robotics/map.yaml, :2: and :3:; without the first, an empty file) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/map.yaml and put the result in its place. If the marks are committed already, keep what is right in the file and delete the lines with the marks.'
 ...
 ```
 
-Follow one of the two ways of the message. `flowkit setup-git` once in each clone keeps most such conflicts from arising. For `flowkit.yaml` and `instance.yaml` the message says the same, but neither way works there: open the file, keep what is right, delete the marks. [How FlowKit merges](../contracts/merging.md).
+Follow one of the ways of the message. `flowkit setup-git` once in each clone keeps most such conflicts from arising. `flowkit.yaml` and `instance.yaml` are not merged by FlowKit, and the message says so: open the file, keep what is right, delete the marks, `git add` it. [How FlowKit merges](../contracts/merging.md).
 
-## When status shows nothing
+## When a map or a state file is damaged
 
-A map or a state file with another fault than conflict marks does not switch its instance off, and `status` lists the instance as working. The map is reported by `problems`:
+A map or a state file with another fault than conflict marks does not switch its instance off. `status` lists the instance as working and the file under `damaged`:
 
 <!-- run -->
 ```sh
-echo 'extra: [' >> robotics/map.yaml
-flowkit status | grep -A 1 '^broken'
-flowkit problems
+echo 'extra: 1' >> robotics/map.yaml
+flowkit status
 cp ~/map.bak robotics/map.yaml
 ```
 
 <!-- output -->
 ```
+...
 broken: []
 extensions: []
-instances:
-- instance: robotics
-  problem:
-    code: invalid_yaml
+damaged:
+- address: robotics
+  code: invalid_map
+  message: 'robotics/map.yaml: Invalid fields in the map: unknown extra.'
 ...
 ```
 
-A damaged state file is not in `problems` either. `flowkit state <address>` answers `invalid_state` with the file and the line, and `flowkit open <address>` says "Not available" where the works would stand. Correct the line, or restore the file from git.
+The message names the file and the fault. Until it is corrected, commands on the notes of this instance are refused, for a state file those on its works or documents. `flowkit open <address>` says "Not available" where the works would stand. Correct the named place, or restore the file from git. [What goes on without the file](../contracts/broken-instances.md#what-does-not-disable-an-instance).
 
 ## When the whole project stops
 
@@ -173,7 +173,8 @@ Correct the line the message names, or restore the file from git.
 | `path_not_approved` | run the command of the message: `flowkit allow-path` for a path in `instance.yaml`, `flowkit approve --path` for an extension folder; or correct the path |
 | a broken instance with `invalid_…` or `missing_file` | `flowkit rules <address> --check`; for a moved folder, [the commands of the message](nest-instance.md) |
 | `unresolved_merge` | for a map or a state file finish the merge as the message says; in `flowkit.yaml` and `instance.yaml` settle it by hand |
-| `invalid_state`, or works that are "Not available" | correct the state file that the message names, or restore it from git |
+| `damaged` in `status`, `invalid_map`, `invalid_state`, or works that are "Not available" | correct the map or the state file that the message names, or restore it from git |
+| `warnings` above the list of instances | the file with the instructions of the project cannot be read, so nothing can be opened: restore it, or correct `instructions` in `flowkit.yaml` |
 | `secret_missing`, `secret_not_granted` | run the command of the message: [giving a key](give-secret.md) |
 | `lost_addresses` or dangling links in `flowkit problems --all` | run the `relink` command it names |
 | `claimed_twice` in `flowkit problems --all` | two maps have the same file; run the command under `resolve` |

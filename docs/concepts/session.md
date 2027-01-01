@@ -50,6 +50,6 @@ A subagent has to be a session of its own, with its own key. Then it receives th
 
 Two commands typed one after the other in the same terminal, without `--session`, belong to one session. The same two commands typed in two terminals belong to two. The same conversation is two sessions if it passes two keys: FlowKit sees keys, not conversations.
 
-Most of this memory ends by itself. The bindings go when the session was not used for 30 days. A value it has seen and an edit it found go 30 days after it saw them. The mark "also open in another session" counts for 12 hours. Assignments stay, and so does the list of delivered texts, until `reset`. So an old conversation that is taken up again without its messages needs a `reset`.
+Most of this memory ends by itself. The bindings go when the session was not used for 30 days. So do the edits it has found. A value it has seen goes 30 days after it saw it. The mark "also open in another session" counts for 12 hours. Assignments stay, and so does the list of delivered texts, until `reset`. So an old conversation that is taken up again without its messages needs a `reset`.
 
 How delivery is confirmed, so that an answer that got lost is given again, is in [delivery](../contracts/delivery.md); what happens when several sessions write at once is in [work in parallel](../scenarios/work-in-parallel.md).

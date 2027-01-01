@@ -132,9 +132,10 @@ flowkit register robotics обзоры/Брокеры.md --moved-from обзор
 | `invalid_path` | The path is absolute, has `..` or leaves the instance | Write it relative to the instance folder |
 | `id_taken`, `invalid_name`, `unknown_type`, `invalid_value` | A given value does not fit | Correct it |
 | `id_in_use` | `--id` would rename a note that links or works use | See `describe` below |
+| `invalid_map`, `invalid_state` or another code of a damaged file, with its path and `not_checked` | The file came from another instance, or `--id` renames a note, and a map or a file of works somewhere in the project cannot be read, so references to the note might get lost | Repair that file; see [notes that change their instance](notes-changing-instance.md#references-that-cannot-be-corrected) |
 | `unknown_instance`, `broken_instance`, `invalid_map`, `project_not_approved` | The instance or its map cannot be used | Follow the message |
 
-After a refusal the map, the files and the copies are as before, and the same call may be repeated once the cause is gone. Whether a file was ignored matters only for a new one: a note that is in the map stays a note when a glob matches it later or the configuration names it.
+After a refusal all maps, state files, archives and copies are as before, also when the file came from another instance, and the same call may be repeated once the cause is gone. Whether a file was ignored matters only for a new one: a note that is in the map stays a note when a glob matches it later or the configuration names it.
 
 <!-- run: fails -->
 ```sh
@@ -151,8 +152,6 @@ error:
     ignore:
     - '*.log'
 ```
-
-There is one exception to "as before": a file that came from another instance is handed over before the rest is checked. If the registration is then refused, for example because of an unknown `--type` or because the path given with `--moved-from <address>:<id>` does not exist, the note has changed its instance already. `check` of the new instance shows the state; repeating the corrected call is safe.
 
 ## Accept and revert
 
@@ -177,7 +176,7 @@ notes:
   status: reverted
 ```
 
-A note that has its registered text gives `unchanged`. `revert` needs the copy on this machine and uses it only when its checksum is the one in the map. Without it `revert` fails with `no_shadow` and writes none of the named files; then git may have the text, or the owner accepts the present one. A clone of a repository has no copies at first. Each check makes the missing ones for all unchanged notes, so an edit made before the first check on a new machine cannot be reverted.
+A note that has its registered text gives `unchanged`. `revert` needs the copy on this machine and uses it only when its checksum is the one in the map. Without it `revert` fails with `no_shadow` and writes none of the named files; then git may have the text, or the owner accepts the present one, or has the note forgotten if the file is gone. A clone of a repository has no copies at first. Each check makes the missing ones for all unchanged notes, so an edit made before the first check on a new machine cannot be reverted.
 
 ## Describe
 
@@ -186,7 +185,7 @@ A note that has its registered text gives `unchanged`. `revert` needs the copy o
 - A folder must exist or be described already, else it is `not_registered`. The folder of the instance itself (`.`) cannot be described; `--id` and `--type` for a folder are `invalid_request`. Its first description needs `--about`. A description may be changed, but not emptied; `forget` removes it.
 - `--on-change` takes a [change rule](change-rules.md), and `null` removes it. An operation must exist in the extension of the instance (`invalid_value`, with the known ones).
 - `--id` renames a note. It is refused with `id_in_use` while another note, a work or a closed work refers to it, because those references are written with the id; `used_by` names up to 50 of them and `count` all. `id_taken` also covers an id under which the archive keeps old editions of another note.
-- `--type` does not look at the links of the note. A link that the new type could not get any more stays.
+- `--type` does not look at the links of the note. A link that the new type could not get any more stays, and [`problems`](problems.md) lists it under `unfit_links`.
 
 ## Forget
 
@@ -212,7 +211,9 @@ error:
 
 Uses are links of other notes in the whole project and the materials of works and closed works. A link of the note to itself or a link in a text is none. `--force` removes the note all the same and lists them under `still_used_by`; [`problems`](problems.md) shows these references as dangling from then on.
 
-FlowKit can only count the uses it can read. While a file of works or closed works anywhere in the project is damaged, `forget` fails with `invalid_state`, with `--force` too, and so does a new `--id`. A damaged *map* of another instance stops nothing: its links are not counted, the note is forgotten or renamed, and they dangle once that map is repaired. Before you forget a note, look with `flowkit problems` whether a map cannot be read.
+FlowKit can only count the uses it can read. While a map, a file of works or one of closed works anywhere in the project is damaged, `forget` and a new `--id` are refused with the code of that file, such as `invalid_map` or `invalid_state`; the message has its path, and `not_checked` in the details lists all of them. Repair the file first. `forget --force` goes on: it removes the note, lists the uses it could read under `still_used_by`, and names the rest in `not_checked`.
+
+A broken instance stops neither command, because it must not stop the work in the others. Links from its map and materials of its closed works count, its living works cannot be read. The answer names it in `not_checked`; look there after the repair, `problems` lists a material that lost its note under `dead_materials`.
 
 For a described folder `forget` removes the description and its change rule; the notes in it stay registered. The result is `{folder, forgotten: true}`.
 
@@ -251,4 +252,4 @@ Ignoring says that a file is no *candidate*. It does not take a note out of the 
 - Registering is not a backup. FlowKit keeps one copy of the last registered text on this machine and those old editions that something names; history is the business of git.
 - With a plugin an agent's edits made with its editing tools are registered by themselves, but only for files that are notes already or lie where notes are kept. Files written by a shell command are not.
 
-The guarantee is broken if a refused call changed `map.yaml` other than by the handover described above, if `register` wrote into a note file, or if an unchanged file raised an edition. The commands with all arguments are in [the reference](../reference/commands/notes.md#register), and the way with two notes from the beginning is in [How do I write two notes and link them](../scenarios/write-and-link-notes.md).
+The guarantee is broken if a refused call changed a map, the state or the archive of any instance, if `register` wrote into a note file, or if an unchanged file raised an edition. The commands with all arguments are in [the reference](../reference/commands/notes.md#register), and the way with two notes from the beginning is in [How do I write two notes and link them](../scenarios/write-and-link-notes.md).

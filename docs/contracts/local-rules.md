@@ -8,18 +8,18 @@ All local rules stand in `instance.yaml` in the folder of the instance. Its fiel
 
 A skill that is opened says the order itself, before its instructions:
 
-> When these texts disagree, the later one wins: the instructions of the extension, then the rules of the instance and of its repository, then the instructions of the assignment.
+> When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the rules of the instance and of its repository, then the instructions of the assignment.
 
 | Rank | Text | Heading in the answer |
 |---|---|---|
 | 1 | instructions of the extension, with the texts that the instance replaces | From the extension `<id>` |
-| 1 | what the skill that called this one adds for the route; the sentence above does not name it | From the calling skill |
-| 2 | rules for this skill, `add` | Rules of the instance `<address>` |
-| 2 | rules for the whole instance, `rules`: given when the instance is opened, and again to an executor who has only the skill | Rules of `<address>` |
-| 2 | rules of the repository that the instance names in `project.rules` | Repository rules |
-| 3 | what the assignment says beyond the brief | From the assignment |
+| 2 | what the skill that called this one adds for the route | From the calling skill |
+| 3 | rules for this skill, `add` | Rules of the instance `<address>` |
+| 3 | rules for the whole instance, `rules`: given when the instance is opened, and again to an executor who has only the skill | Rules of `<address>` |
+| 3 | rules of the repository that the instance names in `project.rules` | Repository rules |
+| 4 | what the assignment says beyond the brief | From the assignment |
 
-FlowKit puts the texts in this order and marks where each comes from. It does not compare them and does not remove a rule that a later one contradicts: the agent reads both and follows the later one. Two rules of rank 2 that contradict each other have no order between them; the owner has to decide. When rules of a repository are left out because the environment reads them itself is part of [What does an agent get when it opens the project or an instance?](entries.md)
+FlowKit puts the texts in this order and marks where each comes from. It does not compare them and does not remove a rule that a later one contradicts: the agent reads both and follows the later one. Two rules of rank 3 that contradict each other have no order between them; the owner has to decide. When rules of a repository are left out because the environment reads them itself is part of [What does an agent get when it opens the project or an instance?](entries.md)
 
 Rules hold for one instance. An instance that lies inside another does not inherit its rules, and the entry of the inner one says so.
 

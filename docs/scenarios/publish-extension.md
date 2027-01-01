@@ -102,7 +102,7 @@ The project records the version and the source in `flowkit.yaml`, not the instal
 <!-- run -->
 ```sh
 cd ~/wiki
-grep -A2 '^  decisions' flowkit.yaml
+grep -A3 '^  decisions' flowkit.yaml
 git add -A && git commit -qm "Project"
 ```
 
@@ -111,9 +111,10 @@ git add -A && git commit -qm "Project"
   decisions:
     version: 1.0.0
     source: vendor/decisions
+    digest: <digest>
 ```
 
-For an install from git the recorded source is the address, for example `git+https://example.org/methods.git@v1.0.0#decisions`. On another computer a person restores what is recorded:
+For an install from git the recorded source is the address, for example `git+https://example.org/methods.git@v1.0.0#decisions`. The digest is that of the files, so nobody gets other ones under the same version. On another computer a person restores what is recorded:
 
 <!-- run -->
 ```sh

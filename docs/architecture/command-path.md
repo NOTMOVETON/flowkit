@@ -129,7 +129,7 @@ Whether a person is there is decided by the wrapper and believed by `dispatch`. 
 
 The last line is deliberate. A `KeyError` in a command must not look like a refusal that an agent could act on. A hook that meets it prints a line and lets the agent go on, the MCP server answers this one call with an internal error and stays connected, and the command line ends with a traceback.
 
-An error does not always mean that nothing happened. Up to step 7 it normally does: a command checks first and writes last. Step 8 runs after the notes are already registered. The example adds an observer that fails, through the argument `setup`:
+Up to step 7 an error normally means that nothing happened: a command checks first and writes last. Step 8 runs after the notes are already in the map, so a failure there is no error of the command but a part of its answer. The example adds an observer that fails, through the argument `setup`:
 
 <!-- file: late.py -->
 ```python
@@ -153,11 +153,21 @@ python late.py
 
 <!-- output -->
 ```
-ok: false
-error:
-  code: store_busy
-  message: The database is busy.
-  details: {}
+ok: true
+instance: robotics
+notes:
+- status: new
+  path: claims/sensor.md
+  id: sensor
+  type: note
+  about: Which sensor sees the slip
+  edition: 1
+effects:
+- problem:
+    code: store_busy
+    message: 'The change is saved, but a step after it failed (store_busy): notices about it, events or its change rule may be missing, and repeating the command does not make up for them. `links` shows which notes rely on the changed one.'
+    details:
+      reason: The database is busy.
 
 ok: true
 instance: robotics
@@ -170,7 +180,7 @@ notes:
   edition: 1
 ```
 
-The first call failed, and still the second one finds the note registered. The map was saved before the observers were asked. Repeating is safe and gives `unchanged`, but it does not make up for what the failed observer would have done: for an unchanged note no observer is called, so notices and events of that edition are missing. Search is the exception, because it compares its index with the maps before every search. The kernel keeps such failures rare: search swallows its own in this step, and a change rule reports its failure inside the answer as `problem`.
+The first answer names the note and, under `effects`, what failed after it was registered. The other observers were called all the same. Repeating is safe and gives `unchanged`, but it does not make up for what the failed observer would have done: for an unchanged note no observer is called, so notices or events of that edition are missing. Search is the exception, because it compares its index with the maps before every search, and it swallows its own failure in this step. A change rule whose operation fails has the `problem` in its own effect.
 
 ## What is made from the table
 

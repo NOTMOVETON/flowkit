@@ -177,7 +177,8 @@ def test_routes_that_work_or_cannot_be_read_are_left_alone(two):
     two.write("a/instance.yaml", "format: 1\nextension: sample\nrules: {file: none.md}\n"
               "skills: {check: {use: {x: gone.check}}}\n")
     result = two.ok("relink", old="gone", new="b")
-    assert result["not_checked"] == ["a"] and result["references"] == 0
+    [item] = result["not_checked"]
+    assert (item["instance"], item["problem"]["code"]) == ("a", "missing_file") and result["references"] == 0
 
 
 def test_the_copy_of_a_registered_text_moves_along(moved):

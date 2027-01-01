@@ -19,7 +19,7 @@ class Fragment:
     """One text of an answer. Only a fragment with a ``slot`` is remembered as delivered.
 
     ``shown`` is called when the answer with the fragment is given out. ``stands_for`` is the text of the
-    slot when the fragment gives the same content in another form.
+    slot when the fragment gives the same content in another form. ``results`` are as in a section.
     """
 
     source: str
@@ -27,6 +27,7 @@ class Fragment:
     slot: str = ""
     shown: Callable[[], None] | None = None
     stands_for: str = ""
+    results: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,7 @@ class Document:
         return slot in self._slots or self._received.get(slot) == _digest(text.strip("\n"))
 
     def add(self, source: str, text: str, *, slot: str = "", repeat: bool = False,
-            shown: Callable[[], None] | None = None, stands_for: str = "") -> None:
+            shown: Callable[[], None] | None = None, stands_for: str = "", results: tuple[int, ...] = ()) -> None:
         """Append a fragment. ``repeat`` gives a slot again although the session has its text.
 
         An answer over the limit is refused as a whole, naming the ``source`` that did not fit.
@@ -84,7 +85,7 @@ class Document:
         if self._limit is not None and self._size > self._limit:
             raise KernelError("context_overflow", f"The answer exceeds {self._limit} bytes at {source}.",
                               source=source, required_bytes=self._size, limit_bytes=self._limit)
-        self._fragments.append(Fragment(source, text, slot, shown, stands_for))
+        self._fragments.append(Fragment(source, text, slot, shown, stands_for, results))
 
     def finish(self) -> Context:
         """Return the collected answer."""

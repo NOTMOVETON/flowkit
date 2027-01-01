@@ -21,7 +21,7 @@ Three things order works, and they differ in how hard they are.
 
 - `parent` puts a work under another one. The parent may be a plain group with no skill, such as a feature, so that its discussions and its implementation lie in one subtree. A parent cannot be closed while a work below it is alive.
 - `after` is a dependency: the work cannot begin before those works are closed. FlowKit refuses it with `blocked`.
-- The order among works with the same parent is the queue you intend, changed with [`move`](../reference/commands/state.md#move). `urgent=true` puts a work ahead of the queue. Neither stops anybody from starting another.
+- The order among works with the same parent is the queue you intend, changed with [`move`](../reference/commands/state.md#move). `urgent=true` does not move a work: it comes first among the active works of the project, and news of it is urgent. Neither stops anybody from starting another.
 
 <!-- run -->
 ```sh

@@ -77,7 +77,7 @@ error:
       - reading-list.source
 ```
 
-The first `link` was accepted, the second has the same two notes in the other direction. The constraint is checked only when a link is added. If the type of a note changes later, its links stay as they are, and `problems` does not report them.
+The first `link` was accepted, the second has the same two notes in the other direction. The constraint is checked only when a link is added. If the type of a note changes later, its links stay as they are, and `problems` lists those that no longer fit as `unfit_links`.
 
 ## What `link` refuses
 
@@ -146,7 +146,7 @@ incoming:
   path: robotics/arm/бюджет.md
 ```
 
-Both calls ask about the same note, from two instances; references in an answer are written as they look from the instance that asks. `outgoing` comes from the note's own entry. `incoming` is collected from all maps of the project, also those of broken instances, as long as the map itself can be read.
+Both calls ask about the same note, from two instances; references in an answer are written as they look from the instance that asks. `outgoing` comes from the note's own entry. `incoming` is collected from all maps of the project, also those of broken instances. A map that cannot be read is named in `not_checked`, with the reason: links from there are missing in the answer.
 
 | Field of a link | Value |
 |---|---|

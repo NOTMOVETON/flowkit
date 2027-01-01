@@ -32,7 +32,7 @@ def test_a_session_starts_with_the_project_entry(space, services):
 
 def test_the_budget_counts_bytes(space, services):
     space.write("flowkit.yaml", (space.root / "flowkit.yaml").read_text() + "instructions: {file: rules.md}\n")
-    space.write("rules.md", "слово " * 1050)
+    space.write("rules.md", "слово " * 1000)
     text = context(hook("codex", services, start(space.root))[0])
     assert "слово" in text and len(text) < 10_000 < len(text.encode()) <= 15_000
     space.write("rules.md", "слово " * 2000)
@@ -71,9 +71,11 @@ def test_patched_notes_are_registered(space, services):
 def test_a_moved_note_keeps_its_id(space, services, text):
     old = space.write("notes/old.md", "same\n")
     space.ok("register", instance="notes", paths=["old.md"], id="plan")
+    patch = patched(space.root, "*** Update File: notes/old.md", "*** Move to: notes/deep/new.md")
+    assert hook("codex", services, {**patch, "hook_event_name": "PreToolUse"}) == (None, "", 0)
     old.unlink()
     space.write("notes/deep/new.md", text)
-    hook("codex", services, patched(space.root, "*** Update File: notes/old.md", "*** Move to: notes/deep/new.md"))
+    hook("codex", services, patch)
     assert {path: note["id"] for path, note in space.notes().items()} == {"deep/new.md": "plan"}
 
 

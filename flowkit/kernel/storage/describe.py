@@ -13,9 +13,10 @@ from . import archive
 from .definitions import known_type
 from .links import change_of, named, users_of
 from .map import Entry, Folder, InstanceMap, note_id, one_line
-from .model import Forgotten
+from .model import Forgotten, Name
 from .refs import parse_ref
-from .scan import Ignore, ignore_pattern, note_path
+from .scan import Ignore, ignore_pattern
+from .unread import require_readable
 
 if TYPE_CHECKING:
     from .service import Storage
@@ -52,16 +53,22 @@ def change_rule(instance: Instance, value: Any) -> str | dict[str, Any] | None:
     return rule
 
 
-def check_rename(storage: Storage, instance: Instance, previous: Entry, new_id: str) -> None:
-    """Refuse to change an id that links or other stores use, because they would lose the note."""
+def check_rename(storage: Storage, instance: Instance, previous: Entry, new_id: str,
+                 former: Name | None = None) -> None:
+    """Refuse to change an id that links or other stores use or may use, because they would lose the note.
+
+    ``former`` is the name that a note from another instance still has there.
+    """
     if previous.id == new_id:
         return
     if archive.last_edition(storage, instance, new_id):
         raise KernelError("id_taken", f"Old editions of another note are still kept under the id {new_id}.", id=new_id)
-    users = users_of(storage, instance.address, previous.id)
+    names = dict.fromkeys([(instance.address, previous.id), *([former] if former else [])])
+    users = [user for name in names for user in users_of(storage, *name, instance.address)]
     if users:
         raise KernelError("id_in_use", f"The id {previous.id} cannot change while it is used by "
                           f"{named(users)}.", id=previous.id, used_by=users[:_MAX_USERS], count=len(users))
+    require_readable(storage, f"The id {previous.id} was not changed")
 
 
 def _folder_path(storage: Storage, instance: Instance, content: InstanceMap, value: str) -> str | None:
@@ -118,7 +125,8 @@ def _describe_folder(storage: Storage, instance: Instance, content: InstanceMap,
 def forget(storage: Storage, instance: Instance, target: str, *, force: bool = False) -> Forgotten:
     """Remove a note or the description of a folder from the map. Files stay.
 
-    A note that others refer to stays, unless ``force`` accepts that these references lead nowhere.
+    A note that others refer to, or may refer to in a damaged file, stays, unless ``force`` accepts that
+    these references lead nowhere.
     """
     content = storage.maps.of(instance)
     folder = target.rstrip("/")
@@ -132,6 +140,9 @@ def forget(storage: Storage, instance: Instance, target: str, *, force: bool = F
         raise KernelError("note_in_use", f"{entry.id} is used by {named(users)}. Remove these references first, "
                           f"with unlink or set <part>.<work> materials-={entry.id}, or use force to leave them "
                           "without a note.", id=entry.id, used_by=users[:_MAX_USERS], count=len(users))
+    if not force:
+        require_readable(storage, f"{entry.id} was not forgotten", ", or use force to leave such references without a "
+                         "note")
     storage.maps.save(instance, content.without_file(path))
     storage.shadows.remove(instance.address, entry.id)
     refs = [parse_ref(text) for targets in entry.links.values() for text in targets]

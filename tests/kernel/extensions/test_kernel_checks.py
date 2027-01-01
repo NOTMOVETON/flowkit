@@ -61,6 +61,46 @@ def test_route_may_only_require_inputs_the_caller_can_pass(make_extension, core)
     assert caught.value.code == "invalid_use"
 
 
+@pytest.mark.parametrize("route", [
+    {"target": "check", "instructions": {"state_fields": ["works"]}},
+    {"target": "check", "instructions": ["shown"]},
+    {"target": "check", "assemble": ["shown"]},
+])
+def test_a_route_cannot_show_state(make_extension, core, route):
+    skills = {"do": {"description": "x", "instructions": "method", "use": {"check": route}},
+              "check": {"description": "x", "instructions": ["shown"]}}
+    assemblies = {"order": {"text": "o"}, "method": {"text": "m"}, "shown": {"state_fields": ["works"]}}
+    with pytest.raises(KernelError) as caught:
+        load(make_extension(skills=skills, assemblies=assemblies), core)
+    assert caught.value.code == "invalid_assembly" and "do use check" in caught.value.message
+
+
+RULE = "properties: {path: Path, id: Id, event: Event, edition: {type: integer}, depth: {type: string}%s}\n"
+
+
+@pytest.mark.parametrize(("contract", "fields"), [
+    ("properties: {path: Path, id: Id, event: Event}\n", ["edition"]),
+    ("required: [why, path]\n" + RULE % ", why: Reason", ["why"]),
+    ("required: [depth]\n" + RULE % "" + "settings: {depth: deep}\n", None),
+    ("required: [root]\n" + RULE % "" + "system: {root: project.root}\n", None),
+])
+def test_the_operation_of_a_rule_has_to_take_what_it_gets(make_extension, core, contract, fields):
+    folder = make_extension(files={"contracts/record.yaml": contract}, relations=None,
+                            types={"t": {"description": "d", "on_change": {"operation": "record"}}})
+    if fields is None:
+        assert load(folder, core).operations
+        return
+    with pytest.raises(KernelError) as caught:
+        load(folder, core)
+    assert caught.value.code == "invalid_manifest" and caught.value.details["fields"] == fields
+
+
+def test_migrate_has_to_take_the_versions(make_extension, core):
+    with pytest.raises(KernelError) as caught:
+        load(make_extension(migrate="record"), core)
+    assert caught.value.code == "invalid_manifest" and caught.value.details["fields"] == ["from", "to", "name"]
+
+
 def test_used_assemblies_follow_references(make_extension, core):
     extension = load(make_extension(assemblies={
         "order": {"text": "o"}, "method": ["part", "core.flowkit"], "part": {"text": "p"}, "unused": {"text": "u"}}),

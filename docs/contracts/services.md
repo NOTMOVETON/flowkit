@@ -1,14 +1,14 @@
 # What happens when a program is handed to the service manager?
 
-`flowkit service-enable <instance> <program>` writes a small service file for the service manager of the user, starts the program at once, and lets it start again at every login and after a crash. FlowKit then does nothing itself: it has no process of its own that watches the program. The person's `yes` is kept as a standing permission for exactly this program without further words, and `flowkit service-disable` takes back both the service and the permission.
+`flowkit service-enable <instance> <program>` writes a small service file for the service manager of the user, starts the program at once, and lets it start again at every login and after a crash. FlowKit then does nothing itself: it has no process of its own that watches the program. That a person ran the command is kept as a standing permission for exactly this program without further words, and `flowkit service-disable` takes back both the service and the permission.
 
 The steps for the owner are in [How do I keep a program running after a restart?](../scenarios/keep-program-running.md). What the program receives when it starts is the same as after a start by hand: [What does flowkit run guarantee to a program and to its user?](programs.md).
 
 The commands in this note change the services of a real user account, so their output is described and not taken from a run. The tests of FlowKit check them against a replacement of `systemctl`, not against a real service manager.
 
-## What is checked and shown first
+## What is checked first
 
-`service-enable` is a command for a person in a terminal ([What does a command for a person guarantee?](human-commands.md)). Before it asks, it makes sure that
+`service-enable` is a command for a person in a terminal ([What does a command for a person guarantee?](human-commands.md)). Typing it there is the consent, so it asks no question. Before it changes anything, it makes sure that
 
 | Condition | Otherwise |
 |---|---|
@@ -16,8 +16,6 @@ The commands in this note change the services of a real user account, so their o
 | the instance and the program exist | `unknown_instance`, `unknown_program` |
 | this computer has a service manager that answers | `service_unavailable`, with the `command` to start the program by hand |
 | the program is not running already by hand, unless it declares `several: true` | `program_running`, with the process to stop |
-
-Then it shows the project, the instance with its folder, the extension, the program with its description, the name of the service manager and the complete command, and goes on only after `yes`.
 
 Secrets are **not** checked here. If a required one is missing or not allowed, the service is set up, but each start fails; the reason is in the log.
 
@@ -57,10 +55,13 @@ The answer:
 | `instance`, `program` | As given |
 | `service` | The name of the service without its ending |
 | `manager` | `systemd` |
+| `command` | The complete command that the service manager starts |
 | `unit` | The file that was written |
 | `log` | The command that shows the output: `journalctl --user -u <unit>` |
 
 `service-enable` for a service that is there already writes the unit anew and restarts the program. This is the way to take over a new path of `flowkit` or a changed address.
+
+The permission is noted together with the folder and the address of the instance, so that the service can be found again when the instance has left the project.
 
 ## What the service manager does
 
@@ -104,11 +105,27 @@ An upgrade does not restart the program. It runs with the old code until the ser
 
 ## Taking it back
 
-`flowkit service-disable <instance> <program>` shows what it will do, asks for `yes`, stops the program, removes the unit and forgets the permission. The answer has `instance`, `program`, `service` and `changed`, which is `false` when there was no such service.
+`flowkit service-disable <instance> <program>` stops the program, removes the unit and forgets the permission, without a question. The answer has `instance` as given, `path`, which is the folder of the instance whose service was meant, `program`, `service` and `changed`.
 
-If the instance is no longer connected, give the folder it had, relative to the root of the project: `flowkit service-disable robotics/reading board`. **Disconnecting an instance does not remove its service**: the unit stays, and its starts fail. Disable the service first, or afterwards by the folder. The former address does not work any more: FlowKit takes it for a folder, answers `changed: false` and leaves the service in place. The same holds before you delete a project or uninstall FlowKit.
+**Disconnecting an instance does not remove its service.** `disconnect` is open to agents, and only a person ends what a person has allowed. The unit and the permission stay, the running program goes on, and its next start fails. The answer of `disconnect` names these programs under `services_left`, each with the command that removes its service ([connecting](connecting.md)).
 
-A unit that was deleted by hand leaves the permission in place; `service-disable` removes that too, with `changed: false`.
+The address of a connected instance always means this instance. For one that is no longer connected, `<instance>` may be
+
+| Given | Means |
+|---|---|
+| the address, `robotics.reading` | the service that was enabled while the instance had this address |
+| the folder relative to the root of the project, `robotics/reading` | the service of the instance that lay there. Write `./reading` for a folder in the root, because a word without `/` may also be an address |
+
+| Found | Answer |
+|---|---|
+| one service, or what is left of it | It is removed. `changed` is `true` when there was a unit. A unit that was deleted by hand leaves the permission in place; the command removes that too, with `changed: false` |
+| none, but the instance is connected and has this program | `changed: false`: the service is gone already |
+| none | `unknown_instance`, or `unknown_program` for a connected instance. The message and `commands` list the services that are noted for this project |
+| several folders had this address, or the instance that has it now keeps no such service, but another folder does, for example the place from which it was moved | `invalid_request`, and nothing is removed. `commands` names each service by its folder |
+
+**A moved folder** is another place for FlowKit: the service of the old folder does not start the program in the new one, although the address may be the same. Remove the old service and run `service-enable` again.
+
+Disable services before you delete a project or uninstall FlowKit.
 
 ## Whether a program is a service
 

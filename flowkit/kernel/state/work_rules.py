@@ -116,6 +116,24 @@ def require_free(works: Works, archive: Works, name: str, record: Mapping[str, A
                           work=name, by=waiting)
 
 
+def circle(works: Works, start: str) -> list[str] | None:
+    """Find a work that would wait for itself. A work waits for ``after`` and, to close, for its children."""
+    children: dict[str, list[str]] = {}
+    for name, record in works.items():
+        children.setdefault(record.get("parent", ""), []).append(name)
+    visited = set()
+    todo = [[start]]
+    while todo:
+        trail = todo.pop()
+        for name in (*works[trail[-1]].get("after", ()), *children.get(trail[-1], ())):
+            if name == start:
+                return [*trail, name]
+            if name in works and name not in visited:
+                visited.add(name)
+                todo.append([*trail, name])
+    return None
+
+
 def live_work(works: Works, archive: Works, name: str) -> dict[str, Any]:
     """Return a live work or say why there is none."""
     if name in works:

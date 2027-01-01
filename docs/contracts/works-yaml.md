@@ -2,7 +2,7 @@
 
 `state/works.yaml` holds the live works of an instance and `archive/works.yaml` the closed ones, both in the same form: `format: 1` and a mapping `works` from the name of a work to its fields. A live work has the status `open`, `active` or `paused`; a closed one `done` or `cancelled`. The order of the live file is the queue. Both files lie in the folder of the instance unless its [`instance.yaml`](instance-yaml.md) names other places, and both belong into git.
 
-Commands write them: [`set`, `move`, `reopen`](../reference/commands/state.md) and [`open --work`](../reference/commands/context.md#open), and operations of the extension through their answer. The files exist from the first write on. A missing file means that there are no works, and so does an empty `state/works.yaml`. An empty `archive/works.yaml` is refused with `invalid_state`; delete it instead. What the fields do to each other, for example why a parent closes last, is described in [What rules does a work follow](works.md); here is only what the files hold.
+Commands write them: [`set`, `move`, `reopen`](../reference/commands/state.md) and [`open --work`](../reference/commands/context.md#open), and operations of the extension through their answer. The files exist from the first write on. A missing or empty file means that there are no works. What the fields do to each other, for example why a parent closes last, is described in [What rules does a work follow](works.md); here is only what the files hold.
 
 ## A complete example
 
@@ -92,7 +92,7 @@ The closed work names its material with an edition, `@1`, and the live one witho
 | `parent` | name of a work | you | The work it belongs to |
 | `after` | list of names of works | you | What has to be closed before it can start |
 | `status` | `open`, `active`, `paused`, `done`, `cancelled`; required | you; `open` in a new work | Where the work stands. `done` and `cancelled` close it |
-| `urgent` | `true` | you | Goes ahead of the queue. Sessions that hear of the work are told to handle it now |
+| `urgent` | `true` | you | Keeps its place in the queue. The entry of the project lists it first among the active works, and sessions that hear of it are told to handle it now |
 | `skill` | text: the name of a skill, without the address | `open --work`, or you | The skill that was last opened for the work |
 | `question` | text | you | What has to be found out |
 | `open` | list of texts | you | Questions that are left |
@@ -165,15 +165,15 @@ error:
         field: work расчёт
 ```
 
-The same entry twice in a list is not refused; `set` never writes it twice. The archive accepts one thing more: fields that the extension does not declare. An extension may drop a field in a new version, and closed works keep what they had.
+The same entry twice in a list is not refused; `set` never writes it twice. The archive accepts one thing more: fields that the extension does not declare. An extension may drop a field in a new version, and closed works keep what they had, until [`reopen`](works.md#bringing-a-work-back) brings them back.
 
-Reading checks no work against another. A `parent` that does not exist, two works that wait for each other or a material whose note is gone make no file unreadable. The commands refuse to write such a thing in the first place, with `unknown_work`, `work_cycle` or a code of the reference. After an edit by hand look yourself:
+Reading checks no work against another. A `parent` that does not exist, two works that wait for each other or a material whose note is gone make no file unreadable. The commands refuse to write such a thing in the first place, with `unknown_work`, `work_cycle` or a code of the reference. After an edit by hand or a [merge of two branches](merging.md) ask [`flowkit problems`](problems.md):
 
-- a name in `after` that no work has keeps the work from starting: `set … status=active` answers `blocked`, with the status `unknown` for that name;
-- two works that are each other's parent are both missing from the list in the entry of the instance; `flowkit state <address> works` shows them;
-- a material that leads to no note is listed by [`flowkit problems`](problems.md). It says nothing about `parent` and `after`.
+- `unknown_works` lists names in `parent` and `after` that no work has. One in `after` keeps the work from starting: `set … status=active` answers `blocked`, with the status `unknown` for that name. A work with such a `parent` stands in the entry of the instance at the top level;
+- `work_circles` lists works that wait for each other. Works that are each other's parent are listed in the entry one below the other, beginning with the first in the file;
+- `dead_materials` lists the materials that lead to no note.
 
-While the file is damaged, notes can still be read, linked and registered. Commands that have to know which notes the works name fail with `invalid_state`, and in the whole project: `forget`, `describe --id`, `relink`, and any command that hands a note over to another instance. `problems` then lists no dead materials for any instance. More about this is in [state parts](state-parts.md). The entry of the instance opens and says in place of the works that they are not available. `flowkit status` does not report it.
+While the file is damaged, notes can still be read, linked and registered. Commands that have to know which notes the works name fail with `invalid_state`, and in the whole project: `forget` without `--force`, `describe --id`, `relink`, and any command that hands a note over to another instance. `problems` goes on and names the file in `not_checked`. More about this is in [state parts](state-parts.md). The entry of the instance opens and says in place of the works that they are not available. `flowkit status` lists the file under `damaged`.
 
 ## Other parts of the state
 

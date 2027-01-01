@@ -38,8 +38,9 @@ stale_references:
 
 | Field | Value |
 |---|---|
-| `addresses_changed` | `{old: new}` for every other instance whose folder is connected before and after the command and has another address now. Absent when there is none |
-| `stale_references` | `{old: count}`: links, materials and lost routes that still use the old address. A count of 0 means that there is nothing to correct |
+| `addresses_changed` | `{old: new}` for every other instance whose folder is connected before and after the command and has another address now, and for an instance that `connect` recognizes at a new place. Absent when there is none |
+| `stale_references` | `{old: count}`: links, materials and lost routes that still use the old address. A count of 0 means that there is nothing to correct, unless `not_checked` names something |
+| `not_checked` | `[{instance, problem: {code, message}}]`: damaged files and broken instances whose references could not be counted. Absent when there are none |
 
 No reference was rewritten, on purpose: whoever connects the folder again makes the old addresses right once more. `connect core robotics` at this point would answer with `{arm: robotics.arm}`, and the three references would work without any correction.
 
@@ -59,7 +60,7 @@ flowkit problems reading
     relink: relink robotics.arm arm
 ```
 
-After a rename in `flowkit.yaml`, or after an instance was disconnected at one place and connected at another, no command has reported the change of its address, so this is the only place where it shows. When `relink` is given and when it is left out is in [What does flowkit problems report](problems.md).
+After a rename in `flowkit.yaml` no command has reported the change of the address, so this is the only place where it shows. When an instance was disconnected at one place and connected at another, `connect` reports it only if it [recognizes the move](connecting.md#connecting-a-folder-that-was-moved). When `relink` is given and when it is left out is in [What does flowkit problems report](problems.md).
 
 ## What `relink` rewrites
 
@@ -95,7 +96,7 @@ copies_moved: 2
 - The number of an edition stays: `robotics.arm:мотор@1` is `arm:мотор@1` now, and its kept text is the same file.
 - A reference that stands in the instance itself with its old address becomes a local one. Two references that are the same after the correction become one.
 - A route is rewritten only if it leads nowhere now. One that leads to a skill as it is stays, even if its beginning looks like the old address. Comments and order in `instance.yaml` are kept.
-- The copies of the registered texts on this machine go to the new address (`copies_moved`), and pending [notices](dependents.md) name it. Marks of edits from outside and bindings of sessions belong to the folder of the instance and need no correction while the folder stays where it is; when it was moved, they are lost. Before `relink` the copies lie under the old address, so `revert` in the instance fails with `no_shadow` for a note that has been edited since; for an unchanged note the next check makes a new copy.
+- The copies of the registered texts on this machine go to the new address (`copies_moved`), and pending [notices](dependents.md) name it. Marks of edits from outside and bindings of sessions belong to the folder of the instance and need no correction; what happens to them when the folder itself is moved is told in [connecting](connecting.md#connecting-a-folder-that-was-moved). Before `relink` the copies lie under the old address, so `revert` in the instance fails with `no_shadow` for a note that has been edited since; for an unchanged note the next check makes a new copy.
 - Addresses in prose, in briefs, in rules written as text and in commands of your scripts are not touched. A path in a text link does not contain an address and stays right, because no file moved.
 
 Everything is prepared before the first file is written, under the lock of the project. If a write fails, for example because the disk is full, the files that were written get their old content back, and the call fails with `file_error`.
@@ -106,7 +107,7 @@ Everything is prepared before the first file is written, under the lock of the p
 | `changed` | `{instance, kind, file, references}` for each file that was written |
 | `unresolved` | `{reference, reason}`: references with the new address that still name no note or no kept edition, for example because the note was forgotten |
 | `copies_moved` | The number of copies that changed their place; absent when none did |
-| `not_checked` | Broken instances. Their live state and their routes could not be read; repair them, then run the same `relink` again |
+| `not_checked` | Broken instances, `{instance, problem: {code, message}}` each. Their live state and their routes could not be read; repair them, then run the same `relink` again |
 
 Running the same command again is safe: it finds nothing and answers `references: 0`. `relink` corrects one address at a time. When several instances changed theirs, as after disconnecting `robotics` with two instances inside, run it once for each pair in `addresses_changed`.
 
@@ -117,7 +118,7 @@ Running the same command again is safe: it finds nothing and answers `references
 | `invalid_address` | `<old>` is not made of dotted names |
 | `invalid_request` | `<old>` still is the address of an instance, so references to it are not lost |
 | `unknown_instance` | `<new>` is no address of the project |
-| `invalid_map`, `invalid_state` and other errors of reading | A map or a file of works that may hold references cannot be read. Repair it first; correcting only a part would hide the rest |
+| `invalid_map`, `invalid_state` and other errors of reading | A map or a file of works that may hold references cannot be read; the message names it, and `not_checked` in the details lists all. Repair it first; correcting only a part would hide the rest |
 
 <!-- run: fails -->
 ```sh

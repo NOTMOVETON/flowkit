@@ -10,6 +10,7 @@ from ..errors import KernelError
 from ..extensions.approvals import Approvals, approval_command
 from ..extensions.contracts import skill_inputs
 from ..extensions.model import CORE_ID, Extension
+from ..extensions.sources import BUNDLED
 from ..extensions.store import ExtensionStore, Installed
 from ..fields import is_name, local_name, split_ref
 from ..io.files import ensure_dir, list_entries, write_text
@@ -60,7 +61,7 @@ def _choose_pin(reference: str, root: Path, config: ProjectConfig, store: Extens
         record = store.index().get(ref)
         if record is None:
             raise store.not_installed(ref)
-        pin = ExtensionPin(identifier, split_ref(ref)[1], portable_source(record, root))
+        pin = recorded_pin(record, root)
     declared = config.extensions.get(identifier)
     if declared is not None and (declared.version != pin.version or (
             pin.path is not None and real_path(root, str(declared.path)) != real_path(root, pin.path))):
@@ -68,6 +69,17 @@ def _choose_pin(reference: str, root: Path, config: ProjectConfig, store: Extens
                           "All instances of an extension share one version.",
                           extension=identifier, declared=declared.path or declared.ref)
     return declared or pin
+
+
+def recorded_pin(record: Installed, root: Path) -> ExtensionPin:
+    """Return how a project declares an installed version: with its source and the digest of its files.
+
+    An extension that comes with FlowKit gets no digest. Its files follow the version of FlowKit, which differs
+    between machines.
+    """
+    identifier, release = split_ref(record.ref)
+    source = portable_source(record, root)
+    return ExtensionPin(identifier, release, source, digest=None if source == BUNDLED else record.digest)
 
 
 def portable_source(record: Installed, root: Path) -> str:
@@ -187,6 +199,13 @@ def disconnect(root: Path, address: str, store: ExtensionStore, approvals: Appro
 
     Its extension leaves the file too unless another instance still needs the declaration.
     """
+    done, updated = plan_disconnect(root, address, store, approvals)
+    write_text(root, PROJECT_FILE, updated)
+    return done
+
+
+def plan_disconnect(root: Path, address: str, store: ExtensionStore, approvals: Approvals) -> tuple[Disconnected, str]:
+    """Check that an instance can leave the project. Return what changes and the new text of ``flowkit.yaml``."""
     text = read_config_text(root)
     before = load_project(root, store, approvals, config=parse_config(text))
     path = before.path_of(address)
@@ -194,8 +213,7 @@ def disconnect(root: Path, address: str, store: ExtensionStore, approvals: Appro
     unused = own if own in before.config.extensions and not _needed(own, before, address) else None
     updated = remove_instance(text, path, unused)
     after = load_project(root, store, approvals, config=parse_config(updated))
-    write_text(root, PROJECT_FILE, updated)
-    return Disconnected(path, moved_addresses(before, after), unused)
+    return Disconnected(path, moved_addresses(before, after), unused), updated
 
 
 def _needed(extension: str, project: Project, leaving: str) -> bool:

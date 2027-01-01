@@ -160,7 +160,7 @@ length: normal
 ...
 ## Instructions
 
-When these texts disagree, the later one wins: the instructions of the extension, then the rules of the instance and of its repository, then the instructions of the assignment.
+When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the rules of the instance and of its repository, then the instructions of the assignment.
 
 ### From the extension `reading-list`
 ...

@@ -78,7 +78,7 @@ The sections stand in this order. The second column is the name of a section in 
 
 | Section | Name in `delivered` | What it says |
 |---|---|---|
-| Working with FlowKit, What you decide | `context:core:0`, `context:core:1` | The `entry` of the bundled Core. It names commands as in a shell; that they also exist as tools is said by the [wrapper](../architecture/wrappers.md) that offers the tools |
+| Working with FlowKit, What you decide, What you answer | `context:core:0`, `context:core:1` | The `entry` of the bundled Core. It names commands as in a shell; that they also exist as tools is said by the [wrapper](../architecture/wrappers.md) that offers the tools |
 | Project | `context:description` | The absolute root and the `description` of [`flowkit.yaml`](flowkit-yaml.md) |
 | Project instructions | `context:instructions` | The `instructions` of `flowkit.yaml`, complete |
 | Instances | `context:instances` | One line for each instance in the order of `flowkit.yaml`: address, extension and version, description. `(working folder)` marks an extension used [from its folder](../concepts/working-mode.md). Broken instances follow, with `disabled:` and the reason. Without any instance the section says `None yet.` |
@@ -219,8 +219,8 @@ An agent environment often reads the `AGENTS.md` or `CLAUDE.md` of the folder it
 The sections about files are not read from a stored status. An entry runs [the check](change-detection.md) of the instance that is entered, the project entry that of all instances. So opening has effects:
 
 - Files that were moved are followed in the map: the path is corrected and the id stays.
-- A change rule of an edited file is carried out. An operation runs once for one text; its result is kept until an entry has shown it.
-- The first check of an instance in a session decides which edits count as made outside this session.
+- A change rule of an edited file is carried out. An operation runs once for one text; its result is kept until an answer that shows it was [confirmed](delivery.md#things-that-are-told-only-once).
+- The first check of an instance in a session decides [which edits count as made outside this session](change-detection.md#whose-edit-it-is).
 
 A changed file is not registered by this, and nothing is accepted or reverted. An instance whose files cannot be checked gets the line `cannot be checked:` with the reason, and the others are checked all the same.
 

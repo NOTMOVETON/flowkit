@@ -30,22 +30,29 @@ _TABLES = Area("works", ((
 ),))
 
 
-class _Known:
+class KnownWorks:
     """The works of each part as they were when somebody last compared them."""
 
     def __init__(self, store: Store) -> None:
         self._store = store
 
     def get(self, part: Part) -> _Records | None:
+        """Return the records of a part, or ``None`` when they were never compared."""
         with self._store.transaction(_TABLES, write=False) as db:
             row = db.execute("SELECT records FROM known_works WHERE instance = ? AND part = ?",
                              (part.instance.path, part.name)).fetchone()
         return json.loads(row["records"]) if row else None
 
     def put(self, part: Part, records: _Records) -> None:
+        """Remember the records of a part."""
         with self._store.transaction(_TABLES) as db:
             db.execute("INSERT OR REPLACE INTO known_works VALUES (?, ?, ?)",
                        (part.instance.path, part.name, json_text(records)))
+
+
+    def move_folder(self, old: str, new: str) -> None:
+        """Let the works of an instance follow its folder."""
+        self._store.rename(_TABLES, {"known_works": ["instance"]}, old, new)
 
 
 class Works:
@@ -53,7 +60,7 @@ class Works:
 
     def __init__(self, kernel: Kernel) -> None:
         self._kernel = kernel
-        self._known = _Known(kernel.database)
+        self._known = KnownWorks(kernel.database)
         self._following = Following(kernel.database)
 
     def notice(self, state: StateService, instance: Instance) -> None:

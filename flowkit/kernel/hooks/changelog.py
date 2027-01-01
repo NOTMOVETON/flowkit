@@ -121,6 +121,10 @@ class ChangeLog:
         return {row["seq"]: Event(row["instance"], row["kind"], row["path"], row["note"], json.loads(row["report"]),
                                   row["author"], bool(row["ruled"])) for row in rows}
 
+    def move_folder(self, old: str, new: str) -> None:
+        """Let the events of an instance follow its folder."""
+        self._store.rename(_TABLES, {"change_events": ["instance"]}, old, new)
+
     def prepare(self, session: str, events: Collection[int]) -> str:
         """Note which reports an answer gives and return the token that confirms it."""
         token, now = uuid4().hex, time.time()

@@ -144,20 +144,21 @@ A session that wants to know of a work in any case, whoever carries it, follows 
 
 `register` and `accept` bind the session to the note, a new one or an edited one. So does the plugin that registers an edit for the agent. This is the binding that makes [an answer in a file](../scenarios/answer-in-file.md) reach the one who asked.
 
-The note does not need a rule at that moment. Without one the binding is silent; as soon as a rule applies to the note, by its file, folder or type, the session hears of it.
+The note does not need a rule at that moment. Without one the binding is silent; as soon as a rule applies to the note, by its file, folder or type, the session hears of it. An environment that watches files learns of a rule at once when `describe` sets it. A rule that somebody writes into `map.yaml` or `instance.yaml` by hand changes nothing until the session's [list of files](watchlist.md) is asked for again; `changed` and `wait` use it at their next call.
 
 Registering a file that only moved, or registering the same text again, binds nobody. `wait` and `changed` [register edits](change-rules.md) of other people and do not bind the session that ran them. What [an operation of a rule](change-rules.md) writes binds nobody.
 
 ## What a binding is attached to
 
-A binding is attached to the folder of the instance, not to its address, and `wrote` to the id of the note as well. So it survives a new name and does **not** survive a move of the folder of the instance: nobody carries it over, neither `connect` nor `relink`, and no command says that it is gone. A list from `follow` shows what is left.
+A binding is attached to the folder of the instance, not to its address, and `wrote` to the id of the note as well. So it survives a new name. It also survives a move of the folder if FlowKit [recognizes the move](connecting.md#connecting-a-folder-that-was-moved); if not, it is lost and no command says so. A list from `follow` shows what is left.
 
 | What changes | `follow` and `work` | `wrote` |
 |---|---|---|
 | The instance gets another `name`, so its address changes | Stay | Stays |
 | The id of the note changes, or its file moves inside the instance | | Follows the note |
 | The note goes over to another instance, also because a nested instance was connected around it | | Follows the note and is a binding to the new instance |
-| The folder of the instance is moved and connected at the new place | Lost: run `follow` again, make the work `active` again | Lost until the session registers a new text of the note |
+| The folder of the instance is moved and connected at the new place, and the move is recognized | Stay | Stays |
+| The same, but the move is not recognized | Lost: run `follow` again, make the work `active` again | Lost until the session registers a new text of the note |
 | The instance is disconnected | Silent. Back when the same folder is connected again | The same |
 | `map.yaml` or `instance.yaml` is damaged | Silent until it is repaired | The same |
 | The instance switches off the part with the works | `work` is silent | Stays |

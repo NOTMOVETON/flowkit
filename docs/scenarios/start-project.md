@@ -29,7 +29,7 @@ root: /home/you/wiki
 approved: true
 gitignore_updated: true
 git:
-  merge_driver: flowkit merge-file -- %O %A %B %P
+...
   attributes: /home/you/wiki/.gitattributes
 agents_files_updated:
 - AGENTS.md
@@ -161,7 +161,7 @@ error:
 
 An answer other than `yes` to the question ends with `not_confirmed`, again without any change.
 
-In a folder that is a project already, `init` asks its question and then refuses:
+In a folder that is a project already, `init` refuses without a question:
 
 <!-- run: fails -->
 ```sh

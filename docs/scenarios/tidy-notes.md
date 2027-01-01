@@ -68,6 +68,7 @@ An instance without problems is not listed. Broken instances are listed apart, u
 
 - `broken_prose`: a link in a text leads to no file, or a `[[name]]` fits several notes. Fix the line in the file and register it.
 - `dead_materials` and `dangling_links`: a work or a link of a map names a note or an edition that is not there. Drop the reference, with `set <instance> works.<work> materials-=<ref>` or `unlink`, or bring the note back.
+- `unknown_types` and `unfit_links`: a note has a type, or a link a relation, that the extension no longer defines or that does not fit. Give the note another type with `describe --type`, or `unlink` and link anew.
 - `unlinked_prose`: a link in a text leads to a note, but the map does not say what the link means. Add the relation with [`link`](write-and-link-notes.md) if one fits; otherwise it may stay.
 - `changed` and `missing`: a registered note has another text now, or its file is gone. If the agent did not do it itself, it asks you ([an edit](decide-on-outside-edit.md), [a missing file](move-or-delete-note.md)).
 - `unregistered`: a file that looks like a note is not in the map. Register it, or keep it out with `ignore`. `other_unregistered` counts files that are only somewhere in the folder, such as build output.
@@ -76,7 +77,7 @@ An instance without problems is not listed. Broken instances are listed apart, u
 
 The same command also finds what concerns more than notes: an extension's need for a secret that is not met (`secrets`), references that still use an old address of an instance (`lost_addresses`) and files that two maps claim (`claimed_twice`). All kinds and what settles each are [in the contract of problems](../contracts/problems.md).
 
-`problems` and `check` differ in one thing that matters here: `check` follows moved files and writes the map, `problems` writes nothing and lists a moved file under `moved`. If the map of one instance cannot be read, `--all` says so for that instance under `problem` and goes on with the others.
+`problems` and `check` differ in one thing that matters here: `check` follows moved files and writes the map, `problems` writes nothing and lists a moved file under `moved`. If the map of one instance cannot be read, `--all` says so for that instance under `problem` and goes on with the others. `not_checked` beside the list names every damaged file and broken instance whose references are unknown: until they are repaired, a note that looks unused may be used there.
 
 <!-- run -->
 ```sh

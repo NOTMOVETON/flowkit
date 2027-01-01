@@ -10,11 +10,14 @@ from ..errors import KernelError
 from ..hooks.changelog import ChangeLog
 from ..hooks.effects import HookObserver
 from ..hooks.following import Following
+from ..hooks.log import HookLog
 from ..hooks.news import attend
-from ..hooks.texts import change_text
+from ..hooks.noticed import Noticed
+from ..hooks.texts import change_text, failure_texts, failures
 from ..hooks.wait import Observed, Watched, nothing, observe, wait_for_change, watch
-from ..hooks.works import Works
+from ..hooks.works import KnownWorks, Works
 from ..io.store import session_key
+from ..sessions.homes import update_homes
 from ..sessions.notices import Notices
 from ..storage.api import Change, StorageService
 from .base import Command, arguments, flag, text
@@ -39,9 +42,18 @@ def setup(kernel: Kernel) -> None:
         Notices(kernel.database).add(changes)
         return ()
 
-    kernel.change_observers += [notify_dependents, HookObserver(kernel)]
+    def move_folder(old: str, new: str) -> None:
+        for area in (Notices, Following, ChangeLog, HookLog, Noticed, KnownWorks):
+            area(kernel.database).move_folder(old, new)
+
+    def note_homes(changes: Sequence[Change]) -> tuple[()]:
+        update_homes(kernel, changes)
+        return ()
+
+    kernel.change_observers += [note_homes, notify_dependents, HookObserver(kernel)]
     kernel.rename_observers += [lambda project, names: Notices(kernel.database).rename(project, names),
                                 lambda project, names: Following(kernel.database).rename(project, names)]
+    kernel.folder_observers.append(move_folder)
     kernel.state_guards.append(lambda state, instance: Works(kernel).surround(state, instance))
     kernel.providers.register("notices", _notices_sections, order=NOTICES_ORDER)
     kernel.open_observers.append(_begin)
@@ -127,7 +139,12 @@ def _report(kernel: Kernel, session: str | None, folder: str, path: str,
     # The log has this edit too, and without one the last look only confirms what the log tells in more detail.
     known = seen.taken or answer["registered"] or not answer["changed"]
     reports = list(missed.values())
-    return _together(reports if reports and known else [*reports, answer]), missed
+    if reports and known:
+        failed = failures(answer["effects"])
+        reports[-1] = {**reports[-1], "effects": [*reports[-1]["effects"], *failed],
+                       "text": "\n\n".join([reports[-1]["text"], *failure_texts(failed)])}
+        return _together(reports), missed
+    return _together([*reports, answer]), missed
 
 
 def _answer(seen: dict[str, Any], effects: list[dict[str, Any]]) -> dict[str, Any]:

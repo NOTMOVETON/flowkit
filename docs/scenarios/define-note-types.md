@@ -253,4 +253,4 @@ In the manifest, `from` or `to` with a type that does not exist gives `invalid_m
 
 The owner of an instance may add types of their own under `types` in `instance.yaml`, but cannot change yours ([local rules](../contracts/local-rules.md)).
 
-Renaming or removing a type in a new version is a breaking change. FlowKit checks a type and the ends of a relation only when a note is registered or linked: notes and links that already exist keep the old name, and `flowkit problems` does not report them. Keep type and relation names once others use them, and add a new one instead of changing the meaning of an old one.
+Renaming or removing a type in a new version is a breaking change. FlowKit checks a type and the ends of a relation only when a note is registered or linked: notes and links that already exist keep the old name, and `flowkit problems` lists them as `unknown_types` and `unfit_links`. Keep type and relation names once others use them, and add a new one instead of changing the meaning of an old one.

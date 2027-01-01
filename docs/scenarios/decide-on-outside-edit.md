@@ -187,9 +187,9 @@ If you choose to leave the file as it is, nothing happens: the map stays at the 
 
 ## Which edits count as yours
 
-A session takes a text for somebody else's when it already differs at the first time the session looks at the instance, for example when its project entry is given, or right before the agent edits the file. What the session finds changed later it takes for its own work, and so it does with notes that it registered before it first looked. So:
+A session takes a text for somebody else's when it already differs at the first time the session looks at the instance, for example when its project entry is given, when it registers the file without having looked, or right before the agent edits the file. What the session finds changed later it takes for its own work, and so it does with notes that it registered, or that the plugin saw unedited, before. So:
 
-- An edit you made before the session got the project entry is asked about. The plugins give that entry at the start. Without a plugin, a session that registers a note by name before it has looked at anything takes your edit in without asking, so its first command has to be `flowkit open`.
+- An edit you made before the session got the project entry is asked about. The plugins give that entry at the start. Without a plugin, a session that registers a note by name before it has looked at anything is asked too, even if the edit was its own, so its first command should be `flowkit open`.
 - An edit you make while the session is running is caught when the agent is about to edit that note: the plugin stops the edit once and shows the difference (seen live in Claude Code; Codex has not been checked live). Without a plugin, and for files the agent does not edit, a later `register` of that file by the running session takes your text without asking.
 - A file with a [change rule](../concepts/change-rule.md) is the exception: there your edit is expected, and FlowKit [takes it in](answer-in-file.md).
 

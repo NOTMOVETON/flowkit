@@ -190,7 +190,7 @@ A worktree shares the git configuration of its repository, so the merge driver i
 ```sh
 git worktree add -q ~/wiki-tree -b try && cd ~/wiki-tree
 flowkit status
-git config --get merge.flowkit.driver
+git config --get merge.flowkit.driver | cut -d';' -f1
 ```
 
 <!-- output -->
@@ -198,7 +198,7 @@ git config --get merge.flowkit.driver
 root: /home/you/wiki-tree
 approved: false
 hint: 'A person must review this project and run: flowkit allow'
-flowkit merge-file -- %O %A %B %P
+o=$(flowkit merge-file -- %O %A %B %P 2>&1)
 ```
 
 The same holds when you move or re-create a project folder: the approval belongs to this very folder. Changes that arrive later with `git pull` need no new `allow`. A change that brings another extension version shows up as `extension_not_installed`, and `flowkit sync` installs it. An extension that the project reads [from a folder](try-extension-folder.md) runs what the pull brought without a new question once you approved that folder.
@@ -231,6 +231,6 @@ error:
           source: /home/anna/reading-list
 ```
 
-Nothing else is lost: the other extensions of the list are restored all the same, and the instances of this one stay switched off with their files untouched. Edit `source` in `flowkit.yaml` to an address that this machine can reach, such as `git+https://…#folder` or a path relative to the project, and run `flowkit sync` again. The version stays; a source that gives another one is refused with `source_mismatch`. On the machine where the project was made, `flowkit status` warns about such a path under `source_hint`, so correct it there before you share the project.
+Nothing else is lost: the other extensions of the list are restored all the same, and the instances of this one stay switched off with their files untouched. Edit `source` in `flowkit.yaml` to an address that this machine can reach, such as `git+https://…#folder` or a path relative to the project, and run `flowkit sync` again. The version stays; a source that gives another one, or other files than the project recorded, is refused with `source_mismatch`. On the machine where the project was made, `flowkit status` warns about such a path under `source_hint`, so correct it there before you share the project.
 
 Arguments: [`allow`](../reference/commands/project.md#allow), [`sync`](../reference/commands/project.md#sync), [`approve`](../reference/commands/extensions.md#approve), [`setup-git`](../reference/commands/state.md#setup-git).

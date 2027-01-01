@@ -101,7 +101,8 @@ def run_in_instance(kernel: Kernel, state: StateService, instance: Instance, ope
                        state=given, caller=caller, mode=mode)
     files = {path: found.digest for path in (relative_path(item, "written file") for item in proposal.files)
              if (found := read_content(state.storage.root, join(instance.path, path))) is not None}
-    checked = {name: state.checked(part_of(instance, name), content) for name, content in proposal.state.items()}
+    checked = {name: state.checked(part_of(instance, name), content, given[name])
+               for name, content in proposal.state.items()}
     # The order of works is a queue, so it counts as a difference.
     contents = {name: content for name, content in checked.items() if json_text(content) != json_text(given[name])}
     return Outcome(proposal.result, contents, files)
@@ -150,7 +151,8 @@ def save_parts(state: StateService, instance: Instance, given: Contents,
         fields = ", ".join(f"{item['part']}.{item['field']}" for item in conflicts)
         raise KernelError("state_changed", f"Others changed {fields} while the operation ran. The state is as they "
                           "left it; repeat the call.", instance=instance.address, conflicts=conflicts)
-    checked = {name: content if content is contents[name] else state.checked(part_of(instance, name), content)
+    checked = {name: content if content is contents[name] else state.checked(
+        part_of(instance, name), content, before[name])
                for name, content in merged.items()}
     changed = {name: content for name, content in checked.items() if json_text(content) != json_text(before[name])}
     for name, content in changed.items():

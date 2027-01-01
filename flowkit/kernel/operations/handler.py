@@ -79,8 +79,9 @@ class _Diagnostics:
         return {"stderr": shown, **cut} if shown else {}
 
 
-def _exchange(process: subprocess.Popen, payload: bytes, timeout: float, mask: Mask) -> bytes:
-    """Read both pipes while writing the input, and apply the limits before keeping the output."""
+def _exchange(process: subprocess.Popen, payload: bytes, timeout: float, mask: Mask) -> tuple[bytes, _Diagnostics]:
+    """Read both pipes while writing the input until the process has ended, and apply the limits before keeping the
+    output."""
     deadline = time.monotonic() + timeout
     output = bytearray()
     diagnostics = _Diagnostics(mask)
@@ -124,14 +125,38 @@ def _exchange(process: subprocess.Popen, payload: bytes, timeout: float, mask: M
                     if diagnostics.size > MAX_OUTPUT_BYTES:
                         raise KernelError("handler_failed", "The operation wrote more than 1 MiB of diagnostics.",
                                           **diagnostics.details(complete=False))
+    if not _ended(process, deadline):
+        raise _timeout(timeout, diagnostics)
+    return bytes(output), diagnostics
+
+
+def _ended(process: subprocess.Popen, deadline: float) -> bool:
+    """Wait for the end of a process, but leave it unreaped where possible: that keeps the number of its group."""
+    if not hasattr(os, "waitid"):  # Python on macOS has it only since 3.13.
+        try:
+            process.wait(timeout=max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+    pause = 0.0005
     try:
-        code = process.wait(timeout=max(0, deadline - time.monotonic()))
-    except subprocess.TimeoutExpired as exc:
-        raise _timeout(timeout, diagnostics) from exc
-    if code != 0:
-        raise KernelError("handler_failed", f"The operation ended with the exit code {code}.", exit_code=code,
-                          **diagnostics.details())
-    return bytes(output)
+        while os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            pause = min(2 * pause, remaining, 0.05)
+            time.sleep(pause)
+    except ChildProcessError:
+        pass  # Whoever started FlowKit ignores SIGCHLD, so the system has reaped it already.
+    return True
+
+
+def _stop_group(leader: int) -> None:
+    """End every process that a handler started and that did not leave its group."""
+    try:
+        os.killpg(leader, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass  # Nobody is left; macOS says so with the second one while the leader is unreaped.
 
 
 def _timeout(seconds: float, diagnostics: _Diagnostics) -> KernelError:
@@ -143,7 +168,8 @@ def run_handler(path: Path, root: Path, request: dict[str, Any], timeout: float,
                 secrets: Delivery = Delivery()) -> dict:
     """Give a request to a handler as JSON and return its checked proposal.
 
-    ``root`` is the folder of the extension. The proposal has ``result`` and maybe ``state`` with
+    Processes that the handler started and left behind end with it. ``root`` is the folder of the extension. The
+    proposal has ``result`` and maybe ``state`` with
     the new content of parts by name, and ``files`` with the paths of the files it wrote. ``secrets`` are the
     only variables in the environment of the process, and their texts are masked in all that comes back.
     """
@@ -159,17 +185,15 @@ def run_handler(path: Path, root: Path, request: dict[str, Any], timeout: float,
             stderr=subprocess.PIPE,
         ) as process:
             try:
-                response = _exchange(process, payload, timeout, secrets.mask)
+                response, diagnostics = _exchange(process, payload, timeout, secrets.mask)
             finally:
-                if process.returncode is None:
-                    # A handler can leave a descendant that holds an output pipe. Stop its group
-                    # before the leader is reaped and its number may be used again.
-                    try:
-                        os.killpg(process.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
+                _stop_group(process.pid)
+            code = process.wait()
     except OSError as exc:
         raise KernelError("handler_failed", "The operation could not be started.") from exc
+    if code != 0:
+        raise KernelError("handler_failed", f"The operation ended with the exit code {code}.", exit_code=code,
+                          **diagnostics.details())
     proposal = _proposal(response)
     # Texts of the state that the operation was given are not from it, even if they look like a secret.
     known = texts_in(request.get("state", {}))

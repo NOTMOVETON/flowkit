@@ -1,6 +1,7 @@
 """What agents and people are told about secrets, and that notes never come from a store."""
 
 import json
+import subprocess
 
 import pytest
 from kernel_secrets import VALUE
@@ -65,6 +66,45 @@ def test_a_store_that_is_a_link_is_reported_and_breaks_nothing_else(lab, tmp_pat
     (lab.root / ".secrets").symlink_to(tmp_path / "keys")
     assert {item["problem"] for item in lab.status()["secrets"]} == {"invalid"}
     lab.fails("secrets", "invalid_secret", path="api-key")
+
+
+def test_a_store_that_is_a_link_does_not_hide_the_rest(lab, store, tmp_path, needs):
+    store("of-user", user=True)
+    keys = tmp_path / "my keys"
+    keys.mkdir()
+    (keys / "api-key").write_text(VALUE)
+    (lab.root / ".secrets").symlink_to(keys)
+    listed = lab.ok("secrets", human=False)
+    assert len(listed["needs"]) == 4 and listed["unbound_user"] == ["of-user"] and "unbound_project" not in listed
+    [wrong] = listed["unusable_stores"]
+    assert (wrong["store"], wrong["code"]) == ("project", "invalid_secret") and "is a link" in wrong["message"]
+    lab.fails("set-secret", "invalid_secret", name="other", from_file=str(keys / "api-key"))
+    repair = wrong["message"].partition("files there: ")[2].partition(". Then")[0]
+    subprocess.run(["sh", "-c", repair], check=True)
+    assert "unusable_stores" not in lab.ok("secrets") and needs()["api-key"]["problem"] == "not_granted"
+    assert (keys / "api-key").exists()
+
+
+@pytest.mark.parametrize("make", [lambda path: path.write_text("x"), lambda path: path.symlink_to("nowhere")])
+def test_a_store_that_is_no_folder_at_all_can_be_removed(lab, store, make):
+    make(lab.root / ".secrets")
+    [wrong] = lab.ok("secrets")["unusable_stores"]
+    assert "Remove it" in wrong["message"]
+    (lab.root / ".secrets").unlink()
+    store()
+    assert "unusable_stores" not in lab.ok("secrets")
+
+
+@pytest.mark.parametrize(("content", "reason"), [
+    (b" \n", "is empty"), (b"x" * 70_000, "64 KiB"), (b"\xff", "not text")])
+def test_a_value_that_cannot_be_handed_over_is_named(ready, needs, content, reason):
+    (ready.root / ".secrets/api-key").write_bytes(content)
+    (ready.root / ".secrets/login").write_bytes(content)
+    found = needs()
+    assert found["api-key"]["problem"] == "invalid" and reason in found["api-key"]["message"]
+    assert found["api-key"]["command"] == "flowkit set-secret api-key" and found["api-key"]["store"] == "project"
+    assert found["login"]["problem"] == "not_granted"  # Its file is handed over, whatever is in it.
+    assert ready.status()["secrets"][0]["problem"] == "invalid"
 
 
 @pytest.mark.parametrize(("secrets", "code"), [

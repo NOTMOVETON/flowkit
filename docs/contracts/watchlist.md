@@ -101,6 +101,7 @@ So the signal file does three things that the files under `paths` cannot. It bri
 flowkit --json watchlist | python3 -c 'import json, sys; a = json.load(sys.stdin); print(a["paths"], len(a["declared_in"]))'
 SIGNAL=$(flowkit --json watchlist | python3 -c 'import json, sys; print(json.load(sys.stdin)["declared_in"][0])')
 cp "$SIGNAL" ~/before
+flowkit --session planner note-status robotics/arm/заметки.md --before-edit > /dev/null
 echo "Новое." >> robotics/arm/заметки.md
 flowkit --session planner register robotics.arm заметки.md > /dev/null
 cmp "$SIGNAL" ~/before && echo "no signal"

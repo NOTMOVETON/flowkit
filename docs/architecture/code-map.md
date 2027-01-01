@@ -98,6 +98,7 @@ The other modules of the folder are helpers and declare no command:
 | `prose.py`, `prose_index.py` | Links in the text of notes |
 | `describe.py`, `definitions.py` | Folders, descriptions; types and relations |
 | `transfer.py`, `relink.py`, `crossing.py` | Notes that change their instance; instances that change their address; files two maps claim |
+| `unread.py` | What cannot be read and may hold references: naming it in `not_checked`, or refusing a change that needs all references |
 | `problems.py`, `report.py` | Disorder in notes; what the agent is told after a registration |
 
 | File in `kernel/secrets/` | Mechanism |
@@ -115,6 +116,7 @@ The other modules of the folder are helpers and declare no command:
 | `records.py`, `document.py` | The two other kinds |
 | `changing.py`, `ops.py` | The command `set` and its operations |
 | `memory.py` | Which fields a session has seen and which works it has open |
+| `files.py`, `disorder.py` | Reading a file of the state or the archive; damaged files and works that name no work or wait for each other, for `status` and `problems` |
 | `merge.py`, `merge_files.py`, `git.py` | Merging by field, whole files, and the connection to git |
 | `held.py` | References to notes that state keeps |
 
@@ -149,6 +151,7 @@ The other modules of the folder are helpers and declare no command:
 | `receipts.py` | Repeated requests |
 | `notices.py` | Notices for notes that rely on a changed one |
 | `outside.py` | Edits a session did not make |
+| `homes.py` | Recognizing an instance whose folder was moved |
 
 ## Code of extensions, and changes
 

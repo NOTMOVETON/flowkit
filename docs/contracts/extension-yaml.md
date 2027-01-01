@@ -176,7 +176,7 @@ An assembly may be made of others. Beside `assemble`, the same mapping may defin
 
 A text and a file may contain `{{task.<field>}}` for a field of the brief, and `{{task.<field>.<field>}}` for a part of one. The name is checked against the input contract of the skill (`invalid_template`). In `entry` there is no brief, so no such mark is allowed. If the caller left the field out, `[task.<field> not supplied]` stands in its place.
 
-`state_fields` cannot be used in `use.<alias>.instructions` and `use.<alias>.assemble`, because these texts cross from one skill to another and the state must not. `validate` does not notice the mistake; it shows as `invalid_assembly` later: with `instructions` when the route is opened, with `assemble` when the calling skill is opened.
+`state_fields` cannot be used in `use.<alias>.instructions` and `use.<alias>.assemble`, also not through an assembly that they name, because these texts cross from one skill to another and the state must not (`invalid_assembly`).
 
 ## Skills
 
@@ -253,7 +253,7 @@ Each need is listed by at least one operation or program, and each listed one is
 
 `layout` is copied into the [map](map-yaml.md) when an instance is connected. From then on it belongs to the instance: a later version of the extension with another layout does not change it. The folders themselves are not created.
 
-A change rule is `notify`, `{hint: <text>}` or `{operation: <name>}`. The last two may have `urgent: true` beside them, which tells an agent to handle the change now. The operation has to be declared here, which is checked, and to accept the inputs `path`, `id`, `event` and `edition`, which `validate` does not check: with another contract the operation fails each time the rule fires. The rules are explained in [Which change rule applies to a file](change-rules.md).
+A change rule is `notify`, `{hint: <text>}` or `{operation: <name>}`. The last two may have `urgent: true` beside them, which tells an agent to handle the change now. The operation has to be declared here and to accept the inputs `path`, `id`, `event` and `edition` without requiring others that have no setting (`invalid_manifest`). The rules are explained in [Which change rule applies to a file](change-rules.md).
 
 ## State
 
@@ -266,7 +266,7 @@ A change rule is `notify`, `{hint: <text>}` or `{operation: <name>}`. The last t
 
 The contracts here are files of the extension; `core.brief` and `core.result` cannot be used. `file` gives records and a document another name than `<part>.yaml` in the state folder. Each part has a file of its own. Works always use `works.yaml`, so a second part of works is refused. What the kinds can do is described in [Which kinds of state are there](state-parts.md).
 
-`migrate` names an operation that gets `from` and `to`, the two versions, when a project goes to another version of the extension. Declare it when a new version cannot read the state of an old one.
+`migrate` names an operation that gets `from` and `to`, the two versions, when a project goes to another version of the extension. Its contract has to accept these two and may not require others. Declare it when a new version cannot read the state of an old one.
 
 ## What is refused
 
@@ -288,7 +288,7 @@ error:
 
 | Code | When |
 |---|---|
-| `invalid_manifest` | `format` is not 2; no skill; a name that is used but not declared; a type or relation that Core has; a rule about secrets or parts of the state is broken; a skill and an operation share a name |
+| `invalid_manifest` | `format` is not 2; no skill; a name that is used but not declared; an operation under `migrate` or `on_change` that does not take what FlowKit passes; a type or relation that Core has; a rule about secrets or parts of the state is broken; a skill and an operation share a name |
 | `invalid_fields` | An unknown field, or a required one is missing |
 | `invalid_name`, `invalid_version`, `invalid_value` | A name, a version or a value has the wrong form |
 | `invalid_use`, `invalid_address` | A route leads to a skill that does not exist or names fields it does not take; an `ext:` target has the wrong form |

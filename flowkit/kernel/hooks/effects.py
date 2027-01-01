@@ -36,15 +36,19 @@ class HookObserver:
 
     def __init__(self, kernel: Kernel) -> None:
         self._kernel = kernel
+        # What failed after an operation had changed something: the observers of these changes report it.
+        self._incomplete: list[dict[str, Any]] = []
 
     def __call__(self, changes: Sequence[Change]) -> Iterator[dict[str, Any]]:
         """Observe the changes of one command."""
         recorder = Recorder(self._kernel)
         for change in changes:
             effect = self._observe(change)
-            recorder.registered(change, effect)
             if effect is not None:
                 yield effect
+            yield from self._incomplete
+            self._incomplete = []
+            recorder.registered(change, effect)
 
     def _observe(self, change: Change) -> dict[str, Any] | None:
         if change.event not in _FIRING and not (change.event == "moved" and change.grown):
@@ -117,7 +121,7 @@ class HookObserver:
                 if found and answer.get("problem", {}).get("code") not in _TRY_AGAIN:
                     log.record(folder, change.path, digest, "failed" if "problem" in answer else "ran")
                 answer.update(_adopt(state.storage, instance, before, outcome.files, log))
-        state.storage.publish()
+        self._incomplete = [item for item in state.storage.publish() if "problem" in item]
         return answer
 
     def _state(self, known: Instance) -> tuple[StateService, Instance]:

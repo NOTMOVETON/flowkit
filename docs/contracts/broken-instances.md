@@ -93,8 +93,9 @@ error:
 |---|---|
 | every command on the other instances, also on one that lies inside the broken one or around it | every command on the broken instance except those in the next table |
 | links to its notes stay in the maps of others; `links` shows them with `problem: broken_instance`, and `problems` lists them | reading its notes through such a link |
-| a pinned edition that it needs is still kept | `search` leaves its notes out |
+| a pinned edition that it needs is still kept: while an instance is broken, no kept edition is deleted | `search` leaves its notes out |
 | registering in the instance around it: the folder of the broken one stays its own | its events and change rules |
+| `forget`, a new `--id`, `relink` and handing notes over; the answer names the broken instance in `not_checked` | correcting what its living works and its routes name |
 
 For the broken instance itself these commands work:
 
@@ -174,7 +175,7 @@ If the extension is used from its folder, a mistake in this folder disables all 
 
 ## When the folder is gone
 
-A folder that was renamed, moved or deleted without FlowKit leaves an entry in `flowkit.yaml` that leads nowhere. FlowKit then looks in the project for an unconnected folder with an `instance.yaml`. If it finds one that may be the lost one, the message has the commands for it:
+A folder that was renamed, moved or deleted without FlowKit leaves an entry in `flowkit.yaml` that leads nowhere. FlowKit then looks in the project for an unconnected folder with an `instance.yaml`. If it finds one that may be the lost one, the message has the commands that connect it under the name that the instance had:
 
 <!-- run -->
 ```sh
@@ -192,11 +193,11 @@ broken:
   extension: null
   reason:
     code: missing_file
-    message: 'robotics/reading has no instance.yaml. The folder seems to have moved to archive/reading. Tell FlowKit with: flowkit disconnect robotics.reading && flowkit connect reading-list@1.0.0 archive/reading'
+    message: 'robotics/reading has no instance.yaml: the folder was deleted or moved. Restore it, or disconnect the instance. It may be archive/reading now, which has the same name; then run: flowkit disconnect robotics.reading && flowkit connect reading-list@1.0.0 archive/reading'
 ...
 ```
 
-It is a guess, because the project does not record which extension the lost folder had. FlowKit changes nothing by itself. A folder with the same name comes first, at most five are named, and the search stops after 20,000 folders. Folders that begin with a dot and `node_modules` are left out. If nothing is found, the message says that the folder was deleted or moved and names `disconnect` alone:
+Look at the folder before you run the command: the project does not record which extension the lost folder had, so this is a guess, and FlowKit changes nothing by itself. Folders with the same name are named first. If there is none, folders of an extension that the project declares and no other instance uses, and only then any folder of Core or of a declared extension; the message then says that it is only a guess. At most five are named, and the search stops after 20,000 folders. Folders that begin with a dot and `node_modules` are left out. If nothing is found, the message says that the folder was deleted or moved and names `disconnect` alone:
 
 <!-- run -->
 ```sh
@@ -214,7 +215,8 @@ flowkit status
 ## What does not disable an instance
 
 - **A missing fact of the project.** If `project.code`, `project.docs` or `project.rules` names a folder that does not exist or is not approved, the instance works, and `status` lists a warning for it. Only a skill that requires this fact cannot be opened.
-- **A damaged map.** With an error in `map.yaml` the commands on notes of this instance answer `invalid_map`; its skills and state still work, and the instance is not listed as broken. A damaged file of the state stops the commands on that state in the same way. A damaged file of works also stops `forget`, a new `--id`, `relink` and the handover of notes between instances with `invalid_state`, in the whole project, because FlowKit cannot tell which notes the works name ([Which kinds of state are there](state-parts.md)). The marks of a git conflict in either of them are the exception from the table above.
+- **A damaged map.** With an error in `map.yaml` the commands on notes of this instance answer `invalid_map`; its skills and state still work, and the instance is not listed as broken. A damaged file of the state stops the commands on that state in the same way. A damaged map or file of works also stops `forget` without `--force`, a new `--id`, `relink` and the handover of notes between instances, in the whole project, because FlowKit cannot tell which notes the file names. They are refused with the code of that file. Commands that only look go on and name the file in `not_checked` ([What does flowkit problems report](problems.md#what-could-not-be-looked-at)). The marks of a git conflict in either of them are the exception from the table above. `status` lists each such file under `damaged`, with `address`, `code` and a `message` that names the file; the archive of closed works and parts that are switched off are looked at too.
+- **Unusable instructions of the project.** If the file that `instructions` in `flowkit.yaml` names cannot be read, every `open` is refused with its error, because an agent would work without the rules of the owner. No instance is listed as broken; `status` says it in `warnings` at the top of its answer. Other commands go on.
 - **Code without approval.** The skills work, only the operations are refused with `code_not_approved`.
 
 ## What stops the whole project

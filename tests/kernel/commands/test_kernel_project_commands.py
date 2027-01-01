@@ -1,5 +1,8 @@
+import shlex
 import shutil
 import subprocess
+
+import pytest
 
 from flowkit.kernel import api
 
@@ -12,7 +15,9 @@ def test_init_creates_and_approves(tmp_path):
     assert result == {"ok": True, "root": str(root), "approved": True, "gitignore_updated": False}
     assert (root / "flowkit.yaml").read_text() == "format: 2\ndescription: My wiki\n"
     assert api.dispatch("status", {}, root=root)["description"] == "My wiki"
-    assert api.dispatch("init", {}, human=True, root=root)["error"]["code"] == "already_initialized"
+    asked = []
+    again = api.dispatch("init", {}, human=True, root=root, confirm=lambda text: asked.append(text) or True)
+    assert again["error"]["code"] == "already_initialized" and asked == []
 
 
 def test_init_ignores_the_cache_in_a_repository(tmp_path):
@@ -47,6 +52,34 @@ def test_status_of_a_working_project(sample):
     assert status["instances"] == [{"address": "a", "path": "a", "extension": "sample@1.0.0",
                                     "description": "A sample method"}]
     assert status["extensions"][0]["code_approved"] is True
+
+
+def test_status_names_damaged_maps_and_state_files(sample):
+    for folder in ("a", "b"):
+        sample.ok("connect", extension="sample", folder=folder)
+    assert "damaged" not in sample.status()
+    for name, text in (("map.yaml", "format: 1\nfiles: ["), ("state/works.yaml", "format: 9\n"),
+                       ("archive/works.yaml", "format: 1\nworks: {x: {title: 5}}\n")):
+        sample.write(f"a/{name}", text)
+    status = sample.status()
+    assert status["broken"] == [] and set(sample.addresses().values()) == {"a", "b"}
+    assert [(item["address"], item["code"]) for item in status["damaged"]] == [
+        ("a", "invalid_yaml"), ("a", "invalid_value"), ("a", "invalid_fields")]
+    for item, file in zip(status["damaged"], ("map.yaml", "state/works.yaml", "archive/works.yaml")):
+        assert f"a/{file}: " in item["message"]
+    # A wrapper that only asks whether the project is approved does not pay for this.
+    assert "damaged" not in api.dispatch("status", {}, root=sample.root)
+
+
+def test_status_warns_of_instructions_that_stop_every_open(sample):
+    sample.ok("connect", extension="sample", folder="a")
+    text = sample.read("flowkit.yaml")
+    sample.write("flowkit.yaml", text + "instructions: {file: rules.md}\n")
+    [warning] = sample.status()["warnings"]
+    assert warning["code"] == sample.fails("open", "missing_file", address="a")["code"]
+    assert "rules.md" in warning["message"]
+    sample.write("rules.md", "Be kind.\n")
+    assert "warnings" not in sample.status() and "Be kind." in sample.ok("open", address="a")["text"]
 
 
 def test_sync_restores_from_the_recorded_source(sample, tmp_path):
@@ -91,8 +124,8 @@ def test_init_sets_git_up_and_a_clone_is_told(tmp_path):
     root.mkdir()
     git(root, "init", "-q")
     result = api.dispatch("init", {}, human=True, root=root)
-    assert result["git"]["merge_driver"].startswith("flowkit merge-file")
-    assert git(root, "config", "--local", "merge.flowkit.driver").startswith("flowkit merge-file")
+    assert result["git"]["merge_driver"].startswith("o=$(flowkit merge-file")
+    assert git(root, "config", "--local", "merge.flowkit.driver").startswith("o=$(flowkit merge-file")
     assert api.dispatch("connect", {"extension": "core", "folder": "notes"}, root=root)["ok"]
     assert "/notes/map.yaml merge=flowkit" in (root / ".gitattributes").read_text()
     assert "git_hint" not in api.dispatch("status", {}, root=root)
@@ -174,7 +207,7 @@ def test_a_moved_instance_folder_is_recognized(project, make_extension):
     (project.root / "area/a").rename(project.root / "moved/b")
     [broken] = project.status()["broken"]
     command = ("flowkit disconnect a && flowkit connect sample@1.0.0 moved/b --name a")
-    assert command in broken["reason"]["message"]
+    assert broken["reason"]["message"].endswith(f"It may be moved/b now, but this is only a guess; then run: {command}")
     assert command in project.ok("open")["text"]
     assert "new" not in project.ok("check", instance="all")["instances"][0]
     project.fails("register", "ignored_path", instance="all", paths=["moved/b/instance.yaml"])
@@ -188,3 +221,48 @@ def test_a_moved_instance_folder_is_recognized(project, make_extension):
     (project.root / "moved/b/instance.yaml").unlink()
     [broken] = project.status()["broken"]
     assert "deleted or moved" in broken["reason"]["message"] and "flowkit disconnect gone" in broken["reason"]["message"]
+
+
+def lost(project, address):
+    """Return the reason why an instance is broken, with its details."""
+    return project.fails("open", "broken_instance", address=address)["details"]["reason"]
+
+
+def test_a_lost_folder_is_not_taken_for_one_of_another_extension(project, make_extension):
+    """An extension that only the lost instance can have had tells it from other folders."""
+    project.ok("install", source=str(make_extension()))
+    project.ok("connect", extension="core", folder="ideas")
+    project.ok("connect", extension="core", folder="old")
+    project.ok("disconnect", address="old")
+    project.ok("connect", extension="sample", folder="a")
+    (project.root / "a").rename(project.root / "b")
+    assert lost(project, "a")["details"]["moved_to"] == ["b"]
+    project.write("copies/a/instance.yaml", "format: 1\nextension: sample\n")
+    found = lost(project, "a")
+    assert found["details"]["moved_to"] == ["copies/a"] and "has the same name" in found["message"]
+
+
+def test_the_instance_of_the_project_folder_has_not_moved(sample):
+    sample.ok("connect", extension="sample", folder=".")
+    sample.write("copy/instance.yaml", "format: 1\nextension: sample\n")
+    (sample.root / "instance.yaml").unlink()
+    [broken] = sample.status()["broken"]
+    assert broken["reason"]["message"].endswith("Restore it, or remove the instance with: flowkit disconnect .")
+    assert sample.ok("disconnect", address=broken["address"])["path"] == "."
+
+
+@pytest.mark.parametrize("source", ["installed", "working"])
+def test_the_commands_for_a_moved_folder_work_as_they_are(project, make_extension, source):
+    if source == "installed":
+        project.ok("install", source=str(make_extension()))
+    else:
+        shutil.move(make_extension(), project.root / "my method")
+    reference = "sample" if source == "installed" else "./my method"
+    project.ok("connect", extension=reference, folder="a", name="bench")
+    (project.root / "a").rename(project.root / "moved to")
+    [command] = lost(project, "bench")["details"]["commands"]
+    for line in command.split(" && "):
+        words = shlex.split(line)
+        names = {"disconnect": ["address"], "connect": ["extension", "folder", "--name", "name"]}[words[1]]
+        project.ok(words[1], **{name: word for name, word in zip(names, words[2:]) if name != word})
+    assert project.addresses() == {"moved to": "bench"} and project.status()["broken"] == []

@@ -85,6 +85,8 @@ def test_operations_state_and_definitions():
     ({"skills": {"do": {"description": "x"}}}, "invalid_fields"),
     ({"skills": skill(instructions="Just do it")}, "invalid_assembly"),
     ({"skills": skill(instructions={"file": "a.md", "text": "t"})}, "invalid_assembly"),
+    ({"skills": skill(instructions=[{"assemble": ["a"]}])}, "invalid_assembly"),
+    ({"entry": ["a", ["b"]]}, "invalid_assembly"),
     ({"skills": skill(operations=["none"])}, "invalid_manifest"),
     ({"skills": skill(use={"x": "missing"})}, "invalid_use"),
     ({"skills": skill(use={"x": "ext:bad"})}, "invalid_address"),

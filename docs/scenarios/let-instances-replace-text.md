@@ -58,7 +58,7 @@ skills:
 The agent gets the texts in the order of the list. This is what the manifest above uses:
 
 - `{text: ...}` is the text itself, `{file: ...}` a Markdown file of the extension, `{assemble: [names]}` a list of other names. A string ending in `.md` is short for `file`, any other string or a list for `assemble`.
-- `core.<name>` includes a text of Core. There are `core.flowkit` (how to work with FlowKit), `core.behaviour` (what an agent decides by itself), `core.framing` (what to do with a brief; it consists of `core.brief_form` and `core.judge_brief`), `core.write_note` (how to write and register a note), `core.frame` and `core.initialize`. Include them instead of repeating them.
+- `core.<name>` includes a text of Core. There are `core.flowkit` (how to work with FlowKit), `core.behaviour` (what an agent decides by itself and how it answers), `core.framing` (what to do with a brief; it consists of `core.brief_form` and `core.judge_brief`), `core.write_note` (how to write and register a note), `core.frame` and `core.initialize`. Include them instead of repeating them.
 - `entry` is the text that every session gets when it enters an instance. Keep it to the order of work.
 - `{{task.question}}` inserts a field of the brief. A field without a value shows as `[task.context not supplied]`; a value of several lines is inserted as JSON. The whole brief is shown above the instructions anyway, so use placeholders only where a sentence needs the value. An entry has no brief and takes no placeholders.
 
@@ -142,7 +142,7 @@ flowkit open choices.decide --inputs '{question: "Какой DDS взять?"}'
 ...
 ## Instructions
 
-When these texts disagree, the later one wins: the instructions of the extension, then the rules of the instance and of its repository, then the instructions of the assignment.
+When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the rules of the instance and of its repository, then the instructions of the assignment.
 
 ### From the extension `decisions`
 

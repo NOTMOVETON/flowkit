@@ -199,7 +199,7 @@ edition: 3
 
 The session `stranger` is bound to nothing and hears nothing. The edit is registered all the same, and the sessions bound to the note are told by their own next call.
 
-The answer has `changed`, `reports` and `text` as above, and no `timed_out`. A path that is no note, does not exist or lies outside the project is no error; the rest is still looked at.
+The answer has `changed`, `reports` and `text` as above, and no `timed_out`. It has `effects` only when [a step failed after an edit was registered](change-rules.md#what-stands-under-effects); `text` says so too, also when `changed` is `false`. A path that is no note, does not exist or lies outside the project is no error; the rest is still looked at.
 
 ## An answer counts only when it is confirmed
 

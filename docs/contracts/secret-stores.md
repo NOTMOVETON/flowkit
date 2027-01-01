@@ -25,7 +25,7 @@ A name is a plain relative path: `signing-key`, `ssh/robot`, `telegram/bot.json`
 
 The name of a secret has nothing to do with the name under which an extension asks for it; an instance connects the two ([How long does the permission to use a secret hold?](secret-grants.md)).
 
-`.gitignore`, `.gitattributes` and `.gitkeep` in a store describe the folder. The lists of `flowkit secrets` leave them out.
+`.gitignore`, `.gitattributes` and `.gitkeep` in a store describe the folder. The lists of `flowkit secrets` leave them out, and `set-secret` refuses such a name with `invalid_path`, so that it never replaces the file that keeps the secrets out of git.
 
 ## Storing one
 
@@ -81,7 +81,7 @@ You may also put a file into the folder by hand; the command adds only the check
 
 | What lies there | What FlowKit does |
 |---|---|
-| The store itself is a link or a file | `invalid_secret` for every name that is looked up in it, for `set-secret`, and for `flowkit secrets` as a whole: a store has to be a real folder. `flowkit status` still lists the needs that wait for it |
+| The store itself is a link or a file | `invalid_secret` for every name that is looked up in it and for `set-secret`: a store has to be a real folder. `flowkit secrets` still lists everything else, and under `unusable_stores` what is wrong and how to repair it |
 | A link to another file of the same store | Used, so one key can have two names |
 | A link that leads out of the store | `invalid_secret`; the other store is not asked |
 | A folder where the name expects a file | As if there were no secret |
@@ -145,9 +145,10 @@ unbound_project:
 | `needs` | One entry for each need of the instances; empty here, since no instance needs a secret |
 | `unbound_project` | Names in the store of the project that no need uses |
 | `unbound_user` | The same for the store of the user |
+| `unusable_stores` | A store that is a link or a file: `store`, `code` and a `message` with the way to repair it. Absent when both stores are in order |
 | `counts` | The sizes of the lists, when something was left out. Each list comes in pages of 50; `--limit` and `--offset` choose the page |
 
-An unused name is not an error: a key for `ssh` is used by its path only. A link that leads out of its store is not listed. FlowKit tells neither the size nor the age of a secret.
+An unused name is not an error: a key for `ssh` is used by its path only. A link that leads out of its store is not listed. FlowKit tells neither the size nor the age of a secret; that a value is empty or too large for the code that needs it is a `problem` [of the need](secret-grants.md).
 
 ## Off limits for everything else
 

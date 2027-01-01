@@ -1,6 +1,6 @@
 # What does flowkit upgrade guarantee?
 
-`flowkit upgrade <extension>` moves all instances of one extension in one project to another installed version, or none of them. Before it writes anything, every instance is loaded with the new version, its state is migrated and checked, and its local rules are checked. If one instance does not fit, the project stays exactly as it was. The exception is an instance whose `instance.yaml` FlowKit cannot read: it is passed over, so repair broken instances first. Notes, maps and local rules are never changed; what a person should look at afterwards is named in the answer.
+`flowkit upgrade <extension>` moves all instances of one extension in one project to another installed version, or none of them. Before it writes anything, every instance is loaded with the new version, its state is migrated and checked, and its local rules are checked. If one instance does not fit, the project stays exactly as it was. An instance that is broken stops the upgrade too, unless it belongs to another extension. Notes, maps and local rules are never changed; what a person should look at afterwards is named in the answer.
 
 ## What it moves, and to which version
 
@@ -32,7 +32,7 @@ flowkit upgrade reading-list
 
 <!-- output -->
 ```
-Switch the instances of an extension in this project to another version; its operation migrate may change their state:
+Switch the instances of an extension in this project to another version:
   project: /home/you/wiki
   from: reading-list@1.0.0
   extension: reading-list@1.1.0
@@ -64,9 +64,10 @@ code_approved: true
 2. If the new version declares an operation `migrate`, it runs once for every instance. It receives the versions `from` and `to` and the state of the instance, and returns the parts of the state that it changes. Parts that the instance has switched off are included, because it may switch them on again.
 3. The complete state of every instance is checked against the contracts of the new version, whether something was migrated or not.
 4. If anything failed until here, the command ends with `upgrade_failed`. Nothing was written.
-5. The changed state is written, and after it the new version and its source in `flowkit.yaml`. Comments in this file stay. If one of these writes fails, all files get their old content back.
+5. The changed state is written, and after it the new version with its source and digest in `flowkit.yaml`. Comments in this file stay. If one of these writes fails, all files get their old content back.
+6. If the project has a [list for git](merging.md), it gets the state files of the new version. Should only this fail, the upgrade stands and the answer has `git_problem`.
 
-During all of this the project is locked for other commands that change it; they wait. How an operation is written and what it receives is in [How do I publish a version whose state has another form?](../scenarios/migrate-state.md) `migrate` runs as code of the new version, so it needs the approval of the new version. `install` gives that; after `sync` the person runs `approve` first.
+During all of this the project is locked for other commands that change it; they wait. How an operation is written and what it receives is in [How do I publish a version whose state has another form?](../scenarios/migrate-state.md) `migrate` runs as code of the new version, so it needs the approval of the new version. `install` gives that; after `sync` the person runs `approve` first. The `yes` to an upgrade does not approve code: when the approval is missing, the question says so and names the command.
 
 The old version does not have to be installed any more. The new version then reads the state by itself.
 
@@ -80,6 +81,9 @@ The old version does not have to be installed any more. The new version then rea
 | `replacements_to_review` | texts of the method that this instance replaces and whose original is another one now |
 | `layout_changes` | folders that the extension proposes and that changed: path and new description, or `null` for one it no longer proposes. Absent if there are none |
 | `code_approved` | whether agents may run the operations of the new version |
+| `approve` | the command with which a person approves them; absent if they are approved |
+| `gitattributes_updated` | `true` when the list for git in `.gitattributes` changed; commit that file too |
+| `git_problem` | why the list for git could not be renewed; absent if nothing went wrong |
 
 A replacement keeps working after an upgrade, because the instance decides which text is used. But it was written with the old original in view. For each line of `replacements_to_review` compare the new original with the replacement and decide which of them should stay. If the old version is no longer installed, there is nothing to compare with, and the list is empty; that does not mean that all replacements still fit.
 
@@ -132,9 +136,9 @@ error:
 | `code_not_approved` | approve the new version |
 | an error of the handler, such as `handler_timeout` | the migration itself failed; its author has to correct it |
 
-An instance that was [broken](broken-instances.md) before, and that `flowkit status` lists with this extension, stops the upgrade as well if it is still broken with the new version. Broken instances of other extensions do not matter.
+An instance that was [broken](broken-instances.md) before stops the upgrade as well if it is still broken with the new version. Broken instances of other extensions do not matter.
 
-A broken instance that `flowkit status` lists with `extension: null` is passed over in silence. A misspelt field in `instance.yaml` is enough for that, and so is a lost folder. FlowKit does not know which extension the instance belongs to, so it neither stops the upgrade nor stands in `instances`. The new version holds for it too, but its state was not migrated. Repair or disconnect every such instance before you upgrade.
+Sometimes FlowKit cannot tell which extension a broken instance belongs to, because its folder is gone or its `instance.yaml` is no YAML or names none. It may be one of those that have to move, so it stops the upgrade too, and the message says that this is not known. Repair such an instance or disconnect it, then repeat the upgrade. If `instance.yaml` still names its extension, as with a misspelt field, that decides.
 
 The project works on with the old version. The upgrade may be repeated as often as needed: until it succeeds, it leaves nothing that a next attempt would find.
 
@@ -186,9 +190,8 @@ This is another upgrade and not an undo. The `migrate` of the older version runs
 
 ## What is not guaranteed
 
-- **Notes are not migrated.** An upgrade never changes a note or a map. If a new version no longer defines a type that a note has, the note keeps it in the map, and neither `upgrade` nor `problems` reports that.
+- **Notes are not migrated.** An upgrade never changes a note or a map. If a new version no longer defines a type that a note has, the note keeps it in the map, and so does a link whose relation is gone. `upgrade` does not say so; [`flowkit problems`](problems.md) lists them afterwards as `unknown_types` and `unfit_links`.
 - **Closed works are not migrated.** `migrate` gets the state, not the archive. Closed works keep the fields that they had.
-- **The list for git is not renewed.** If the new version brings a new part of the state, run [`flowkit setup-git`](merging.md) afterwards.
 - **A state file of a part that the new version dropped stays** in the folder of the state. FlowKit does not read it and does not delete it.
 - **A migration can be wrong.** FlowKit checks that its result fits the contract, not that it means the same.
 - **Texts that a session already has stay as they are.** A running session works by the new instructions after it has opened the skill again.

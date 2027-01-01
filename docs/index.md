@@ -294,6 +294,7 @@ They are written in Russian, the language they were made in. «Решение в
 - [Почему не взят LightRAG или другой графовый поиск?](decisions/no-graph-engine.md)
 - [Почему связи показаны рядом с находками, но не меняют их порядок?](decisions/links-beside-hits.md)
 - [Почему внимательный поиск включается только по просьбе?](decisions/careful-search-on-request.md)
+- [Почему агент отвечает не только по заметкам?](decisions/own-view-beside-notes.md)
 
 **Кто решает: агент, человек, код**
 

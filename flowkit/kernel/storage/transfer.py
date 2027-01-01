@@ -16,6 +16,7 @@ from . import archive
 from .map import Entry, InstanceMap, free_id
 from .model import Name, NoteMove, Transferred
 from .refs import parse_ref
+from .unread import require_readable
 
 if TYPE_CHECKING:
     from .service import Storage
@@ -39,14 +40,30 @@ class _Renaming:
         return list(dict.fromkeys(written)), changed
 
 
+@dataclass(frozen=True)
+class Handover:
+    """A handover that can be carried out. ``maps`` are the changed ones, ``written`` all files with their new bytes."""
+
+    done: Transferred
+    maps: Mapping[str, InstanceMap]
+    written: Mapping[Path, bytes]
+    kept: Sequence[tuple[NoteMove, Entry]]
+
+
 def transfer(storage: Storage, moves: Sequence[NoteMove], *, folders: bool = False) -> Transferred:
     """Hand notes over and correct every reference to them in the project.
 
     The files are where they belong already. ``folders`` takes the descriptions of the folders along.
     The caller holds the project lock. All files are prepared before the first is written.
     """
-    if not moves:
-        return Transferred()
+    return carry_out(storage, plan_handover(storage, moves, folders=folders)) if moves else Transferred()
+
+
+def plan_handover(storage: Storage, moves: Sequence[NoteMove], *, folders: bool = False) -> Handover:
+    """Prepare a handover without writing anything, or say why it cannot be done."""
+    which = moves[0].new_path + (f" and {len(moves) - 1} more" if len(moves) > 1 else "")
+    require_readable(storage, f"{which} was not handed over from {moves[0].source.address} to "
+                     f"{moves[0].target.address}")
     names, paths, taken = {}, {}, {}
     for move in moves:
         entry = storage.maps.of(move.source).files[move.old_path]
@@ -59,16 +76,25 @@ def transfer(storage: Storage, moves: Sequence[NoteMove], *, folders: bool = Fal
     maps, references = _maps(storage, moves, renaming, folders)
     kept = [(move, storage.maps.of(move.source).files[move.old_path]) for move in moves]
     editions = _editions(storage, kept, names)
+    # Sources come last, so that a process that dies in between leaves a note in two maps and not in none.
+    sources = {move.source.address for move in moves}
     written = {**editions, **{storage.root / join(storage.project.path_of(address), MAP_FILE):
-                              content.render().encode("utf-8") for address, content in maps.items()}}
+                              content.render().encode("utf-8")
+                              for address, content in sorted(maps.items(), key=lambda item: item[0] in sources)}}
     for rewriter in storage.reference_rewriters:
         for item in rewriter(storage.project, renaming):
             written[item.file] = item.text.encode("utf-8")
             references += item.references
-    copies = [storage.shadows.read(move.source.address, entry) for move, entry in kept]
-    replace_files(storage.root, written)
-    storage.maps.replaced(maps)
-    for (move, entry), copy in zip(kept, copies):
+    return Handover(Transferred(names, paths, references), maps, written, kept)
+
+
+def carry_out(storage: Storage, planned: Handover) -> Transferred:
+    """Write a planned handover."""
+    names = planned.done.names
+    copies = [storage.shadows.read(move.source.address, entry) for move, entry in planned.kept]
+    replace_files(storage.root, planned.written)
+    storage.maps.replaced(planned.maps)
+    for (move, entry), copy in zip(planned.kept, copies):
         address, name = names[move.source.address, entry.id]
         if copy is not None:
             storage.shadows.store(address, name, Content(entry.digest, copy))
@@ -76,7 +102,7 @@ def transfer(storage: Storage, moves: Sequence[NoteMove], *, folders: bool = Fal
         for file in archive.editions_of(storage, move.source, entry.id).values():
             remove_file(*anchored(storage.root, file))
     storage.renamed(names)
-    return Transferred(names, paths, references)
+    return planned.done
 
 
 def _new_id(storage: Storage, move: NoteMove, entry: Entry, used: set[str]) -> str:

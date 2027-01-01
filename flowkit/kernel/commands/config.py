@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ..config import merge_search
+from ..config import SearchConfig, is_service_address, merge_search
 from ..context.routing import Extensions
 from ..context.rules import check_rules, describe_rules
 from ..errors import KernelError
@@ -14,6 +14,7 @@ from ..io.paths import join
 from ..project.instance import INSTANCE_FILE, check_settings, parse_instance, read_instance_text, set_setting
 from ..project.tree import Instance
 from ..schema import json_text
+from ..search.api import choose_model
 from .base import Command, arguments, flag, text
 from .consent import ask
 from .search_models import pending
@@ -42,7 +43,10 @@ def _masked(value: Any, path: str = "") -> Any:
 def _config(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     changed: dict[str, Any] = {}
     if _changes(args, "key"):
-        _ask(kernel, args["key"], args.get("value"))
+        before, after = (merge_search(settings.get("search", {}), {}) for settings in (
+            kernel.config.load(), kernel.config.changed(args["key"], args.get("value"))))
+        _check(kernel, before, after)
+        _ask(kernel, args["key"], args.get("value"), before, after)
         kernel.config.set(args["key"], args.get("value"))
         if args["key"].partition(".")[0] == "search":
             changed = pending(kernel)
@@ -51,10 +55,22 @@ def _config(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     return {"key": args["key"], "value": _masked(kernel.config.get(args["key"]), args["key"]), **changed}
 
 
-def _ask(kernel: Kernel, key: str, value: Any) -> None:
+def _check(kernel: Kernel, before: SearchConfig, after: SearchConfig) -> None:
+    """Refuse a new value that search could never use.
+
+    A value that was there before is not judged, so it does not stop a change of another setting.
+    """
+    if after.model is not None and after.model != before.model:
+        choose_model(kernel.search_parts.models, after.model)
+    url = after.http.get("url")
+    if url is not None and url != before.http.get("url") and not is_service_address(url):
+        raise KernelError("invalid_value", "search.http.url must be an address with http:// or https:// and a host, "
+                          "such as https://example.org/v1/embeddings, without a name or password in it: the key of "
+                          "the service belongs into a secret, named in search.http.key_secret.", key="search.http.url")
+
+
+def _ask(kernel: Kernel, key: str, value: Any, before: SearchConfig, search: SearchConfig) -> None:
     """Show the change, and where note texts may go once it is made."""
-    before = merge_search(kernel.config.load().get("search", {}), {})
-    search = merge_search(kernel.config.changed(key, value).get("search", {}), {})
     service = search.http.get("url")
     if key == "search.external":
         if search.external:

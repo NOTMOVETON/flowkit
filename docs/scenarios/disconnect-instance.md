@@ -1,6 +1,6 @@
 # How do I take an instance out of a project without losing its data?
 
-Run `flowkit disconnect <address>`, or ask an agent to. It removes the instance from `flowkit.yaml` and deletes no file: the folder keeps its notes, map, state, archive and rules, and connecting it again brings everything back. A program of the instance that systemd keeps running is not stopped: disable it first. When it lies inside another instance and you want the outer one to keep its notes, add `--merge-into-parent`.
+Run `flowkit disconnect <address>`, or ask an agent to. It removes the instance from `flowkit.yaml` and deletes no file: the folder keeps its notes, map, state, archive and rules, and connecting it again brings everything back. A program of the instance that systemd keeps running is not stopped; the answer then has the command for you. When it lies inside another instance and you want the outer one to keep its notes, add `--merge-into-parent`.
 
 You are the owner. Your wiki has the instance `robotics` and inside it `robotics.arm`, with a note on latency, a work and a link from the outer instance to that note. You no longer want the arm to be kept apart.
 
@@ -79,19 +79,13 @@ Its works and other state cannot be read with commands until it is connected aga
 
 ## A program that keeps running
 
-`disconnect` does not stop a program of the instance that you handed to systemd with [`service-enable`](keep-program-running.md). The service stays enabled: a running program goes on, and each later start fails with `unknown_instance`. So look before you disconnect. If `flowkit programs <address>` shows `service: true`, run this in your terminal, here for the program `board` of an instance `robotics.reading`:
-
-```sh
-flowkit service-disable robotics.reading board
-```
-
-After the instance is gone, name its folder instead, relative to the project:
+`disconnect` does not stop a program of the instance that you handed to systemd with [`service-enable`](keep-program-running.md). The service stays enabled: a running program goes on, and each later start fails with `unknown_instance`. An agent cannot end it, so the answer of `disconnect` lists such programs under `services_left`, each with a command that you run in your terminal, here for the program `board` of an instance that lay in `robotics/reading`:
 
 ```sh
 flowkit service-disable robotics/reading board
 ```
 
-The old address does not work any more: with it the command answers `changed: false` and leaves the service in place. `changed: true` tells that the service was removed.
+The command names the folder, and the address that the instance had works as well. `changed: true` tells that the service was removed. [What happens when a program is handed to the service manager?](../contracts/services.md#taking-it-back) has the rest.
 
 ## Connect it again
 

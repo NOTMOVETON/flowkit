@@ -47,7 +47,7 @@ unavailable:
 - method: semantic
   available: false
   code: external_not_allowed
-  message: 'Note texts may not be sent to an external service: a person must set search.external to true, and the project must not forbid it.'
+  message: 'Note texts may not be sent to an external service: a person must set search.external to true.'
   enable: flowkit config search.external true
 ```
 
@@ -116,13 +116,13 @@ Your permission holds for all your projects. A project whose notes must stay at 
 search: {external: false}
 ```
 
-In that project search answers `external_not_allowed` for the meaning and finds by words. A project can only forbid: `external: true` in `flowkit.yaml` is refused, and the project does not open until you correct it.
+In that project search answers `external_not_allowed` for the meaning, says that the project forbids it, and finds by words. A project can only forbid: `external: true` in `flowkit.yaml` is refused, and the project does not open until you correct it.
 
 ## When the service does not answer
 
 | Code | Meaning | What to do |
 |---|---|---|
-| `external_not_allowed` | sending is not allowed by you, or the project forbids it | `flowkit config search.external true`, if the project allows it |
+| `external_not_allowed` | sending is not allowed by you, or the project forbids it | the command under `enable`. If there is none, the project forbids it |
 | `embedding_not_configured` | the address or model is missing, or the named key is not there | set what the message names |
 | `embedding_failed` | the service could not be reached or refused | read the reason in the message |
 | `semantic_not_installed` | NumPy is missing | install with `--semantic` |

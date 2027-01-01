@@ -131,6 +131,7 @@ extensions:
   reading-list:
     version: 1.0.0
     source: /home/you/flowkit/examples/extensions/reading-list
+    digest: <digest>
 ```
 
 The address is `robotics.reading` because the folder lies inside the instance `robotics`: [what a nested instance is](../concepts/nested-instance.md). `--name` gives another last part.

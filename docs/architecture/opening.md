@@ -131,6 +131,7 @@ If a layer of instructions has a text that the entry of this session gave alread
 | Which section is told once | the provider, by giving it a slot | nowhere, it follows from the code |
 | What a session has received | `sessions/delivery.py` | digests in the database of this machine |
 | What an unconfirmed answer contained | the same | at most 256 tokens for a session, the oldest are dropped |
+| The result of an operation of a change rule | `hooks/log.py` | in the same database, until an answer with it is confirmed under the same token |
 | How much the environment passes on | the wrapper | as `budget` in the call |
 
 The memory can always be thrown away. `reset` does it for one session, and a wrapper calls it when the environment has cleared or compacted the history. The texts are then given once more.

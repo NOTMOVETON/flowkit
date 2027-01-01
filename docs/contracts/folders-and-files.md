@@ -27,7 +27,7 @@ wiki/
 | `state/` of an instance | `connect`, empty; [`works.yaml`](works-yaml.md) and the others with the first write | yes |
 | `archive/works.yaml` of an instance | the first closed work | yes |
 | `archive/editions/<id>/<edition>.<ending>` | the first link or closed work that names an edition, see [When is the text of an old edition kept](editions.md) | yes |
-| `.gitignore`, `.gitattributes` | `init` in a git repository; other lines in them stay | yes |
+| `.gitignore`, `.gitattributes` | `init` in a git repository, and `setup-git`; other lines in them stay | yes |
 | `.secrets/` | the first secret that is stored for the project | no |
 | `.flowkit/` | `init` | no |
 | `AGENTS.md`, `CLAUDE.md` | yours. `init --agents-file` adds one line to them, and makes `AGENTS.md` if there is none | yes |
@@ -59,14 +59,14 @@ A  robotics/state/works.yaml
 
 ### What `init` does to git
 
-Outside a git repository `init` creates `flowkit.yaml` and `.flowkit/`, and nothing else. If you make a repository later, add the line `.flowkit/` to `.gitignore` yourself and run [`flowkit setup-git`](../reference/commands/state.md#setup-git).
+Outside a git repository `init` creates `flowkit.yaml` and `.flowkit/`, and nothing else. If you make a repository later, run [`flowkit setup-git`](../reference/commands/state.md#setup-git): it puts `.flowkit/` into `.gitignore` too and does the rest of what follows.
 
 In a repository it also does two things for merging. Into `.gitattributes` it writes one line for each map and each file of the state, between two comment lines:
 
 <!-- run -->
 ```sh
 cat .gitattributes
-git config --local merge.flowkit.driver
+git config --local merge.flowkit.driver | cut -d';' -f1
 ```
 <!-- output -->
 ```
@@ -75,10 +75,10 @@ git config --local merge.flowkit.driver
 /robotics/map.yaml merge=flowkit
 /robotics/state/works.yaml merge=flowkit
 # End of the FlowKit list.
-flowkit merge-file -- %O %A %B %P
+o=$(flowkit merge-file -- %O %A %B %P 2>&1)
 ```
 
-And in the configuration of this clone, `.git/config`, it names the program that merges these files. Git does not copy this part when somebody clones the repository, so there `status` and the project entry show a `git_hint` until `flowkit setup-git` is run. FlowKit keeps the list between the two comment lines up to date when instances are connected and disconnected. Write your own lines above or below them. What merging does is described in [How does FlowKit merge maps and state of two branches](merging.md).
+And in the configuration of this clone, `.git/config`, it names the program that merges these files. Git does not copy this part when somebody clones the repository, so there `status` and the project entry show a `git_hint` until `flowkit setup-git` is run. FlowKit keeps the list between the two comment lines up to date when instances are connected, disconnected and upgraded. Write your own lines above or below them. What merging does is described in [How does FlowKit merge maps and state of two branches](merging.md).
 
 ### The line for agents without a plugin
 

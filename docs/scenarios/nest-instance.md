@@ -123,7 +123,7 @@ If an id is taken already in the new map, or editions of the note's id exist the
 
 ## When you move the folder
 
-An instance is found by its path in `flowkit.yaml`. Move the folder with `mv` or a file manager, and FlowKit switches off that instance and says where it went:
+An instance is found by its path in `flowkit.yaml`. Move the folder with `mv` or a file manager, and FlowKit switches off that instance and says where it may be now:
 
 <!-- run -->
 ```sh
@@ -140,11 +140,11 @@ broken:
   extension: null
   reason:
     code: missing_file
-    message: 'robotics/arm has no instance.yaml. The folder seems to have moved to hardware/arm. Tell FlowKit with: flowkit disconnect robotics.arm && flowkit connect core hardware/arm'
+    message: 'robotics/arm has no instance.yaml: the folder was deleted or moved. Restore it, or disconnect the instance. It may be hardware/arm now, which has the same name; then run: flowkit disconnect robotics.arm && flowkit connect core hardware/arm'
 ...
 ```
 
-The folder took its notes, map, state and rules with it. What this machine remembered about the place does not come along: sessions no longer [follow the instance](../contracts/bindings.md), and FlowKit forgets which edits from outside it had noticed there. Run the command of the message:
+The folder took its notes, map, state and rules with it. What this machine remembers about the instance, such as the sessions that [follow it](../contracts/bindings.md), its notices and the edits from outside that were noticed there, comes along when you connect the folder at its new place. Run the command of the message:
 
 <!-- run -->
 ```sh
@@ -162,6 +162,10 @@ path: hardware/arm
 extension: core@1.0.0
 reconnected: true
 initialize: arm.initialize
+addresses_changed:
+  robotics.arm: arm
+stale_references:
+  robotics.arm: 1
 instances:
 - instance: robotics
   lost_addresses:
@@ -176,7 +180,7 @@ instances:
 ...
 ```
 
-The folder is no longer inside `robotics`, so its address is now `arm`. FlowKit does not rewrite references by itself here, because it cannot know that the new instance is the old one. It names them under `lost_addresses` with the command:
+The folder is no longer inside `robotics`, so its address is now `arm`. `addresses_changed` tells that FlowKit [recognized the moved folder](../contracts/connecting.md#connecting-a-folder-that-was-moved) by its notes. It does not rewrite references by itself. `problems` names them under `lost_addresses` with the command:
 
 <!-- run -->
 ```sh
@@ -197,7 +201,7 @@ changed:
 
 The new place is a guess: FlowKit looks for a folder with an `instance.yaml` that is not connected. Check that it is the right one before you run the command, above all when you deleted the folder and did not move it. If several could be the missing one, the message names them; if none is found, it offers to restore the folder or to disconnect the instance.
 
-The address may also stay the same after a move, for example with `--name` or when a folder in the root of the project goes into a plain folder. Then there is nothing to relink, but notices that were waiting for this instance are no longer shown. Read them with `flowkit notices <address>` before you move the folder, and let sessions follow the instance again afterwards. [What a new address and a new place change](../contracts/changed-addresses.md).
+The address may also stay the same after a move, for example with `--name` or when a folder in the root of the project goes into a plain folder. Then there is nothing to relink. [What a new address changes](../contracts/changed-addresses.md).
 
 ## When an instance appears around it
 

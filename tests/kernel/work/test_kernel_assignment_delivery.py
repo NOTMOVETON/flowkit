@@ -14,8 +14,8 @@ def test_an_executor_in_another_session_gets_a_complete_answer(lab):
     ordered(text, "The example project publishes a format.",
             "## The project of the caller", f"- Code: `{lab.root}/src`",
             "# code.discuss.architecture", "question: What changed?", "scope: D7", "Required on this route: `scope`",
-            "the later one wins: the instructions of the extension, then the rules of the instance and of its "
-            "repository, then the instructions of the assignment",
+            "the later one wins: the instructions of the extension, then those of the calling skill, then the rules of "
+            "the instance and of its repository, then the instructions of the assignment",
             "### From the extension `design`", "Compare feasible designs.",
             "### From the calling skill", "Hand over a single paragraph on What changed?.",
             "### Rules of the instance `code`", "Record decisions in the lab documentation.", "Keep it local.",

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from functools import partial
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Mapping, Sequence
 
 from ..errors import KernelError
 from ..io import yaml
@@ -12,7 +13,7 @@ from ..io.files import list_entries, read_yaml
 from ..io.paths import anchored
 from ..project.instance import load_instance
 from ..project.tree import BrokenInstance
-from ..storage.api import Correction, HeldRef, Rewritten, parse_ref
+from ..storage.api import Correction, HeldRef, Rewritten, Unread, parse_ref
 from .closing import read_archive
 from .parts import Kind, Part, parts_of
 from .work_rules import Works, works_file
@@ -23,12 +24,23 @@ if TYPE_CHECKING:
 _CLOSED = "closed"
 
 
-def held_refs(state: State) -> Iterator[HeldRef]:
-    """List the notes that records refer to; those of closed works pin editions."""
+def held_refs(state: State) -> Iterator[HeldRef | Unread]:
+    """List the notes that records refer to, and the files that cannot be read. Closed works pin editions."""
     for part, kind in _holding(state):
-        yield from _refs(part.instance.address, _name(kind), _records(kind, state.read(part)), kind.references)
-    for address, _, works, kind in _archives(state):
-        yield from _refs(address, f"{_CLOSED} {_name(kind)}", works, kind.references)
+        yield from _listed(state, part.instance.address, part.file, _name(kind), kind, lambda: _records(
+            kind, state.read(part)))
+    for address, file, read, kind in _archives(state):
+        yield from _listed(state, address, file, f"{_CLOSED} {_name(kind)}", kind, read)
+
+
+def _listed(state: State, address: str, file: Path, label: str, kind: Kind,
+            read: Callable[[], Works]) -> Iterator[HeldRef | Unread]:
+    try:
+        records = read()
+    except KernelError as exc:
+        yield Unread(address, exc, os.path.relpath(file, state.storage.root))
+    else:
+        yield from _refs(address, label, records, kind.references)
 
 
 def rewrite_refs(state: State, change: Correction) -> Iterator[Rewritten]:
@@ -38,8 +50,8 @@ def rewrite_refs(state: State, change: Correction) -> Iterator[Rewritten]:
         if count:
             content = records if kind.record else records[""]
             yield Rewritten(part.instance.address, part.name, part.file, state.text(part, content), count)
-    for address, file, works, kind in _archives(state):
-        works, count = _corrected(works, change, address, kind.references)
+    for address, file, read, kind in _archives(state):
+        works, count = _corrected(read(), change, address, kind.references)
         if count:
             yield Rewritten(address, f"{_CLOSED} {file.stem}", file, yaml.dump(works_file(works)), count)
 
@@ -52,15 +64,19 @@ def _holding(state: State) -> Iterator[tuple[Part, Kind]]:
                 yield part, state.kinds[part.kind]
 
 
-def _archives(state: State) -> Iterator[tuple[str, Path, Works, Kind]]:
-    """List the closed works of every instance, working or broken, by address."""
+def _archives(state: State) -> Iterator[tuple[str, Path, Callable[[], Works], Kind]]:
+    """List the files of closed works of every instance, working or broken, by address, and how each is read."""
     project = state.storage.project
     for instance in project.instances.values():
         for part in state.works_parts(instance, disabled=True):
-            yield instance.address, state.closed_file(part), state.closed(part), state.kinds[part.kind]
+            yield instance.address, state.closed_file(part), partial(state.closed, part), state.kinds[part.kind]
     for broken in project.broken.values():
-        for file, kind in _broken_archives(state, broken):
-            yield broken.address, file, read_archive(project.root, file), kind
+        try:
+            files = list(_broken_archives(state, broken))
+        except KernelError:
+            continue  # Whoever needs all references names every broken instance anyway.
+        for file, kind in files:
+            yield broken.address, file, partial(read_archive, project.root, file), kind
 
 
 def _broken_archives(state: State, broken: BrokenInstance) -> Iterator[tuple[Path, Kind]]:

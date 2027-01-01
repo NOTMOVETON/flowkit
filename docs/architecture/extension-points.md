@@ -52,12 +52,13 @@ A lower area may not import a higher one, so it calls functions that others have
 |---|---|---|
 | `change_observers` | Once for each command, with all changes of notes it registered, after the project lock was released | Search, notices, change rules and events |
 | `rename_observers` | With old and new names, when an instance, an id or the instance of a note changes | Notices, bindings, foreign edits |
+| `folder_observers` | With the former and the new folder, when an instance is recognized at another place, inside the project lock | Foreign edits, notices, bindings, events and what change rules have done |
 | `open_observers` | When an answer of `open` is ready and before it goes out. An error refuses the answer | State, to begin a work; events, to note that a session is there |
 | `state_guards` | As a context manager around every change of the state of an instance, inside the project lock | Events about works |
-| `reference_sources` | When storage wants to know who refers to a note | State: the materials of works. Such a note is not forgotten and its pinned edition is kept |
+| `reference_sources` | When storage wants to know who refers to a note | State: the materials of works. Such a note is not forgotten and its pinned edition is kept. A file that cannot be read is given as `Unread` and not raised, so that readers go on and name it |
 | `reference_rewriters` | When an address or a note got another name | State, to correct these references |
 
-The order in `change_observers` is the order of registration. An observer may return entries, which the answer of the command shows as `effects`. It gets facts that are already saved and cannot refuse them. Whoever wants to prevent something needs `state_guards` or `open_observers`, which run before the end.
+The order in `change_observers` is the order of registration. An observer may return entries, which the answer of the command shows as `effects`. It gets facts that are already saved and cannot refuse them: if it raises a `KernelError`, the answer names the failure under `effects`, and the other observers are called all the same. Whoever wants to prevent something needs `state_guards` or `open_observers`, which run before the end.
 
 ## A small part, registered from outside
 

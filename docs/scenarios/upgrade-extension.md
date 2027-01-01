@@ -1,6 +1,6 @@
 # How do I move a project to a new version of an extension?
 
-Install the new version on your machine, which changes no project, then run `flowkit upgrade <id>` in the project, in your own terminal. All instances of the extension that FlowKit can read move together or none does; when the version has to convert the state of the instances, it does so in the same command, and nothing is written if any of them fails.
+Install the new version on your machine, which changes no project, then run `flowkit upgrade <id>` in the project, in your own terminal. All instances of the extension move together or none does; when the version has to convert the state of the instances, it does so in the same command, and nothing is written if any of them fails.
 
 You are the owner. Your project has an instance `reading` of the extension `reading-list` 1.0.0, with two texts in its queue and a local rule that replaces one of its texts. You have got version 1.1.0 in the folder `~/reading-list-1.1`. It adds the field `kind` to the queue, converts the existing records, and gives up on a record that has no link.
 
@@ -40,7 +40,7 @@ cd ~/wiki && git add -A && git commit -qm before
 
 ## Repair broken instances first
 
-Run `flowkit status` and look at `broken`. An instance that is listed there with `extension: null`, because its `instance.yaml` has a fault or its folder is gone, is passed over by `upgrade`: the command succeeds and does not name it. The new version then holds for that instance too, but its state was not converted. [Repair](repair-project.md) or disconnect each of them before you go on: [which instances an upgrade covers](../contracts/upgrading-extensions.md).
+Run `flowkit status` and look at `broken`. An instance of this extension that is broken stops the upgrade, and so does one of which FlowKit cannot tell the extension, because its folder is gone or its `instance.yaml` cannot be read. Nothing is changed then. [Repair](repair-project.md) or disconnect each of them before you go on: [what stops an upgrade](../contracts/upgrading-extensions.md).
 
 ## Install the new version
 
@@ -136,7 +136,7 @@ code_approved: true
 
 <!-- run -->
 ```sh
-grep -A3 '^extensions' flowkit.yaml
+grep -A4 '^extensions' flowkit.yaml
 cat reading/state/queue.yaml
 git status --short
 ```
@@ -147,6 +147,7 @@ extensions:
   reading-list:
     version: 1.1.0
     source: /home/you/reading-list-1.1
+    digest: <digest>
 dds:
   title: DDS
   link: https://example.org/dds.pdf

@@ -94,7 +94,7 @@ An executor that opens an assignment gets some texts of the entries in another p
 
 ## Two steps: prepared and confirmed
 
-The answer of `open` has a `token` if it holds at least one section to remember. The kernel has then noted what the answer contains but does not count it as received. `ack <token>` confirms it.
+The answer of `open` has a `token` if it holds at least one section to remember or [a result that is told only once](#things-that-are-told-only-once). The kernel has then noted what the answer contains but does not count it as received. `ack <token>` confirms it.
 
 | | Who confirms | When |
 |---|---|---|
@@ -107,7 +107,7 @@ The first three do not show the token, not even with `--json`. An agent therefor
 
 What a confirmation guarantees:
 
-- It counts exactly the sections of that answer. Sections that a [budget](answer-size.md) left out are not among them and come later.
+- It counts exactly the sections and results of that answer. Sections that a [budget](answer-size.md) left out are not among them and come later.
 - `{acknowledged: true}` is given once. The same token again, a token of another session or project, and one that was forgotten give `{acknowledged: false}` and change nothing.
 - A late confirmation adds what is missing and never replaces a newer text. If the answer with version 2 was confirmed before the one with version 1, version 2 stays.
 - At most 256 unconfirmed answers are kept for each session. Older ones are forgotten; their texts come once more.
@@ -169,9 +169,9 @@ reset: true
 
 ## Things that are told only once
 
-Some sections report an event and not a state. They are used up in their own way, not by the token:
+Some sections report an event and not a state. They are used up in their own way:
 
-- **The result of an operation that a change rule started.** The operation runs once for one text of a file, so its result could not be found out again. It is kept in the project database from the moment it exists, whoever's command caused it, and removed when an answer that shows it is made. If a budget leaves the section out, it stays for the next entry. A result that nobody is shown is forgotten after 180 days.
+- **The result of an operation that a change rule started.** The operation runs once for one text of a file, so its result could not be found out again. It is kept in the project database from the moment it exists, whoever's command caused it, and removed when an answer of `open` that shows it is confirmed, by any session. Until then every `open` of the project or of the instance shows it again. If a budget leaves the section out, it stays for the next entry. A result that nobody confirms is forgotten after 180 days. Only `open` works like this: `check`, `register` and `accept` give the result of the operation they set off in their own answer, once.
 - **A notice** about a note that others rely on stands in every entry of its instance until somebody runs [`notices <instance> --ack`](dependents.md). Reading the entry does not remove it, and one session removes it for all.
 - **The difference or hint of a change rule** is given at every check until the edit is registered.
 
@@ -181,7 +181,7 @@ FlowKit knows that a text was written, not that anybody read it. `flowkit open |
 
 Two conversations under one key share one memory: what one was told is left out for the other. The [shared key](session-keys.md) of commands without a terminal is such a case, and `open` warns about it.
 
-The result of an operation that a change rule started is removed when the answer is made, before it is confirmed. If this answer is lost on the way to the agent, for example because the reader of the pipe is gone, the result is not shown again. What the operation changed in files and state is not affected.
+The result of an operation that a change rule started can be told twice: to two sessions that open at the same moment, or once more when the confirmation comes later than a day. A program that calls `open` through `dispatch` and never confirms gets it every time.
 
 ## How to detect a violation
 

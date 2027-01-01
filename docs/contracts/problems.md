@@ -1,6 +1,6 @@
 # What does flowkit problems report?
 
-`flowkit problems <instance>` lists everything in the notes of an instance that needs somebody's decision: references that lead nowhere, files that do not match the map, notes and folders nobody described, kept texts nobody names, and secrets that are missing. `flowkit problems` or `problems --all` does it for the whole project and adds the broken instances. It changes nothing: it registers no edit, follows no move and counts as no check. Kinds without findings are left out, so an entry with only `instance` means that nothing was found.
+`flowkit problems <instance>` lists everything in the notes and works of an instance that needs somebody's decision: references that lead nowhere, types and relations that nothing defines, files that do not match the map, notes and folders nobody described, kept texts nobody names, and secrets that are missing. `flowkit problems` or `problems --all` does it for the whole project and adds the broken instances. It changes nothing: it registers no edit, follows no move and counts as no check. Kinds without findings are left out, so an entry with only `instance` means that nothing was found.
 
 <!-- run -->
 ```sh
@@ -62,7 +62,12 @@ Paths are relative to the instance, ids belong to it. The third column names wha
 |---|---|---|
 | `lost_addresses` | Links, materials or routes of this instance name an address that no instance has: `{address, links, materials, routes, relink}` | The command in `relink` |
 | `dangling_links` | A map link leads to no usable note: `{note, relation, target, reason}` | `unlink`, or bring the note back |
+| `unknown_types` | A note has a type that neither Core nor the extension nor the instance defines: `{note, type}` | `describe --type` with one that `types` lists |
+| `unfit_links` | `link` would refuse this link now: `{note, relation, target, reason}` | `unlink`, then `link` with a relation that fits; or correct a type with `describe --type` |
 | `dead_materials` | A material of a work or closed work leads to no usable note: `{work, material, reason}` | `set <instance> works.<name> materials-=<ref>`; a closed work has to be reopened for that |
+| `damaged_state` | A file of the state or of the closed works cannot be read: `{part, code, message}`; the message names the file | Correct the file, or restore it from git |
+| `unknown_works` | `parent` or `after` of a living work names a work that does not exist: `{work, parent}` or `{work, after}` | `set <instance> <work> parent=` or `after-=<name>` |
+| `work_circles` | Works that wait for each other: `{part, works}`, the first name again at the end | Take one relation out in the same way |
 | `broken_prose` | A link in a text leads nowhere or to several notes: `{note, link, line, reason}` | Edit the text, then `register` |
 | `unlinked_prose` | A link in a text leads to a note that the map does not link: `{note, target, link, line}` | `link` if a relation says it, else nothing |
 | `isolated` | A note that no map link leaves or reaches (ids) | `link`, or nothing |
@@ -77,11 +82,13 @@ Paths are relative to the instance, ids belong to it. The third column names wha
 | `secrets` | A secret that the instance needs and cannot use: `{need, secret, problem, message, command}` | The command, run by a person; see [How long does the permission to use a secret hold](secret-grants.md) |
 
 - `reason` in `dangling_links` and `dead_materials` is the error code that using the reference gives: `unknown_note`, `unknown_instance`, `broken_instance`, `not_visible` or `edition_unavailable`. A link to a note in a broken instance is therefore dangling only until that instance works again; do not remove it.
+- In `unfit_links` it is `unknown_relation` or `relation_mismatch`. Types and relations get lost when a [new version of the extension](upgrading-extensions.md) renames or drops them, when a note [goes to another instance](notes-changing-instance.md), or by an edit of the map; a link also stops fitting when one of its notes gets another type. The note and the link go on working, but such a type gives no rule and no template.
+- `unknown_works` and `work_circles` come only from an edit by hand or a git merge, because commands refuse to write them. What such a work does is in [What rules does a work follow](works.md#parent-and-order). A `parent` that is closed is no problem.
+- `damaged_state` names records and documents too, also of a part that the instance switched off.
 - In `broken_prose` it is `missing` or `ambiguous`. How links in texts are read is in [What does FlowKit guarantee about links between notes](links.md).
 - `isolated` looks at map links only. A note that is linked in texts and by no relation is isolated. That is normal for a note nobody has used yet.
 - A folder inside a described folder needs a description of its own when it directly holds notes. The folder of the instance itself never does.
-- `unpinned_editions` stays empty while the map of any instance, or a file of works, cannot be read, because what it names is unknown.
-- `dead_materials` is missing for **all** instances while the file of works or closed works of any one of them cannot be read, and `lost_addresses` then counts no materials. Repair the file first, then ask again.
+- `unpinned_editions` stays empty while there is anything in `not_checked`, because what it names is unknown.
 - Whether a file is `unregistered` or only counted, and when a file counts as moved, is the same as in [a check](change-detection.md). A note that went to another instance is `missing` here and its file `unregistered` there until a check connects the two.
 
 At most 20 entries of each kind are shown for one instance and 5 for each when all are asked for. If something is left out, `counts` has the full number of every kind; `--limit` and `--offset` give the rest.
@@ -91,6 +98,15 @@ At most 20 entries of each kind are shown for one instance and 5 for each when a
 `problems` without an instance and `problems --all` are the same call; an instance together with `--all` is `invalid_request`. The answer names only the instances where something was found, and `instances: []` means none. An instance whose map cannot be read has `problem: {code, message}` in place of its lists; the others are reported completely. Asked for alone, the same instance gives the error itself, for example `invalid_map`; one that is switched off gives `broken_instance`.
 
 `broken` lists the instances that are switched off, with the reason, as `status` does: [What happens to a project when one instance is broken](broken-instances.md). Their notes are not looked at.
+
+## What could not be looked at
+
+Beside `instances` the answer has `not_checked` when something in the project that may hold references cannot be read: `[{instance, problem: {code, message}}]`. It names
+
+- a damaged `map.yaml`, and a damaged file of works or closed works, each with the path in `message`. Everything else is reported all the same;
+- a broken instance: its map and its closed works count as far as they can be read, its living works and its routes do not.
+
+The links in such a map are missing from the picture, so a note may be listed as `isolated` although a link there leads to it, and a `[[name]]` of a note there is `missing`. Of a damaged file of works `dead_materials` and `lost_addresses` lack the materials. Repair the named places and ask again before you decide that nothing uses a note. Other answers that depend on all references have the same field in the same form: `check`, `register`, `links`, `forget`, `describe --id`, `connect`, `disconnect` and `relink`.
 
 ## A lost address and its command
 
@@ -146,10 +162,7 @@ If both instances keep an old edition with the same number and different texts, 
 
 - Whether the content of a note is right, or still fits what it relies on. For that there are [notices](dependents.md).
 - Whose edit a `changed` file has. Only `check` knows that, and `problems` before the first check of a session does not spoil it.
-- A damaged file of the state. Nothing in the answer hints at it, and neither does `status`. `open <instance>` says "Not available" with the reason in the section of the works, and `state <instance>` fails with `invalid_state`. A damaged *map* is reported, see above.
-- A `parent` or an entry of `after` of a work that leads to no work, or works that wait for each other in a circle. Commands refuse to write that, so it comes only from an edit by hand or a merge. What such a work does is in [What rules does a work follow](works.md).
-- A type that no longer exists, for example because a [new version of the extension](upgrading-extensions.md) renamed or dropped it. The note keeps the old name in the map and has no rule and no template from it. Compare `types <instance>` with `map <instance> --type <old name>`, and correct the notes with `describe --type`.
-- Links whose types no longer fit their relation.
+- A link in a text that leads out of the project or to a note that is [not visible](visibility.md) from the instance. FlowKit cannot look at the first and could not link the second.
 - Mistakes in local rules and settings. [`rules --check`](local-rules.md) finds them.
 - Interrupted git merges of maps and state: the instance is broken then with `unresolved_merge`, see [How does FlowKit merge maps and state of two branches](merging.md).
 

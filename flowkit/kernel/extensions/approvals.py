@@ -31,14 +31,17 @@ def _identity(folder: Path) -> dict[str, object]:
     return {"path": str(folder), "device": status.st_dev, "inode": status.st_ino}
 
 
-def allow_path_command(root: Path, path: Path) -> str:
+def allow_path_command(root: Path, path: Path, *, directory: bool = True) -> str:
     """Return a command that approves an outside ``path``, or else the nearest existing folder above it.
 
-    A folder that holds the project itself would allow too much, so then the missing one is created.
+    A folder that holds the project itself would allow too much, so then the missing folder or file is created.
     """
     existing = next(item for item in (path, *path.parents) if item.exists())
     if root.is_relative_to(existing):
-        return f"mkdir -p {shlex.quote(str(path))} && flowkit allow-path {shlex.quote(str(path))}"
+        folder, file = path if directory else path.parent, shlex.quote(str(path))
+        steps = [f"mkdir -p {shlex.quote(str(folder))}"] if folder != existing else []
+        steps += [] if directory else [f"touch {file}"]
+        return " && ".join([*steps, f"flowkit allow-path {file}"])
     return f"flowkit allow-path {shlex.quote(str(existing))}"
 
 
@@ -114,8 +117,13 @@ class Approvals:
         write_text(directory, file, yaml.dump(value))
 
     def _revoke(self, file: str) -> bool:
-        if self._read(file) is None:
-            return False
+        try:
+            if self._read(file) is None:
+                return False
+        except KernelError as exc:
+            if exc.code not in ("invalid_yaml", "invalid_utf8"):
+                raise
+            # A damaged record allows nothing, and only removing it makes room for another.
         (self.directory / file).unlink()
         return True
 
@@ -181,10 +189,14 @@ class Approvals:
 
     # Programs that a service manager may start without a person
 
-    def allow_service(self, root: Path, instance: str, program: str, extension: Extension) -> None:
-        """Let a program of an instance, given by its folder, be started without a person at a terminal."""
+    def allow_service(self, root: Path, instance: str, address: str, program: str, extension: Extension) -> None:
+        """Let a program of an instance, given by its folder, be started without a person at a terminal.
+
+        The folder and the address of now are noted for :meth:`services`, and decide nothing.
+        """
         self._outside(root)
-        self._grant(self._file("service", str(root), instance, program), self._service(root, program, extension))
+        self._grant(self._file("service", str(root), instance, program),
+                    {**self._service(root, program, extension), "instance": instance, "address": address})
 
     def revoke_service(self, root: Path, instance: str, program: str) -> bool:
         """Forget that a program may be started without a person; return whether it was allowed."""
@@ -193,8 +205,24 @@ class Approvals:
     def service_allowed(self, root: Path, instance: str, program: str, extension: Extension) -> bool:
         """Tell whether a person let this program of this very project folder start by itself."""
         self._outside(root)
-        return self._read(self._file("service", str(root), instance, program)) == self._service(
+        record = self._read(self._file("service", str(root), instance, program)) or {}
+        return {key: value for key, value in record.items() if key not in ("instance", "address")} == self._service(
             root, program, extension)
+
+    def services(self, root: Path) -> list[Mapping[str, str]]:
+        """List what may start by itself in this very project folder: ``program`` with the folder ``instance`` and
+        the ``address`` that its instance had then."""
+        directory, found = self._checked_directory(create=False), []
+        for file in sorted(directory.glob("service-*.yaml")) if directory is not None else ():
+            try:
+                record = self._read(file.name) or {}
+            except KernelError:
+                continue  # A damaged record allows nothing.
+            noted = {key: record[key] for key in ("instance", "address", "program")
+                     if isinstance(record.get(key), str)}
+            if record.get("project") == _identity(root) and len(noted) == 3:
+                found.append(noted)
+        return found
 
     @staticmethod
     def _service(root: Path, program: str, extension: Extension) -> dict[str, Any]:

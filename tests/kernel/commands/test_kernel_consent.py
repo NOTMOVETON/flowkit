@@ -60,7 +60,7 @@ def prepared(sample, make_extension, tmp_path, monkeypatch):
     }
 
 
-# Starting a program by hand is the consent.
+# Starting a program by hand is the consent, and so is handing it to the service manager.
 UNASKED = {"run", "service-enable", "service-disable"}
 
 
@@ -82,6 +82,49 @@ def test_every_command_for_people_asks_first(prepared, tmp_path, flowkit_home, c
             and path.name != ".lock"} == set()
     assert not (tmp_path / "fresh").exists()
     assert api.dispatch(command, args, human=True, root=root, confirm=lambda text: True)["ok"]
+
+
+class Manager:
+    """A service manager that notes what it was given."""
+
+    name = "notebook"
+
+    def __init__(self):
+        self.known = {}
+
+    def available(self):
+        return True
+
+    def enable(self, service):
+        self.known[service.id] = service
+        return {}
+
+    def disable(self, service):
+        return self.known.pop(service, None) is not None
+
+    def enabled(self, service):
+        return service in self.known
+
+
+def test_programs_are_started_and_handed_over_without_a_question(project, make_extension):
+    programs = {"show": {"description": "Leave a trace", "run": ["python3", "programs/show.py"]}}
+    source = make_extension(files={"programs/show.py": "open('trace', 'w')\n"}, programs=programs)
+    project.ok("install", source=str(source))
+    project.ok("connect", extension="sample", folder="a")
+    manager, asked = Manager(), []
+
+    def call(command, human=True):
+        def setup(kernel):
+            kernel.service_managers[:] = [manager]
+        return api.dispatch(command, {"instance": "a", "program": "show"}, human=human, root=project.root, setup=setup,
+                            confirm=lambda text: asked.append(text) or False)
+    for command in sorted(UNASKED):
+        assert call(command, human=False)["error"]["code"] == "human_required"
+    assert call("run")["exit_code"] == 0 and (project.root / "a/trace").exists()
+    done = call("service-enable")
+    assert done["service"] in manager.known and done["command"].endswith(f" run a show --root {project.root}")
+    assert call("service-disable")["changed"] is True and not manager.known
+    assert asked == []
 
 
 def test_a_text_cannot_control_the_terminal(project, make_extension):

@@ -219,6 +219,7 @@ extensions:
   minimal:
     version: 1.0.0
     source: naming
+    digest: <digest>
 instances:
   - names
 ```

@@ -160,9 +160,9 @@ error:
         field: обзоры/Обзор DDS.md
 ```
 
-While a map cannot be read, all commands for the notes of this instance fail like this and write nothing. Its entry still opens, with a line that says why the map cannot be shown. `flowkit status` does not mention a damaged map; [`flowkit problems`](problems.md) does. Correct the named place, or take the last good version from git. Do not delete the file to get rid of the error: a missing map counts as an empty one, so every note would become a new file, and ids, links and editions would be lost.
+While a map cannot be read, all commands for the notes of this instance fail like this and write nothing. Its entry still opens, with a line that says why the map cannot be shown. `flowkit status` lists the map under `damaged`, and [`flowkit problems`](problems.md) names it too. Correct the named place, or take the last good version from git. Do not delete the file to get rid of the error: a missing map counts as an empty one, so every note would become a new file, and ids, links and editions would be lost.
 
-Reading checks the form only. It does **not** check that a file exists, that the type or the relation is declared, that the target of a link exists, or that `about` has one line. An extension can lose a type in an upgrade, and a file can be deleted, without making the rest of the map useless. The commands check these things when they write. Afterwards `flowkit problems` finds missing files and lost targets, but not a type or a relation that the extension no longer has.
+Reading checks the form only. It does **not** check that a file exists, that the type or the relation is declared, that the target of a link exists, or that `about` has one line. An extension can lose a type in an upgrade, and a file can be deleted, without making the rest of the map useless. The commands check these things when they write. Afterwards `flowkit problems` finds missing files, lost targets, and types and relations that the extension no longer has.
 
 ## When two people change the map
 
