@@ -56,5 +56,7 @@ def _register(agent: Agent, edit: Edit) -> str:
     if moved and "id" not in found:
         same = former["instance"] == address
         args["moved_from"] = former["path"] if same else f"{former['instance']}:{former['id']}"
+    # A change rule can run an operation here for up to 300 seconds. The plugins
+    # allow 330 seconds for the post-edit hook to leave time for registration itself.
     result = agent.run("register", args)
     return registration_text(result) if result["ok"] else failure_text(f"{path} in `{address}`", result["error"])

@@ -255,6 +255,7 @@ def _upgrade(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
         ask(kernel, f"Switch the instances of an extension in this project to another version{migrates}",
             {"project": kernel.root, "from": pin.ref, **extension_facts(target), "approval of its code": approval},
             code_lists(target))
+    # Ask before taking the lock so other commands can run while the person decides.
     with project_lock(kernel.root):
         return upgrade(kernel, args["extension"], target.version)
 

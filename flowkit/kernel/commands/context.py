@@ -47,11 +47,13 @@ def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     if "budget" in args:
         fitted = fit(answer, args["budget"], args.get("budget_unit", "characters"), _repeat(args))
     kernel.stop_if_cancelled()
-    # An assignment that did not fit into the budget was not opened, so nobody claims it.
+    # Only the skill that fits in this reply can be claimed or reported to observers as opened.
     claims = "assignment" in args and fitted.given.opened is not None
     with assignments(kernel, key).claiming(args["assignment"]) if claims else nullcontext():
         for observer in kernel.open_observers:
             observer(kernel, key, fitted.given.opened or Opened())
+    # Mark only the retained fragments as shown. Texts and queued results count as
+    # received once the wrapper confirms delivery with ack.
     for fragment in fitted.given.fragments:
         if fragment.shown is not None:
             fragment.shown()

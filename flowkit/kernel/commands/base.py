@@ -25,6 +25,9 @@ class Command:
     programs such as git (``tool``). ``project`` tells whether a command needs an existing project,
     can use one, or creates a new one. ``positional`` orders the arguments that a command line
     accepts without a flag.
+
+    A read command that gives out project content must call kernel.require_approved() itself.
+    The project field only controls how the project is found.
     """
 
     name: str
