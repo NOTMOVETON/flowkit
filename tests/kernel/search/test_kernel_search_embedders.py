@@ -132,18 +132,32 @@ def test_nothing_is_sent_before_a_person_allows_it(remote, note, service, monkey
     assert result["results"][0]["found_by"] == ["semantic"] and set(service.keys) == {"Bearer secret"}
 
 
-def test_the_service_must_be_configured(remote, note, service, user, monkeypatch):
+def test_the_service_reports_one_setup_step_at_a_time(one, note, user, monkeypatch):
+    def unexpected_request(*args):
+        pytest.fail("Incomplete settings must not send a request")
+
+    monkeypatch.setattr(HttpEmbedder, "_ask", unexpected_request)
     monkeypatch.delenv("MY_KEY", raising=False)
-    remote.ok("config", key="search.external", value=True)
-    assert reason(remote) == "embedding_not_configured"
-    monkeypatch.setenv("MY_KEY", "secret")
-    user.config_file.write_text(user.config_file.read_text().replace(service.url + "/v1", "file:///etc/passwd"))
-    [missing] = remote.ok("search", instance="a", query="delay")["unavailable"]
-    assert missing["code"] == "embedding_not_configured"
-    assert missing["enable"] == "flowkit config search.http.url <address>"
-    remote.ok("config", key="search.http", value={"url": service.url})
-    [missing] = remote.ok("search", instance="a", query="delay")["unavailable"]
-    assert missing["enable"] == "flowkit config search.http.model <name>" and service.requests == []
+    note(one, "a", "n.md", "delay")
+    one.ok("config", key="search", value={"semantic": "http", "http": {"key_env": "MY_KEY"}})
+
+    def problem():
+        result = one.ok("search", instance="a", query="delay")
+        assert result["methods"] == ["lexical"] and result["results"][0]["ref"] == "n"
+        [unavailable] = result["unavailable"]
+        return unavailable
+
+    assert problem()["enable"] == "flowkit config search.external true"
+    one.ok("config", key="search.external", value=True)
+    assert problem()["enable"] == "flowkit config search.http.url <address>"
+    address = "https://embeddings.example.invalid/v1"
+    one.ok("config", key="search.http.url", value=address)
+    assert problem()["enable"] == "flowkit config search.http.model <name>"
+    one.ok("config", key="search.http.model", value="small")
+    missing = problem()
+    assert missing["code"] == "embedding_not_configured" and "MY_KEY" in missing["message"]
+    user.config_file.write_text(user.config_file.read_text().replace(address, "file:///not-an-endpoint"))
+    assert problem()["enable"] == "flowkit config search.http.url <address>"
 
 
 def test_the_key_can_be_a_secret(remote, note, service, monkeypatch, tmp_path):
@@ -330,6 +344,31 @@ def test_unusable_user_settings_do_not_break_the_status(one, user):
     user.config_file.parent.mkdir(parents=True, exist_ok=True)
     user.config_file.write_text("search: {nonsense: 1}\n")
     assert one.ok("status")["approved"]
+
+
+def test_status_warns_of_an_unknown_project_model_without_preparing_search(one, note, user, index_folder):
+    config = one.read("flowkit.yaml")
+    one.write("flowkit.yaml", config + "search: {semantic: off, model: unheard-of}\n")
+    user.config_file.parent.mkdir(parents=True, exist_ok=True)
+    user.config_file.write_text("search: {nonsense: 1}\n")
+    result = api.dispatch("status", {}, root=one.root)
+    assert result["ok"] and result["approved"] and result["broken"] == []
+    [warning] = result["warnings"]
+    assert warning["code"] == "unknown_model"
+    assert "flowkit.yaml names under search.model" in warning["message"]
+    assert not index_folder.exists() and not user.models.exists()
+
+    user.config_file.unlink()
+    one.write("flowkit.yaml", config + "search: {model: unheard-of}\n")
+    note(one, "a", "n.md", "delay")
+    result = one.ok("search", instance="a", query="delay")
+    assert result["methods"] == ["lexical"] and result["results"][0]["ref"] == "n"
+    assert result["unavailable"][0]["message"] == warning["message"]
+    assert one.fails("fetch-model", "unknown_model")["message"] == warning["message"]
+
+    model = PRESETS[DEFAULT_MODEL].name
+    one.write("flowkit.yaml", config + f"search: {{model: {model}}}\n")
+    assert "warnings" not in one.ok("status")
 
 
 def test_a_stored_setting_is_no_failure_when_the_project_is_broken(one, user):

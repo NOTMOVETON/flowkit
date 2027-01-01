@@ -113,7 +113,8 @@ broken: []
 | сломанный экземпляр с `invalid_…` или `missing_file` | `flowkit rules <address> --check`; для переехавшей папки — [команды из сообщения](move-instance-folder.md) |
 | `unresolved_merge` | [завершите слияние](repair-damaged-files.md) |
 | `damaged` в `status`, `invalid_map`, `invalid_state` или работы, которые «Not available» | исправьте карту или файл состояния, названные в сообщении, [или верните из git](repair-damaged-files.md) |
-| `warnings` над списком экземпляров | файл с инструкциями проекта не читается, поэтому ничего нельзя открыть: верните его или исправьте `instructions` в `flowkit.yaml` |
+| Ошибка чтения инструкций в `warnings` | верните файл или исправьте `instructions` в `flowkit.yaml`, чтобы снова работал `open` |
+| `unknown_model` в `warnings` | [исправьте `search.model`](../contracts/search-model-choice.md#имя-модели-в-файле-проекта) в `flowkit.yaml`. Поиск по словам доступен сразу |
 | `secret_missing`, `secret_not_granted` | выполните команду из сообщения: [как дать ключ](give-secret.md) |
 | `lost_addresses` или висячие ссылки в `flowkit problems --all` | выполните названную там команду `relink` |
 | `claimed_twice` в `flowkit problems --all` | один файл записан в двух картах: выполните команду из `resolve` |

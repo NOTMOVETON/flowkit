@@ -7,9 +7,9 @@ from typing import Mapping, Sequence
 
 from .api import Hit
 
-# Small, so that being first means clearly more than being fifth.
+# At equal coverage, first place contributes 5/3 as much as fifth place.
 _K = 5
-# How fast a hit loses weight when it covers less of the query: half of the words count for an eighth.
+# Half coverage contributes an eighth of full coverage at the same rank, so stray word matches drop quickly.
 _STEEPNESS = 3
 
 

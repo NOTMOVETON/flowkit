@@ -446,6 +446,8 @@
 **Поиск**
 
 - [Почему смысловой поиск по умолчанию считается на своей машине?](decisions/search-on-this-machine.md)
+- [Почему неизвестная модель вызывает предупреждение в status?](decisions/project-search-model-warning.md)
+- [Почему настройка внешнего поиска показывает одну помеху за раз?](decisions/external-search-setup.md)
 - [Почему поиск по умолчанию идёт в своём экземпляре, а тип его только сужает?](decisions/search-scope.md)
 - [Почему модель поиска по умолчанию — EmbeddingGemma-2?](decisions/search-model.md)
 - [Почему агент задаёт поиску вопрос в нескольких формулировках?](decisions/several-formulations.md)
