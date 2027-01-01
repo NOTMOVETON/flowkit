@@ -403,6 +403,7 @@
 - [Почему установленное расширение можно вызвать, не подключая?](decisions/one-off-calls.md)
 - [Почему сломанный экземпляр отключается один?](decisions/broken-instance-alone.md)
 - [Почему память сессий переезжает с узнанной папкой?](decisions/moved-instance-memory.md)
+- [Почему проверка правил может найти ошибку у работающего экземпляра?](decisions/instance-checks-optional-rules.md)
 - [Почему у типов и связей нет своих версий, а у расширения есть?](decisions/one-version-per-extension.md)
 - [Почему расширение можно пробовать прямо из папки?](decisions/easy-extensions.md)
 - [Почему плагин один, а расширения ставятся отдельно?](decisions/one-plugin.md)

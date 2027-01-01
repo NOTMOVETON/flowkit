@@ -42,8 +42,9 @@ def check_extension(extension: Extension, core: Extension, forms: Forms) -> None
     """Check files, contracts, handlers, programs, assemblies and references into Core."""
     inputs = {skill: skill_inputs(extension, skill, core) for skill in extension.manifest["skills"]}
     _check_skills(extension, core, inputs)
+    operation_inputs = {}
     for operation, node in extension.operations.items():
-        operation_contract(extension, operation, "inputs", core)
+        operation_inputs[operation] = operation_contract(extension, operation, "inputs", core)
         operation_contract(extension, operation, "outputs", core)
         extension.read(node["handler"])
     for program in extension.programs:
@@ -58,7 +59,7 @@ def check_extension(extension: Extension, core: Extension, forms: Forms) -> None
     for label, section in sections(extension.manifest):
         used_assemblies(extension, section, core, label)
     _check_texts(extension, core, {skill: contract.schema for skill, contract in inputs.items()})
-    _check_passed_inputs(extension, core)
+    _check_passed_inputs(extension, operation_inputs)
     _check_definitions(extension, core)
 
 
@@ -75,7 +76,7 @@ def _check_skills(extension: Extension, core: Extension, inputs: Mapping[str, Co
                                   f"{', '.join(unknown)}.", field=f"skill {skill} use {alias}", fields=unknown)
 
 
-def _check_passed_inputs(extension: Extension, core: Extension) -> None:
+def _check_passed_inputs(extension: Extension, contracts: Mapping[str, Contract]) -> None:
     """Check that the operations FlowKit itself calls accept what it passes to them."""
     manifest = extension.manifest
     calls = [(f"type {key} on_change", node["on_change"]["operation"], RULE_INPUTS)
@@ -83,16 +84,39 @@ def _check_passed_inputs(extension: Extension, core: Extension) -> None:
     if "migrate" in manifest:
         calls.append(("migrate", manifest["migrate"], MIGRATE_INPUTS))
     for label, operation, passed in calls:
-        contract = operation_contract(extension, operation, "inputs", core)
-        schema = contract.caller_schema
-        refused = [] if "patternProperties" in schema else sorted(set(passed) - schema.get("properties", {}).keys())
-        lacking = sorted(set(schema.get("required", ())) - {*passed, *contract.settings})
-        if refused or lacking:
-            what = [f"{text} {', '.join(names)}"
-                    for text, names in (("does not have", refused), ("also requires", lacking)) if names]
-            raise KernelError("invalid_manifest", f"{label}: FlowKit calls {operation} with the inputs "
-                              f"{', '.join(passed)}, but its contract {' and '.join(what)}.", field=label,
-                              operation=operation, fields=[*refused, *lacking])
+        if problem := _input_problem(contracts[operation], operation, passed):
+            message, fields = problem
+            raise KernelError("invalid_manifest", f"{label}: {message}", field=label, operation=operation,
+                              fields=fields)
+
+
+def _input_problem(contract: Contract, operation: str, passed: tuple[str, ...]) -> tuple[str, list[str]] | None:
+    """Describe the mismatch between the names passed by FlowKit and an operation's input names."""
+    schema = contract.caller_schema
+    refused = [] if "patternProperties" in schema else sorted(set(passed) - schema.get("properties", {}).keys())
+    lacking = sorted(set(schema.get("required", ())) - {*passed, *contract.settings})
+    if not (refused or lacking):
+        return None
+    reasons = [f"{text} {', '.join(names)}"
+               for text, names in (("does not have", refused), ("also requires", lacking)) if names]
+    return (f"FlowKit calls {operation} with the inputs {', '.join(passed)}, "
+            f"but its contract {' and '.join(reasons)}.", [*refused, *lacking])
+
+
+class RuleInputChecks:
+    """Check declared operations of change rules, reading a contract once per check or report."""
+
+    def __init__(self, core: Extension) -> None:
+        self._core = core
+        self._problems: dict[tuple[Path, str], tuple[str, list[str]] | None] = {}
+
+    def problem(self, extension: Extension, operation: str) -> tuple[str, list[str]] | None:
+        """Return a message and field names if a declared operation is incompatible with a change rule."""
+        key = extension.root, operation
+        if key not in self._problems:
+            contract = operation_contract(extension, operation, "inputs", self._core)
+            self._problems[key] = _input_problem(contract, operation, RULE_INPUTS)
+        return self._problems[key]
 
 
 def _check_texts(extension: Extension, core: Extension, inputs: Mapping[str, dict]) -> None:

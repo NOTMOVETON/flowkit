@@ -2,6 +2,7 @@ import json
 import subprocess
 
 import pytest
+import yaml
 
 from flowkit.kernel import api
 from flowkit.kernel.commands.storage import open_storage
@@ -202,7 +203,12 @@ def test_describe_notes(one, note):
     note(one, "a", "x.md")
     done = one.ok("describe", instance="a", note="x", about="About x", type="core.note", on_change={"hint": "Look"})
     assert done["about"] == "About x" and done["type"] == "note" and done["on_change"] == {"hint": "Look"}
-    assert one.ok("describe", instance="a", note="x.md", on_change={"operation": "record"})["on_change"]
+    before = one.read("a/map.yaml")
+    error = one.fails("describe", "invalid_value", instance="a", note="x.md", about="Changed",
+                      on_change={"operation": "record"})
+    assert error["details"] == {"field": "on_change", "operation": "record",
+                                "fields": ["edition", "event", "id", "path", "name"]}
+    assert one.read("a/map.yaml") == before
     for value in ("run", {"operation": "fly"}, {"hint": ""}, {"hint": "a", "operation": "record"}):
         one.fails("describe", "invalid_value", instance="a", note="x", on_change=value)
     done = one.ok("describe", instance="a", note="x", about="", on_change=None)
@@ -229,10 +235,42 @@ def test_describe_and_forget_folders(one):
     one.ok("describe", instance="a", note="ideas/", about="Ideas")
     one.ok("describe", instance="a", note="ideas", on_change="notify")
     assert one.yaml("a/map.yaml")["folders"]["ideas"] == {"about": "Ideas", "on_change": "notify"}
+    before = one.read("a/map.yaml")
+    one.fails("describe", "invalid_value", instance="a", note="ideas", about="Changed",
+              on_change={"operation": "record"})
+    assert one.read("a/map.yaml") == before
     one.fails("describe", "invalid_request", instance="a", note="ideas", type="note")
     assert one.ok("forget", instance="a", note="ideas/") == {
         "ok": True, "instance": "a", "folder": "ideas", "forgotten": True}
     assert "ideas" not in one.yaml("a/map.yaml")["folders"] and (one.root / "a/ideas").is_dir()
+
+
+def test_problems_finds_invalid_operations_in_the_map(one, note):
+    note(one, "a", "x.md")
+    note(one, "a", "ideas/y.md")
+    one.ok("describe", instance="a", note="ideas", about="Ideas")
+    content = one.yaml("a/map.yaml")
+    for data in content["files"].values():
+        data["on_change"] = {"operation": "record"}
+    content["folders"]["ideas"]["on_change"] = {"operation": "unknown"}
+    before = yaml.safe_dump(content, sort_keys=False)
+    one.write("a/map.yaml", before)
+
+    [found] = one.ok("problems", instance="a")["instances"]
+    first, second, folder = found["invalid_rules"]
+    assert first == {
+        "kind": "note", "path": "ideas/y.md", "operation": "record", "reason": "incompatible_inputs",
+        "message": "FlowKit calls record with the inputs path, id, event, edition, "
+        "but its contract does not have edition, event, id, path and also requires name.",
+        "fields": ["edition", "event", "id", "path", "name"],
+    }
+    assert second == {**first, "path": "x.md"}
+    assert folder == {"kind": "folder", "path": "ideas", "operation": "unknown", "reason": "unknown_operation"}
+    assert one.read("a/map.yaml") == before
+
+    for target in ("ideas/y.md", "x.md", "ideas"):
+        one.ok("describe", instance="a", note=target, on_change=None)
+    assert "invalid_rules" not in one.ok("problems", instance="a")["instances"][0]
 
 
 def test_forget(two, note):

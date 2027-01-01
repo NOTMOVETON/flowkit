@@ -128,6 +128,53 @@ def test_placeholders_and_routes_are_followed(lab):
     assert checked(lab, hidden) == ["not_visible"]
 
 
+def test_an_incompatible_change_operation_is_reported_without_disabling_the_instance(sample):
+    sample.ok("connect", extension="sample", folder="a")
+    sample.write("a/instance.yaml", """\
+format: 1
+extension: sample
+types:
+  journal: {description: Short entries, on_change: {operation: record}}
+  summary: {description: A summary, on_change: {operation: record}}
+""")
+    checked = sample.ok("rules", instance="a", check=True)
+    assert checked["valid"] is False
+    assert [item["code"] for item in checked["problems"]] == ["invalid_instance", "invalid_instance"]
+    assert [item["details"] for item in checked["problems"]] == [
+        {"field": f"types {type_name} on_change", "operation": "record",
+         "fields": ["edition", "event", "id", "path", "name"]}
+        for type_name in ("journal", "summary")
+    ]
+    assert sample.ok("rules", instance="a")["types"]["journal"]["on_change"] == {"operation": "record"}
+    sample.write("a/n.md", "A note.\n")
+    assert sample.ok("register", instance="a", paths=["n.md"])["notes"][0]["edition"] == 1
+    assert "invalid_rules" not in sample.ok("problems", instance="a")["instances"][0]
+
+
+def test_a_change_operation_can_require_settings_and_system_inputs(project, make_extension):
+    extension = make_extension(files={"contracts/record.yaml": """\
+required: [path, id, event, edition, depth, root]
+properties: {path: Path, id: Id, event: Event, edition: {type: integer}, depth: {type: string}}
+settings: {depth: normal}
+system: {root: project.root}
+"""})
+    project.ok("install", source=str(extension))
+    project.ok("connect", extension="sample", folder="a")
+    project.write("a/instance.yaml", """\
+format: 1
+extension: sample
+types:
+  journal: {description: A short entry, on_change: {operation: record}}
+""")
+    assert project.ok("rules", instance="a", check=True)["valid"] is True
+    project.write("a/ideas/n.md", "A note.\n")
+    project.ok("register", instance="a", paths=["ideas/n.md"])
+    rule = {"operation": "record"}
+    for target in ("n", "ideas"):
+        assert project.ok("describe", instance="a", note=target, about="Ideas", on_change=rule)["on_change"] == rule
+    assert "invalid_rules" not in project.ok("problems", instance="a")["instances"][0]
+
+
 def test_an_unapproved_project_shows_nothing(lab):
     lab.ok("revoke")
     lab.fails("rules", "project_not_approved", instance="code")

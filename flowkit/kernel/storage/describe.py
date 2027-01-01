@@ -6,6 +6,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Collection, Mapping, Sequence
 
 from ..errors import KernelError
+from ..extensions.checks import RuleInputChecks
 from ..fields import on_change
 from ..io.paths import relative_path
 from ..project.tree import Instance
@@ -33,7 +34,7 @@ def apply_fields(storage: Storage, instance: Instance, content: InstanceMap, ent
     if "about" in values:
         changes["about"] = one_line(values["about"], "about") if values["about"] else None
     if "on_change" in values:
-        changes["on_change"] = change_rule(instance, values["on_change"])
+        changes["on_change"] = _change_rule(storage, instance, values["on_change"])
     if "id" in values and note_id(values["id"]) != entry.id:
         if values["id"] in content.paths:
             raise KernelError("id_taken", f"The id {values['id']} belongs to {content.paths[values['id']]}.",
@@ -42,14 +43,20 @@ def apply_fields(storage: Storage, instance: Instance, content: InstanceMap, ent
     return replace(entry, **changes)
 
 
-def change_rule(instance: Instance, value: Any) -> str | dict[str, Any] | None:
+def _change_rule(storage: Storage, instance: Instance, value: Any) -> str | dict[str, Any] | None:
     """Check an ``on_change`` rule; ``None`` removes it."""
     if value is None:
         return None
     rule = on_change(value, "on_change")
-    if isinstance(rule, dict) and "operation" in rule and rule["operation"] not in instance.extension.operations:
-        raise KernelError("invalid_value", f"{instance.extension.id} has no operation {rule['operation']!r}.",
-                          field="on_change", known=sorted(instance.extension.operations))
+    if isinstance(rule, dict) and "operation" in rule:
+        extension, operation = instance.extension, rule["operation"]
+        if operation not in extension.operations:
+            raise KernelError("invalid_value", f"{extension.id} has no operation {operation!r}.",
+                              field="on_change", known=sorted(extension.operations))
+        if problem := RuleInputChecks(storage.project.core).problem(extension, operation):
+            message, fields = problem
+            raise KernelError("invalid_value", f"{message} Use a compatible operation or a hint.",
+                              field="on_change", operation=operation, fields=fields)
     return rule
 
 
@@ -114,7 +121,7 @@ def _describe_folder(storage: Storage, instance: Instance, content: InstanceMap,
     if "about" in values:
         folder = replace(folder, about=one_line(values["about"], "about"))
     if "on_change" in values:
-        folder = replace(folder, on_change=change_rule(instance, values["on_change"]))
+        folder = replace(folder, on_change=_change_rule(storage, instance, values["on_change"]))
     if folder.about is None:
         raise KernelError("invalid_request", f"Say what the folder {path} is for with about.", path=path)
     if folder != content.folders.get(path):
