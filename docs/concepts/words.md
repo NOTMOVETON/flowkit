@@ -1,77 +1,101 @@
-# Which word does FlowKit use for what?
+# Каким словом что называется в FlowKit?
 
-One word stands for one thing, in the documents, the texts for agents, the commands and their answers. The tables give each word, what it means, the Russian word that the [design decisions](../index.md), which are in Russian, use for it, and the note that draws its line.
+У каждой вещи одно русское слово, и во всей документации стоит только оно. Тексты для агентов, команды и файлы — на английском, поэтому рядом указано имя, под которым та же вещь видна в них. Последний столбец ведёт к заметке, которая проводит границу слова.
 
-## Changes and sessions
+## Проект и его части
 
-| Word | What it is | Russian | More |
+| Слово | В командах и файлах | Что это | Подробнее |
 |---|---|---|---|
-| binding | what makes events reach a session: it follows an instance, carries a work or wrote a note with a change rule | привязка | [binding](binding.md) |
-| change rule | what happens when a certain file changes (`on_change`) | хук на изменение | [change rule](change-rule.md) |
-| event | something that happened to a note, a file or a work, told once to the sessions bound to it | событие | [events](../contracts/events.md) |
-| notice | the mark that a note which others rely on has a new edition; it stays until somebody confirms it | уведомление | [dependents](../contracts/dependents.md) |
-| registration | FlowKit taking note of a new or changed file: a new edition and an updated map (`register`, `accept`) | регистрация правки | [registration](../contracts/registration.md) |
-| session | one conversation of an agent with a project, known by its key | сессия | [session](session.md) |
+| проект | project, `flowkit.yaml` | папка с `flowkit.yaml`; ссылки и поиск не выходят за её границу | [проект](project.md) |
+| экземпляр | instance, `instance.yaml` | расширение, применённое к одному случаю: папка с картой, заметками, состоянием и местными правилами | [расширение и экземпляр](extension-and-instance.md) |
+| вложенный экземпляр | nested instance | экземпляр внутри папки другого экземпляра | [вложенный экземпляр](nested-instance.md) |
+| адрес | address | место экземпляра по вложенности, например `robotics.arm` | [адреса](../contracts/addresses.md) |
+| местные правила | local rules, `rules`, `skills` | как экземпляр меняет для себя поведение расширения | [местные правила](../contracts/local-rules.md) |
+| разрешение | approval, `approve` | то, что человек позволил на этой машине: проект, код, путь, секрет, внешний сервис, службу | [разрешения](../contracts/approvals.md) |
 
-## Notes
+## Заметки
 
-| Word | What it is | Russian | More |
+| Слово | В командах и файлах | Что это | Подробнее |
 |---|---|---|---|
-| edition | the number of a registered version of a note | редакция | [edition](edition.md) |
-| link | a connection from one note to another: written in the text, and recorded in the map with its meaning | ссылка | [link](link.md) |
-| map | `map.yaml` of an instance: folders with descriptions, and files with id, type, links and edition | карта | [map.yaml](../contracts/map-yaml.md) |
-| note | an ordinary file of an instance that the map records, without a header | заметка | [note](note.md) |
-| relation | what a link between two notes means, such as `based_on` | связь | [link](link.md) |
-| type | the description of a kind of note: what it is and when to create it | тип | [note types](../scenarios/define-note-types.md) |
+| заметка | note | обычный файл экземпляра, записанный в карте; шапки у него нет | [заметка](note.md) |
+| карта | map, `map.yaml` | папки с описаниями и файлы с именем, типом, ссылками и редакцией | [map.yaml](../contracts/map-yaml.md) |
+| имя заметки | id | постоянное имя, по которому на заметку ссылаются; от имени файла не зависит | [адреса](../contracts/addresses.md) |
+| ссылка | link, `link` | соединение двух заметок: стоит в тексте и записано в карте вместе со смыслом | [ссылка](link.md) |
+| связь | relation | смысл ссылки, например `based_on` | [ссылка](link.md) |
+| тип | type | описание вида заметок: что это и когда такую заводить | [типы заметок](../scenarios/define-note-types.md) |
+| редакция | edition | номер зарегистрированного текста заметки | [редакция](edition.md) |
+| регистрация | `register`, `accept` | FlowKit принимает новый или изменённый файл: новая редакция и обновлённая карта | [регистрация](../contracts/registration.md) |
+| правка извне | `changed_outside` | изменение файла, которое ещё не зарегистрировано | [обнаружение изменений](../contracts/change-detection.md) |
+| уведомление | notice, `notices` | отметка, что у заметки, на которую опираются другие, новая редакция; держится, пока её не подтвердят | [зависимые заметки](../contracts/dependents.md) |
 
-## Parts of FlowKit
+## Изменения и сессии
 
-| Word | What it is | Russian | More |
+| Слово | В командах и файлах | Что это | Подробнее |
 |---|---|---|---|
-| Core | the extension that comes with FlowKit and is available in every project | Core | [kernel, wrapper, Core](kernel-wrapper-core.md) |
-| extension | a method: skills, instructions, code, descriptions of types; no user data | расширение | [extension and instance](extension-and-instance.md) |
-| kernel | the mechanisms of FlowKit: commands, storage, search, checks | ядро | [kernel, wrapper, Core](kernel-wrapper-core.md) |
-| working mode | an extension read directly from its folder while it is developed | рабочий режим | [working mode](working-mode.md) |
-| wrapper | a thin layer between the kernel and an agent environment: the command line or a plugin | обёртка | [kernel, wrapper, Core](kernel-wrapper-core.md) |
+| сессия | session | один разговор агента с проектом; FlowKit узнаёт её по ключу | [сессия](session.md) |
+| событие | event | то, что случилось с заметкой, файлом или работой; каждой привязанной сессии сообщается один раз | [события](../contracts/events.md) |
+| привязка | binding, `follow` | причина, по которой события доходят до сессии: она следит за экземпляром, ведёт работу или написала заметку с правилом на изменение | [привязка](binding.md) |
+| правило на изменение | change rule, `on_change` | что произойдёт, когда изменится определённый файл | [правило на изменение](change-rule.md) |
+| вводный текст | entry, `open` | то, что агент получает, открыв проект или экземпляр | [вводные тексты](../contracts/entries.md) |
+| список наблюдения | `watchlist` | файлы, за которыми обёртка следит ради сессии | [список наблюдения](../contracts/watchlist.md) |
 
-## Projects and instances
+## Навыки и код
 
-| Word | What it is | Russian | More |
+| Слово | В командах и файлах | Что это | Подробнее |
 |---|---|---|---|
-| address | the place of an instance by nesting, such as `robotics.arm` | адрес | [addresses](../contracts/addresses.md) |
-| approval | what a person has allowed on this machine: a project, code, a path, a secret, an external service, a service | разрешение | [approvals](../contracts/approvals.md) |
-| instance | an extension applied to one case: a folder with a map, notes, state and local rules | экземпляр | [extension and instance](extension-and-instance.md) |
-| local rules | how an instance changes the behaviour of its extension for itself | местные правила | [local rules](../contracts/local-rules.md) |
-| project | a folder with `flowkit.yaml`; links and search do not cross its border | проект | [project](project.md) |
+| расширение | extension, `extension.yaml` | метод: навыки, инструкции, код, описания типов; данных пользователя в нём нет | [расширение и экземпляр](extension-and-instance.md) |
+| рабочий режим | working mode | расширение читается прямо из своей папки, пока его разрабатывают | [рабочий режим](working-mode.md) |
+| навык | skill | то, что агент открывает, чтобы получить один вид результата: описание, вход, результат, инструкция | [навык](skill.md) |
+| постановка | brief, `inputs` | единственный вход навыка; обязательно в нём только главное поле | [постановка](brief.md) |
+| настройка | setting, `settings` | значение из постановки, иначе из экземпляра, иначе из расширения | [постановка](brief.md) |
+| контракт | contract, `contracts/` | файл с описанием входа, результата или одной записи состояния. Заметки в `docs/contracts` тоже называются контрактами: они говорят, что гарантирует FlowKit | [файлы контрактов](../contracts/contract-files.md) |
+| поручение | assignment, `delegate` | задание, которое одна сессия передаёт другой; результат проверяется | [поручение](assignment.md) |
+| заказчик, исполнитель | owner, executor | кто дал поручение и кто его выполняет; заказчиком зовётся и тот, кто открывает навык с постановкой | [поручение](assignment.md) |
+| операция | operation, `call` | код расширения, который отвечает на один вызов и запускается только командой | [операция и программа](operation-and-program.md) |
+| программа | program, `run` | код расширения, который продолжает работать, например веб-страница; запускает его только человек | [операция и программа](operation-and-program.md) |
+| служба | service, `service-enable` | программа, которую держит запущенной диспетчер служб системы (systemd) | [службы](../contracts/services.md) |
+| внешний сервис | `search.external`, `search.http` | чужой сервер, которому отправляют текст, например ради смыслового поиска | [тексты, уходящие с машины](../contracts/note-texts-leaving.md) |
+| секрет | secret | файл с именем: ключ или данные входа. Его получает код расширения, а агенту он не показывается | [секрет](secret.md) |
 
-## Skills and code
+## Состояние
 
-| Word | What it is | Russian | More |
+| Слово | В командах и файлах | Что это | Подробнее |
 |---|---|---|---|
-| assignment | a job that one session hands to another, with a checked result | поручение | [assignment](assignment.md) |
-| brief | the single input of a skill; only its main field is required | постановка | [brief](brief.md) |
-| contract | a file that describes what goes into a skill or an operation and what comes out, or one record of the state. A note in `docs/contracts` is called a contract too: it says what FlowKit guarantees | описание входов и результатов; контракт | [contract files](../contracts/contract-files.md) |
-| operation | code of an extension that answers one call, run only through a command | операция | [operation or program](operation-and-program.md) |
-| program | code of an extension that keeps running, such as a web page; only a person starts it | программа | [operation or program](operation-and-program.md) |
-| secret | a file with a name, such as a key or a login file, that code of an extension gets and no agent is shown | секрет | [secret](secret.md) |
-| setting | a value taken from the brief, else from the instance, else from the extension | настройка | [brief](brief.md) |
-| skill | what an agent opens to get one kind of result: a description, inputs, a result, an instruction | навык | [skill](skill.md) |
+| состояние | state | память о ходе дела; её части объявляет расширение | [состояние](state.md) |
+| запись | record | одна единица в части состояния: у неё имя и поля | [части состояния](../contracts/state-parts.md) |
+| работа | work, `works` | запись о начатом деле, которое надо закончить | [работа](work.md) |
+| итог | `outcome` | что получилось, когда работу закрыли | [правила работ](../contracts/works.md) |
+| архив | archive, `archive/` | закрытые работы и старые редакции, на которые ещё ссылаются | [работы](../contracts/works.md), [редакция](edition.md) |
 
-## State
+## Поиск
 
-| Word | What it is | Russian | More |
+| Слово | В командах и файлах | Что это | Подробнее |
 |---|---|---|---|
-| archive | closed works, and old editions of notes that something still names | архив | [works](../contracts/works.md), [edition](edition.md) |
-| state | the memory of how the work goes, in parts that the extension declares | состояние | [state](state.md) |
-| work | a record in the state of something started that has to be finished | работа | [work](work.md) |
+| поиск по словам | `lexical` | находит заметки по основам слов; работает всегда | [поиск](../contracts/search.md) |
+| смысловой поиск | `semantic` | находит по близости смысла; нужна модель | [модели поиска](../contracts/search-models.md) |
+| внимательный поиск | `--careful` | вторая, более медленная модель перечитывает лучшие находки | [поиск](../contracts/search.md) |
+| формулировка | `--also` | тот же вопрос другими словами | [поиск](../contracts/search.md) |
+| фрагмент | chunk | кусок заметки, который индекс хранит и сравнивает отдельно | [индекс](../contracts/search-index.md) |
 
-## Words that are not used
+## Части самого FlowKit
 
-| Not this | In Russian | Say instead |
-|---|---|---|
-| space | пространство | instance; an instance inside another one is a [nested instance](nested-instance.md) |
-| roadmap | дорожная карта, роадмапа | [works](work.md), ordered with `parent` and `after` |
-| collection of notes | коллекция заметок | the notes of an instance, or a folder of them |
-| process, as a thing | процесс | the [skills](skill.md), what each needs as input, and the text about their order that an agent gets when it enters the instance |
+| Слово | В командах и файлах | Что это | Подробнее |
+|---|---|---|---|
+| ядро | kernel | механизмы FlowKit: команды, хранение, поиск, проверки | [ядро, обёртка, Core](kernel-wrapper-core.md) |
+| обёртка | wrapper, adapter | тонкий слой между ядром и средой агента: командная строка или плагин | [ядро, обёртка, Core](kernel-wrapper-core.md) |
+| Core | `core` | расширение, которое приходит вместе с FlowKit и доступно в каждом проекте | [ядро, обёртка, Core](kernel-wrapper-core.md) |
+| среда агента | environment | программа, в которой работает агент: Claude Code, Codex, терминал | [что работает само](../contracts/environments.md) |
+| хук | hook | код, который среда агента вызывает при своих событиях | [что работает само](../contracts/environments.md) |
 
-"Version" is said of an extension and of FlowKit; the number of a note is its edition. "Hook" is the word of agent environments for code they call at their events; what FlowKit does on a changed file is a change rule.
+## Слова, которых здесь нет
+
+| Не говорим | Почему и что вместо |
+|---|---|
+| пространство (space) | это экземпляр; если он внутри другого — [вложенный экземпляр](nested-instance.md) |
+| дорожная карта, роадмап (roadmap) | это [работы](work.md), упорядоченные полями `parent` и `after` |
+| коллекция заметок | это заметки экземпляра или его папка |
+| процесс как отдельная вещь | это [навыки](skill.md), то, что каждому нужно на вход, и текст об их порядке, который агент получает при входе в экземпляр |
+| хук на изменение | так раньше называли правило на изменение. Хук — слово сред агентов, FlowKit на изменённый файл отвечает правилом |
+| одобрение | это разрешение |
+
+«Версия» бывает у расширения и у самого FlowKit. Номер заметки — редакция.
