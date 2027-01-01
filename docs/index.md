@@ -442,6 +442,7 @@
 - [Почему после удаления записи YAML иногда остаётся комментарий?](decisions/yaml-comments-survive-removal.md)
 - [Почему правка меняет поле, а не файл, и ничего не блокирует?](decisions/fields-not-files.md)
 - [Почему операция не держит проект занятым?](decisions/operations-do-not-lock.md)
+- [Почему правка в рабочей папке меняет смысл повтора операции?](decisions/operation-receipts.md)
 
 **Поиск**
 

@@ -12,6 +12,7 @@ from ..context.parts import Owner
 from ..context.routing import Extensions, Router
 from ..errors import KernelError
 from ..extensions.contracts import operation_contract
+from ..extensions.store import folder_digest
 from ..io.content import read_content
 from ..io.files import project_lock, task_lock
 from ..io.paths import join, relative_path
@@ -180,18 +181,26 @@ def call_operation(kernel: Kernel, session: str | None, address: str, operation:
             owner = _owner(kernel, project, address, operation, origin)
             authorize(kernel, owner, operation)
             given = given_parts(state, owner.instance) if owner.instance else {}
-        effect = fingerprint({"address": address, "from": caller, "operation": operation, "inputs": dict(inputs),
-                              "extension": owner.extension.ref, "digest": owner.extension.digest})
+        mode: Mode = "human" if kernel.human else "agent"
+        extension = owner.extension
+        digest = folder_digest(extension.root) if extension.origin == "working" else extension.digest
+        # Older receipts always meant "human". Only a contract asking for the mode can observe the difference.
+        identity = {"address": address, "from": caller, "operation": operation, "inputs": dict(inputs),
+                    "extension": extension.ref, "digest": digest}
+        if mode == "agent" and "call.mode" in operation_contract(
+                extension, operation, "inputs", project.core).system.values():
+            identity["mode"] = mode
+        effect = fingerprint(identity)
         with kernel.database.transaction(RECEIPTS, write=False) as db:
             prior = replayed(db, namespace, request_id, effect)
         if prior is not None:
             return prior
         if owner.instance is not None:
             outcome = run_in_instance(kernel, state, owner.instance, operation, inputs, given, caller=origin,
-                                      mode="human")
+                                      mode=mode)
             return _finish(kernel, session, owner.instance, given, outcome,
                            lambda db, reply: save_receipt(db, namespace, request_id, effect, reply))
-        proposal = propose(kernel, project, owner, operation, inputs, state={}, caller=origin, mode="human")
+        proposal = propose(kernel, project, owner, operation, inputs, state={}, caller=origin, mode=mode)
         if proposal.state:
             raise KernelError("invalid_proposal", "A single call without an instance has no state to change.",
                               address=address, operation=operation)

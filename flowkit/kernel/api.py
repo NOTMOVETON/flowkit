@@ -102,8 +102,9 @@ class Kernel:
                  sources: Sources | None = None, cancelled: Callable[[], bool] | None = None,
                  confirm: Callable[[str], bool] | None = None, enter: Callable[[str], str] | None = None,
                  progress: Progress | None = None, kept: Kept | None = None, setup: Setup | None = None,
-                 session: str | None = None) -> None:
+                 session: str | None = None, human: bool = False) -> None:
         self._root = root
+        self.human = human
         self.user = user
         self.bundled = bundled
         self.sources = sources or default_sources(bundled)
@@ -296,7 +297,7 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
             validate(spec.arguments, args, label=command)
             kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
                             confirm=confirm, enter=enter, progress=progress, kept=kept, setup=setup,
-                            session=session)
+                            session=session, human=human)
             allowed = not refused or (spec.standing is not None and spec.standing(kernel, args))
         except KernelError as exc:
             if refused:

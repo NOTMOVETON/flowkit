@@ -149,7 +149,9 @@ def test_a_working_folder_is_approved_once(project, make_extension, runs):
     project.ok("approve", path=str(inside))
     project.ok("call", **arguments())
     (inside / "scripts/progress.py").write_text(FILES["scripts/progress.py"] + "# changed\n", encoding="utf-8")
+    project.fails("call", "request_id_conflict", **arguments())
     project.ok("call", **arguments(request_id="edited"))
+    assert project.ok("call", **arguments(request_id="edited"))["replayed"]
     inside.rename(project.root / "old")
     make_extension("my source", files=FILES, **MANIFEST).rename(inside)
     project.fails("call", "code_not_approved", **arguments(request_id="another folder"))
@@ -235,6 +237,23 @@ def test_inputs_may_come_from_flowkit(project, make_extension):
     assert done == {"folder": f"{project.root}/first", "mode": "human", "depth": "normal"}
     project.fails("call", "system_input", **arguments(inputs={"mode": "agent"}, request_id="2"))
     project.fails("call", "unknown_note", **arguments(inputs={"note": "none"}, request_id="3"))
+
+
+@pytest.mark.parametrize("address", ["first", "ext:sample"])
+def test_a_declared_call_mode_distinguishes_agent_and_person(project, make_extension, address):
+    contract = "system: {by: call.mode}\n"
+    code = "import json, sys\nprint(json.dumps({'result': {'done': json.load(sys.stdin)['inputs']['by']}}))\n"
+    changes = with_handler(code, inputs="contracts/in.yaml")
+    changes["files"]["contracts/in.yaml"] = contract
+    project.ok("install", source=str(make_extension(**changes)))
+    project.ok("connect", extension="sample", folder="first")
+    request = arguments(address=address, inputs={})
+    assert project.ok("call", human=False, **request)["done"] == "agent"
+    assert project.ok("call", human=False, **request)["replayed"]
+    project.fails("call", "request_id_conflict", human=True, **request)
+    request["request_id"] = "another"
+    assert project.ok("call", human=True, **request)["done"] == "human"
+    project.fails("call", "request_id_conflict", human=False, **request)
 
 
 def test_helpers_are_found_only_inside_the_extension(project, make_extension, monkeypatch):
