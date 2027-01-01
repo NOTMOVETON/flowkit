@@ -70,6 +70,8 @@ def _supervise(script: str, control: int) -> None:
     handler = os.fork()
     if handler == 0:
         os.close(control)
+        # A handler may stop its entire process group. Its reaper must survive that cancellation.
+        os.setpgid(0, 0)
         _run(script)
         return
     try:

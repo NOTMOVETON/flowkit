@@ -132,6 +132,7 @@ print(json.dumps({"result": {"cwd": os.getcwd(), "secret": os.environ.get("SECRE
     ("", None), ("sys.exit(3)", "handler_failed"), ("time.sleep(30)", "handler_timeout"),
     ("sys.stdout.close(); sys.stderr.close(); os.close(1); os.close(2); time.sleep(30)", "handler_timeout"),
     ("print('x' * 2000000)", "invalid_proposal"),
+    ("import signal; os.killpg(os.getpgrp(), signal.SIGTERM)", "handler_failed"),
 ])
 def test_the_operation_reaps_descendants_that_start_a_session(run, tmp_path, ending, error):
     code = """
@@ -160,7 +161,10 @@ os.read(ready, 1)
 print('{"result": {}}', flush=True)
 """ + ending
     if error:
-        assert refused(run, code, {}, 1 if error == "handler_timeout" else 10).code == error
+        problem = refused(run, code, {}, 1 if error == "handler_timeout" else 10)
+        assert problem.code == error
+        if "killpg" in ending:
+            assert problem.details["exit_code"] == -signal.SIGTERM
     else:
         assert run(code, {}) == {"result": {}}
     for path in (tmp_path / "child", tmp_path / "grandchild"):
