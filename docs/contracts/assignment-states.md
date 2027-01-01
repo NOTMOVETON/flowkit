@@ -83,11 +83,11 @@ flowkit --session worker assignments.complete $(cat ~/id) --request-id answer --
 ```
 error:
   code: schema_validation
-  message: 'robotics.reading.read outputs: ''summary'' is a required property'
+  message: 'robotics.reading.read outputs: {''answer'': ''Когда шум занижен.''} is not valid under any of the given schemas'
   details:
     label: robotics.reading.read outputs
     pointer: ''
-    constraint: required
+    constraint: anyOf
 ```
 
 Результат, не прошедший контракт, не сохраняется, статус не меняется, и исполнитель шлёт исправленный. Три поля можно добавить всегда, что бы ни говорил контракт: `brief` — постановка, как её поняли на деле; `assumptions` и `open_questions` — списки текстов.

@@ -60,6 +60,9 @@ grep '^##* ' opened.md
 ### From the extension `reading-list`
 ## The brief
 # Read a source
+## Choose the source
+## Read and summarise
+## Return the result
 ## Form of a summary
 ## Writing a note
 ### Rules of the instance `robotics.reading`

@@ -1,7 +1,28 @@
 # What reading gave.
-required: [summary, answer]
+type: object
+additionalProperties: false
+required: [answer]
+anyOf:
+  - required: [summary]
+  - required: [summary_text]
 properties:
-  summary: {type: string, pattern: '\S', description: Id of the summary note}
-  answer: The answer to the question, or the main point, in one to three sentences
-  trust: How far the source can be trusted for this, and why
-  read_next: Sources worth reading after this one
+  summary: {type: string, pattern: '\S', description: Id of the summary note in the reading-list instance}
+  summary_text: {type: string, pattern: '\S', description: Full summary from a single call}
+  answer:
+    type: [string, number, boolean, array, object]
+    pattern: '\S'
+    minItems: 1
+    minProperties: 1
+    description: The answer to the question, or the main point, in one to three sentences
+  trust:
+    type: [string, number, boolean, array, object]
+    pattern: '\S'
+    minItems: 1
+    minProperties: 1
+    description: How far the source can be trusted for this, and why
+  read_next:
+    type: [string, number, boolean, array, object]
+    pattern: '\S'
+    minItems: 1
+    minProperties: 1
+    description: Sources worth reading after this one
