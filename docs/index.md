@@ -458,6 +458,7 @@
 - [Почему у навыка один вход, и обязательно в нём только главное?](decisions/one-brief.md)
 - [Почему поля постановки заполняют трое: заказчик, FlowKit и настройка?](decisions/three-kinds-of-fields.md)
 - [Почему стандартные тексты и типы вынесены из ядра в Core?](decisions/core-holds-the-texts.md)
+- [Зачем вместе с FlowKit поставлять и Core, и `authoring`?](decisions/authoring-beside-core.md)
 - [Почему поручение можно создать, не зная исполнителя?](decisions/assignment-without-key.md)
 
 **Работы, состояние, параллельная работа**
