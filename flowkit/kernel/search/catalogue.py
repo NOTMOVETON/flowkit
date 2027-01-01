@@ -179,7 +179,9 @@ def _connect(folder: Path, busy_seconds: float) -> sqlite3.Connection:
             info = (folder / (_DATABASE + suffix)).lstat()
         except FileNotFoundError:
             continue
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        # SQLite can unlink a side file during lstat when the last connection closes.
+        # As in the project store, zero links means it has gone, several mean it is shared.
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink > 1:
             raise KernelError("unsafe_store", "The search index must consist of private regular files.",
                               path=str(path) + suffix)
     db = sqlite3.connect(path, isolation_level=None, timeout=busy_seconds)

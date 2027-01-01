@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 import shutil
 import sqlite3
 
@@ -117,6 +119,34 @@ def test_the_index_is_not_written_through_a_link(one, note, index_folder, tmp_pa
     (index_folder / "index.sqlite3").rename(target)
     (index_folder / "index.sqlite3").symlink_to(target)
     one.fails("search", "unsafe_store", instance="a", query="motor")
+
+
+def test_search_can_open_while_sqlite_removes_shared_memory(one, note, find, index_folder, tmp_path, monkeypatch):
+    note(one, "a", "n.md", "motor")
+    # lstat can still see the inode after the last connection has unlinked its name.
+    scratch = tmp_path / "vanishing"
+    with scratch.open("wb") as file:
+        scratch.unlink()
+        unlinked = os.fstat(file.fileno())
+    assert unlinked.st_nlink == 0
+    shared = index_folder / "index.sqlite3-shm"
+    original = Path.lstat
+
+    def during_close(path):
+        return unlinked if path == shared else original(path)
+
+    monkeypatch.setattr(Path, "lstat", during_close)
+    assert find(one, "motor") == ["n"]
+
+
+@pytest.mark.parametrize("suffix", ["", "-shm", "-wal", "-journal"])
+def test_search_still_refuses_hard_links(one, note, index_folder, tmp_path, suffix):
+    note(one, "a", "n.md", "motor")
+    path = index_folder / f"index.sqlite3{suffix}"
+    path.touch(exist_ok=True)
+    (tmp_path / "second-name").hardlink_to(path)
+    error = one.fails("search", "unsafe_store", instance="a", query="motor")
+    assert error["details"]["path"] == str(path)
 
 
 def test_other_rules_of_splitting_start_a_new_index(one, note, parts):
