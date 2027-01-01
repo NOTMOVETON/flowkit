@@ -16,8 +16,8 @@ from .vectors import VectorStore
 _FIRST_BATCH = 4
 _LARGEST_BATCH = 64
 _QUICK_SECONDS = 0.5
-# Every document has some similarity to every query. Among more documents than ``_JUDGED`` only
-# those count as found that are closer to the best one than to the average.
+# Keep positive matches in small result sets. In larger sets the average gives a baseline:
+# require a score at least halfway from the average to the best to cut weak matches.
 _JUDGED = 10
 _SHARE = 0.5
 

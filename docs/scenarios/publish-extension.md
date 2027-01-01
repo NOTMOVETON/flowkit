@@ -70,7 +70,7 @@ extension: decisions@1.0.0
 flowkit install git+https://example.org/methods.git@v1.0.0#decisions
 ```
 
-После `git+` идёт адрес со схемой `https`, `http`, `ssh`, `git` или `file`, затем `@` с тегом, веткой или полным хешем коммита, затем `#<папка в репозитории>`, если расширение лежит не в корне. FlowKit пользуется `git` этого компьютера и пароль не спрашивает, поэтому к закрытому репозиторию нужен доступ, который уже работает без вопросов.
+После `git+` идёт адрес со схемой `https`, `http`, `ssh`, `git` или `file`, затем `@` с тегом, веткой или полным хешем коммита, затем `#<папка в репозитории>`, если расширение лежит не в корне. Для закрытого репозитория сначала настройте доступ в git на каждой машине. В команде установки для HTTPS оставьте только адрес хоста и репозитория. При `unsupported_source` проверьте, нет ли перед хостом имени или токена либо после пути запроса. Для SSH подходит адрес вида `git+ssh://git@example.org/methods.git@v1.0.0#decisions`. [Правила адреса источника](../contracts/extension-sources.md#виды-источников).
 
 `requires: {core: ">=1.0"}` говорит, какой Core нужен расширению. FlowKit с другим откажется его устанавливать с `core_incompatible`.
 
@@ -92,7 +92,7 @@ flowkit connect decisions choices --description "Решения по робот�
 <!-- output -->
 ```
 ...
-Install this extension for all your projects and let agents run its operations as programs on this computer:
+Install this extension for all your projects and let agents run its code on this computer:
   extension: decisions@1.0.0
   description: Prepare decisions and record them with their reasons
   source: /home/you/wiki/vendor/decisions
@@ -149,7 +149,7 @@ extensions:
   status: installed
   version: 1.0.0
   code_approved: false
-Let agents run these operations as programs on this computer:
+Let agents run the code of this extension on this computer:
   extension: decisions@1.0.0
 ...
 approved: true

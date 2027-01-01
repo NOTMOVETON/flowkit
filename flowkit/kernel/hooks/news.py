@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Iterable, Iterator, Mapping
+from typing import TYPE_CHECKING, Collection, Iterable, Iterator, Mapping
 
 from ..errors import KernelError
-from ..project.tree import Instance
+from ..project.tree import Instance, Project
 from ..state.api import StateService, part_of
 from ..storage.api import parse_ref
 from .changelog import ChangeLog, Event
@@ -41,9 +41,14 @@ def _notes(state: StateService, instance: Instance, work: str) -> Iterator[tuple
         record = state.read(part_of(instance, part)).get(name, {})
     except KernelError:
         return  # A state file that is damaged now has no materials to offer.
-    for reference in map(parse_ref, record.get("materials", ())):
-        owner = state.storage.project.instances.get(reference.address) if reference.address else instance
-        if owner is not None:
+    yield from material_notes(state.storage.project, instance, record.get("materials", ()))
+
+
+def material_notes(project: Project, instance: Instance, references: Iterable[str]) -> Iterator[tuple[str, str]]:
+    """Name materials visible from a work by instance folder and note id."""
+    for reference in map(parse_ref, references):
+        owner = project.instances.get(reference.address) if reference.address else instance
+        if owner is not None and project.visible(instance, owner.extension.id):
             yield owner.path, reference.id
 
 
@@ -58,19 +63,24 @@ def concerns(binding: Binding, event: Event, materials: Materials) -> bool:
     if binding.kind == "work":
         if event.kind == "work":
             return (event.instance, event.name) == (binding.instance, binding.target)
-        return event.kind == "note" and (event.instance, event.name) in materials.get(
-            (binding.instance, binding.target), ())
-    if event.instance != binding.instance or not event.ruled:
+        return event.kind == "note" and event.note_key in materials.get((binding.instance, binding.target), ())
+    if not event.ruled:
         return False
-    return binding.kind == "follow" or (event.kind == "note" and event.name == binding.target)
+    if binding.kind == "follow":
+        return event.instance == binding.instance
+    return event.kind == "note" and event.note_key == (binding.instance, binding.target)
 
 
-def tell(kernel: Kernel, event: Event, materials: Materials) -> int:
+def tell(kernel: Kernel, event: Event, materials: Materials, *,
+         displaced: Collection[str] = (), takeover: str | None = None) -> int:
     """Write an event down, signal the sessions it concerns, and return its number."""
-    seq, following = ChangeLog(kernel.database).add(event), Following(kernel.database)
+    seq = ChangeLog(kernel.database).add(event, displaced=displaced, takeover=takeover)
+    following = Following(kernel.database)
+    # A signal may wake a reader immediately, so record the event and its recipients first.
     # A work may name materials of another instance.
     bindings = [*following.of_instance(event.instance),
                 *(item for item in (following.carried() if materials else ()) if item.instance != event.instance)]
-    signal(kernel.root, (item.session for item in bindings
-                         if item.session != event.author and item.covers(seq) and concerns(item, event, materials)))
+    interested = {item.session for item in bindings
+                  if item.session != event.author and item.covers(seq) and concerns(item, event, materials)}
+    signal(kernel.root, interested.union(displaced))
     return seq

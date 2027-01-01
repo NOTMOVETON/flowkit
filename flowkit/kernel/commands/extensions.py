@@ -23,7 +23,6 @@ from ..sessions.homes import settle_home
 from ..storage.api import NoteMove, StorageService, Transferred
 from .base import Command, arguments, flag, text
 from .consent import ask, code_lists, extension_facts
-from .programs import services_left
 from .project import describe_extensions
 from .storage import open_storage
 
@@ -93,8 +92,6 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
                        kernel.approvals, args.get("description"))
         moved = {**_follow_folder(kernel, done.instance), **done.moved}
         transferred = _take_over(kernel, done.instance.address)
-        if transferred:
-            _follow_folder(kernel, done.instance)  # A later move is recognized by the notes it has now.
         transferred.update(_refresh_git(kernel))
     instance = done.instance
     result: dict[str, Any] = {"address": instance.address, "path": instance.path,
@@ -111,8 +108,6 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
 
 def _follow_folder(kernel: Kernel, instance: Instance) -> dict[str, str]:
     """Let what is kept for an instance follow its folder if that was moved. Return the change of its address."""
-    if not kernel.database.exists:
-        return {}  # Nothing was ever kept.
     storage = open_storage(kernel)
     try:
         former = settle_home(kernel, instance, storage.maps.of(instance))
@@ -188,13 +183,12 @@ def _initialize(instance: Instance) -> dict[str, str]:
 def _disconnect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
     with project_lock(kernel.root):
-        left = services_left(kernel, kernel.project(), args["address"])
         # Before notes are handed over, so that a refusal leaves them where they are.
         plan_disconnect(kernel.root, args["address"], kernel.store, kernel.approvals)
         notes = _give_back(kernel, args["address"], args.get("merge_into_parent", False))
         done = disconnect(kernel.root, args["address"], kernel.store, kernel.approvals)
         notes.update(_refresh_git(kernel))
-    return {"address": args["address"], "path": done.path, "connected": False, **notes, **left,
+    return {"address": args["address"], "path": done.path, "connected": False, **notes,
             **({"extension_removed": done.extension} if done.extension else {}), **_moved(kernel, done.moved)}
 
 
@@ -211,8 +205,8 @@ def _install(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     extension, status = fetch_and_install(
         kernel.store, kernel.sources, args["source"], base=Path.cwd(),
         agree=lambda found, source: ask(
-            kernel, "Install this extension for all your projects and let agents run its operations as programs on "
-            "this computer", extension_facts(found, source), code_lists(found)))
+            kernel, "Install this extension for all your projects and let agents run its code on this computer",
+            extension_facts(found, source), code_lists(found)))
     kernel.approvals.approve_code(extension)
     record = kernel.store.index()[extension.ref]
     return {"extension": extension.ref, "description": extension.description, "status": status,
@@ -246,13 +240,13 @@ def _approve(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     folder = _selected(args)
     if folder is not None:
         extension = kernel.store.load_folder(folder)
-        ask(kernel, "Let agents run the operations of this folder as programs on this computer, now and after any "
-            "change in it", extension_facts(extension), code_lists(extension))
+        ask(kernel, "Let agents run code from this folder on this computer, now and after any change in it",
+            extension_facts(extension), code_lists(extension))
         kernel.approvals.approve_folder(folder)
         return {"path": str(folder), "extension": extension.ref, "approved": True,
                 **_approved(extension)}
     extension = kernel.store.load(kernel.store.resolve(args["extension"]))
-    ask(kernel, "Let agents run these operations as programs on this computer", extension_facts(extension),
+    ask(kernel, "Let agents run the code of this extension on this computer", extension_facts(extension),
         code_lists(extension))
     kernel.approvals.approve_code(extension)
     return {"extension": extension.ref, "digest": extension.digest, "approved": True,
@@ -262,10 +256,10 @@ def _approve(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
 def _unapprove(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     folder = _selected(args)
     if folder is not None:
-        ask(kernel, "Stop agents from running the operations of this folder", {"folder": folder})
+        ask(kernel, "Stop agents from running the code of this folder", {"folder": folder})
         return {"path": str(folder), "approved": False, "changed": kernel.approvals.revoke_folder(folder)}
     ref = kernel.store.resolve(args["extension"])
-    ask(kernel, "Stop agents from running the operations of this extension", {"extension": ref})
+    ask(kernel, "Stop agents from running the code of this extension", {"extension": ref})
     return {"extension": ref, "approved": False, "changed": kernel.approvals.revoke_code(ref)}
 
 
@@ -279,6 +273,7 @@ def _upgrade(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
         ask(kernel, f"Switch the instances of an extension in this project to another version{migrates}",
             {"project": kernel.root, "from": pin.ref, **extension_facts(target), "approval of its code": approval},
             code_lists(target))
+    # Ask before taking the lock so other commands can run while the person decides.
     with project_lock(kernel.root):
         return upgrade(kernel, args["extension"], target.version)
 
@@ -314,7 +309,7 @@ COMMANDS: tuple[Command, ...] = (
             _copy, positional=("extension", "folder")),
     Command("uninstall", "Remove an installed extension version.",
             arguments({"extension": _INSTALLED}, ["extension"]), _uninstall, "human", "optional", ("extension",)),
-    Command("approve", "Let the operations of an extension run.", _CODE, _approve, "human", "optional",
+    Command("approve", "Let the operations and programs of an extension run.", _CODE, _approve, "human", "optional",
             ("extension",)),
     Command("unapprove", "Withdraw the approval of extension code.", _CODE, _unapprove, "human", "optional",
             ("extension",)),

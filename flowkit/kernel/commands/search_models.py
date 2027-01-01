@@ -14,6 +14,17 @@ if TYPE_CHECKING:
 _TOLD = ".told-default-{model}"
 
 
+def project_model_warning(kernel: Kernel, name: str | None) -> dict[str, str] | None:
+    """Check a model named in flowkit.yaml against the registry, without preparing search."""
+    if name is None:
+        return None
+    try:
+        choose_model(kernel.search_parts.models, name, by_project=True)
+    except KernelError as exc:
+        return {"code": exc.code, "message": exc.message}
+    return None
+
+
 def model_hint(kernel: Kernel) -> dict[str, str]:
     """Tell once per machine that the default model has changed, if only the former one was downloaded."""
     try:

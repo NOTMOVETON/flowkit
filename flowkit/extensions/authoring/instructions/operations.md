@@ -70,8 +70,8 @@ programs:
     secrets: [service-key]                # optional
 ```
 
-- Only a person starts it, with `flowkit run <instance> board` or as a service with `flowkit service-enable`. Agents see it in `flowkit programs`. There are no schedules in an extension.
-- It runs in the folder of the instance with the environment of the person and finds `FLOWKIT_PROJECT_ROOT`, `FLOWKIT_INSTANCE`, `FLOWKIT_INSTANCE_FOLDER`, `FLOWKIT_EXTENSION_FOLDER`, `FLOWKIT_SETTINGS` (JSON), `FLOWKIT_BIN`, `FLOWKIT_SESSION` and its secrets, named as for operations.
+- `flowkit programs` lists it. Start it in the shell with `flowkit run <instance> board` only at the owner's explicit request. If you suggest it, wait for consent. Extensions have no schedules.
+- It runs in the folder of the instance with the environment of the calling shell and finds `FLOWKIT_PROJECT_ROOT`, `FLOWKIT_INSTANCE`, `FLOWKIT_INSTANCE_FOLDER`, `FLOWKIT_EXTENSION_FOLDER`, `FLOWKIT_SETTINGS` (JSON), `FLOWKIT_BIN`, `FLOWKIT_SESSION` and its secrets, named as for operations.
 - Unlike an operation it works in the project with commands: `$FLOWKIT_BIN <command> --root "$FLOWKIT_PROJECT_ROOT" --json`. It never edits maps and state itself. A note that it registers in a folder with a change rule, or a work that it creates, reaches the sessions that follow the instance.
 - End on SIGTERM. A second start is refused unless the program says `several: true`.
 

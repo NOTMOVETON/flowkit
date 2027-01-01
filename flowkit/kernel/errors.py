@@ -149,8 +149,6 @@ CODES: Mapping[str, str] = MappingProxyType({
     "unknown_program": "An extension has no program with this name.",
     "program_running": "The program runs already and may run only once.",
     "program_failed": "A program could not be started.",
-    "service_unavailable": "The machine has no service manager that FlowKit can use.",
-    "service_failed": "The service manager refused a request.",
     "handler_failed": "The code of an operation ended with a failure.",
     "handler_timeout": "The code of an operation did not finish in time.",
     "invalid_proposal": "The answer of an operation breaks the protocol.",

@@ -118,6 +118,14 @@ class Need:
         both = f"{set_command(self.secret)} && {allow}"
         return {"unbound": both, "missing": both, "not_granted": allow}.get(self.status)
 
+    def file_to_grant(self) -> SecretFile:
+        """Return the usable secret file before asking for or recording a person's agreement."""
+        if self.file is not None and self.unusable is None:
+            return self.file
+        problem = self.problem()
+        assert problem is not None
+        raise problem
+
     def problem(self) -> KernelError | None:
         """Say why the code cannot have the secret and what a person does about it."""
         address, details = self.instance.address, {"instance": self.instance.address, "need": self.name,
@@ -184,8 +192,14 @@ class Secrets:
         used = {bound_name(instance, name) for instance in instances for name in instance.extension.manifest["secrets"]}
         return [name for name in self.stores.names(place) if name not in used]
 
-    def allow(self, need: Need) -> None:
-        """Keep that a person agreed to the terms of a need as they were shown."""
+    def allow(self, need: Need, instance: Instance) -> None:
+        """Record the terms shown to a person if the secret can still be handed over on those terms."""
+        current = self.need(instance, need.name)
+        current.file_to_grant()
+        if current.terms != need.terms or instance.path != need.instance.path:
+            command = f"flowkit allow-secret {shlex.quote(need.instance.address)} {need.name}"
+            raise KernelError("secret_not_granted", "The terms changed while the question was open. "
+                              f"To see the new terms, run: {command}", command=command)
         assert need.terms is not None
         self._approvals.allow_secret(self._root, need.instance.path, need.name, need.terms)
 

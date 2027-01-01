@@ -17,7 +17,6 @@ from ..hooks.texts import change_text, failure_texts, failures
 from ..hooks.wait import Observed, Watched, nothing, observe, wait_for_change, watch
 from ..hooks.works import KnownWorks, Works
 from ..io.store import session_key
-from ..sessions.homes import update_homes
 from ..sessions.notices import Notices
 from ..storage.api import Change, StorageService
 from .base import Command, arguments, flag, text
@@ -46,15 +45,12 @@ def setup(kernel: Kernel) -> None:
         for area in (Notices, Following, ChangeLog, HookLog, Noticed, KnownWorks):
             area(kernel.database).move_folder(old, new)
 
-    def note_homes(changes: Sequence[Change]) -> tuple[()]:
-        update_homes(kernel, changes)
-        return ()
-
-    kernel.change_observers += [note_homes, notify_dependents, HookObserver(kernel)]
+    kernel.change_observers += [notify_dependents, HookObserver(kernel)]
     kernel.rename_observers += [lambda project, names: Notices(kernel.database).rename(project, names),
-                                lambda project, names: Following(kernel.database).rename(project, names)]
+                                lambda project, names: Following(kernel.database).rename(project, names),
+                                lambda project, names: ChangeLog(kernel.database).rename(project, names)]
     kernel.folder_observers.append(move_folder)
-    kernel.state_guards.append(lambda state, instance: Works(kernel).surround(state, instance))
+    kernel.state_guards.append(lambda state, instance, activate: Works(kernel).surround(state, instance, activate))
     kernel.providers.register("notices", _notices_sections, order=NOTICES_ORDER)
     kernel.open_observers.append(_begin)
 

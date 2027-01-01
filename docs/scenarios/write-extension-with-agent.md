@@ -34,7 +34,7 @@ flowkit connect authoring authoring
 
 <!-- output -->
 ```
-Install this extension for all your projects and let agents run its operations as programs on this computer:
+Install this extension for all your projects and let agents run its code on this computer:
   extension: authoring@1.1.0
 ...
 address: authoring

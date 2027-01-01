@@ -14,17 +14,20 @@ from typing import Any, Collection, Iterable, Iterator, Mapping, Protocol, Seque
 from ..errors import KernelError
 from ..io.kept import Kept
 from ..project.tree import Instance, Project
+from .definitions import known_type
 from .map import Entry, Folder, InstanceMap, parse_map
 from .model import (
-    Change, Check, Correction, Dependent, Edge, FileState, Forgotten, HeldRef, Linked, Move, Name, NoteMove, Observer,
-    Origin, ReferenceSource, Registered, Relation, RenameObserver, Rewriter, Rewritten, Target, Transferred, Unread,
+    Change, Check, Correction, Dependent, Edge, FileState, Forgotten, HeldRef, Linked, MapObserver, Move, Name, NoteMove,
+    Observer, Origin, ReferenceSource, Registered, Relation, RenameObserver, Rewriter, Rewritten, Target, Transferred,
+    Unread,
 )
 from .refs import Ref, parse_ref
 
 __all__ = ["Change", "Check", "Correction", "Dependent", "Edge", "Entry", "FileState", "Folder", "Forgotten",
-           "HeldRef", "InstanceMap", "Linked", "Maps", "Move", "Name", "NoteMove", "Observer", "Origin", "Ref",
-           "ReferenceSource", "Registered", "Relation", "RenameObserver", "Rewriter", "Rewritten", "StorageFactory",
-           "StorageService", "Target", "Transferred", "Unread", "parse_map", "parse_ref"]
+           "HeldRef", "InstanceMap", "Linked", "MapObserver", "Maps", "Move", "Name", "NoteMove", "Observer",
+           "Origin", "Ref", "ReferenceSource", "Registered", "Relation", "RenameObserver", "Rewriter", "Rewritten",
+           "StorageFactory", "StorageService", "Target", "Transferred", "Unread", "known_type", "parse_map",
+           "parse_ref"]
 
 
 class Maps(Protocol):
@@ -96,11 +99,11 @@ class StorageService(Protocol):
     def count_references(self, addresses: Iterable[str]) -> dict[str, int]:
         """Count the stored references to each address, as far as they can be read; see :meth:`not_checked`."""
 
-    def not_checked(self, *, links_only: bool = False) -> dict[str, Any]:
+    def not_checked(self, *, links_only: bool = False, reported_broken: bool = False) -> dict[str, Any]:
         """Name what may hold references and cannot be read: the field ``not_checked`` of an answer, or nothing.
 
         It lists address and reason of damaged maps and files of works, and of broken instances. With
-        ``links_only`` only damaged maps count.
+        ``links_only`` only maps count. Use ``reported_broken`` if the answer already lists broken instances.
         """
 
     # Files and their registered texts.
@@ -114,8 +117,8 @@ class StorageService(Protocol):
     def file_state(self, instance: Instance, path: str) -> FileState:
         """Compare one file with the map without changing anything."""
 
-    def file_digests(self, instance: Instance) -> dict[str, str]:
-        """Return the digest of every file that is or could be a note, by path."""
+    def file_digests(self, instance: Instance, *, failed: dict[str, KernelError] | None = None) -> dict[str, str]:
+        """Return note digests by path, optionally recording failures to read individual files."""
 
     def diff(self, instance: Instance, path: str) -> str | None:
         """Compare a registered file with its registered text; ``None`` when they cannot be compared."""
@@ -144,6 +147,11 @@ class StorageService(Protocol):
         ``values`` may set ``id``, ``type`` and ``about``. ``accept`` takes only notes that are in the
         map, ``force`` also new files that the map or git ignores. ``moved_from`` is the former path.
         """
+
+    def register_folder_files(self, instance: Instance, named: Sequence[str], new: Sequence[str],
+                              edited: Collection[str], values: Mapping[str, Any], seen: Mapping[str, str],
+                              ) -> tuple[list[Registered], list[dict[str, Any]], dict[str, KernelError]]:
+        """Return registered files, handovers, and failures of files found through folders."""
 
     def revert(self, instance: Instance, notes: Sequence[str]) -> list[tuple[str, bool]]:
         """Restore registered texts. Return each path and whether the file had to be written."""
@@ -200,8 +208,9 @@ class StorageService(Protocol):
     def problems(self, instances: Iterable[Instance]) -> dict[str, dict[str, Any] | KernelError]:
         """List the problems of instances by address and kind, or say why one cannot be looked at."""
 
-    def describe_registered(self, items: Sequence[Registered]) -> list[dict[str, Any]]:
-        """Describe the outcome of registering files for the agent that made them."""
+    def describe_registered(self, items: Sequence[Registered], *, unavailable: Collection[str] = (),
+                            ) -> list[dict[str, Any]]:
+        """Describe registered files, without reading prose at known unavailable project paths."""
 
     def describe_moves(self, changes: Sequence[Change]) -> list[dict[str, Any]]:
         """Describe the moves found by a check."""
@@ -214,13 +223,14 @@ class StorageFactory(Protocol):
     """Opens the notes of a project, for example the class ``Storage`` itself.
 
     ``observers`` learn of changes when they are published, and ``rename_observers`` at once of notes
-    that got another address or id. ``reference_sources`` name references to notes that others keep,
+    that got another address or id. ``map_observers`` learn of written maps under the lock.
+    ``reference_sources`` name references to notes that others keep,
     and ``reference_rewriters`` correct them. In ``kept`` the storage may leave what it can use again in the next
     command of the same process.
     """
 
     def __call__(self, project: Project, *, observers: Sequence[Observer] = (),
-                 rename_observers: Sequence[RenameObserver] = (),
+                 rename_observers: Sequence[RenameObserver] = (), map_observers: Sequence[MapObserver] = (),
                  reference_sources: Sequence[ReferenceSource] = (),
                  reference_rewriters: Sequence[Rewriter] = (), kept: Kept | None = None) -> StorageService:
         """Open the storage. This must be cheap: a command may do it several times."""

@@ -124,7 +124,7 @@ flowkit approve --path extensions/decisions
 <!-- output -->
 ```
 ...
-Let agents run the operations of this folder as programs on this computer, now and after any change in it:
+Let agents run code from this folder on this computer, now and after any change in it:
 ...
     publish (operations/publish.py): Sign a decision for the board of the team Asks for secrets: board-key, board-login.
 

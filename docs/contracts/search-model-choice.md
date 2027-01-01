@@ -46,7 +46,32 @@ error:
 ...
 ```
 
-При чтении `config.yaml` или `flowkit.yaml` имя модели не сверяется со списком. Если при локальном смысловом поиске задано неизвестное имя, поиск идёт по словам и сообщает `unknown_model`. Если имя задано проектом, сообщение указывает на `search.model` в `flowkit.yaml`. Чтобы подключить модель не из списка, нужен код: [замена части поиска](../scenarios/replace-search-part.md).
+При чтении `config.yaml` имя модели не сверяется со списком. Если при локальном смысловом поиске задано неизвестное имя, поиск идёт по словам и сообщает `unknown_model`. Чтобы подключить модель не из списка, нужен код: [замена части поиска](../scenarios/replace-search-part.md).
+
+## Имя модели в файле проекта
+
+В разрешённом проекте `flowkit status` сверяет имя из `flowkit.yaml` со списком моделей этой установки. Неизвестное имя даёт элемент `warnings` с полями `code: unknown_model` и `message`. Это видно и без сессии, даже если выбрали внешний сервис или выключили смысловой поиск. Проверке достаточно списка моделей, поэтому она обходится без индекса, файлов модели и настроек пользователя.
+
+<!-- run -->
+```sh
+printf 'search: {semantic: off, model: gemma}\n' >> flowkit.yaml
+flowkit status
+```
+
+<!-- output -->
+```
+...
+approved: true
+...
+broken: []
+...
+warnings:
+- code: unknown_model
+  message: 'FlowKit knows no local search model ''gemma'', which flowkit.yaml names under search.model. Choose one of: embeddinggemma-2, embeddinggemma-2-full, multilingual-e5-small.'
+...
+```
+
+Замените имя в `flowkit.yaml` одним из предложенных или удалите поле `model`. Пока оно задано, проект берёт его при выборе локальной модели: `search` сообщает тот же код в `unavailable` и ищет по словам, а `fetch-model` отказывает. Остальные команды проекта работают. [Почему это предупреждение](../decisions/project-search-model-warning.md).
 
 ## Когда меняется модель по умолчанию
 

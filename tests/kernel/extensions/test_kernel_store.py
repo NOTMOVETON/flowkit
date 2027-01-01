@@ -39,8 +39,11 @@ def test_changed_files_need_approval_again_and_reinstall_restores_them(sample, m
     assert item["modified"] is True and item["code_approved"] is False
     sample.ok("approve", extension="sample")
     assert sample.ok("extensions")["installed"][0]["code_approved"] is True
-    assert sample.ok("install", source=str(make_extension()))["status"] == "restored"
+    first_source = item["source"]
+    restored = sample.ok("install", source=str(make_extension("another-source")))
+    assert restored["status"] == "restored" and restored["source"] == first_source
     item = sample.ok("extensions")["installed"][0]
+    assert item["source"] == first_source
     assert "modified" not in item and item["code_approved"] is True
 
 

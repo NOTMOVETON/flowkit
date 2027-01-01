@@ -7,6 +7,7 @@ import shutil
 import pytest
 
 from flowkit.kernel import api
+from flowkit.kernel.sessions import homes
 
 
 def run(lab, session, command, **args):
@@ -169,3 +170,77 @@ def test_an_instance_is_known_by_the_notes_it_took_over(lab, note):
     connected = lab.ok("connect", extension="sample", folder="a/inner")
     assert connected["transferred"]["notes"] == 1
     assert move(lab, "a/inner", "c", address="a.inner")["addresses_changed"] == {"a.inner": "c"}
+
+
+@pytest.mark.parametrize("command", ["check", "register"])
+def test_both_maps_recognize_their_folders_after_handover(lab, note, monkeypatch, command):
+    """Use only the map match, as when moving between filesystems."""
+    monkeypatch.setattr(homes, "_stamp", lambda instance: "")
+    note("kept.md", "Remains in a\n")
+    note("leaving.md", "Moves into b\n")
+    note("existing.md", "Remains in b\n", instance="b")
+    for address in ("a", "b"):
+        run(lab, "s2", "follow", instance=address)
+
+    (lab.root / "a/leaving.md").rename(lab.root / "b/leaving.md")
+    if command == "check":
+        [checked] = lab.ok(command, instance="a")["instances"]
+        assert checked["crossed"][0]["to"] == "b:leaving"
+    else:
+        assert lab.ok(command, instance="b", paths=["leaving.md"])["crossed"][0]["to"] == "b:leaving"
+
+    assert move(lab, "a", "c")["addresses_changed"] == {"a": "c"}
+    assert move(lab, "b", "d")["addresses_changed"] == {"b": "d"}
+    assert {item["instance"] for item in run(lab, "s2", "follow")["bound"]} == {"c", "d"}
+
+
+def test_reconnection_refreshes_both_maps_for_another_move(lab, note, monkeypatch):
+    monkeypatch.setattr(homes, "_stamp", lambda instance: "")
+    note("kept.md", "Remains in a\n")
+    note("inner/first.md", "Moves into inner\n")
+    lab.ok("connect", extension="sample", folder="a/inner")
+    lab.ok("disconnect", address="a.inner")
+    note("inner/second.md", "Added while disconnected\n")
+
+    reconnected = lab.ok("connect", extension="sample", folder="a/inner")
+    assert reconnected["reconnected"] and reconnected["transferred"]["notes"] == 1
+    assert move(lab, "a/inner", "c", address="a.inner")["addresses_changed"] == {"a.inner": "c"}
+    assert move(lab, "a", "d")["addresses_changed"] == {"a": "d"}
+
+
+def test_merge_into_parent_refreshes_the_receiving_map(lab, note, monkeypatch):
+    monkeypatch.setattr(homes, "_stamp", lambda instance: "")
+    note("kept.md", "Remains in a\n")
+    lab.ok("connect", extension="sample", folder="a/inner")
+    lab.write("a/inner/note.md", "In inner\n")
+    lab.ok("register", instance="a.inner", paths=["note.md"])
+    assert lab.ok("disconnect", address="a.inner", merge_into_parent=True)["transferred"]["notes"] == 1
+
+    assert move(lab, "a", "c")["addresses_changed"] == {"a": "c"}
+
+
+@pytest.mark.parametrize("changed_map", [False, True])
+def test_seen_state_and_presence_follow_an_empty_or_changed_map(lab, note, changed_map):
+    if changed_map:
+        note("n.md")
+    run(lab, "s2", "set", instance="a", target="works.task", changes=["title=Seen title", "now=Seen note"])
+    if changed_map:
+        lab.write("a/map.yaml", lab.read("a/map.yaml").replace("id: n", "id: another"))
+    assert move(lab, "a", "c")["addresses_changed"] == {"a": "c"}
+    assert run(lab, "s3", "state", instance="c")["open_in_another_session"] == ["works.task"]
+    assert run(lab, "s2", "set", instance="c", target="works.task", changes=["title=New title"])["fields"] == {
+        "title": "New title"}
+    refused = api.dispatch("set", {"instance": "c", "target": "works.task", "changes": ["title=Third title"]},
+                           session="s3", root=lab.root)
+    assert refused["error"]["code"] == "field_changed"
+
+
+def test_recreated_empty_instance_does_not_inherit_bindings(lab):
+    run(lab, "s2", "follow", instance="a")
+    instance_text = lab.read("a/instance.yaml")
+    shutil.rmtree(lab.root / "a")
+    lab.ok("disconnect", address="a")
+    lab.write("c/instance.yaml", instance_text)
+
+    assert "addresses_changed" not in lab.ok("connect", extension="sample", folder="c")
+    assert nothing_followed(lab, "c")

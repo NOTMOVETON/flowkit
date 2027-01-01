@@ -407,7 +407,7 @@ HUMAN = [command.name for command in api.COMMANDS if command.audience == "human"
 
 
 @pytest.mark.parametrize("host", [None, *HOSTS])
-def test_no_command_for_a_person_is_a_tool(space, services, monkeypatch, host):
+def test_human_commands_and_run_are_never_tools(space, services, monkeypatch, host):
     """Neither under any spelling of its name nor when the server happens to run in a terminal."""
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
     monkeypatch.setattr(sys.stdout, "isatty", lambda: True, raising=False)
@@ -416,7 +416,7 @@ def test_no_command_for_a_person_is_a_tool(space, services, monkeypatch, host):
     def dispatch(command, args, **options):
         asked.append((command, options))
         return services.dispatch(command, args, **options)
-    names = [spelling for name in HUMAN for spelling in (
+    names = [spelling for name in [*HUMAN, "run"] for spelling in (
         "flowkit_" + name.replace(".", "_").replace("-", "_"), f"flowkit_{name}", name)]
     replies = _exchange(HOSTS.get(host, Host()), Services(dispatch, services.bindings),
                         *(_call(number, name, project_root=str(space.root)) for number, name in enumerate(names)),

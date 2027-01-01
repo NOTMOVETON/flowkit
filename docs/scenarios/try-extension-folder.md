@@ -150,7 +150,7 @@ flowkit disconnect signed
 
 <!-- output -->
 ```
-Let agents run the operations of this folder as programs on this computer, now and after any change in it:
+Let agents run code from this folder on this computer, now and after any change in it:
   extension: signature@1.0.0
   description: Sign a text with a key, so that a service which has the same key can check where it came from
   folder: /home/you/wiki/sigs

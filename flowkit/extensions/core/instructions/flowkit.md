@@ -10,7 +10,7 @@ An extension supplies skills. An instance applies an extension in one folder wit
 
 You hear about your active works and notes you wrote with change rules. For other changes use `flowkit follow <instance>`.
 
-Use commands to change maps and state or run extension code. Pass the same `--session <key>` throughout.
+Change maps and state only through commands. Keep one `--session <key>` in the shell. Never run extension files directly. Use `flowkit run` only at the owner's explicit request. If you suggest it, wait for consent.
 
 Only record or fix a remark at the owner’s explicit request. Record with `flowkit feedback.add` and find remarks with `flowkit feedback.list`.
 

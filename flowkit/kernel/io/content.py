@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import difflib
 import hashlib
 import os
 from pathlib import Path
-from typing import Mapping
+from typing import ContextManager, Iterator, Mapping
 
 from ..errors import KernelError
-from .files import checked_path, read_bytes, write_bytes
+from .files import checked_path, read_bytes, text_bytes, write_bytes
 from .paths import anchored
 
 _CHUNK = 1024 * 1024
@@ -46,12 +47,21 @@ def read_content(root: Path, path: str) -> Content | None:
             return None
         if exc.code != "file_too_large":
             raise
-        return Content(_digest_large(root / path), None)
+        try:
+            return Content(_digest_large(root / path), None)
+        except FileNotFoundError:
+            return None
+        except KernelError as error:
+            if error.code not in ("missing_file", "invalid_path"):
+                raise
+            return None
+        except OSError as error:
+            raise KernelError("file_error", f"Cannot access {path}: {error.strerror}", path=path) from error
     return Content(digest_of(data), data)
 
 
-def remove_file(root: Path, path: str) -> None:
-    """Delete a file and its folder if that becomes empty. A missing file is fine."""
+def remove_file(root: Path, path: str, *, prune: bool = True) -> None:
+    """Delete a file, normally also its folder if that becomes empty. A missing file is fine."""
     try:
         target = checked_path(root / path, directory=False)
     except KernelError as exc:
@@ -59,26 +69,66 @@ def remove_file(root: Path, path: str) -> None:
             raise
         return
     target.unlink(missing_ok=True)
-    if not any(target.parent.iterdir()):
+    if prune and not any(target.parent.iterdir()):
         target.parent.rmdir()
 
 
+def replace_texts(root: Path, contents: Mapping[Path, str]) -> None:
+    """Check every new text and write all of them through one replacement boundary."""
+    with replacing_texts(root, contents):
+        pass
+
+
+def replacing_texts(root: Path, contents: Mapping[Path, str]) -> ContextManager[None]:
+    """Check every new text and write all of them, with rollback through the end of the block."""
+    return replacing_files(root, {path: text_bytes(str(path), value) for path, value in contents.items()})
+
+
 def replace_files(root: Path, contents: Mapping[Path, bytes]) -> None:
-    """Write several files, given by absolute path, in order. After a failure put back what was written."""
+    """Write files in order and restore their previous contents if publication fails."""
+    with replacing_files(root, contents):
+        pass
+
+
+@contextmanager
+def replacing_files(root: Path, contents: Mapping[Path, bytes]) -> Iterator[None]:
+    """Write files in order. Restore their previous contents if writing or the block fails."""
     before = {path: read_bytes(*anchored(root, path)) if os.path.lexists(path) else None for path in contents}
-    begun = []
+    folders = {path.parent for path in contents if path.parent.is_dir()}
+    begun: list[Path] = []
     try:
         for path, data in contents.items():
+            # Publication may fail after the rename, for example when syncing its parent folder.
             begun.append(path)
             write_bytes(*anchored(root, path), data)
-    except BaseException:
-        for path in begun:
-            old = before[path]
-            if old is None:
-                remove_file(*anchored(root, path))
-            else:
-                write_bytes(*anchored(root, path), old)
+        yield
+    except BaseException as exc:
+        failed = []
+        for path in reversed(begun):
+            try:
+                _restore_file(root, path, before[path], contents[path], prune=path.parent not in folders)
+            except (KernelError, OSError):
+                failed.append(str(path))
+        if failed:
+            raise KernelError("file_error", f"File replacement failed and could not restore {', '.join(failed)}. "
+                              "Check those files before retrying.", paths=failed) from exc
         raise
+
+
+def _restore_file(root: Path, path: Path, before: bytes | None, after: bytes, *, prune: bool) -> None:
+    base, relative = anchored(root, path)
+    if before is None:
+        if os.path.lexists(path):
+            remove_file(base, relative, prune=prune)
+        return
+    try:
+        current = read_bytes(base, relative, max_bytes=max(len(before), len(after)))
+    except KernelError as exc:
+        if exc.code != "missing_file":
+            raise
+        current = None
+    if current != before:
+        write_bytes(base, relative, before)
 
 
 def unified_diff(before: bytes, after: bytes, path: str) -> str | None:

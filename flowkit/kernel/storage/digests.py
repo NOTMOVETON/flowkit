@@ -36,6 +36,8 @@ class Digests:
             status = checked_path(self.root / path, directory=False).lstat()
         except FileNotFoundError:
             return self._forget(path)
+        except OSError as exc:
+            raise KernelError("file_error", f"Cannot access {path}: {exc.strerror}", path=path) from exc
         except KernelError as exc:
             if exc.code not in ("missing_file", "invalid_path"):
                 raise

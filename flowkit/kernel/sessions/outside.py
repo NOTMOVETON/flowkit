@@ -11,23 +11,29 @@ from ..project.tree import Project
 from ..storage.api import Name
 
 _FORGET_SECONDS = 30 * 24 * 3600
+_EDIT_SECONDS = 120
 _TABLES = Area("outside", ((
     """CREATE TABLE first_checks (
         session TEXT NOT NULL, instance TEXT NOT NULL, at REAL NOT NULL,
         PRIMARY KEY(session, instance)) WITHOUT ROWID""",
-    # A row without a digest is a note that the session knows: it has registered it or saw it without an edit.
+    # A row without a digest used to cover both registration and preparation for editing.
     """CREATE TABLE outside_edits (
         session TEXT NOT NULL, instance TEXT NOT NULL, note TEXT NOT NULL, digest TEXT,
         told INTEGER NOT NULL DEFAULT 0, at REAL NOT NULL,
         PRIMARY KEY(session, instance, note)) WITHOUT ROWID""",
-),))
+), (
+    # Old rows cannot distinguish an actual registration from a long-abandoned preparation.
+    "DELETE FROM outside_edits WHERE digest IS NULL",
+    "ALTER TABLE outside_edits ADD COLUMN prepared TEXT",
+)))
 
 
 class OutsideEdits:
     """The marks of one session; without a session nothing is remembered.
 
-    A mark names a note by id and holds the digest that was registered then: once another text is
-    registered, the mark means nothing. Instances are told apart by their folder.
+    A mark names a note by id and holds the digest that was registered when an outside edit was found.
+    A preparation records the clean digest for one imminent edit, while a registration makes the note known.
+    Instances are told apart by their folder.
     """
 
     def __init__(self, store: Store, session: str | None) -> None:
@@ -74,7 +80,7 @@ class OutsideEdits:
             row = db.execute("SELECT digest, told FROM outside_edits WHERE session=? AND instance=? AND note=?",
                              (self._session, instance, note)).fetchone()
             told = row is not None and row["digest"] == digest and row["told"]
-            db.execute("INSERT OR REPLACE INTO outside_edits VALUES (?, ?, ?, ?, 1, ?)",
+            db.execute("INSERT OR REPLACE INTO outside_edits VALUES (?, ?, ?, ?, 1, ?, NULL)",
                        (self._session, instance, note, digest, time.time()))
         return not told
 
@@ -87,20 +93,31 @@ class OutsideEdits:
                               "AND digest IS NOT NULL", (self._session, instance)).fetchall()
         return {row["note"]: row["digest"] for row in rows}
 
+    def prepare_edit(self, instance: str, note: str, digest: str) -> None:
+        """Remember a clean file about to be edited, unless its registration already makes it known."""
+        if self._session is None:
+            return
+        with self._store.transaction(_TABLES) as db:
+            db.execute("""INSERT INTO outside_edits VALUES (?, ?, ?, NULL, 0, ?, ?)
+                          ON CONFLICT(session, instance, note) DO UPDATE SET digest=NULL, told=0,
+                              at=excluded.at, prepared=excluded.prepared
+                          WHERE digest IS NOT NULL OR prepared IS NOT NULL""",
+                       (self._session, instance, note, time.time(), digest))
+
     def own(self, instance: str, notes: Iterable[str]) -> None:
-        """Remember notes that the session has registered, or is about to edit; their next edit is taken for its own."""
+        """Remember that this session registered these notes, consuming any preparations."""
         if self._session is None:
             return
         now = time.time()
         with self._store.transaction(_TABLES) as db:
-            db.executemany("INSERT OR REPLACE INTO outside_edits VALUES (?, ?, ?, NULL, 0, ?)",
+            db.executemany("INSERT OR REPLACE INTO outside_edits VALUES (?, ?, ?, NULL, 0, ?, NULL)",
                            [(self._session, instance, note, now) for note in notes])
 
     def settle(self, instance: str, notes: Iterable[str]) -> None:
         """Remove the marks of all sessions from notes that have their registered text again."""
         with self._store.transaction(_TABLES) as db:
-            db.executemany("DELETE FROM outside_edits WHERE instance=? AND note=? AND digest IS NOT NULL",
-                           [(instance, note) for note in notes])
+            db.executemany("DELETE FROM outside_edits WHERE instance=? AND note=? "
+                           "AND (digest IS NOT NULL OR prepared IS NOT NULL)", [(instance, note) for note in notes])
 
     def rename(self, project: Project, names: Mapping[Name, Name]) -> None:
         """Let the marks of all sessions follow notes that got another address or id."""
@@ -113,9 +130,9 @@ class OutsideEdits:
             rows = [row for place in moves
                     for row in db.execute("SELECT * FROM outside_edits WHERE instance=? AND note=?", place).fetchall()]
             db.executemany("DELETE FROM outside_edits WHERE instance=? AND note=?", list(moves))
-            db.executemany("INSERT OR REPLACE INTO outside_edits VALUES (?, ?, ?, ?, ?, ?)",
-                           [(row["session"], *moves[row["instance"], row["note"]], row["digest"], row["told"], row["at"])
-                            for row in rows])
+            db.executemany("INSERT OR REPLACE INTO outside_edits VALUES (?, ?, ?, ?, ?, ?, ?)",
+                           [(row["session"], *moves[row["instance"], row["note"]], row["digest"], row["told"], row["at"],
+                             row["prepared"]) for row in rows])
 
     def looked(self, instance: str) -> bool:
         """Tell whether the session has checked an instance before; without a session there is nothing to remember."""
@@ -139,11 +156,15 @@ class OutsideEdits:
                           (self._session, instance)).fetchone() is not None
 
     def _find(self, db: sqlite3.Connection, instance: str, changed: Mapping[str, str], now: float) -> None:
-        """Mark edits that were there before the session, but for notes it knows. A mark of another text is void."""
-        db.executemany("""INSERT INTO outside_edits VALUES (?, ?, ?, ?, 0, ?)
+        """Mark edits from before the session, except for known notes and recent preparations at this digest."""
+        db.executemany("""INSERT INTO outside_edits VALUES (?, ?, ?, ?, 0, ?, NULL)
                           ON CONFLICT(session, instance, note) DO UPDATE SET digest=excluded.digest, told=0,
-                              at=excluded.at WHERE digest IS NOT NULL AND digest != excluded.digest""",
-                       [(self._session, instance, note, digest, now) for note, digest in changed.items()])
+                              at=excluded.at, prepared=NULL
+                          WHERE (digest IS NOT NULL AND digest != excluded.digest)
+                             OR (prepared IS NOT NULL AND
+                                 (prepared != excluded.digest OR at < ? OR at > excluded.at))""",
+                       [(self._session, instance, note, digest, now, now - _EDIT_SECONDS)
+                        for note, digest in changed.items()])
 
     def _drop(self, instance: str, notes: Iterable[str]) -> None:
         with self._store.transaction(_TABLES) as db:

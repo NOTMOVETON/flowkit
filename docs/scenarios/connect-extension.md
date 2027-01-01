@@ -76,14 +76,14 @@ flowkit install ~/flowkit/examples/extensions/reading-list
 
 <!-- output -->
 ```
-Install this extension for all your projects and let agents run its operations as programs on this computer:
+Install this extension for all your projects and let agents run its code on this computer:
   extension: reading-list@1.0.0
   description: Keep a queue of things to read and turn each into a short summary
   source: /home/you/flowkit/examples/extensions/reading-list
   digest: <digest>
   operations:
     next (operations/next.py): Return the item that is being read, or start the next waiting one, by priority and then in order
-  programs, which only you start:
+  programs:
     board (python3 programs/board.py): A page in the browser with the works and the queue
 
 Type yes to go on: yes

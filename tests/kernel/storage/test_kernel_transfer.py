@@ -6,6 +6,8 @@ import json
 
 import pytest
 
+from flowkit.kernel.storage import register
+
 
 def files(workspace, folder: str) -> dict:
     return workspace.yaml(f"{folder}/map.yaml")["files"]
@@ -208,6 +210,61 @@ def test_a_refused_registration_hands_nothing_over(leaving, command, code, args)
     crossed = leaving.ok("register", instance="b", paths=["x.md"], moved_from="a:x", type="claim")["crossed"]
     assert crossed == [{"from": "a:x", "to": "b:x", "path": "b/x.md"}]
     assert leaving.ok("read", instance="a", ref="b:x@1")["archived"] is True
+
+
+def test_a_folder_skips_a_move_whose_edition_cannot_be_read(two, note):
+    note(two, "a", "bad.md", "Trouble")
+    note(two, "a", "good.md", "Ready")
+    note(two, "a", "source.md")
+    two.ok("link", instance="a", note="source", relation="about", targets=["bad@1", "good"])
+    edition = two.root / "a/archive/editions/bad/1.md"
+    edition.unlink()
+    edition.mkdir()
+    (two.root / "b/wiki").mkdir()
+    for name in ("bad.md", "good.md"):
+        (two.root / "a" / name).rename(two.root / "b/wiki" / name)
+    two.write("b/wiki/new.md", "New text")
+
+    error = two.fails("register", "invalid_path", instance="b", paths=["wiki", "wiki/bad.md"])
+    assert error["details"]["path"] == "a/archive/editions/bad/1.md"
+    assert set(files(two, "a")) == {"bad.md", "good.md", "source.md"} and files(two, "b") == {}
+
+    done = two.ok("register", instance="b", paths=["wiki"])
+    assert done["crossed"] == [{"from": "a:good", "to": "b:good", "path": "b/wiki/good.md"}]
+    assert done["skipped"]["count"] == 1
+    assert done["skipped"]["files"] == [{"path": "wiki/bad.md", "code": "invalid_path", "message": error["message"]}]
+    assert set(files(two, "b")) == {"wiki/good.md", "wiki/new.md"}
+    assert set(files(two, "a")) == {"bad.md", "source.md"}
+    assert files(two, "a")["source.md"]["links"]["about"] == ["bad@1", "b:good"]
+
+
+def test_a_folder_does_not_pick_one_of_two_identical_arrivals(two, note):
+    note(two, "a", "x.md", "Same text")
+    (two.root / "a/x.md").unlink()
+    two.write("b/wiki/one.md", "Same text")
+    two.write("b/wiki/two.md", "Same text")
+    done = two.ok("register", instance="b", paths=["wiki"])
+    assert "crossed" not in done and "skipped" not in done
+    assert {item["path"]: item["status"] for item in done["notes"]} == {"wiki/one.md": "new", "wiki/two.md": "new"}
+    assert set(files(two, "a")) == {"x.md"}
+
+
+def test_a_folder_skips_a_move_if_the_file_changes_during_planning(two, note, monkeypatch):
+    note(two, "a", "moving.md", "Registered text")
+    (two.root / "b/wiki").mkdir()
+    (two.root / "a/moving.md").rename(two.root / "b/wiki/moving.md")
+    two.write("b/wiki/new.md", "New text")
+    current = register._current
+
+    def edited(storage, instance, path):
+        if path == "wiki/moving.md":
+            two.write("b/wiki/moving.md", "An edit between the scan and registration")
+        return current(storage, instance, path)
+
+    monkeypatch.setattr(register, "_current", edited)
+    done = two.ok("register", instance="b", paths=["wiki"])
+    assert "crossed" not in done and done["skipped"]["files"][0]["path"] == "wiki/moving.md"
+    assert set(files(two, "a")) == {"moving.md"} and set(files(two, "b")) == {"wiki/new.md"}
 
 
 def test_a_refused_disconnect_gives_no_notes_back(sample, note):

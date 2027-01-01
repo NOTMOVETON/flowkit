@@ -81,7 +81,7 @@ A  robotics/state/works.yaml
 <!-- run -->
 ```sh
 cat .gitattributes
-git config --local merge.flowkit.driver | cut -d';' -f1
+git config --local merge.flowkit.driver | cut -d';' -f2 | cut -c2-
 ```
 <!-- output -->
 ```
@@ -90,7 +90,7 @@ git config --local merge.flowkit.driver | cut -d';' -f1
 /robotics/map.yaml merge=flowkit
 /robotics/state/works.yaml merge=flowkit
 # End of the FlowKit list.
-o=$(flowkit merge-file -- %O %A %B %P 2>&1)
+o=$(flowkit merge-file -- "$@" 2>&1)
 ```
 
 А в настройках этого клона, `.git/config`, он называет программу, которая сливает эти файлы. Эту часть git при клонировании не копирует, поэтому в клоне выполните `flowkit setup-git`. Кто и когда обновляет список, описано в [настройке git](git-merge-setup.md), само слияние — в заметке [о слиянии веток](merging.md).

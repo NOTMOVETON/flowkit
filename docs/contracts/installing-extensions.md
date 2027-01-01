@@ -36,7 +36,7 @@ flowkit install ../naming
 
 <!-- output -->
 ```
-Install this extension for all your projects and let agents run its operations as programs on this computer:
+Install this extension for all your projects and let agents run its code on this computer:
   extension: minimal@1.0.0
   description: Name things so that a newcomer understands them
   source: /home/you/naming
@@ -76,7 +76,7 @@ approved_operations: []
 - изменённая копия всё ещё даёт свои тексты, но `flowkit extensions` показывает `modified: true`, а код не запускается, пока человек не разрешит его снова;
 - лишняя запись вроде `__pycache__` делает версию непригодной с ошибкой `extension_integrity`, поэтому не запускайте файлы из хранилища руками.
 
-В обоих случаях `install` с прежним источником восстанавливает копию. Чтобы править файлы, [создайте свою копию](copying-extensions.md) из целой установленной версии.
+В обоих случаях `install` восстанавливает копию, если источник даёт те же файлы. Источник можно указать другой, в индексе остаётся запись первой установки. Чтобы править файлы, [создайте свою копию](copying-extensions.md) из целой установленной версии.
 
 ## Одна версия — одно содержимое
 

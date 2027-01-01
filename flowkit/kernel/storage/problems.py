@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 from ..errors import KernelError
+from ..extensions.checks import RuleInputChecks
 from ..project.tree import Instance
 from . import archive
 from .check import compare
 from .crossing import claims
 from .definitions import check_relation, known_type
 from .links import edges, resolve
+from .map import InstanceMap
 from .prose_index import ProseIndex
 from .refs import Ref, parse_ref
 from .relink import lost_addresses
@@ -22,25 +24,28 @@ if TYPE_CHECKING:
 def problems(storage: Storage, instances: Iterable[Instance]) -> dict[str, dict[str, Any] | KernelError]:
     """List the problems of instances by address and kind, or say why one cannot be looked at."""
     index = ProseIndex(storage)
+    rule_checks = RuleInputChecks(storage.project.core)
     found: dict[str, dict[str, Any] | KernelError] = {}
     for instance in instances:
         try:
-            found[instance.address] = _problems_of(storage, instance, index)
+            found[instance.address] = _problems_of(storage, instance, index, rule_checks)
         except KernelError as exc:
             found[instance.address] = exc
     return found
 
 
-def _problems_of(storage: Storage, instance: Instance, index: ProseIndex) -> dict[str, Any]:
+def _problems_of(storage: Storage, instance: Instance, index: ProseIndex,
+                 rule_checks: RuleInputChecks) -> dict[str, Any]:
     """List the problems of one instance by kind; kinds without problems are left out."""
     content = storage.maps.of(instance)
     checked = compare(storage, instance, content)
-    prose = {note.entry.id: index.report(instance, note.path) for note in index.notes
+    prose = {note.entry.id: index.report(instance, note.path, boundaries=True) for note in index.notes
              if note.address == instance.address}
     found: dict[str, Any] = {
         "lost_addresses": lost_addresses(storage, instance),
         "dangling_links": _dangling(storage, instance),
         "unknown_types": _unknown_types(storage, instance),
+        "invalid_rules": _invalid_rules(instance, content, rule_checks),
         "unfit_links": _unfit(storage, instance),
         "dead_materials": _dead_materials(storage, instance),
         "broken_prose": _by_note(prose, "broken_prose"),
@@ -84,6 +89,25 @@ def _unknown_types(storage: Storage, instance: Instance) -> list[dict[str, str]]
             known_type(storage.project, instance, entry.type)
         except KernelError:
             result.append({"note": entry.id, "type": entry.type})
+    return result
+
+
+def _invalid_rules(instance: Instance, content: InstanceMap, checks: RuleInputChecks) -> list[dict[str, Any]]:
+    """Find rules in the map that name missing or incompatible operations."""
+    result = []
+    extension = instance.extension
+    for kind, entries in (("note", content.files), ("folder", content.folders)):
+        for path, entry in entries.items():
+            rule = entry.on_change
+            if not isinstance(rule, Mapping) or "operation" not in rule:
+                continue
+            operation = rule["operation"]
+            place = {"kind": kind, "path": path, "operation": operation}
+            if operation not in extension.operations:
+                result.append({**place, "reason": "unknown_operation"})
+            elif problem := checks.problem(extension, operation):
+                message, fields = problem
+                result.append({**place, "reason": "incompatible_inputs", "message": message, "fields": fields})
     return result
 
 

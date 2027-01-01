@@ -106,7 +106,8 @@ class Feed:
                 for part in self._state.works_parts(item.instance):
                     add(part.file, item)
                 for folder in ruled_folders(item.instance, self._storage.maps.of(item.instance)):
-                    if folder != item.instance.folder:  # Everything in a whole instance would be too much.
+                    # Watching the instance root recursively would wake for files without a rule too.
+                    if folder != item.instance.folder:
                         add(folder, item, folder=True)
             elif item.binding.kind == "work":
                 add(part_of(item.instance, item.binding.target.partition(".")[0]).file, item)
@@ -142,6 +143,9 @@ class Feed:
         materials = materials_of(self._state, self._bindings)
         # A binding to one instance may also tell of materials that lie in another one.
         chosen = [item for item in self._bindings if instance in (None, item.instance)]
-        events = ChangeLog(self._kernel.database).news(self._session, min(item.since for item in self._bindings))
-        return {seq: event for seq, event in events.items()
-                if any(item.covers(seq) and concerns(item, event, materials) for item in chosen)}
+        log = ChangeLog(self._kernel.database)
+        events = log.news(self._session, min(item.since for item in self._bindings))
+        matched = {seq: event for seq, event in events.items()
+                   if any(item.covers(seq) and concerns(item, event, materials) for item in chosen)}
+        # One event can match both a current binding and a work that ended; a takeover carries the more specific text.
+        return dict(sorted((matched | log.kept(self._session, instance)).items()))

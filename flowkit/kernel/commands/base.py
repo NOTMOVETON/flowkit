@@ -20,21 +20,23 @@ Run = Callable[["Kernel", "str | None", dict[str, Any]], dict[str, Any]]
 class Command:
     """One command of the kernel.
 
-    ``audience`` tells who may run it: an agent, a person in a terminal, or a ``tool`` such as git,
-    whose commands agents are not told about. ``project`` tells whether it needs an existing project,
+    ``audience`` distinguishes commands offered to agents as tools (``agent``), commands for people and
+    agents in a shell (``cli``), commands for people in a terminal (``human``) and commands for other
+    programs such as git (``tool``). ``project`` tells whether a command needs an existing project,
     can use one, or creates a new one. ``positional`` orders the arguments that a command line
-    accepts without a flag. ``standing`` tells of a command for a person whether they allowed this very
-    call beforehand, so that it may run without them.
+    accepts without a flag.
+
+    A read command that gives out project content must call kernel.require_approved() itself.
+    The project field only controls how the project is found.
     """
 
     name: str
     description: str
     arguments: dict[str, Any]
     run: Run
-    audience: Literal["agent", "human", "tool"] = "agent"
+    audience: Literal["agent", "cli", "human", "tool"] = "agent"
     project: Literal["required", "optional", "new"] = "required"
     positional: tuple[str, ...] = ()
-    standing: Callable[["Kernel", dict[str, Any]], bool] | None = None
 
 
 _SECRET_KEY = re.compile(r"key|token|secret|password", re.IGNORECASE)

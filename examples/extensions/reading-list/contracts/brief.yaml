@@ -1,7 +1,7 @@
 # What to read and what for.
 required: [source]
 properties:
-  source: "What to read: a name from the queue, a link, a path or a note"
+  source: "What to read: a link, path or note, or a queue item in a reading-list instance"
   question: What the reader wants to know from it
   context: Why this is needed now, and what was read before
   known: {type: array, items: {type: string, format: reference}, description: Notes with what is already known}

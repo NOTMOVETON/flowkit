@@ -12,8 +12,8 @@ from ..project.tree import Instance
 from ..schema import json_text
 from ..state.api import ACTIVE, Part, StateService
 from .changelog import ChangeLog, Event
-from .following import Following
-from .news import attend, tell
+from .following import Binding, Following
+from .news import attend, material_notes, tell
 from .signals import signal
 from .texts import work_text
 
@@ -73,7 +73,7 @@ class Works:
                 self._known.put(part, records)
 
     @contextmanager
-    def surround(self, state: StateService, instance: Instance) -> Iterator[None]:
+    def surround(self, state: StateService, instance: Instance, activate: str | None = None) -> Iterator[None]:
         """Report what the session does to the works inside the block, apart from what others did before."""
         bound = self._bound(instance)
         if bound:
@@ -81,8 +81,8 @@ class Works:
         before = {part.name: records for part, records in self._read(state, instance)}
         yield
         for part, records in self._read(state, instance):
-            if before.get(part.name, records) != records:
-                self._compare(state, part, before[part.name], records, self._kernel.author)
+            if before.get(part.name, records) != records or (activate and activate.startswith(f"{part.name}.")):
+                self._compare(state, part, before.get(part.name, records), records, self._kernel.author, activate)
             if bound or self._bound(instance):
                 self._known.put(part, records)
 
@@ -96,28 +96,46 @@ class Works:
             except KernelError:
                 continue  # It is damaged now; the next comparison sees what became of it.
 
-    def _compare(self, state: StateService, part: Part, old: _Records, new: _Records, author: str | None) -> None:
+    def _compare(self, state: StateService, part: Part, old: _Records, new: _Records, author: str | None,
+                 activate: str | None = None) -> None:
         folder, closed = part.instance.path, state.closed(part) if old.keys() - new.keys() else {}
         told = self._bound(part.instance)
         for name in dict.fromkeys((*old, *new)):
             before, after, work = old.get(name), new.get(name), f"{part.name}.{name}"
             fields = _differences(before or {}, after or {})
-            if before is not None and after is not None and not fields:
-                continue
-            if told:
+            changed = before is None or after is None or bool(fields)
+            was, active = ((item or {}).get("status") == ACTIVE for item in (before, after))
+            taking = work == activate and active and author is not None
+            closing = after is None and name in closed
+            carriers = self._following.carriers(folder, work) if was and (taking or closing) else []
+            displaced = [item.session for item in carriers if item.session != author] if taking else []
+            if told and (changed or displaced):
                 record = after or closed.get(name) or before or {}
-                event = "new" if before is None else "changed" if after is not None else (
-                    "closed" if name in closed else "gone")
+                event = "new" if before is None else "changed" if after is not None else "closed" if closing else "gone"
                 report = {"instance": part.instance.address, "work": work, "event": event, "changed": True,
                           "status": record.get("status"), **({"fields": fields} if event == "changed" else {}),
                           **({"urgent": True} if record.get("urgent") else {})}
-                tell(self._kernel, Event(folder, "work", "", work, {**report, "text": work_text(report, record)},
-                                         author), {})
-            was, active = ((item or {}).get("status") == ACTIVE for item in (before, after))
+                seq = tell(self._kernel, Event(folder, "work", "", work, {**report, "text": work_text(report, record)},
+                                               author, ruled=changed), {}, displaced=displaced,
+                           takeover=work_text(report, record, takeover=True) if displaced else None)
+                if closing and carriers and before is not None:
+                    self._keep_closing_news(state, part.instance, before, carriers, seq)
             if was and not active:
                 signal(self._kernel.root, self._following.put_down(folder, work, ChangeLog(self._kernel.database).last()))
-            elif active and not was and author is not None:
+            elif active and author is not None and (taking or not was):
                 take_up(self._kernel, author, folder, work, alone=True)
+
+    def _keep_closing_news(self, state: StateService, instance: Instance, record: Mapping[str, Any],
+                           carriers: list[Binding], closing: int) -> None:
+        """Keep the original event numbers, so acknowledgment through any binding still counts."""
+        log = ChangeLog(self._kernel.database)
+        notes = frozenset(material_notes(state.storage.project, instance, record.get("materials", ())))
+        pending = ((carrier.session, seq)
+                   for carrier in carriers
+                   for seq, event in log.news(carrier.session, carrier.since).items()
+                   if seq == closing or (
+                       seq < closing and event.kind == "note" and event.note_key in notes))
+        log.keep(instance.path, pending)
 
 
 def _differences(before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, Any]:

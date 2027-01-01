@@ -84,10 +84,7 @@ def _allow_secret(kernel: Kernel, session: str | None, args: dict[str, Any]) -> 
     kernel.require_approved()
     instance = kernel.project().instance(args["instance"])
     need = kernel.secrets.need(instance, args["need"])
-    if need.file is None:
-        problem = need.problem()
-        assert problem is not None
-        raise problem
+    file = need.file_to_grant()
     extension, form = instance.extension, need.declared["as"]
     variable = secret_variable(need.name, form)
     ask(kernel, "Give a secret to the code of an extension",
@@ -95,12 +92,13 @@ def _allow_secret(kernel: Kernel, session: str | None, args: dict[str, Any]) -> 
          "code": "may change at any time, because the project uses this folder as it is"
          if extension.origin == "working" else None,
          "need": f"{need.name}: {need.declared['description']}", "secret": need.secret,
-         "store": f"{need.file.place} ({need.file.path})",
+         "store": f"{file.place} ({file.path})",
          "given as": f"{'its text' if form == 'value' else 'the path of its file'}, in {variable}"},
         {f"{group} that receive it": [f"{key}: {extension.manifest[group][key]['description']}" for key in keys]
          for group, keys in need.users.items()})
-    kernel.secrets.allow(need)
-    return {"instance": instance.address, "need": need.name, "secret": need.secret, "store": need.file.place,
+    with project_lock(kernel.root):
+        kernel.secrets.allow(need, kernel.project().instance(args["instance"]))
+    return {"instance": instance.address, "need": need.name, "secret": need.secret, "store": file.place,
             **need.users, "granted": True}
 
 

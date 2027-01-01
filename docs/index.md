@@ -205,15 +205,12 @@
 - [Как дать расширению ключ?](scenarios/give-secret.md)
 - [Как изменить или забрать выданный расширению ключ?](scenarios/change-secret-grant.md)
 - [Как запустить страницу расширения?](scenarios/run-program.md)
-- [Как сделать, чтобы программа работала и после перезагрузки?](scenarios/keep-program-running.md)
 - [Где лежат секреты и какие файлы ими считаются?](contracts/secret-stores.md)
 - [Как долго действует разрешение на секрет?](contracts/secret-grants.md)
 - [Что flowkit secrets показывает о секретах экземпляров?](contracts/secret-needs.md)
 - [Как код получает секрет и что FlowKit скрывает?](contracts/secret-delivery.md)
 - [Что гарантирует flowkit run программе и пользователю?](contracts/programs.md)
 - [Что получает программа при запуске?](contracts/program-environment.md)
-- [Что происходит, когда программу передают диспетчеру служб?](contracts/services.md)
-- [Когда служба запускает программу и по какому разрешению?](contracts/service-runs.md)
 
 ## Для авторов расширений
 
@@ -367,8 +364,7 @@
 - [Как заменить весь поиск своим?](scenarios/replace-search-service.md)
 - [Как добавить новый вид состояния?](scenarios/add-state-kind.md)
 - [Что ещё решает вид состояния, кроме проверки и записи?](scenarios/state-kind-options.md)
-- [Как добавить источник расширений?](scenarios/add-source-or-service-manager.md)
-- [Как добавить диспетчер служб?](scenarios/add-service-manager.md)
+- [Как добавить источник расширений?](scenarios/add-extension-source.md)
 
 **На что опирается обёртка**
 
@@ -421,6 +417,8 @@
 - [Почему правила репозитория не копируются в экземпляр?](decisions/repository-rules.md)
 - [Почему установленное расширение можно вызвать, не подключая?](decisions/one-off-calls.md)
 - [Почему сломанный экземпляр отключается один?](decisions/broken-instance-alone.md)
+- [Почему память сессий переезжает с узнанной папкой?](decisions/moved-instance-memory.md)
+- [Почему проверка правил может найти ошибку у работающего экземпляра?](decisions/instance-checks-optional-rules.md)
 - [Почему у типов и связей нет своих версий, а у расширения есть?](decisions/one-version-per-extension.md)
 - [Почему расширение можно пробовать прямо из папки?](decisions/easy-extensions.md)
 - [Почему плагин один, а расширения ставятся отдельно?](decisions/one-plugin.md)
@@ -439,6 +437,8 @@
 - [Почему у заметки есть постоянное имя и ссылка ведёт на текущую редакцию?](decisions/permanent-note-names.md)
 - [Почему старая редакция хранится, только пока на неё ссылаются?](decisions/old-editions-in-archive.md)
 - [Почему тип заметки не привязан к папке?](decisions/types-without-folders.md)
+- [Почему смена типа сохраняет связи заметки?](decisions/describe-type-links.md)
+- [Почему регистрация папки пропускает отдельные файлы с отказом?](decisions/register-folder-skips.md)
 
 **Изменения и сессии**
 
@@ -459,13 +459,19 @@
 
 - [Почему вместо дорожной карты — работы с вложенностью и зависимостями?](decisions/works-not-roadmap.md)
 - [Почему закрытая работа сразу уходит в архив?](decisions/closed-works-in-archive.md)
+- [Почему у перехвата и возобновления работы есть отдельная команда?](decisions/work-carrying-transitions.md)
 - [Почему состояние меняется командой set, а не правкой файла?](decisions/set-command.md)
+- [Почему после удаления записи YAML иногда остаётся комментарий?](decisions/yaml-comments-survive-removal.md)
 - [Почему правка меняет поле, а не файл, и ничего не блокирует?](decisions/fields-not-files.md)
 - [Почему операция не держит проект занятым?](decisions/operations-do-not-lock.md)
+- [Почему правка в рабочей папке меняет смысл повтора операции?](decisions/operation-receipts.md)
+- [Почему ошибка записи квитанции откатывает состояние операции?](decisions/operation-state-and-receipt.md)
 
 **Поиск**
 
 - [Почему смысловой поиск по умолчанию считается на своей машине?](decisions/search-on-this-machine.md)
+- [Почему неизвестная модель вызывает предупреждение в status?](decisions/project-search-model-warning.md)
+- [Почему настройка внешнего поиска показывает одну помеху за раз?](decisions/external-search-setup.md)
 - [Почему поиск по умолчанию идёт в своём экземпляре, а тип его только сужает?](decisions/search-scope.md)
 - [Почему модель поиска по умолчанию — EmbeddingGemma-2?](decisions/search-model.md)
 - [Почему агент задаёт поиску вопрос в нескольких формулировках?](decisions/several-formulations.md)
@@ -481,8 +487,10 @@
 - [Почему разрешения хранятся на машине, а не в проекте?](decisions/approvals-outside-the-project.md)
 - [Почему всё, что делает расширение, идёт через команды FlowKit?](decisions/commands-only.md)
 - [Почему секретами занимается ядро, а не расширение?](decisions/secrets-in-the-kernel.md)
+- [Почему в HTTP-адресе git нельзя указать имя пользователя?](decisions/git-source-without-http-userinfo.md)
+- [Почему файлы правил лежат вне служебных папок?](decisions/rules-outside-private-folders.md)
 - [Почему разрешение на секрет переживает новую версию, но не новый набор операций?](decisions/secret-grant-terms.md)
-- [Почему программу расширения запускает только человек?](decisions/programs-started-by-people.md)
+- [Почему программы расширений запускают через оболочку?](decisions/program-launch.md)
 - [Почему в расширениях нет расписаний?](decisions/no-schedules.md)
 
 **Устройство и развитие FlowKit**

@@ -9,6 +9,7 @@ from typing import Any, Callable, Iterator, Literal, Mapping, TypeVar
 
 from ..errors import KernelError
 from ..extensions.assemblies import parse_section, used_assemblies
+from ..extensions.checks import RuleInputChecks
 from ..extensions.contracts import declared_settings
 from ..extensions.manifest import parse_external, parse_note_type
 from ..extensions.model import Extension
@@ -287,6 +288,28 @@ def instance_problems(config: InstanceConfig, path: str, extension: Extension, c
     for check in _checks(config, path, extension, core, locations):
         reader.take(check, None)
     return reader.problems
+
+
+def instance_rule_problems(config: InstanceConfig, extension: Extension, core: Extension) -> list[KernelError]:
+    """Check input names of local rule operations without making the instance fail to load."""
+    checks = RuleInputChecks(core)
+    found = []
+    for key, node in config.types.items():
+        rule = node.get("on_change")
+        # A missing operation is already reported by _checks.
+        if not isinstance(rule, dict) or (operation := rule.get("operation")) not in extension.operations:
+            continue
+        try:
+            problem = checks.problem(extension, operation)
+        except KernelError as exc:
+            found.append(exc)
+            continue
+        if problem:
+            message, fields = problem
+            label = f"types {key} on_change"
+            found.append(KernelError("invalid_instance", f"{label}: {message} Use a compatible operation or a hint.",
+                                     field=label, operation=operation, fields=fields))
+    return found
 
 
 def _checks(config: InstanceConfig, path: str, extension: Extension, core: Extension,

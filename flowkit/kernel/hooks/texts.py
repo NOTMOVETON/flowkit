@@ -43,10 +43,12 @@ def _outcome(effect: Mapping[str, Any]) -> str:
     return ""
 
 
-def work_text(report: Mapping[str, Any], record: Mapping[str, Any]) -> str:
+def work_text(report: Mapping[str, Any], record: Mapping[str, Any], *, takeover: bool = False) -> str:
     """Write the message about a work that somebody else created, changed or closed."""
     title = f" ({one_line(record['title'])})" if record.get("title") else ""
     name = f"Work `{report['work']}` of `{report['instance']}`{title}"
+    if takeover:
+        return "\n".join([f"{name} was taken over by another session.", *_field_lines(report["fields"])])
     if report["event"] == "gone":
         return f"{name} is not there any more."
     if report["event"] == "closed":

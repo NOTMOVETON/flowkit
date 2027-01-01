@@ -103,7 +103,7 @@ error:
   message: The answer exceeds 1000 bytes at :context:core:0.
   details:
     source: :context:core:0
-    required_bytes: 1337
+    required_bytes: 1447
     limit_bytes: 1000
 ```
 

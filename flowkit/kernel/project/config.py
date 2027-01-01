@@ -10,6 +10,7 @@ from typing import Any, Mapping
 from ..config import PROJECT_SEARCH_SCHEMA
 from ..errors import KernelError
 from ..extensions.model import CORE_ID
+from ..extensions.sources import load_source_yaml
 from ..fields import fields, local_name, mapping, name, sequence, string, version
 from ..io import yaml
 from ..io.files import read_text
@@ -101,7 +102,7 @@ def _entry(value: object) -> InstanceEntry:
 
 def parse_config(text: str) -> ProjectConfig:
     """Validate the text of ``flowkit.yaml``."""
-    data = yaml.load(text, source=PROJECT_FILE)
+    data = load_source_yaml(text, PROJECT_FILE)
     if type(data.get("format")) is not int or data["format"] != FORMAT:
         raise KernelError("invalid_project", f"{PROJECT_FILE} must declare format: {FORMAT}.", field="format")
     fields(data, _KEYS, PROJECT_FILE)

@@ -12,7 +12,7 @@ from ..hooks.works import take_up
 from ..io.files import project_lock, read_text, write_text
 from ..io.store import session_key
 from ..project.tree import Instance, Project, load_project
-from ..state.api import ACTIVE, Part, SessionMemory, StateService, find_part, parts_of
+from ..state.api import ACTIVE, Part, SessionMemory, StateService, find_part, move_memory, parts_of
 from .base import Command, arguments, flag, text
 from .closed_works import ClosedWorks
 from .limits import page, paging
@@ -39,6 +39,7 @@ def setup(kernel: Kernel) -> None:
     kernel.reference_sources.append(lambda project: state_of(project).held_refs())
     kernel.reference_rewriters.append(lambda project, change: state_of(project).rewrite_refs(change))
     kernel.open_observers.append(_begin_work)
+    kernel.folder_observers.append(lambda old, new: move_memory(kernel.database, old, new))
     kernel.search_parts.sources.setdefault(ClosedWorks.name, ClosedWorks(kernel.open_state))
 
 
@@ -125,13 +126,12 @@ def _set(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str,
         state = kernel.open_state(open_storage(kernel))
         part, record = find_part(state.storage.project.instance(args["instance"]), args["target"])
         holds_works = state.kinds[part.kind].closes
-        with kernel.changing_state(state, part.instance):
+        activate = f"{part.name}.{record}" if holds_works and any(
+            change.partition("=")[0] == "status" for change in args.get("changes", ())) else None
+        with kernel.changing_state(state, part.instance, activate=activate):
             result = (state.update(key, part, record or None, args["changes"]) if "changes" in args
                       else state.remove(key, part, record or None))
             works = state.read(part) if holds_works else {}
-            if record in works and works[record]["status"] == ACTIVE and any(
-                    change.partition("=")[0] == "status" for change in args.get("changes", ())):
-                take_up(kernel, key, part.instance.path, f"{part.name}.{record}", alone=True)
     memory = state.memory(key)
     if holds_works:
         (memory.enter if record in works else memory.leave)(part, record)

@@ -10,19 +10,20 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, ContextManager, Protocol
 
 from ..io.store import Store
 from ..project.tree import Instance
 from ..storage.api import Correction, HeldRef, Rewritten, StorageService, Unread
+from .memory import move_memory
 from .merge import Conflict, MergeForm, Side
 from .ops import FieldPath, Op
 from .parts import Kind, Listed, Part, Update, find_part, part_of, parts_of
 from .work_rules import ACTIVE, Works
 
 __all__ = ["ACTIVE", "BegunWork", "Conflict", "FieldPath", "Kind", "Listed", "MergeForm", "Merged", "Op", "Part",
-           "ReopenedWork", "SessionMemory", "StateFactory", "StateService", "Update", "Works", "find_part", "part_of",
-           "parts_of"]
+           "ReopenedWork", "SessionMemory", "StateFactory", "StateService", "Update", "Works", "find_part",
+           "move_memory", "part_of", "parts_of"]
 
 
 @dataclass(frozen=True)
@@ -103,10 +104,12 @@ class StateService(Protocol):
     def read_item(self, part: Part, rest: str) -> Any:
         """Return a part, or with ``rest`` what lies at that dotted path in it; ``None`` when absent."""
 
-    def checked(self, part: Part, content: Any, before: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    def checked(self, part: Part, content: Any, before: Mapping[str, Any] | None = None, *,
+                check_names: bool = True) -> dict[str, Any]:
         """Check complete new content, for example from an operation, and return it normalized.
 
-        With the content ``before`` the names and relations of works that are new must make sense, as for ``set``.
+        With ``before``, check new names and relations of works as for ``set``. With ``check_names=False``,
+        only check for new dependency cycles, as in a migration.
         """
 
     def text(self, part: Part, content: dict[str, Any]) -> str:
@@ -114,6 +117,9 @@ class StateService(Protocol):
 
     def write(self, part: Part, content: dict[str, Any]) -> None:
         """Write content that has been checked already."""
+
+    def write_parts(self, contents: Sequence[tuple[Part, dict[str, Any]]]) -> ContextManager[None]:
+        """Write checked parts on entry. Restore the files if writing or the block fails."""
 
     def update(self, session: str, part: Part, record: str | None, operations: Sequence[str]) -> dict[str, Any]:
         """Apply the operations of one ``set`` to a record or a document, all or none.

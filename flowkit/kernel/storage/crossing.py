@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -13,10 +13,10 @@ from ..io.content import read_content
 from ..io.paths import join, within
 from ..project.tree import Instance
 from .check import unregistered
-from .model import NoteMove, Origin, Transferred
+from .model import NoteMove, Origin, Registered, Transferred
 from .refs import Ref
-from .register import lost_entry, plan_steps
-from .transfer import carry_out, plan_handover, transfer
+from .register import lost_entry, plan_steps, write_steps
+from .transfer import HandoverInputError, carry_out, plan_handover, transfer
 from .unread import unread
 
 if TYPE_CHECKING:
@@ -46,12 +46,16 @@ def claims(storage: Storage, address: str | None = None) -> list[dict[str, Any]]
     return result
 
 
-def _crossed(storage: Storage, instance: Instance, paths: Sequence[str] | None = None) -> list[NoteMove]:
+def _crossed(storage: Storage, instance: Instance, paths: Sequence[str] | None = None,
+             seen: Mapping[str, str] | None = None) -> list[NoteMove]:
     """Find notes whose unchanged file left the instance for another one, or came from there.
 
     A file is recognized when it alone is new and one lost note alone had its text. ``paths`` limits
-    the search to these new files of the instance.
+    the search to these new files of the instance. ``seen`` gives this instance's digests from the folder scan.
     """
+    def digest_of(owner: Instance, path: str) -> str | None:
+        return seen.get(path) if owner is instance and seen is not None else storage.digests.of(join(owner.path, path))
+
     project, lost = storage.project, defaultdict(list)
     for address, content in storage.maps.all().items():
         for path, entry in content.files.items():
@@ -59,13 +63,13 @@ def _crossed(storage: Storage, instance: Instance, paths: Sequence[str] | None =
                 lost[entry.digest].append((project.instances[address], path))
     if not lost:
         return []
-    if paths is not None and not {storage.digests.of(join(instance.path, path)) for path in paths} & lost.keys():
+    if paths is not None and not {digest_of(instance, path) for path in paths} & lost.keys():
         return []
     new = defaultdict(list)
     for other in (item for item in project.instances.values() if item.address not in storage.maps.errors):
         content = storage.maps.of(other)
         for path in unregistered(storage, other, content):
-            digest = storage.digests.of(join(other.path, path))
+            digest = digest_of(other, path)
             if digest in lost:
                 new[digest].append((other, path))
     storage.digests.save()
@@ -123,6 +127,47 @@ def arrivals(storage: Storage, instance: Instance, paths: Sequence[str], moved_f
     return _described(moves, carry_out(storage, planned))
 
 
+def register_folder_files(storage: Storage, instance: Instance, named: Sequence[str], new: Sequence[str],
+                          edited: Collection[str], values: Mapping[str, Any], seen: Mapping[str, str],
+                          ) -> tuple[list[Registered], list[dict[str, Any]], dict[str, KernelError]]:
+    """Plan the whole command before writing. Only files found through folders may be skipped."""
+    required = set(named)
+    folder_edits = set(edited) - required
+    paths = dict.fromkeys((*named, *new, *edited))
+    original = storage.maps.of(instance)
+    fresh = [path for path in paths if path not in original.files]
+    moves = _crossed(storage, instance, fresh, seen) if fresh else []
+    skipped: dict[str, KernelError] = {}
+    while True:
+        try:
+            handover = plan_handover(storage, moves) if moves else None
+        except HandoverInputError as exc:
+            if exc.path in required:
+                raise
+            skipped[exc.path] = exc
+            moves = [move for move in moves if move.new_path != exc.path]
+            continue
+        content = handover.maps.get(instance.address, original) if handover else original
+        remaining = [path for path in paths if path not in skipped]
+        content, steps = plan_steps(storage, instance, content, remaining, values, accept=False, force=False,
+                                    edited=folder_edits, required=required, skipped=skipped)
+        for move in moves:
+            path = move.new_path
+            if path not in skipped and content.files[path].digest != seen[path]:
+                exc = KernelError("file_error", f"{path} changed while its move was being checked. Register it again.",
+                                  path=path)
+                if path in required:
+                    raise exc
+                skipped[path] = exc
+        ready = [move for move in moves if move.new_path not in skipped]
+        if ready == moves:
+            break
+        # A skipped arrival must stay in its old map. Keep the original move matches for the other paths.
+        moves = ready
+    crossed = _described(moves, carry_out(storage, handover)) if handover else []
+    return write_steps(storage, instance, content, steps), crossed, skipped
+
+
 def origin(storage: Storage, instance: Instance, path: str, note: str | None, moved_from: str | None) -> Origin | None:
     """Find the note that a file being registered is, when it lay elsewhere before.
 
@@ -136,7 +181,7 @@ def origin(storage: Storage, instance: Instance, path: str, note: str | None, mo
     content, found = storage.maps.of(instance), read_content(storage.root, file)
     if found is None or path in content.files:
         return None
-    former = lost_entry(storage, instance, content, found, note, moved_from)
+    former = lost_entry(instance, content, found, note, moved_from)
     return Origin(instance, former, file) if former is not None else None
 
 

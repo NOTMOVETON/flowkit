@@ -124,8 +124,8 @@ def test_init_sets_git_up_and_a_clone_is_told(tmp_path):
     root.mkdir()
     git(root, "init", "-q")
     result = api.dispatch("init", {}, human=True, root=root)
-    assert result["git"]["merge_driver"].startswith("o=$(flowkit merge-file")
-    assert git(root, "config", "--local", "merge.flowkit.driver").startswith("o=$(flowkit merge-file")
+    assert result["git"]["merge_driver"].startswith("set -- %O %A %B %P; o=$(flowkit merge-file")
+    assert git(root, "config", "--local", "merge.flowkit.driver").startswith("set -- %O %A %B %P; o=$(flowkit merge-file")
     assert api.dispatch("connect", {"extension": "core", "folder": "notes"}, root=root)["ok"]
     assert "/notes/map.yaml merge=flowkit" in (root / ".gitattributes").read_text()
     assert "git_hint" not in api.dispatch("status", {}, root=root)

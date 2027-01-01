@@ -15,7 +15,7 @@ from .inference import LocalModelRunner, local_runner
 FETCH_COMMAND = "flowkit fetch-model --reranker"
 _CANDIDATES = 20
 _NAME = "careful"
-# Its order and the previous one count the same; with this constant agreement is worth more than one first place.
+# Both orders count equally. Two fifth places beat a first and a twentieth.
 _K = 10
 
 
@@ -48,6 +48,7 @@ def reorder(index: SearchIndex, query: str, items: list[Fused]) -> tuple[list[Fu
     texts = [clip(chunk.content, index.context.parts.reranker_model.max_tokens) for _, chunk in chunks if chunk]
     try:
         reranker = index.context.parts.reranker(index.context)
+        # Judge against the question as asked. The retrieval order already reflects the rewordings.
         scores = reranker.scores(query, texts) if texts else []
         if len(scores) != len(texts):
             raise KernelError("reranking_failed", "The reranker did not return one score for each text.")

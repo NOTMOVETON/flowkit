@@ -13,7 +13,8 @@ from ..extensions.store import ExtensionStore
 from ..extensions.templates import check_template
 from ..io.paths import join
 from ..project.instance import (
-    INSTANCE_FILE, InstanceConfig, instance_problems, read_instance, read_instance_text, resolve_facts, resolve_places,
+    INSTANCE_FILE, InstanceConfig, instance_problems, instance_rule_problems, read_instance, read_instance_text,
+    resolve_facts, resolve_places,
 )
 from ..project.locations import Locations, TextSource
 from ..project.tree import Instance, Project, load_declared
@@ -145,6 +146,7 @@ def check_rules(project: Project, address: str, store: ExtensionStore, approvals
         if skill in config.skills or (user is not None and skill in user.skills):
             if skill_rules(owner, skill).enabled:
                 problems += _skill_problems(router, owner, skill, sources, texts=complete)
+    problems += instance_rule_problems(config, extension, project.core)
     return problems, warnings, user_path
 
 

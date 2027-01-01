@@ -132,3 +132,48 @@ def test_an_approved_file_opens_nothing_else(sample, tmp_path):
     assert sample.status()["broken"] == []
     sample.write("a/instance.yaml", f"format: 1\nextension: sample\nrules: {{file: {folder}/two.md}}\n")
     assert sample.reason("a") == "path_not_approved"
+
+
+@pytest.mark.parametrize("private", [".flowkit", "a/.git", ".secrets"])
+def test_instance_rules_cannot_read_private_files(sample, private):
+    sample.ok("connect", extension="sample", folder="a")
+    sample.ok("connect", extension="core", folder="b")
+    secret = sample.write(f"{private}/test-rules.md", "synthetic-private-rule-body")
+    (sample.root / "a/link.md").symlink_to(secret)
+    for file in ("link.md", f"../{private}/test-rules.md"):
+        config = f"format: 1\nextension: sample\nrules: {{file: {file}}}\n"
+        sample.write("a/instance.yaml", config)
+        assert sample.reason("a") == "invalid_path"
+        checked = sample.ok("rules", instance="a", check=True)
+        assert not checked["valid"] and checked["problems"][0]["code"] == "invalid_path"
+        error = sample.fails("open", "broken_instance", address="a")
+        assert "synthetic-private-rule-body" not in str((error, checked, sample.status()))
+        assert sample.read("a/instance.yaml") == config
+        assert sample.ok("open", address="b")["ok"]
+    sample.write("a/rules.md", "ordinary-rule-body")
+    sample.write("a/instance.yaml", "format: 1\nextension: sample\nrules: {file: rules.md}\n"
+                 "places: {state: local/state, archive: local/archive}\n")
+    assert "ordinary-rule-body" in sample.ok("open", address="a", full=True)["text"]
+    assert sample.ok("rules", instance="a")["places"]["state"]["path"].endswith("/a/local/state")
+
+
+def test_a_private_spelling_cannot_be_hidden_by_a_link(sample):
+    sample.ok("connect", extension="sample", folder="a")
+    rules = sample.write("a/rules.md", "ordinary-rule-body")
+    (sample.root / ".flowkit/link.md").symlink_to(rules)
+    sample.write("a/instance.yaml", "format: 1\nextension: sample\nrules: {file: ../.flowkit/link.md}\n")
+    assert sample.reason("a") == "invalid_path"
+
+
+def test_project_instructions_and_repository_rules_do_not_expose_private_files(sample):
+    sample.ok("connect", extension="sample", folder="a")
+    sample.write(".flowkit/test-rules.md", "synthetic-private-rule-body")
+    sample.write("a/instance.yaml", "format: 1\nextension: sample\nproject: {rules: ../.flowkit/test-rules.md}\n")
+    [warning] = sample.status()["instances"][0]["warnings"]
+    assert warning["code"] == "invalid_path"
+    assert "synthetic-private-rule-body" not in sample.ok("open", address="a", full=True)["text"]
+    project_config = sample.read("flowkit.yaml")
+    sample.write("flowkit.yaml", project_config + "instructions: {file: .flowkit/test-rules.md}\n")
+    [warning] = sample.status()["warnings"]
+    assert warning["code"] == "invalid_path"
+    assert "synthetic-private-rule-body" not in str(sample.fails("open", "invalid_path"))

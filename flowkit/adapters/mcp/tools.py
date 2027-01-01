@@ -20,8 +20,9 @@ _ADDED: Mapping[str, Any] = MappingProxyType({
     SESSION_ARGUMENT: {"type": "string", "description": "Filled in by the FlowKit plugin. Pass it only if FlowKit "
                        "gave this agent a key when it started; never make one up."},
 })
-# Hints for hosts that ask a person before some calls. Commands in neither list replace or remove
-# something, run extension code or use the network, and carry no hint.
+# Classify new commands here by hand for hosts that ask a person before some calls.
+# Use READ_ONLY for reads and ADDITIVE for non-destructive local updates. Leave commands
+# that replace or remove project content, run extension code or use the network unannotated.
 READ_ONLY = frozenset({
     "status", "extensions", "validate", "brief", "read", "map", "types", "links", "problems", "state", "rules",
     "assignments.get", "assignments.resume", "assignments.attachment", "search", "secrets", "programs",

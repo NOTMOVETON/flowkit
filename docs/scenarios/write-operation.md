@@ -169,7 +169,7 @@ flowkit approve --path extensions/decisions
 
 <!-- output -->
 ```
-Let agents run the operations of this folder as programs on this computer, now and after any change in it:
+Let agents run code from this folder on this computer, now and after any change in it:
 ...
   operations:
     next (operations/next.py): Return the next waiting question, urgent ones first, and mark it as being decided

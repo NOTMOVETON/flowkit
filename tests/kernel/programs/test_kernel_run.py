@@ -25,10 +25,12 @@ def test_a_program_gets_what_an_operation_gets(lab, seen, monkeypatch):
     assert environment["FLOWKIT_SESSION"] == "program:a.show" and os.access(environment["FLOWKIT_BIN"], os.X_OK)
 
 
-def test_only_a_person_starts_one(lab, agent):
-    refused = agent("run", instance="a", program="show", arguments=["--port", "1"])["error"]
-    assert refused["code"] == "human_required" and refused["message"].endswith("flowkit run a show -- --port 1")
-    assert not (lab.root / "a/seen.json").exists()
+def test_an_agent_can_run_a_program(lab, agent, seen):
+    done = agent("run", instance="a", program="show", arguments=["4", "--port", "1"])
+    assert done == {"ok": True, "instance": "a", "program": "show", "exit_code": 4}
+    assert seen()["words"] == ["first", "4", "--port", "1"]
+    lab.ok("revoke")
+    assert agent("run", instance="a", program="show")["error"]["code"] == "project_not_approved"
 
 
 def test_what_cannot_be_started(lab, make_extension):
@@ -93,10 +95,10 @@ def needy(project, make_extension, tmp_path):
 
 
 def test_a_program_gets_its_secrets_only_when_they_are_granted(needy, make_extension):
-    needy.fails("run", "secret_not_granted", instance="a", program="show")
+    needy.fails("run", "secret_not_granted", human=False, instance="a", program="show")
     done = needy.ok("allow-secret", instance="a", need="key")
     assert (done["operations"], done["programs"]) == (["record"], ["show"])
-    assert needy.ok("run", instance="a", program="show")["exit_code"] == 0
+    assert needy.ok("run", human=False, instance="a", program="show")["exit_code"] == 0
     assert json.loads(needy.read("a/seen.json"))["environment"]["FLOWKIT_SECRET_KEY"] == "fake-key-1"
     [need] = needy.ok("secrets", instance="a")["needs"]
     assert need["granted"] and need["programs"] == ["show"]
@@ -109,7 +111,7 @@ def test_another_program_with_the_key_ends_the_grant(needy, make_extension):
                             secrets={"key": {"description": "Key of the service"}}, **manifest)
     needy.ok("install", source=str(folder))
     needy.ok("upgrade", extension="sample", to="1.1.0")
-    refused = needy.fails("run", "secret_not_granted", instance="a", program="show")
+    refused = needy.fails("run", "secret_not_granted", human=False, instance="a", program="show")
     assert "list of operations and programs" in refused["message"]
 
 

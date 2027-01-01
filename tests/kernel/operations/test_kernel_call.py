@@ -1,14 +1,17 @@
 """The command ``call``: approval, state, repeated requests and single calls."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import json
 from pathlib import Path
+import sqlite3
 
 import pytest
 import yaml
 from kernel_operations import FILES, MANIFEST, with_handler
 
 from flowkit.kernel import api
+from flowkit.kernel.io import content
 from flowkit.kernel.operations import call as operations
 from flowkit.kernel.operations.handler import run_handler
 
@@ -73,6 +76,86 @@ def test_a_failure_changes_nothing_and_leaves_the_request_free(lab, progress, do
     assert progress() == {"done": "Verified"}
 
 
+@pytest.mark.parametrize("published", [False, True])
+def test_a_failed_part_write_restores_the_whole_operation(project, make_extension, monkeypatch, published):
+    proposal = {"result": {"done": "New"}, "state": {"notes": {"n": {"text": "Retain"}},
+                "progress": {"done": "New"}, "works": {"one": {"title": "One", "status": "open"}}}}
+    project.ok("install", source=str(make_extension(**with_handler(f"print({json.dumps(proposal)!r})\n"))))
+    project.ok("connect", extension="sample", folder="first")
+    before = "# Keep this too\ndone: Old\n"
+    project.write("first/state/progress.yaml", before)
+    real, attempted = content.write_bytes, []
+
+    def write(root, path, data, **options):
+        attempted.append(path)
+        if path == "first/state/progress.yaml" and data != before.encode():
+            if published:
+                real(root, path, data, **options)
+            raise OSError(28, "No space left on device")
+        real(root, path, data, **options)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(content, "write_bytes", write)
+        project.fails("call", "file_error", **arguments())
+    assert attempted[:2] == ["first/state/notes.yaml", "first/state/progress.yaml"]
+    assert "first/state/works.yaml" not in attempted
+    assert project.read("first/state/progress.yaml") == before
+    for part in ("notes", "works"):
+        assert not (project.root / f"first/state/{part}.yaml").exists()
+    result = project.ok("call", **arguments())
+    assert result["saved"] == ["notes", "progress", "works"] and "replayed" not in result
+    assert project.ok("call", **arguments())["replayed"] is True
+
+
+@pytest.mark.parametrize("failure", ["insert", "commit"])
+def test_a_failed_receipt_restores_original_bytes_and_leaves_the_request_free(project, make_extension, failure):
+    script = """\
+import json, sys
+request = json.load(sys.stdin)
+done = request["state"]["progress"].get("done", "") + request["inputs"]["done"]
+state = {"progress": {"done": done}}
+if len(done) > 1:
+    state["notes"] = {"log": {"text": done}}
+print(json.dumps({"result": {"done": done}, "state": state}))
+"""
+    project.ok("install", source=str(make_extension(**with_handler(script))))
+    project.ok("connect", extension="sample", folder="first")
+    assert project.ok("call", **arguments("X", "first"))["done"] == "X"
+    first = project.root / "first/state/progress.yaml"
+    created = project.root / "first/state/notes.yaml"
+    original = b"# Keep the original formatting\r\ndone: 'X'\r\n"
+    first.write_bytes(original)
+
+    with closing(sqlite3.connect(project.root / ".flowkit/store.sqlite3")) as db:
+        if failure == "insert":
+            db.executescript("""
+                CREATE TRIGGER fail_receipt BEFORE INSERT ON receipts
+                BEGIN SELECT RAISE(ABORT, 'receipt insert failed'); END;
+            """)
+        else:
+            # The INSERT succeeds. The deferred foreign key is checked only when SQLite commits it.
+            db.executescript("""
+                CREATE TABLE missing_receipt_parent (id INTEGER PRIMARY KEY);
+                CREATE TABLE deferred_receipt_failure (
+                    parent_id INTEGER REFERENCES missing_receipt_parent(id) DEFERRABLE INITIALLY DEFERRED
+                );
+                CREATE TRIGGER fail_receipt AFTER INSERT ON receipts
+                BEGIN INSERT INTO deferred_receipt_failure VALUES (1); END;
+            """)
+        request = arguments("X", "second")
+        project.fails("call", "store_error", **request)
+        assert db.execute("SELECT request_id FROM receipts").fetchall() == [("first",)]
+        assert first.read_bytes() == original
+        assert not created.exists()
+        db.execute("DROP TRIGGER fail_receipt")
+
+    result = project.ok("call", **request)
+    assert result["done"] == "XX" and result["saved"] == ["notes", "progress"] and "replayed" not in result
+    assert project.ok("call", **request) == {**result, "replayed": True}
+    assert project.yaml("first/state/progress.yaml") == {"done": "XX"}
+    assert project.yaml("first/state/notes.yaml") == {"log": {"text": "XX"}}
+
+
 def test_the_time_limit_is_that_of_the_operation(project, make_extension, runs):
     project.ok("install", source=str(make_extension(**with_handler("import time\ntime.sleep(30)\n", timeout=1))))
     project.ok("connect", extension="sample", folder="first")
@@ -117,7 +200,9 @@ def test_a_working_folder_is_approved_once(project, make_extension, runs):
     project.ok("approve", path=str(inside))
     project.ok("call", **arguments())
     (inside / "scripts/progress.py").write_text(FILES["scripts/progress.py"] + "# changed\n", encoding="utf-8")
+    project.fails("call", "request_id_conflict", **arguments())
     project.ok("call", **arguments(request_id="edited"))
+    assert project.ok("call", **arguments(request_id="edited"))["replayed"]
     inside.rename(project.root / "old")
     make_extension("my source", files=FILES, **MANIFEST).rename(inside)
     project.fails("call", "code_not_approved", **arguments(request_id="another folder"))
@@ -203,6 +288,23 @@ def test_inputs_may_come_from_flowkit(project, make_extension):
     assert done == {"folder": f"{project.root}/first", "mode": "human", "depth": "normal"}
     project.fails("call", "system_input", **arguments(inputs={"mode": "agent"}, request_id="2"))
     project.fails("call", "unknown_note", **arguments(inputs={"note": "none"}, request_id="3"))
+
+
+@pytest.mark.parametrize("address", ["first", "ext:sample"])
+def test_a_declared_call_mode_distinguishes_agent_and_person(project, make_extension, address):
+    contract = "system: {by: call.mode}\n"
+    code = "import json, sys\nprint(json.dumps({'result': {'done': json.load(sys.stdin)['inputs']['by']}}))\n"
+    changes = with_handler(code, inputs="contracts/in.yaml")
+    changes["files"]["contracts/in.yaml"] = contract
+    project.ok("install", source=str(make_extension(**changes)))
+    project.ok("connect", extension="sample", folder="first")
+    request = arguments(address=address, inputs={})
+    assert project.ok("call", human=False, **request)["done"] == "agent"
+    assert project.ok("call", human=False, **request)["replayed"]
+    project.fails("call", "request_id_conflict", human=True, **request)
+    request["request_id"] = "another"
+    assert project.ok("call", human=True, **request)["done"] == "human"
+    project.fails("call", "request_id_conflict", human=False, **request)
 
 
 def test_helpers_are_found_only_inside_the_extension(project, make_extension, monkeypatch):

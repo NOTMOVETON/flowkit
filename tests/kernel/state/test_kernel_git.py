@@ -1,5 +1,6 @@
 """``merge-file`` as a command and as the merge driver of a real repository."""
 
+import json
 import os
 from pathlib import Path
 import shlex
@@ -154,7 +155,7 @@ def test_setup_is_repeatable_and_keeps_other_lines(lab, git):
     assert text.startswith("*.png binary\n# FlowKit") and text.count("merge=flowkit") == 9
     assert not lab.ok("setup-git")["changed"] and lab.workspace.read(".gitattributes") == text
     assert git("config", "--local", "merge.flowkit.driver").stdout == done["driver"] + "\n"
-    assert done["driver"].startswith("o=$(flowkit merge-file -- %O %A %B %P 2>&1);")
+    assert done["driver"].startswith('set -- %O %A %B %P; o=$(flowkit merge-file -- "$@" 2>&1);')
 
     def driver(path):
         return git("check-attr", "merge", "--", f"project/{path}").stdout.rsplit(": ", 1)[1].strip()
@@ -270,14 +271,53 @@ def test_a_merge_without_flowkit_leaves_marks_and_says_so(lab, git, tmp_path, mo
 
 @pytest.mark.parametrize("theirs", ["format: 9\n", "works: [\n"])
 def test_a_side_that_flowkit_cannot_read_leaves_marks(lab, git, theirs):
+    place = "my 'state' [with] \"quotes\""
+    lab.workspace.write("a/instance.yaml", f"format: 1\nextension: sample\nplaces: {{state: {json.dumps(place)}}}\n")
     lab.set("works.x", "title=X", "now=One")
-    path = "a/state/works.yaml"
+    path = f"a/{place}/works.yaml"
     text = lab.workspace.read(path)
     texts = {"main": text.replace("One", "Two"), "side": theirs}
     branches(lab, git, lambda name: lab.workspace.write(path, texts[name]), base=lambda: lab.ok("setup-git"))
     done = git("merge", "side", check=False)
-    assert done.returncode == 1 and f"git checkout --merge -- 'project/{path}'" in done.stdout + done.stderr
-    assert "<<<<<<< ours" in lab.workspace.read(path) and theirs in lab.workspace.read(path)
+    assert done.returncode == 1 and "git merged it by line" in done.stderr
+    [advice_line] = [line for line in done.stderr.splitlines() if "git checkout --merge --" in line]
+    assert shlex.split(advice_line.partition("repository: ")[2]) == ["git", "checkout", "--merge", "--", f"project/{path}"]
+    assert "<<<<<<< ours" in lab.workspace.read(path) and ">>>>>>> theirs" in lab.workspace.read(path)
+    assert theirs in lab.workspace.read(path)
+
+
+def test_a_merge_that_would_make_a_cycle_keeps_all_three_versions(lab, git, monkeypatch):
+    path = "a/state/works.yaml"
+    stages = {}
+
+    def base():
+        lab.ok("setup-git")
+        lab.set("works.x", "title=X")
+        lab.set("works.y", "title=Y")
+        stages["base"] = lab.workspace.read(path)
+
+    def change(branch):
+        if branch == "main":
+            lab.set("works.x", "after+=y", "now=From main")
+        else:
+            lab.set("works.y", "after+=x", "question=From side")
+        stages[branch] = lab.workspace.read(path)
+
+    branches(lab, git, change, base=base)
+    done = git("merge", "side", check=False)
+    assert done.returncode == 1 and "code: work_cycle" in done.stderr and "merged it by line" not in done.stderr
+    assert lab.workspace.read(path) == stages["main"]
+    assert lab.works()["x"]["after"] == ["y"] and "after" not in lab.works()["y"]
+    monkeypatch.chdir(lab.root)
+    versions = {}
+    for number, name, branch in ((1, "base", "base"), (2, "ours", "main"), (3, "theirs", "side")):
+        version = git("show", f":{number}:project/{path}").stdout
+        assert version == stages[branch]
+        versions[name] = name
+        Path(name).write_text(version)
+    error = lab.fails("merge-file", "work_cycle", **versions, path=path, take="theirs")
+    assert error == {"path": path, "works": ["y", "x", "y"]}
+    assert [Path(name).read_text() for name in versions] == [stages["base"], stages["main"], stages["side"]]
 
 
 def test_an_unusable_gitignore_does_not_stop_the_setup(lab, git):

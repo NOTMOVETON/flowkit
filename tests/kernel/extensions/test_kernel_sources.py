@@ -48,6 +48,7 @@ def test_git_syntax(source, expected):
 @pytest.mark.parametrize("source", [
     "git+ext::sh -c x", "git+/local", "git+https://e.org/x@--upload-pack=x", "git+https://e.org/x#../y",
     "git+https://e.org/x@a:b", "git+https://[x",
+    "git+https://synthetic-user@e.org/x", "git+http://synthetic-user@e.org/x",
 ])
 def test_git_syntax_rejects(source):
     with pytest.raises(KernelError):
@@ -84,21 +85,27 @@ def test_folder_and_bundled(tmp_path, make_extension):
 
 
 @pytest.mark.parametrize(("source", "expected"), [
-    ("git+https://ann:s3cret@e.org/x.git@v1#a", "git+https://ann@e.org/x.git@v1#a"),
+    ("git+https://ann:s3cret@e.org/x.git@v1#a", "git+https://e.org/x.git@v1#a"),
     ("git+https://:s3cret@e.org/x", "git+https://e.org/x"),
-    ("git+https://ann:s3/cret@e.org/x", "git+https://ann@e.org/x"),
-    ("git+https://ann:s3@cret@e.org:8080/x@v1", "git+https://ann@e.org:8080/x@v1"),
+    ("git+https://ann:s3/cret@e.org/x", "git+https://e.org/x"),
+    ("git+https://ann:s3@cret@e.org:8080/x@v1", "git+https://e.org:8080/x@v1"),
     ("git+ann:s3cret@e.org/x", "git+ann@e.org/x"),
     ("git+https://ghp_s3cret@e.org/x@v1", "git+https://e.org/x@v1"),
+    ("git+HTTP://synthetic-user@e.org/x@v1", "git+HTTP://e.org/x@v1"),
+    ("git+https://synthetic%2Fuser@[::1]:8080/x@v1", "git+https://[::1]:8080/x@v1"),
+    ("git+https://synthetic'token@e.org/x", "git+https://e.org/x"),
+    ("git+ht\ttps://synthetic-user@e.org/x", "git+https://e.org/x"),
+    ("git+https://synthetic\tuser@e.org/x", "git+https://e.org/x"),
+    ("git+ssh://git:s3cret@e.org/x", "git+ssh://git@e.org/x"),
     ("git+https://e.org/x?token=s3cret#a", "git+https://e.org/x#a"),
-    ("fatal: 'https://ann:s3cret@e.org/' not found", "fatal: 'https://ann@e.org/' not found"),
+    ("fatal: 'https://ann:s3cret@e.org/' not found", "fatal: 'https://e.org/' not found"),
 ])
 def test_passwords_are_taken_out(source, expected):
     assert without_password(source) == expected
 
 
 @pytest.mark.parametrize("source", [
-    "git+ssh://git@e.org/x.git@v1", "git+https://ann@e.org:8080/x@v1", "git+https://e.org:8080/x@v1#a",
+    "git+ssh://git@e.org/x.git@v1", "git+https://e.org:8080/x@v1#a",
     "git+ssh://git@[::1]:22/x@v1", "git+file:///tmp/a:b@c", "../a:b@c", "bundled:authoring",
 ])
 def test_an_address_without_a_password_stays(source):
@@ -115,24 +122,81 @@ def test_a_password_in_an_address_is_refused_and_not_repeated(project, monkeypat
                                              source="git+https://ann:s3cret@e.org/x"))
 
 
-def test_a_password_that_is_recorded_already_is_not_shown(project, make_extension):
-    project.write("flowkit.yaml", "format: 2\nextensions:\n  sample: {version: 1.0.0, "
-                  "source: 'git+https://ann:s3cret@e.org/x'}\n")
+def test_http_userinfo_is_refused_before_git_or_confirmation(project, flowkit_home, monkeypatch):
+    monkeypatch.setattr(sources.subprocess, "run", None)
+    confirmations = []
+    for address in ("git+https://synthetic-user@e.org/x@v1#pack", "git+HTTP://synthetic-user@e.org/x",
+                    "https://synthetic-user@e.org/x", "git+https://synthetic-user@[::1]:443/x",
+                    "git+https://synthetic-user:synthetic-password@e.org/x"):
+        for human in (False, True):
+            result = api.dispatch("install", {"source": address}, human=human, root=project.root,
+                                  confirm=lambda text: confirmations.append(text) or True)
+            assert result["error"]["code"] == ("unsupported_source" if human else "human_required")
+            assert "synthetic-" not in str(result)
+            if human:
+                assert "@" not in result["error"]["details"]["source"].partition("/x")[0]
+    assert not confirmations
+    assert not (flowkit_home / "data/extensions/index.yaml").exists()
+    assert "synthetic-" not in project.read("flowkit.yaml")
+
+
+@pytest.mark.parametrize("present", [False, True])
+def test_userinfo_that_is_recorded_in_a_project_is_not_shown(project, make_extension, present, monkeypatch):
+    if present:
+        project.ok("install", source=str(make_extension()))
+    monkeypatch.setattr(sources.subprocess, "run", None)
+    saved = ("format: 2\nextensions:\n  sample: {version: 1.0.0, "
+             "source: 'git+https://synthetic-user@e.org/x'}\n")
+    project.write("flowkit.yaml", saved)
     asked = []
-    for command in ("status", "sync"):
-        result = api.dispatch(command, {}, session="s1", human=True, root=project.root,
-                              confirm=lambda text: asked.append(text) or True)
-        assert "git+https://ann@e.org/x" in str(result) and "s3cret" not in str(result)
-    assert "git+https://ann@e.org/x" in asked[0] and "s3cret" not in asked[0]
+    [item] = project.ok("status")["extensions"]
+    assert item["source"] == "git+https://e.org/x" and "flowkit.yaml" in item["source_warning"]
+    report = project.ok("extensions")
+    result = api.dispatch("sync", {}, session="s1", human=True, root=project.root,
+                          confirm=lambda text: asked.append(text) or True)
+    [failed] = result["error"]["details"]["extensions"]
+    assert failed["problem"]["code"] == "unsupported_source"
+    assert result["error"]["code"] == "sync_failed"
+    assert "synthetic-user" not in str((item, report, asked, result))
+    assert "git+https://e.org/x" in asked[0]
+    assert project.read("flowkit.yaml") == saved
 
 
-def test_git_messages_lose_passwords(project, monkeypatch):
+def test_an_old_index_does_not_pass_userinfo_to_a_project_or_a_new_index(sample, flowkit_home, make_extension):
+    index = flowkit_home / "data/extensions/index.yaml"
+    previous = sample.ok("extensions")["installed"][0]["source"]
+    saved = index.read_text().replace(previous, "git+https://synthetic-user@e.org/x")
+    index.write_text(saved)
+    [listed] = sample.ok("extensions")["installed"]
+    assert listed["source"] == "git+https://e.org/x" and index.read_text() == saved
+    sample.ok("connect", extension="sample", folder="ns")
+    assert sample.yaml("flowkit.yaml")["extensions"]["sample"]["source"] == "git+https://e.org/x"
+    sample.ok("install", source=str(make_extension("next", version="1.1.0")))
+    assert "synthetic-user" not in index.read_text()
+
+
+@pytest.mark.parametrize("target", ["project", "index"])
+def test_a_yaml_syntax_error_does_not_quote_legacy_userinfo(sample, flowkit_home, target):
+    text = "format: 2\nextensions:\n  sample: [git+https://synthetic-user@e.org/x\n"
+    if target == "project":
+        sample.write("flowkit.yaml", text)
+        error = sample.fails("status", "invalid_yaml")
+    else:
+        (flowkit_home / "data/extensions/index.yaml").write_text(text)
+        error = sample.fails("extensions", "invalid_yaml")
+    assert "synthetic-user" not in str(error) and error["details"]["line"] > 0
+
+
+def test_git_messages_lose_userinfo(project, monkeypatch):
     def run(arguments, **options):
-        return subprocess.CompletedProcess(arguments, 128, "", "fatal: no access to 'https://ann:s3cret@e.org/x/'")
+        return subprocess.CompletedProcess(arguments, 128, "", "fatal: no access to "
+                                           "'https://synthetic-user@e.org/x/' or 'http://ann:s3cret@e.org/x/'")
 
     monkeypatch.setattr(sources.subprocess, "run", run)
     error = project.fails("install", "source_failed", source="git+https://e.org/x")
-    assert "https://ann@e.org/x/" in error["message"] and "s3cret" not in str(error)
+    assert "https://e.org/x/" in error["message"] and "http://e.org/x/" in error["message"]
+    assert "synthetic-user" not in str(error) and "s3cret" not in str(error)
+
 
 
 def test_extensions_report_registered_source_kinds(project, make_extension, repository, monkeypatch):

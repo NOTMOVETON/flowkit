@@ -127,6 +127,7 @@ Nothing happened within 1 seconds that this session is bound to.
 ```sh
 flowkit set robotics.arm works.расчёт status=active --session other
 flowkit follow
+flowkit wait robotics.arm --timeout 1
 ```
 
 <!-- output -->
@@ -139,13 +140,16 @@ bound:
   path: решения/Бюджет задержки.md
 - instance: robotics.reading
   why: follow
+Work `works.расчёт` of `robotics.arm` (Расчёт задержки) was taken over by another session.
+
+If you were waiting for this, continue with it. Otherwise tell the person about it in one line and go on with your current task.
 ```
 
-Строка о работе пропала, и сессия о ней больше не услышит. Ведение кончается и тогда, когда работу закрывают или она перестаёт быть активной. Чтобы снова слышать об экземпляре, начните следить за ним или снова сделайте работу активной сами.
+Работа пропала из списка привязок. Ваша сессия получила один отчёт о перехвате. Чтобы и дальше узнавать о работах экземпляра, запустите `flowkit follow robotics.arm`. О перехвате здесь сообщает командная строка. Пробуждение агента при перехвате вживую не проверяли. Что приходит при закрытии работы, описано в [контракте о ведении работы](../contracts/carrying-work.md).
 
 ## Перестать слушать
 
-`unfollow` снимает всё, что привязывает сессию к одному экземпляру: и слежение, и ведение работ, и написанные там заметки.
+`unfollow` снимает слежение, ведение работ и привязки к написанным там заметкам. Ожидающие отчёты по этим привязкам тоже пропадают.
 
 <!-- run -->
 ```sh

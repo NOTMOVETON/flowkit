@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 import json
 import math
 import os
 from pathlib import Path
 import selectors
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -20,19 +22,8 @@ from ..secrets.api import Delivery, Mask, texts_in
 MAX_OUTPUT_BYTES = 1024 * 1024
 SHOWN_DIAGNOSTICS_BYTES = 4096
 
-# Isolated Python leaves out the folder of the script. Only the two approved places for imports are
-# added, after the interpreter's own libraries.
-_RUN_SCRIPT = """\
-import os
-import runpy
-import sys
-
-sys.argv = sys.argv[1:]
-for directory in (os.path.dirname(sys.argv[0]), os.getcwd()):
-    if directory not in sys.path:
-        sys.path.append(directory)
-runpy.run_path(sys.argv[0], run_name="__main__")
-"""
+_RUNNER = Path(__file__).with_name("runner.py")
+_SUBREAPER = sys.platform == "linux" and Path("/proc/thread-self/children").is_file()
 
 
 def _unique_mapping(pairs: list[tuple[str, object]]) -> dict:
@@ -79,7 +70,8 @@ class _Diagnostics:
         return {"stderr": shown, **cut} if shown else {}
 
 
-def _exchange(process: subprocess.Popen, payload: bytes, timeout: float, mask: Mask) -> tuple[bytes, _Diagnostics]:
+def _exchange(process: subprocess.Popen, payload: bytes, timeout: float, mask: Mask,
+              control: socket.socket | None) -> tuple[bytes, _Diagnostics]:
     """Read both pipes while writing the input until the process has ended, and apply the limits before keeping the
     output."""
     deadline = time.monotonic() + timeout
@@ -125,6 +117,8 @@ def _exchange(process: subprocess.Popen, payload: bytes, timeout: float, mask: M
                     if diagnostics.size > MAX_OUTPUT_BYTES:
                         raise KernelError("handler_failed", "The operation wrote more than 1 MiB of diagnostics.",
                                           **diagnostics.details(complete=False))
+    if control is not None:
+        control.sendall(b"1")  # All pipes closed. The handler itself may still be running.
     if not _ended(process, deadline):
         raise _timeout(timeout, diagnostics)
     return bytes(output), diagnostics
@@ -175,20 +169,37 @@ def run_handler(path: Path, root: Path, request: dict[str, Any], timeout: float,
     """
     payload = json_text(request).encode("utf-8")
     try:
-        with subprocess.Popen(
-            [sys.executable, "-I", "-B", "-X", "utf8", "-c", _RUN_SCRIPT, str(path)],
-            cwd=root,
-            env=dict(secrets.environment),
-            start_new_session=True,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        ) as process:
+        command = [sys.executable, "-I", "-B", "-X", "utf8", str(_RUNNER), str(path)]
+        with ExitStack() as stack:
+            control, peer = None, None
+            if _SUBREAPER:
+                control, peer = socket.socketpair()
+                stack.enter_context(control)
+                stack.enter_context(peer)
+                command.append(str(peer.fileno()))
+            process = stack.enter_context(subprocess.Popen(
+                command, cwd=root, env=dict(secrets.environment), start_new_session=True,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                pass_fds=(peer.fileno(),) if peer else (),
+            ))
+            if peer:
+                peer.close()
             try:
-                response, diagnostics = _exchange(process, payload, timeout, secrets.mask)
+                response, diagnostics = _exchange(process, payload, timeout, secrets.mask, control)
+                if control is not None:
+                    # The reaper has exited. The handler's own status survives even ignored SIGCHLD.
+                    status = control.recv(8, socket.MSG_WAITALL)
+                    if not status:
+                        raise KernelError("handler_failed", "The operation supervisor stopped unexpectedly.",
+                                          **diagnostics.details())
+                    code = int(status)
             finally:
-                _stop_group(process.pid)
-            code = process.wait()
+                if control is not None:
+                    control.close()  # Abort before waiting on any exceptional path.
+                else:
+                    _stop_group(process.pid)
+            if control is None:
+                code = process.wait()
     except OSError as exc:
         raise KernelError("handler_failed", "The operation could not be started.") from exc
     if code != 0:

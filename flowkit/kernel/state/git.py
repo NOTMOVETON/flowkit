@@ -20,16 +20,18 @@ if TYPE_CHECKING:
 
 ATTRIBUTES = ".gitattributes"
 DRIVER = "flowkit"
-# git runs this in a shell, replaces the placeholders with files relative to the top of the working tree and quotes
-# the path. If flowkit is missing or fails, git would take our version for the result, with nothing that hints at the
-# other one. So everything but a clean merge and a conflict that flowkit reports is merged by line, with marks. What
-# the shell says about a missing program is not repeated, because it quotes this whole line.
-COMMAND = ("""o=$(flowkit merge-file -- %O %A %B %P 2>&1); s=$?; """
+# Git shell-quotes the logical path in %P. Keep it as an argument and quote it again only for the printed advice.
+# A field conflict has a merged file already; a work cycle must keep all three stages for manual resolution.
+# For other failures only, ask Git to merge by line. Use stable labels in the conflict marks.
+COMMAND = ("""set -- %O %A %B %P; o=$(flowkit merge-file -- "$@" 2>&1); s=$?; """
            """case $s in 126|127) o='flowkit does not run here';; esac; printf '%%s\\n' "$o" >&2; """
-           """case $s:$o in 0:*|1:*'code: merge_conflict'*) ;; *) git merge-file -L ours -L base -L theirs %A %O %B; """
-           """echo "flowkit did not merge this file, so git merged it by line. Finish it by hand, or remove the cause """
-           """and repeat in the top folder of the repository: git checkout --merge -- '"%P"'" >&2; s=1;; esac; """
-           """exit $s""")
+           """nl=$(printf '\\n.'); nl=${nl%%.}; """
+           """case "$s:$o" in 0:*|1:"error:${nl}  code: merge_conflict${nl}"*|1:"error:${nl}  code: work_cycle${nl}"*) ;; """
+           """*) git merge-file -L ours -L base -L theirs -- "$2" "$1" "$3"; """
+           """if [ "$?" -le 127 ]; then echo 'flowkit did not merge this file, so git merged it by line.' >&2; """
+           """else echo 'Neither flowkit nor git could merge this file.' >&2; fi; """
+           """printf '%%s%%s\\n' 'Finish it by hand, or remove the cause and repeat in the top folder of the """
+           """repository: git checkout --merge --' "$(git rev-parse --sq-quote "$4")" >&2; s=1;; esac; exit $s""")
 # What FlowKit remembers about this machine.
 _LOCAL_FOLDER = ".flowkit"
 _BEGIN = "# FlowKit merges these files by record and field. The command setup-git keeps this list."

@@ -110,7 +110,7 @@ error:
 
 ## Результат
 
-Исполнитель пишет конспект, регистрирует его и отправляет то, что требуют выходы. Результат без поля не принимается, и поручение остаётся открытым:
+Исполнитель пишет конспект в экземпляре, регистрирует его и возвращает имя заметки в `summary`. Одного `answer` для завершения поручения мало. Если конспект пропущен, поручение остаётся открытым.
 
 <!-- run: fails -->
 ```sh
@@ -122,7 +122,7 @@ flowkit assignments.complete $id --outputs '{answer: "От настроек QoS.
 ```
 error:
   code: schema_validation
-  message: 'robotics.reading.read outputs: ''summary'' is a required property'
+  message: 'robotics.reading.read outputs: {''answer'': ''От настроек QoS.''} is not valid under any of the given schemas'
 ...
 ```
 

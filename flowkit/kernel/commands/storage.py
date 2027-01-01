@@ -18,11 +18,11 @@ from ..hooks.texts import effect_line, effect_text, failure_texts
 from ..io.files import project_lock
 from ..io.paths import contains, join, relative_path
 from ..project.tree import Instance
-from ..sessions.homes import settle_home
+from ..sessions.homes import settle_home, update_homes
 from ..sessions.outside import OutsideEdits
-from ..storage.api import Folder, Ref, Registered, StorageService, parse_ref
+from ..storage.api import Folder, Ref, Registered, StorageService, known_type, parse_ref
 from .base import Command, arguments, flag, text
-from .folders import files_below, split_folders
+from .folders import describe_skipped, files_below, split_folders
 from .limits import DEFAULT_LIMIT, cut_groups, cut_inside, page, paging, summary
 from .project import describe_instances
 from .secrets import secret_problems
@@ -43,6 +43,7 @@ def setup(kernel: Kernel) -> None:
     """Join the entries with the outcome of a check, and let the marks of outside edits follow their notes."""
     kernel.providers.register("storage", _attention, order=ATTENTION_ORDER)
     kernel.open_observers.append(_look)
+    kernel.map_observers.append(update_homes)
     kernel.rename_observers.append(lambda project, names: OutsideEdits(kernel.database, None).rename(project, names))
     kernel.folder_observers.append(lambda old, new: OutsideEdits(kernel.database, None).move_folder(old, new))
 
@@ -210,27 +211,37 @@ def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
     result: dict[str, Any] = {"instance": args["instance"]}
     with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
-        moved_from, marks = args.get("moved_from"), _marks(kernel, session, storage, instance)
         named, folders = split_folders(storage, instance, args["paths"], args.keys())
+        if folders and "type" in values:
+            known_type(storage.project, instance, values["type"])
+        moved_from, marks = args.get("moved_from"), _marks(kernel, session, storage, instance)
         # Before anything is handed over, because that would register half of what is refused.
         refuse_outside(storage, marks, instance, named,
                        storage.origin(instance, named[0], args.get("id"), moved_from) if len(named) == 1 else None)
-        found = files_below(storage, marks, instance, folders)
-        paths = list(dict.fromkeys((*named, *found.new)))
-        crossed = storage.arrivals(instance, paths, moved_from, values, force=args.get("force", False))
+        unavailable: tuple[str, ...] = ()
+        if folders:
+            found = files_below(storage, marks, instance, folders, named)
+            for path in named:
+                if path in found.unavailable:
+                    raise found.unavailable[path]
+            result.update(found.described(storage, instance))
+            done, crossed, skipped = storage.register_folder_files(instance, named, found.new, found.edited,
+                                                                  values, found.digests)
+            result.update(describe_skipped({**found.skipped, **skipped}))
+            unavailable = tuple(join(instance.path, path) for path in (*found.unavailable, *skipped))
+        else:
+            force = args.get("force", False)
+            crossed = storage.arrivals(instance, named, moved_from, values, force=force)
+            done = storage.register(instance, named, values, force=force, moved_from=None if crossed else moved_from)
         if crossed:
-            result["crossed"], moved_from = crossed, None
-        done = storage.register(instance, paths, values, force=args.get("force", False), moved_from=moved_from)
-        # The type is meant for new files; notes that only lie in the folder keep theirs.
-        done += storage.register(instance, [path for path in found.edited if path not in paths], {})
+            result["crossed"] = crossed
         if crossed or any(_renamed(item) for item in done):
             result.update(storage.not_checked())
         elif any(item.change is not None and item.change.previous is None for item in done):
             # A new note may be one of a map that cannot be read.
             result.update(storage.not_checked(links_only=True))
-        marks.own(instance.path, [item.entry.id for item in done])
-        result.update(found.described(storage, instance))
-        result.update(summary(storage.describe_registered(done), _ATTENTION, args, _ONE_LIMIT))
+        marks.own(instance.path, [item.entry.id for item in done if item.change is not None])
+        result.update(summary(storage.describe_registered(done, unavailable=unavailable), _ATTENTION, args, _ONE_LIMIT))
     return {**result, **_shown_effects(result, args, _ONE_LIMIT)}
 
 
@@ -435,7 +446,8 @@ def _problems(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
         if shown:
             found.append({"instance": address, **shown})
     broken = describe_instances(storage)["broken"]
-    return {"instances": found, **({"broken": broken} if broken else {}), **storage.not_checked()}
+    return {"instances": found, **({"broken": broken} if broken else {}),
+            **storage.not_checked(reported_broken=True)}
 
 
 def _beyond_notes(kernel: Kernel, storage: StorageService, instance: Instance) -> dict[str, list[dict[str, Any]]]:
@@ -469,8 +481,8 @@ COMMANDS: tuple[Command, ...] = (
             arguments({"instance": _INSTANCE, **_PAGE}), _check, positional=("instance",)),
     Command("register", "Register your new or edited files, or all in a folder, in the map.",
             arguments({"instance": _INSTANCE,
-                       "paths": _texts("Files or folders, relative to the instance folder. Of a folder all files are "
-                                       "taken that nothing ignores; . is the whole instance."),
+                       "paths": _texts("Files or folders, relative to the instance folder. A folder takes eligible "
+                                       "files and reports individual refusals; . is the whole instance."),
                        "id": _ID, "type": _TYPE, "about": _ABOUT,
                        "moved_from": text("Former path of the file, when it was moved and edited; <address>:<id> when "
                                           "it came from another instance."),

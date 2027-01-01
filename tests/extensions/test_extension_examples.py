@@ -10,6 +10,8 @@ import subprocess
 import sys
 from urllib.request import urlopen
 
+import pytest
+
 from extension_support import EXAMPLES, REPOSITORY
 
 
@@ -91,13 +93,46 @@ def test_the_operation_works_through_the_queue(reading):
     assert take(reading, "3")["name"] == "raft"
 
 
+def test_a_single_read_skips_the_queue_even_when_called_from_a_reading_list(reading):
+    add(reading, "raft")
+    caller = {"from": "reading"}
+    address = "ext:reading-list.read"
+    inputs = {"source": "local-paper.md", "length": "short"}
+    text = reading.text(address, inputs=inputs, **caller)
+    brief = text.partition("## Brief")[2].partition("## Inputs")[0]
+    assert "source: local-paper.md" in brief
+    assert "\nfolder:" not in brief
+    assert "If `folder` is absent, skip the queue and `next`." in text
+    assert "use the caller's instructions for where and how to write it" in text
+    assert "length: short. Quote" in text
+    assert reading.ok("call", address="ext:reading-list", operation="next", request_id="single",
+                      **caller)["found"] is False
+    state = reading.ok("state", instance="reading", target="queue.raft")["state"]
+    assert state["queue.raft"]["status"] == "waiting"
+
+
+@pytest.mark.parametrize(("address", "summary"), [
+    ("reading.read", {"summary": "raft-lag"}),
+    ("ext:reading-list.read", {"summary_text": "The notes give two different delays for Raft."}),
+])
+def test_a_reading_assignment_accepts_a_note_id_or_the_summary_text(reading, address, summary):
+    assignment = reading.ok("assignments.create", address=address, inputs={"source": "local-paper.md"},
+                            request_id="read", delegate=True, **{"from": "notes"})
+    reading.text(assignment=assignment["id"], session="worker")
+    result = {"id": assignment["id"], "request_id": "complete", "session": "worker"}
+    answer = {"answer": "There are two different delays."}
+    assert reading.fails("assignments.complete", outputs=answer, **result) == "schema_validation"
+    assert reading.fails("assignments.complete", outputs=summary, **result) == "schema_validation"
+    outputs = {**answer, **summary}
+    assert reading.ok("assignments.complete", outputs=outputs, **result)["outputs"] == outputs
+
+
 def test_the_board_shows_the_works_and_the_queue(reading):
     reading.ok("set", instance="reading", target="queue.raft", changes=["title=Raft & Paxos", "status=waiting"])
     [board] = reading.ok("programs", instance="reading", human=False)["programs"]
     assert board["url"] == "http://127.0.0.1:8321/" and board["start"] == "flowkit run reading board"
-    assert reading.fails("run", instance="reading", program="board", human=False) == "human_required"
     code = ("import sys\nfrom flowkit.kernel import api\ndone = api.dispatch('run', {'instance': 'reading', "
-            f"'program': 'board', 'arguments': ['--port', '0']}}, human=True, root={str(reading.root)!r})\n"
+            f"'program': 'board', 'arguments': ['--port', '0']}}, root={str(reading.root)!r})\n"
             "sys.exit(done.get('exit_code', 99))\n")
     with subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": str(REPOSITORY)},
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True) as process:

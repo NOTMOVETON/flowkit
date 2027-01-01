@@ -106,6 +106,7 @@ def reopen(state: StateService, part: Part, name: str) -> ReopenedWork:
     if parent is not None and name in parent.get("done", {}):
         parent["done"] = {child: line for child, line in parent["done"].items() if child != name}
         parent["updated"] = state.today
+    # Like closing, keep both copies if we are interrupted between writes, so the work cannot disappear.
     state.write(part, works)
     _write_archive(state, part, archive)
     return ReopenedWork(works[name], state.storage.release(part.instance.address, pinned), dropped)

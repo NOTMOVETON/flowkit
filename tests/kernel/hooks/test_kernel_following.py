@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import threading
 import time
 
@@ -259,9 +260,194 @@ def test_a_work_binds_until_it_ends(lab, carrying, two):
     assert carrying.ok("follow")["bound"] == []
 
 
-def test_the_last_one_to_make_a_work_active_carries_it(lab, carrying, two):
-    change(two, "status=active")
-    assert two.ok("follow")["bound"] and carrying.ok("follow")["bound"] == []
+@pytest.mark.parametrize("edits", [[], ["now=New plan"]])
+def test_an_explicit_takeover_tells_each_previous_carrier_once(lab, carrying, two, edits):
+    other = Session(lab, "other")
+    follower = Session(lab, "follower")
+    carrying.ok("follow", instance="a")
+    follower.ok("follow", instance="a")
+    two.ok("open", address="a.do", work="x")
+    assert len(carrying.hears()) == len(follower.hears()) == 1
+
+    change(other, "status=active", *edits)
+    assert other.ok("follow")["bound"] == [{"instance": "a", "why": "work", "work": "works.x"}]
+    assert carrying.ok("follow")["bound"] == [{"instance": "a", "why": "follow"}]
+    assert two.ok("follow")["bound"] == []
+
+    expected = {"now": "New plan"} if edits else {}
+    first = carrying.ok("changed", path="a/state/works.yaml")
+    [report] = first["reports"]
+    assert report["taken_over"] is True and report["fields"] == expected
+    assert "taken over by another session" in report["text"]
+    assert two.hears(command="wait", instance="a", timeout=1) == [report]
+    assert carrying.ok("changed", path="a/state/works.yaml")["reports"] == [report]
+    assert not follower.ok("ack", token=first["token"])["acknowledged"]
+    assert carrying.ok("ack", token=first["token"])["acknowledged"]
+    assert carrying.hears() == [] and other.hears() == []
+
+    public = follower.hears()
+    if edits:
+        [edit] = public
+        assert edit["fields"] == expected and "taken_over" not in edit
+    else:
+        assert public == []
+    change(other, "status=active")
+    assert carrying.hears() == [] and two.hears() == [] and follower.hears() == []
+
+
+@pytest.mark.parametrize("follows", [False, True])
+def test_closing_preserves_unconfirmed_material_news_in_order(lab, carrying, two, follows):
+    if follows:
+        carrying.ok("describe", instance="a", note="plan", on_change="notify")
+        carrying.ok("follow", instance="a")
+    two.register("plan.md", "revised plan\n")
+    two.register("far.md", "revised elsewhere\n", instance="b")
+    first = carrying.ok("changed", path="flowkit.yaml")
+    assert [item["id"] for item in first["reports"]] == ["plan", "far"]
+
+    change(two, "status=done", "outcome=Ready")
+    assert all(item["why"] != "work" for item in carrying.ok("follow")["bound"])
+    two.register("far.md", "after closure\n", instance="b")
+    after = carrying.ok("wait", instance="a", timeout=1)
+    assert after["reports"][:-1] == first["reports"]
+    assert after["reports"][-1]["event"] == "closed"
+    assert Session(lab, "stranger").hears() == [] and two.hears() == []
+    assert carrying.ok("ack", token=first["token"])["acknowledged"]
+    assert [item["event"] for item in carrying.hears()] == ["closed"]
+    assert carrying.ok("ack", token=after["token"])["acknowledged"]
+    assert carrying.hears() == []
+
+
+def test_closing_preserves_material_news_already_in_an_old_database(lab, carrying, two):
+    two.register("far.md", "revised elsewhere\n", instance="b")
+    with sqlite3.connect(lab.root / ".flowkit/store.sqlite3") as database:
+        database.execute("DROP TABLE change_kept")
+        database.execute("DROP TABLE change_note_names")
+        database.execute("UPDATE areas SET version = 3 WHERE name = 'changes'")
+    change(two, "status=done", "outcome=Ready")
+    material, closing = carrying.hears()
+    assert material["instance"] == "b" and material["id"] == "far"
+    assert closing["event"] == "closed"
+    assert carrying.hears() == []
+
+
+@pytest.mark.parametrize("old_database", [False, True])
+def test_closing_keeps_the_original_report_of_a_material_handed_over(lab, note, one, two, old_database):
+    ruled(lab, "plans", {"hint": "Keep the original reason"})
+    note("plans/plan.md")
+    note("other/plan.md", "A different plan\n", instance="b")
+    one.ok("set", instance="a", target="works.x", changes=["title=X", "status=active", "materials=[plan]"])
+    source, target = Session(lab, "source"), Session(lab, "target")
+    source.ok("follow", instance="a")
+    target.ok("follow", instance="b")
+    two.register("plans/plan.md", "revised plan\n")
+    first = one.ok("changed", path="a/plans/plan.md")
+    [original] = first["reports"]
+    assert (original["instance"], original["id"], original["edition"]) == ("a", "plan", 2)
+    assert "+revised plan" in original["diff"]
+    assert original["effects"][0]["hint"] == "Keep the original reason"
+    if old_database:
+        with sqlite3.connect(lab.root / ".flowkit/store.sqlite3") as database:
+            database.execute("DROP TABLE change_note_names")
+            database.execute("UPDATE areas SET version = 4 WHERE name = 'changes'")
+
+    (lab.root / "a/plans/plan.md").rename(lab.root / "b/plan.md")
+    assert two.ok("register", instance="b", paths=["."])["crossed"] == [
+        {"from": "a:plan", "to": "b:plan-2", "path": "b/plan.md"}]
+    state = two.ok("state", instance="a", target="works.x")["state"]["works.x"]
+    assert state["materials"] == ["b:plan-2"]
+    assert [item for item in source.hears() if "id" in item] == [original]
+    assert target.hears() == [] and Session(lab, "stranger").hears() == []
+    assert one.ok("changed", path="flowkit.yaml")["reports"][0] == original
+    change(two, "status=done", "outcome=Ready")
+    replay = one.ok("wait", instance="a", timeout=1)
+    material, rewrite, closed = replay["reports"]
+    assert material == original
+    assert rewrite["fields"] == {"materials": ["b:plan-2"]} and closed["event"] == "closed"
+    assert one.ok("ack", token=first["token"])["acknowledged"]
+    assert one.hears() == [rewrite, closed]
+    assert one.hears() == []
+
+
+def test_reusing_the_former_name_and_leaving_the_work_do_not_restore_old_reports(lab, note, one, two):
+    note("plan.md", rule="notify")
+    one.ok("set", instance="a", target="works.x", changes=["title=X", "status=active", "materials=[plan]"])
+    two.register("plan.md", "revised plan\n")
+    (lab.root / "a/plan.md").rename(lab.root / "b/plan.md")
+    two.ok("register", instance="b", paths=["."])
+    note("plan.md", "An unrelated note\n", rule="notify")
+    two.register("plan.md", "An unrelated new edit\n")
+    change(two, "status=done", "outcome=Ready")
+    before = one.ok("changed", path="flowkit.yaml")
+    assert [item["edition"] for item in before["reports"] if "id" in item] == [2]
+    assert "+revised plan" in before["reports"][0]["diff"]
+    assert one.ok("unfollow", instance="a")["changed"]
+    one.ok("follow", instance="b")
+    assert one.hears() == []
+
+
+def test_a_handed_over_material_must_still_be_visible_from_its_work(lab, note, one, two, make_extension):
+    lab.ok("install", source=str(make_extension("private-source", id="private")))
+    lab.ok("connect", extension="private", folder="private")
+    lab.write("a/instance.yaml", lab.read("a/instance.yaml") + "\nextensions: none\n")
+    note("plan.md", rule="notify")
+    one.ok("set", instance="a", target="works.x", changes=["title=X", "status=active", "materials=[plan]"])
+    two.register("plan.md", "revised plan\n")
+    (lab.root / "a/plan.md").rename(lab.root / "private/plan.md")
+    two.ok("register", instance="private", paths=["."])
+    assert "private/plan.md" not in one.watches()
+    two.register("plan.md", "private edit\n", instance="private")
+    assert all("id" not in item for item in one.hears())
+    assert one.call("read", instance="a", ref="private:plan")["error"]["code"] == "not_visible"
+
+
+def test_the_writer_can_acknowledge_a_report_after_two_handovers(lab, one, two):
+    lab.ok("connect", extension="sample", folder="c")
+    one.register("plan.md", "old plan\n")
+    one.ok("describe", instance="a", note="plan", on_change="notify")
+    two.register("plan.md", "revised plan\n")
+    first = one.ok("changed", path="a/plan.md")
+    [original] = first["reports"]
+
+    (lab.root / "a/plan.md").rename(lab.root / "b/plan.md")
+    assert two.ok("register", instance="b", paths=["."])["crossed"]
+    (lab.root / "b/plan.md").rename(lab.root / "c/plan.md")
+    assert two.ok("register", instance="c", paths=["."])["crossed"]
+
+    assert one.ok("changed", path="c/plan.md")["reports"] == [original]
+    assert one.ok("ack", token=first["token"])["acknowledged"]
+    assert one.hears() == []
+
+
+def test_a_failed_close_leaves_the_carrier_and_its_news(lab, carrying, two):
+    two.register("far.md", "revised elsewhere\n", instance="b")
+    two.ok("state", instance="a", target="works.x")
+    result = two.call("set", instance="a", target="works.x", changes=["status=done"])
+    assert result["error"]["code"] == "outcome_required"
+    assert carrying.ok("follow")["bound"] == [{"instance": "a", "why": "work", "work": "works.x"}]
+    [material] = carrying.hears()
+    assert material["instance"] == "b" and material["id"] == "far"
+
+
+def test_a_carrier_can_close_and_reopen_before_confirming_material_news(lab, carrying, two):
+    two.register("plan.md", "seen before the end\n")
+    assert [item["id"] for item in carrying.hears()] == ["plan"]
+    two.register("far.md", "still to see\n", instance="b")
+    change(carrying, "status=cancelled")
+    carrying.ok("reopen", instance="a", target="works.x")
+    change(carrying, "status=active")
+    [report] = carrying.hears()
+    assert report["instance"] == "b" and report["id"] == "far"
+    assert carrying.hears() == []
+
+
+def test_unfollow_discards_unconfirmed_news_of_a_work_that_ended(lab, carrying, two):
+    two.register("far.md", "revised elsewhere\n", instance="b")
+    change(two, "status=cancelled")
+    assert len(carrying.ok("changed", path="flowkit.yaml")["reports"]) == 2
+    assert carrying.ok("unfollow", instance="a")["changed"]
+    carrying.ok("follow", instance="a")
+    assert carrying.hears() == []
 
 
 def test_opening_a_skill_for_a_work_makes_the_session_carry_it(lab, carrying, two):
@@ -269,6 +455,16 @@ def test_opening_a_skill_for_a_work_makes_the_session_carry_it(lab, carrying, tw
     assert two.ok("follow")["bound"] == [{"instance": "a", "why": "work", "work": "works.other"}]
     two.ok("open", address="a.do", work="x")
     assert len(two.ok("follow")["bound"]) == 2 and carrying.ok("follow")["bound"], "both carry it"
+
+
+def test_opening_a_skill_for_a_paused_work_does_not_resume_it(lab, one, two):
+    one.ok("set", instance="a", target="works.first", changes=["title=First"])
+    one.ok("set", instance="a", target="works.x", changes=["title=X", "status=paused", "after=[first]"])
+    assert two.ok("open", address="a.do", work="x")["text"]
+    record = two.ok("state", instance="a", target="works.x")["state"]["works.x"]
+    assert record["status"] == "paused" and record["skill"] == "do"
+    assert two.ok("follow")["bound"] == []
+    assert two.call("set", instance="a", target="works.x", changes=["status=active"])["error"]["code"] == "blocked"
 
 
 # Waiting for an answer in a file.

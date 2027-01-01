@@ -120,7 +120,7 @@ Switch the instances of an extension in this project to another version; its ope
   operations:
     migrate (operations/migrate.py): Give every queue item its kind
     next (operations/next.py): Return the item that is being read, or start the next waiting one, by priority and then in order
-  programs, which only you start:
+  programs:
     board (python3 programs/board.py): A page in the browser with the works and the queue
 
 Type yes to go on: yes

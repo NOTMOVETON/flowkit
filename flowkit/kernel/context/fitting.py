@@ -51,7 +51,8 @@ class _Section:
 
 def _sections(context: Context) -> list[_Section]:
     """Divide an answer. The parts of a skill stay together: half of its instructions would mislead."""
-    # Entries come first. A text of an entry that stands among the instructions of a skill belongs to these.
+    # Entry fragments come first. The first fragment without a slot starts the skill section.
+    # Everything after that boundary stays together, including any fragments with slots.
     first = next((index for index, item in enumerate(context.fragments) if not item.slot), len(context.fragments))
     entries = [_Section(item.slot.lstrip(":"), _title(item), (item,)) for item in context.fragments[:first]]
     rest = context.fragments[first:]

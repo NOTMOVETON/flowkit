@@ -138,4 +138,4 @@ error:
 ...
 ```
 
-`instance.yaml` и `extension.yaml` с незнакомой операцией не загружаются (`invalid_instance`, `invalid_manifest`). Имя, вписанное в `map.yaml` руками, там не проверяется: правило сработает и сообщит о проблеме `unknown_operation`.
+`instance.yaml` и `extension.yaml` с незнакомой операцией не загружаются (`invalid_instance`, `invalid_manifest`). Незнакомую операцию, вписанную в `map.yaml` руками, покажет [`problems`](problems.md). При срабатывании правила эффект содержит проблему `unknown_operation`. Где FlowKit заранее сверяет [входы известной операции](rule-operations.md), зависит от места правила.

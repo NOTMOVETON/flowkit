@@ -13,10 +13,10 @@ _TABLE = ("CREATE VIRTUAL TABLE IF NOT EXISTS lexical "
           "USING fts5(context, body, tokenize = 'unicode61 remove_diacritics 0')")
 # A word in the title or headings tells more than one in the text.
 _RANK = "bm25(lexical, 2.0, 1.0)"
-# A name is rare when at most this many documents, or this share of all, have it.
+# Allow a few mentions in a small collection and use document share once it gives a higher threshold.
 _FEW = 3
 _RARE = 0.02
-# Enough to stay ahead of the best match by meaning that also has some of the other words.
+# Give a rare exact name greater weight than full query coverage at the same rank.
 _NAMED = 1.1
 
 

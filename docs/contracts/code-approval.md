@@ -68,13 +68,13 @@ flowkit approve reading-list
 
 <!-- output -->
 ```
-Let agents run these operations as programs on this computer:
+Let agents run the code of this extension on this computer:
   extension: reading-list@1.0.0
   description: Keep a queue of things to read and turn each into a short summary
   digest: <digest>
   operations:
     next (operations/next.py): Return the item that is being read, or start the next waiting one, by priority and then in order
-  programs, which only you start:
+  programs:
     board (python3 programs/board.py): A page in the browser with the works and the queue
 
 Type yes to go on: yes
@@ -86,7 +86,7 @@ approved_operations:
 ...
 ```
 
-`flowkit sync` ставит то, что объявил проект, но код не разрешает. Его ответ называет расширения с `code_approved: false`, и человек разрешает каждое. Программам нужно то же разрешение, но агенту запускать их оно не даёт: программу запускает человек или включённая им служба.
+`flowkit sync` ставит то, что объявил проект, но код не разрешает. Его ответ называет расширения с `code_approved: false`, и человек разрешает каждое. При [запуске программы](programs.md) FlowKit проверяет то же разрешение на код.
 
 `approve` и `unapprove` отказывают и ничего не меняют:
 

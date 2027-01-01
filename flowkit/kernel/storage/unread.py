@@ -26,20 +26,31 @@ def unread_maps(storage: Storage) -> list[Unread]:
             result.append(Unread(address, broken.error))  # Its folder is gone, so there is no file to repair.
         else:
             # What is known of the same file there says more, such as how to finish a merge.
-            same = broken is not None and file in broken.error.message
-            result.append(Unread(address, broken.error if same else error, file))
+            item = Unread(address, error, file)
+            result.append(Unread(address, broken.error, file) if broken is not None
+                          and _same_reason(item, broken.error) else item)
     return result
 
 
-def unread(storage: Storage) -> list[Unread]:
-    """Return everything that may hold references and cannot be read.
-
-    Besides damaged files these are broken instances: which state they have, only their extension could tell.
-    """
+def unread(storage: Storage, *, reported_broken: bool = False) -> list[Unread]:
+    """Return unreadable references, omitting reasons already reported as broken when requested."""
     damaged = [*unread_maps(storage), *(item for item in storage.held() if isinstance(item, Unread))]
-    known = {(item.address, item.error.code) for item in damaged}
-    return damaged + [Unread(address, broken.error) for address, broken in storage.project.broken.items()
-                      if (address, broken.error.code) not in known]
+    broken = {address: item.error for address, item in storage.project.broken.items()}
+    if reported_broken:
+        return [item for item in damaged if item.address not in broken or not _same_reason(item, broken[item.address])]
+    known = {item.address for item in damaged if item.address in broken and _same_reason(item, broken[item.address])}
+    return damaged + [Unread(address, error) for address, error in broken.items() if address not in known]
+
+
+def _same_reason(item: Unread, reason: KernelError) -> bool:
+    """Tell whether the unreadable file and the broken instance report the same problem."""
+    if item.error.code == reason.code and item.error.message == reason.message:
+        return True
+    if item.file is None or item.file not in (reason.details.get("source"), reason.details.get("path")):
+        return False
+    # Reading work files reports invalid_state with the underlying error under "reason".
+    cause = item.error.details.get("reason")
+    return item.error.code == reason.code or (isinstance(cause, dict) and cause.get("code") == reason.code)
 
 
 def not_checked(places: list[Unread]) -> dict[str, Any]:

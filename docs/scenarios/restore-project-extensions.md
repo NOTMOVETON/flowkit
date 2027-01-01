@@ -71,12 +71,12 @@ git status --short
 
 <!-- output -->
 ```
-Let agents run these operations as programs on this computer:
+Let agents run the code of this extension on this computer:
   extension: reading-list@1.0.0
 ...
   operations:
     next (operations/next.py): Return the item that is being read, or start the next waiting one, by priority and then in order
-  programs, which only you start:
+  programs:
     board (python3 programs/board.py): A page in the browser with the works and the queue
 
 Type yes to go on: yes
@@ -139,5 +139,7 @@ flowchart TB
 ```
 
 Остальное не страдает: другие расширения из списка всё равно восстанавливаются, а экземпляры этого остаются отключёнными, и их файлы не тронуты. Замените `source` в `flowkit.yaml` на адрес, доступный с этой машины, например `git+https://…#folder` или путь относительно проекта, и снова выполните `flowkit sync`. Версия остаётся прежней; источник с другой версией или с другими файлами, чем записал проект, получает отказ `source_mismatch`. На машине, где проект создавали, `flowkit status` предупреждает о таком пути в `source_hint`: исправьте его там до того, как делиться проектом.
+
+Если у расширения в `status` есть `source_warning`, исправьте запись `source` в `flowkit.yaml`. Удалите часть с именем или токеном перед хостом HTTPS, настройте помощник учётных данных git и повторите `sync`. [Правила адреса источника](../contracts/extension-sources.md#виды-источников).
 
 Аргументы: [`sync`](../reference/commands/project.md#sync), [`approve`](../reference/commands/extensions.md#approve), [`setup-git`](../reference/commands/state.md#setup-git).

@@ -234,6 +234,8 @@ Observer = Callable[[Sequence[Change]], "Iterable[dict[str, Any]]"]
 # Hears of notes that got another address or id: each with its name before and after. What an area
 # remembers about a note moves along. The caller holds the project lock.
 RenameObserver = Callable[[Project, Mapping[Name, Name]], None]
+# Hears of successfully written maps, by address, while the project lock is still held.
+MapObserver = Callable[[Project, Mapping[str, InstanceMap]], None]
 # Names every reference that some other store keeps, and its files that cannot be read. Pinned references keep
 # archived editions alive.
 ReferenceSource = Callable[[Project], "Iterable[HeldRef | Unread]"]

@@ -23,7 +23,7 @@
 | [Замечания и журнал команд](feedback.md) | `feedback/`, `commands/feedback.py` | `commands/`, `context/` |
 | [События](events.md), [правила на изменение](change-rules.md), ожидание | `hooks/` | `hooks/` |
 | [Операции](operation-run.md) и [обновление расширений](extension-upgrade.md) | `operations/` | `operations/` |
-| [Программы и службы](programs.md) | `programs/` | `programs/` |
+| [Программы](programs.md) | `programs/` | `programs/` |
 | [Секреты](secrets.md) | `secrets/` | `secrets/` |
 
 Имя папки `hooks/` может сбить: там живут правила на изменение и события. Хуки сред агентов — в `flowkit/adapters/`.

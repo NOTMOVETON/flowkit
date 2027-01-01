@@ -9,6 +9,7 @@ import pytest
 from kernel_operations import HANDLER
 
 from flowkit.kernel.errors import KernelError
+from flowkit.kernel.operations import handler
 from flowkit.kernel.operations.handler import run_handler
 
 
@@ -56,7 +57,8 @@ def test_an_answer_keeps_what_it_was_given(run):
     assert response == {"result": {"done": "Готово"}, "state": {"progress": {"unrelated": True, "done": "Готово"}}}
 
 
-def test_the_time_limit_covers_a_child_that_holds_a_pipe(run, monkeypatch):
+def test_the_process_group_fallback_limits_a_child_that_holds_a_pipe(run, monkeypatch):
+    monkeypatch.setattr(handler, "_SUBREAPER", False)
     groups = []
     killpg = os.killpg
 
@@ -123,3 +125,72 @@ assert sys.flags.isolated and sys.dont_write_bytecode and sys.flags.utf8_mode
 print(json.dumps({"result": {"cwd": os.getcwd(), "secret": os.environ.get("SECRET"), "argv": len(sys.argv)}}))
 """
     assert run(code, {})["result"] == {"cwd": str(tmp_path), "secret": None, "argv": 1}
+
+
+@pytest.mark.skipif(not handler._SUBREAPER, reason="Linux with a process tree")
+@pytest.mark.parametrize(("ending", "error"), [
+    ("", None), ("sys.exit(3)", "handler_failed"), ("time.sleep(30)", "handler_timeout"),
+    ("sys.stdout.close(); sys.stderr.close(); os.close(1); os.close(2); time.sleep(30)", "handler_timeout"),
+    ("print('x' * 2000000)", "invalid_proposal"),
+    ("import signal; os.killpg(os.getpgrp(), signal.SIGTERM)", "handler_failed"),
+])
+def test_the_operation_reaps_descendants_that_start_a_session(run, tmp_path, ending, error):
+    code = """
+import os, time, sys
+ready, started = os.pipe()
+if not os.fork():
+    os.setsid()
+    if not os.fork():
+        os.setsid()
+        for fd in (0, 1, 2):
+            os.close(fd)
+        with open("grandchild", "w") as stream:
+            stream.write(str(os.getpid()))
+        os.write(started, b"x")
+        time.sleep(30)
+        os._exit(0)
+    for fd in (0, 1, 2):
+        os.close(fd)
+    with open("child", "w") as stream:
+        stream.write(str(os.getpid()))
+    os.write(started, b"x")
+    time.sleep(30)
+    os._exit(0)
+os.read(ready, 1)
+os.read(ready, 1)
+print('{"result": {}}', flush=True)
+""" + ending
+    if error:
+        problem = refused(run, code, {}, 1 if error == "handler_timeout" else 10)
+        assert problem.code == error
+        if "killpg" in ending:
+            assert problem.details["exit_code"] == -signal.SIGTERM
+    else:
+        assert run(code, {}) == {"result": {}}
+    for path in (tmp_path / "child", tmp_path / "grandchild"):
+        assert not Path(f"/proc/{int(path.read_text())}").exists()
+
+
+@pytest.mark.skipif(not handler._SUBREAPER, reason="Linux with a process tree")
+def test_a_detached_child_must_release_the_pipe_before_the_deadline(run, tmp_path):
+    code = """
+import os, time
+if not os.fork():
+    os.setsid()
+    with open("child", "w") as stream:
+        stream.write(str(os.getpid()))
+    time.sleep(30)
+os._exit(0)
+"""
+    assert refused(run, code, {}, 0.6).code == "handler_timeout"
+    assert not _alive(int((tmp_path / "child").read_text()))
+
+
+@pytest.mark.skipif(not handler._SUBREAPER, reason="Linux with a process tree")
+def test_a_failure_survives_ignored_sigchld_and_signal_exit(run):
+    before = signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+    try:
+        assert refused(run, "raise SystemExit(4)", {}).details == {"exit_code": 4}
+        assert refused(run, "import os; os.kill(os.getpid(), 9)", {}).details == {"exit_code": -9}
+    finally:
+        signal.signal(signal.SIGCHLD, before)

@@ -30,8 +30,6 @@ from .io.kept import Kept
 from .io.paths import PROJECT_FILE, UserPaths, discover
 from .io.store import Store
 from .io.yaml import dump, load_value
-from .programs.services import ServiceManager
-from .programs.systemd import SystemdUser
 from .project.config import load_config
 from .project.tree import Instance, Project, load_project
 from .schema import json_text, validate
@@ -42,7 +40,9 @@ from .secrets.api import Secrets
 from .state.api import Kind, StateFactory, StateService
 from .state.kinds import KINDS
 from .state.service import State
-from .storage.api import Observer, ReferenceSource, RenameObserver, Rewriter, StorageFactory, StorageService
+from .storage.api import (
+    MapObserver, Observer, ReferenceSource, RenameObserver, Rewriter, StorageFactory, StorageService,
+)
 from .storage.service import Storage
 
 __all__ = ["BUNDLED", "COMMANDS", "Command", "Kept", "Kernel", "KernelError", "Services", "Setup", "UserPaths",
@@ -85,8 +85,8 @@ def default_services() -> Services:
 Setup = Callable[["Kernel"], None]
 # Hears the name, arguments, error code (None for success) and elapsed milliseconds after a command.
 CommandObserver = Callable[["Kernel", Command, Mapping[str, Any], "str | None", int], None]
-# Sees the state of an instance right before and after a change of it.
-StateGuard = Callable[[StateService, Instance], ContextManager[None]]
+# Sees the state of an instance before and after a change, with the work whose status was set explicitly, if any.
+StateGuard = Callable[[StateService, Instance, str | None], ContextManager[None]]
 # Hears that an instance lies in another folder, given with the former and the new one. What an area keeps by
 # folder moves along.
 FolderObserver = Callable[[str, str], None]
@@ -105,8 +105,10 @@ class Kernel:
                  sources: Sources | None = None, cancelled: Callable[[], bool] | None = None,
                  confirm: Callable[[str], bool] | None = None, enter: Callable[[str], str] | None = None,
                  progress: Progress | None = None, kept: Kept | None = None, setup: Setup | None = None,
-                 session: str | None = None, session_info: Mapping[str, str] | None = None) -> None:
+                 session: str | None = None, human: bool = False,
+                 session_info: Mapping[str, str] | None = None) -> None:
         self._root = root
+        self.human = human
         self.user = user
         self.bundled = bundled
         self.sources = sources or default_sources(bundled)
@@ -128,6 +130,7 @@ class Kernel:
         self.command_observers: list[CommandObserver] = []
         self.change_observers: list[Observer] = []
         self.rename_observers: list[RenameObserver] = []
+        self.map_observers: list[MapObserver] = []
         self.folder_observers: list[FolderObserver] = []
         self.reference_sources: list[ReferenceSource] = []
         self.reference_rewriters: list[Rewriter] = []
@@ -135,7 +138,6 @@ class Kernel:
         self.state_guards: list[StateGuard] = []
         self.state_kinds: dict[str, Kind] = dict(KINDS)
         self.search_parts = default_parts()
-        self.service_managers: list[ServiceManager] = [SystemdUser(os.environ)]
         for join in (*(getattr(area, "setup", None) for area in AREAS), setup):
             if join is not None:
                 join(self)
@@ -162,11 +164,11 @@ class Kernel:
             self.author = author
 
     @contextmanager
-    def changing_state(self, state: StateService, instance: Instance) -> Iterator[None]:
-        """Surround a change of the state of an instance, inside the project lock, for those who follow it."""
+    def changing_state(self, state: StateService, instance: Instance, *, activate: str | None = None) -> Iterator[None]:
+        """Surround a state change inside the project lock, naming any work whose status was set explicitly."""
         with ExitStack() as held:
             for guard in self.state_guards:
-                held.enter_context(guard(state, instance))
+                held.enter_context(guard(state, instance, activate))
             yield
 
     def stop_if_cancelled(self) -> None:
@@ -222,8 +224,8 @@ class Kernel:
         """
         return self.services.storage(
             project or self.project(), observers=[item for item in self.change_observers if item is not without],
-            rename_observers=self.rename_observers, reference_sources=self.reference_sources,
-            reference_rewriters=self.reference_rewriters, kept=self.kept)
+            rename_observers=self.rename_observers, map_observers=self.map_observers,
+            reference_sources=self.reference_sources, reference_rewriters=self.reference_rewriters, kept=self.kept)
 
     def open_state(self, storage: StorageService) -> StateService:
         """Open the state of the project whose notes these are."""
@@ -298,21 +300,12 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
         spec = _TABLE.get(command)
         if spec is None:
             raise KernelError("unknown_command", f"Unknown command {command!r}.", known=sorted(_TABLE))
-        refused = spec.audience == "human" and not human
-        if refused and spec.standing is None:
+        if spec.audience == "human" and not human:
             raise _needs_a_person(spec, args)
-        try:
-            validate(spec.arguments, args, label=command)
-            kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
-                            confirm=confirm, enter=enter, progress=progress, kept=kept, setup=setup,
-                            session=session, session_info=session_info)
-            allowed = not refused or (spec.standing is not None and spec.standing(kernel, args))
-        except KernelError as exc:
-            if refused:
-                raise _needs_a_person(spec, args) from exc
-            raise
-        if not allowed:
-            raise _needs_a_person(spec, args)
+        validate(spec.arguments, args, label=command)
+        kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
+                        confirm=confirm, enter=enter, progress=progress, kept=kept, setup=setup,
+                        session=session, human=human, session_info=session_info)
         result = {"ok": True, **spec.run(kernel, session, args)}
         json_text(result)
     except KernelError as exc:
