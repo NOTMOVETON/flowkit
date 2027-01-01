@@ -1,27 +1,54 @@
-# What is a work?
+# Что такое работа?
 
-A work is a record of something started that has to be finished: a discussion, a calculation, a feature. It says what the question is, what is going on now, what is still open and what came out, so that another session, or you a week later, can go on without the earlier conversation. A work lives in the [state](state.md) of one instance until it is done or cancelled, and then in the archive.
+Работа — это запись о начатом деле, которое надо закончить: обсуждении, расчёте, новой функции. В ней сказано, в чём вопрос, что делается сейчас, что ещё открыто и что получилось. Поэтому другая сессия, или вы через неделю, продолжит дело без прежнего разговора. Пока работа не сделана и не отменена, она лежит в [состоянии](state.md) одного экземпляра, а потом — в архиве.
 
-## A work, and what is not one
+## Где граница: можно ли это закончить
 
-| You have | It is |
+Работа — то, что можно закончить и чей результат важен. У такого дела своя жизнь: что делать «сейчас», материалы, итог. Это видно на двух вопросах, всплывших по дороге.
+
+**Большой вопрос**, которому нужны своё «сейчас», материалы и итог, — дочерняя работа.
+
+**Мелкий вопрос**, на который можно ответить мимоходом, — строка в `open` той же работы.
+
+Что ещё легко спутать с работой:
+
+| У вас есть | Это |
 |---|---|
-| "Find out whether we fit into 10 ms" | a work: it can be finished, and the result matters |
-| the answer, with the reasons for it | a [note](note.md); the work names it under `materials` |
-| one item of a reading queue | a record of another state part: it has the fields its extension declares and none of the rules below |
-| a small question that came up on the way | a line under `open` of the work |
-| a big question that came up on the way | a child work of its own |
-| a part of the job handed to a subagent | an [assignment](assignment.md), which may name the work |
+| «Выяснить, укладываемся ли в 10 мс» | работа: её можно закончить, и результат важен |
+| ответ с доводами | [заметка](note.md); работа называет её в `materials` |
+| один пункт очереди чтения | запись другой части состояния: поля объявляет расширение, и правила ниже на неё не действуют |
+| часть дела, отданная субагенту | [поручение](assignment.md), оно может называть работу |
 
-The difference between the last two lines of questions is whether the question has a life of its own: something to do "now", materials, an outcome. If it can be answered in passing, it is a line.
+## Какие статусы проходит работа
 
-## How works relate to each other
+```mermaid
+stateDiagram-v2
+    state "Живая работа" as live {
+        state "open: не начата" as open
+        state "active: в деле" as active
+        state "paused: отложена" as paused
+        [*] --> open
+        open --> active
+        active --> paused
+        paused --> active
+    }
+    state "done: сделана" as done
+    state "cancelled: отменена" as cancelled
+    live --> done: есть outcome
+    live --> cancelled
+    done --> live: reopen
+    cancelled --> live: reopen
+```
 
-Three things order works, and they differ in how hard they are.
+Живую работу берут в дело, откладывают и снова берут; вернуть её в `open` или `paused` можно всегда. Кончается она как `done`, для этого нужен `outcome`, или как `cancelled`. `reopen` возвращает её в `open`. FlowKit сам статус не меняет, с одним исключением: открытие навыка для работы в `open` делает её `active`.
 
-- `parent` puts a work under another one. The parent may be a plain group with no skill, such as a feature, so that its discussions and its implementation lie in one subtree. A parent cannot be closed while a work below it is alive.
-- `after` is a dependency: the work cannot begin before those works are closed. FlowKit refuses it with `blocked`.
-- The order among works with the same parent is the queue you intend, changed with [`move`](../reference/commands/state.md#move). `urgent=true` puts a work ahead of the queue. Neither stops anybody from starting another.
+## Как работы связаны между собой
+
+Порядок задают три вещи, и строгость у них разная.
+
+- `parent` ставит работу под другую. Родитель может быть простой группой без навыка, например функцией: тогда обсуждения и реализация лежат в одной ветке. Родителя нельзя закрыть, пока под ним есть живая работа.
+- `after` называет предшествующие работы: начать нельзя, пока они не закрыты. FlowKit откажет с `blocked`.
+- Порядок работ с общим родителем — это очередь, какой вы её задумали; её меняет [`move`](../reference/commands/state.md#move). `urgent=true` ставит работу вне очереди. Ни то ни другое никому не мешает начать другую.
 
 <!-- run -->
 ```sh
@@ -46,11 +73,12 @@ error:
 ...
 ```
 
-## What follows
+Отменённая предшествующая работа уже не держит. Но когда берут зависимую, FlowKit называет отменённую: результата, на который рассчитывали, не будет.
 
-- A work starts as `open`. It becomes `active` when a session takes it up, can be `paused`, and ends as `done`, which needs an `outcome`, or `cancelled`.
-- A closed work leaves the live state for `archive/works.yaml` with the editions of the notes it used, so what it rested on stays readable. A closed child leaves one line with its outcome in its parent. It can be reopened.
-- A session that takes a work up hears of changes to it and to its materials; see [binding](binding.md).
-- A cancelled prerequisite no longer blocks. FlowKit names it when the dependent work begins, because its result will never come.
+## Что происходит после закрытия
 
-The rules in full are in [works](../contracts/works.md), the fields in [works.yaml](../contracts/works-yaml.md), and the way from start to end, step by step, in [carry a work](../scenarios/carry-work.md).
+Закрытая работа уходит из состояния в `archive/works.yaml` вместе с редакциями заметок, которыми пользовались. То, на чём она держалась, остаётся читаемым. Дочерняя работа оставляет у родителя одну строку с итогом. Закрытую работу можно открыть заново.
+
+Сессия, которая взяла работу в дело, узнаёт об изменениях в ней и в её материалах: см. [привязку](binding.md).
+
+Все правила — в [контракте о работах](../contracts/works.md), поля — в [описании works.yaml](../contracts/works-yaml.md), путь от начала до конца по шагам — в [сценарии «провести работу»](../scenarios/carry-work.md).

@@ -1,23 +1,42 @@
-# What is a secret, and who gets to see it?
+# Что такое секрет и кто его видит?
 
-A secret is a file with a name: an API key, a password, an SSH key, a login file. FlowKit hands it only to the code of an extension that a person has allowed to use it. (One exception: if you set up an external search service and name a secret as its key, that service gets it.) An agent sees which secrets are needed, what for, under which names and whether they are set, never what is in them.
+Секрет — это файл с именем: ключ API, пароль, SSH-ключ, файл входа. FlowKit отдаёт его только коду расширения, которому это разрешил человек. (Есть одно исключение: если вы настроили внешний сервис поиска и назвали секрет его ключом, сервис его получит.) Агент видит, какие секреты нужны, зачем, под какими именами и заданы ли они, но не содержимое.
 
-## Where secrets lie
+```mermaid
+flowchart LR
+    ext["Расширение<br/>объявляет потребность"]
+    inst["Экземпляр<br/>называет секрет"]
+    person["Человек<br/>разрешает"]
+    file["Файл секрета"]
+    fk["FlowKit"]
+    code["Операция или<br/>программа"]
+    agent["Агент"]
+    ext --> fk
+    inst --> fk
+    person --> fk
+    file --> fk
+    fk -->|"значение"| code
+    fk -->|"только имена и статус"| agent
+```
 
-| Folder | For |
+Значение доходит до кода, только когда сошлись объявление, имя, разрешение и сам файл. Агент получает о секрете лишь сведения.
+
+## Где лежат секреты
+
+| Папка | Для чего |
 |---|---|
-| `.secrets/` in the root of the project | this project |
-| `~/.config/flowkit/secrets/` | all your projects |
+| `.secrets/` в корне проекта | этот проект |
+| `~/.config/flowkit/secrets/` | все ваши проекты |
 
-A name is the path of the file in its folder, such as `signing-key` or `glab/config.yml`. The project is looked in first. If you already have a `.secrets/` folder, FlowKit uses it as it is, whether git follows it or not; if FlowKit creates it, it also adds it to `.gitignore`. Nothing in it becomes a note, is searched or is shown to an agent.
+Имя секрета — это путь файла в его папке, например `signing-key` или `glab/config.yml`. Сначала ищут в проекте. Если папка `.secrets/` у вас уже есть, FlowKit пользуется ею как есть, следит за ней git или нет; если создаёт её сам, то ещё и добавляет в `.gitignore`. Ничего из неё не становится заметкой, не попадает в поиск и не показывается агенту.
 
-## Three say yes before code gets a key
+## Три «да» до того, как код получит ключ
 
-1. The **extension** declares a need and which of its operations and programs use it.
-2. The **instance** names the secret for the need in `instance.yaml`; without that the name of the need is used.
-3. A **person** allows it with `flowkit allow-secret`, after being shown what the code is and what it receives.
+1. **Расширение** объявляет потребность и называет операции и программы, которые ею пользуются.
+2. **Экземпляр** называет в `instance.yaml` секрет для этой потребности; без этого берётся имя потребности.
+3. **Человек** разрешает командой `flowkit allow-secret`, увидев, что это за код и что он получит.
 
-Having the file is therefore not enough, and neither is naming it.
+Поэтому иметь файл мало, и назвать его тоже мало.
 
 <!-- run -->
 ```sh
@@ -45,7 +64,7 @@ flowkit secrets mail
   command: flowkit allow-secret mail signing-key
 ```
 
-The key is stored and the operation still cannot have it:
+Ключ сохранён, а операция всё равно его не получит:
 
 <!-- run: fails -->
 ```sh
@@ -59,7 +78,7 @@ error:
 ...
 ```
 
-After a person allows it, the operation gets the key and returns a signature made with it. The caller sees the signature, not the key:
+После разрешения человека операция получает ключ и возвращает подпись. Заказчик видит подпись, но не ключ:
 
 <!-- run -->
 ```sh
@@ -74,12 +93,12 @@ granted: true
 signature: <digest>
 ```
 
-The permission holds on this machine as long as the terms a person agreed to stay the same; see [secret grants](../contracts/secret-grants.md). Keys reach code through variables of its environment, and FlowKit replaces a delivered value in what an operation answers with `[secret]`; the rules are in [secret delivery](../contracts/secret-delivery.md).
+Разрешение держится на этой машине, пока условия, с которыми человек согласился, не меняются: см. [разрешения на секреты](../contracts/secret-grants.md). Ключи приходят в код через переменные окружения, а переданное значение в ответе операции FlowKit заменяет на `[secret]`; правила — в [доставке секретов](../contracts/secret-delivery.md).
 
-## Where the line is
+## Где проходит граница
 
-A key kept under `.secrets/` is a secret. The same key written into `instance.yaml`, a note or the state is ordinary text: it goes into git, search finds notes and agents read all three. Put the name there, never the value.
+Ключ в `.secrets/` — секрет. Тот же ключ, вписанный в `instance.yaml`, заметку или состояние, — обычный текст: он попадёт в git, поиск найдёт заметку, а агенты прочтут все три места. Пишите там имя, а не значение.
 
-Another program may need the file itself, as `ssh -i` does. `flowkit secrets --path <name>` gives the absolute path and nothing of the content. From there on FlowKit protects nothing: that program reads the file, and so can any process that runs as your user, an agent's shell included. That agents do not open secret files is an [instruction](who-decides.md) they follow, not a lock. What exactly is outside the protection is in [secret delivery](../contracts/secret-delivery.md).
+Другой программе может понадобиться сам файл, как `ssh -i`. `flowkit secrets --path <name>` даёт абсолютный путь и ничего из содержимого. Дальше FlowKit уже ничего не защищает: программа читает файл, и так же может его прочитать любой процесс вашего пользователя, включая оболочку агента. Что агенты не открывают файлы секретов — это [инструкция](who-decides.md), а не замок. Что именно остаётся вне защиты, перечислено в [доставке секретов](../contracts/secret-delivery.md).
 
-Keeping secrets is a job of the kernel, not of an extension: several methods may need one key, two instances of one method may need two accounts, and an extension is handed only the keys it declares and a person allowed. The steps are in [give a key to an extension](../scenarios/give-secret.md).
+Секретами занимается ядро, а не расширения: нескольким методам может понадобиться один ключ, двум экземплярам одного метода — два разных аккаунта, а расширение получает только те ключи, что объявило и что разрешил человек. Шаги — в [сценарии о ключе для расширения](../scenarios/give-secret.md).

@@ -1,15 +1,15 @@
-# Why is a link between notes both in the text and in the map?
+# Почему ссылка между заметками стоит и в тексте, и в карте?
 
-Because the two say different things to different readers. The link in the text is for whoever reads the note: "see the review". The link in the map says what one note is to the other: the decision is based on the review. FlowKit acts only on the second, and it never invents it. An agent or you state the meaning with `link`; FlowKit points out the links in the text that have none.
+Потому что это два разных сообщения для разных читателей. Ссылка в тексте нужна тому, кто читает заметку: «смотри обзор». Ссылка в карте говорит, чем одна заметка приходится другой: решение опирается на обзор. FlowKit действует только по второй и сам её не придумывает. Смысл называет агент или человек командой `link`, а FlowKit показывает ссылки из текста, у которых смысла нет.
 
-| | In the text | In the map |
+| | В тексте | В карте |
 |---|---|---|
-| Written as | an ordinary relative link `[text](path)`, or `[[name]]`, in a Markdown note | `flowkit link <instance> <note> <relation> <target>` |
-| Names the target by | path or file name | permanent id, with the address of another instance in front |
-| Says what the link means | no | yes, by its relation |
-| Survives a move of the target | a path does not; a `[[name]]` does while the name stays | yes, the id does not change |
+| Как пишется | обычная относительная ссылка `[text](path)` или `[[name]]` в заметке Markdown | `flowkit link <instance> <note> <relation> <target>` |
+| Чем названа цель | путём или именем файла | постоянным id; у другого экземпляра с адресом впереди |
+| Говорит ли, что значит | нет | да, связью |
+| Переживает ли перенос цели | путь — нет; `[[name]]` — да, пока имя прежнее | да, id не меняется |
 
-## What FlowKit does with each
+## Что FlowKit делает с каждой
 
 <!-- run -->
 ```sh
@@ -30,7 +30,7 @@ flowkit register robotics обзор.md бюджет.md
     line: 3
 ```
 
-The registration tells that `бюджет` mentions `обзор` and that nobody has said why. It does not guess: the mention could be the ground of the number, an example, a counter-argument or a remark in passing. Once the meaning is stated, the map has the link:
+Регистрация сообщает: `бюджет` упоминает `обзор`, а зачем — никто не сказал. Угадывать FlowKit не берётся. Упоминание может быть основанием числа, примером, возражением или замечанием по ходу. Когда смысл назван, ссылка появляется в карте:
 
 <!-- run -->
 ```sh
@@ -49,37 +49,41 @@ incoming:
 ...
 ```
 
-The link is stored once, in the map entry of the note it starts from. What leads to a note is collected from all maps of the project. This stored link is what makes FlowKit
+Такая ссылка хранится один раз, в записи той заметки, от которой она идёт. Что ведёт к заметке, FlowKit собирает по всем картам проекта. Благодаря записи в карте он:
 
-- tell those who rely on a note that it changed (see [dependents](../contracts/dependents.md));
-- show the linked notes beside a search hit;
-- keep a pinned [edition](edition.md);
-- refuse to let a note that others point to leave the map, with `note_in_use`, unless you use `--force`.
+- сообщает тем, кто опирается на заметку, что она изменилась ([зависимые заметки](../contracts/dependents.md));
+- показывает связанные заметки рядом с находкой поиска;
+- хранит закреплённую [редакцию](edition.md);
+- не даёт убрать из карты заметку, на которую ссылаются другие (`note_in_use`), если не добавить `--force`.
 
-A link in the text alone does none of this.
+Одна только ссылка в тексте ничего из этого не даёт.
 
-## Where the line is
+## Где граница
 
-What decides is whether something should happen because of the link: a notice when the other note changes, or the other note shown beside a search hit. Take two notes that mention each other. In one case the budget *takes its number* from the review: if the review changes, the budget may be wrong. That is a link with a meaning, `based_on`. In the other the review only ends with "the budget is discussed elsewhere". Nothing depends on it, and it may stay a link in the text. `flowkit problems` will go on listing it under `unlinked_prose`; the list is information and blocks nothing.
+Решает, должно ли из-за ссылки что-то происходить: уведомление, когда другая заметка изменится, или показ рядом с находкой. Вот две заметки, которые упоминают друг друга, и два случая.
 
-The reverse case is allowed too: a link in the map with no link in the text. FlowKit does not report it.
+**Бюджет берёт число из обзора.** Изменится обзор — бюджет может стать неверным. Это ссылка со смыслом, и её место в карте: `based_on`.
 
-A link in the text that leads to no file is listed as `broken_prose`, and a `[[name]]` that fits several notes as well. A link to a file that exists but is not registered, or one that leads out of the [project](project.md), is not reported.
+**Обзор кончается фразой «бюджет обсуждается отдельно».** От этой фразы ничего не зависит, и она может остаться ссылкой только в тексте. `flowkit problems` так и будет перечислять её в `unlinked_prose`. Этот список — справка, он ничего не блокирует.
 
-## The meanings
+Обратное тоже разрешено: ссылка в карте без ссылки в тексте. О таком FlowKit не сообщает.
 
-Core has six relations, and each has a direction:
+Ссылка в тексте, которая не ведёт ни к какому файлу, попадает в `broken_prose`. Туда же попадает `[[name]]`, которому подходят несколько заметок. О ссылке на существующий, но не зарегистрированный файл и о ссылке за пределы [проекта](project.md) FlowKit не сообщает.
 
-| Relation | From, to |
+## Связи: что ссылка может значить
+
+Смысл ссылки называется связью. У Core их шесть, и у каждой есть направление.
+
+| Связь | Откуда и куда |
 |---|---|
-| `based_on` | from a conclusion to its ground: evidence, a decision, earlier content |
-| `part_of` | from a part to the whole |
-| `requires` | from what cannot be understood or completed without the other, to what it needs |
-| `refines` | from a more precise statement to the general one |
-| `illustrates` | from an example to the idea |
-| `about` | from a text to its main subject |
+| `based_on` | от вывода к основанию: к доказательству, решению, более раннему тексту |
+| `part_of` | от части к целому |
+| `requires` | от того, что без другого не понять и не сделать, к нужному |
+| `refines` | от более точного утверждения к общему |
+| `illustrates` | от примера к идее |
+| `about` | от текста к его главному предмету |
 
-An extension may add its own relations and restrict which types of notes they join. `flowkit types <instance>` lists those available in an instance with their descriptions. A relation that does not exist or does not fit the types is refused:
+Расширение может добавить свои связи и ограничить, какие типы заметок они соединяют. `flowkit types <instance>` перечисляет связи экземпляра с описаниями. Если связи нет или она не подходит к типам заметок, `link` отказывает:
 
 <!-- run: fails -->
 ```sh
@@ -93,4 +97,4 @@ error:
 ...
 ```
 
-What `link` and `unlink` guarantee, and every refusal, is in [links](../contracts/links.md).
+Что гарантируют `link` и `unlink` и все их отказы — в [контракте о ссылках](../contracts/links.md).

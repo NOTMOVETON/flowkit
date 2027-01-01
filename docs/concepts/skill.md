@@ -1,22 +1,38 @@
-# What is a skill, and what about it never changes?
+# Что такое навык и что в нём никогда не меняется?
 
-A skill is what an agent opens to get one kind of result. It has a name, a description, the form of its input (the [brief](brief.md)), the form of its result and an instruction. The name, the input and the result are the same in every instance of an extension, so whoever calls the skill can rely on them. What happens in between, each instance may shape for itself.
+Навык — это то, что агент открывает, чтобы получить один вид результата. У него есть имя, описание, форма входа ([постановки](brief.md)), форма результата и инструкция. Имя, вход и результат одинаковы во всех экземплярах расширения, поэтому тот, кто зовёт навык, может на них полагаться. Что происходит между ними, каждый экземпляр может настроить по-своему.
 
-An agent chooses a skill by its `description` alone. That is why a description names the result the skill gives ("Suggest a name for a thing, with the reason and the names that were rejected"), not the activity.
+Агент выбирает навык только по его `description`. Поэтому описание называет результат («предложить имя для вещи с обоснованием и отвергнутыми вариантами»), а не занятие.
 
-## Fixed outside, free inside
+```mermaid
+flowchart LR
+    brief["Постановка<br/>одна на всех"]
+    subgraph inside["Внутри — по-своему в каждом экземпляре"]
+        ext["Инструкция<br/>расширения"]
+        rules["Правила<br/>экземпляра"]
+        order["Текст поручения"]
+    end
+    result["Результат<br/>одной формы"]
+    brief --> ext --> rules --> order --> result
+```
 
-| An instance may | An instance may not |
+Края неподвижны, середина настраивается. Тексты идут в таком порядке, и при противоречии сильнее более поздний.
+
+## Снаружи неизменно, внутри свободно
+
+| Экземпляр может | Экземпляр не может |
 |---|---|
-| add a rule to the skill (`add`) | change the name of the skill |
-| replace a named part of its instruction (`replace`) | change what it takes or returns |
-| attach another skill at a step (`use`) | change the meaning of the types and relations it works with |
-| set values for its settings | change the code of operations |
-| switch it off | |
+| добавить навыку правило (`add`) | переименовать навык |
+| заменить именованную часть инструкции (`replace`) | изменить, что навык принимает и возвращает |
+| подключить на каком-то шаге другой навык (`use`) | изменить смысл типов и связей, с которыми он работает |
+| задать значения его настроек | изменить код операций |
+| выключить навык | |
 
-How each of these is written, and which text wins when two disagree, is in [local rules](../contracts/local-rules.md).
+Как это записать и какой текст побеждает при споре, описано в [местных правилах](../contracts/local-rules.md).
 
-Two instances of one extension show the line. One of them adds a rule to `read`:
+## Где проходит граница
+
+Два экземпляра одного расширения показывают черту. Один добавляет правило к `read`:
 
 <!-- run -->
 ```sh
@@ -43,9 +59,9 @@ required: [source]
 ...
 ```
 
-The instructions of `robotics.reading.read` now have that line, under the rules of the instance, and those of `reading.read` do not. Both take a `source` and both return a `summary` and an `answer`: the contracts under `## Inputs` and `## Outputs` are the same text in both. A caller that hands work to "a reading skill" does not need to know which instance it talks to.
+Эта строка есть в инструкциях `robotics.reading.read`, в разделе правил экземпляра, и её нет у `reading.read`. Оба принимают `source` и возвращают `summary` и `answer`: контракты под `## Inputs` и `## Outputs` у них — один и тот же текст. Тому, кто передаёт работу «навыку чтения», не нужно знать, с каким экземпляром он говорит.
 
-A switched-off skill is not a changed one: it is simply not there.
+Выключенный навык — не изменённый: его просто нет.
 
 <!-- run: fails -->
 ```sh
@@ -61,20 +77,20 @@ error:
 ...
 ```
 
-## Where one skill ends and another begins
+Неизменность краёв действует между экземплярами одной версии. Новая версия расширения может изменить, что навык принимает и возвращает; `upgrade` переводит все экземпляры проекта сразу.
 
-The result decides. A skill that reads a source and returns a summary, and a request to compare three summaries, give different results: they are two skills. A summary for a quick decision and a summary for a study give the same kind of result in different situations: it is one skill, and the caller describes the situation in the brief. When a caller always needs something more, such as a field filled in or a rule of its own, it says so at the point of the call; the author of the called skill need not know who calls it.
+## Где кончается один навык и начинается другой
 
-The rule that the outside is fixed holds across the instances of one version. A new version of an extension may change what a skill takes or returns; `upgrade` moves all instances of a project at once.
+Решает результат. Навык, который читает источник и возвращает конспект, и просьба сравнить три конспекта дают разные результаты: это два навыка. Конспект для быстрого решения и конспект для изучения — один вид результата в разных обстоятельствах: это один навык, а обстоятельства заказчик описывает в постановке. Когда заказчику всегда нужно что-то сверх того, например заполненное поле или своё правило, он говорит об этом в точке вызова; автору вызываемого навыка не нужно знать, кто его зовёт.
 
-## A process is not a thing of its own
+## Процесс — не отдельная вещь
 
-FlowKit has skills and nothing above them that could be started or could be "at step 3". What looks like a process consists of
+Во FlowKit есть навыки, и над ними нет ничего, что можно было бы запустить или что стояло бы «на шаге 3». То, что выглядит процессом, состоит из:
 
-- the skills, one for each kind of result;
-- what each needs as input, which is how one step depends on another: a review needs the thing to review;
-- a text about their order, which an agent gets when it enters the instance.
+- навыков, по одному на вид результата;
+- того, что каждому нужно на вход: так один шаг зависит от другого (для проверки нужна проверяемая вещь);
+- текста об их порядке, который агент получает, входя в экземпляр.
 
-Nothing forbids opening the skills in another order. Where the course of one job has to be remembered, that is a [work](work.md).
+Открыть навыки в другом порядке ничто не мешает. Если нужно помнить ход одного дела, для этого есть [работа](work.md).
 
-What an agent gets on opening a skill is in [the text of a skill](../contracts/skill-text.md).
+Что агент получает, открыв навык, описано в [тексте навыка](../contracts/skill-text.md).

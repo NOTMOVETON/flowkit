@@ -1,18 +1,38 @@
-# How does an assignment differ from opening a skill?
+# Чем поручение отличается от открытия навыка?
 
-Opening a skill gives its texts to the session that asks, and nobody keeps a record of what was asked. An assignment hands the job to somebody: it records who asked, what was asked and who does it, gives the executor the texts it needs, and checks the form of the result before accepting it. Use it when one agent gives a part of its work to another, such as a subagent that has not seen the conversation.
+Открытие навыка отдаёт его тексты той сессии, что спросила, и записи о том, что просили, не остаётся. Поручение передаёт дело: записывает, кто просил, что просил и кто делает, даёт исполнителю нужные тексты и проверяет форму результата, прежде чем принять. Берите его, когда агент отдаёт часть своей работы другому, например субагенту, который не видел разговора.
 
-| | `open <skill>` | assignment |
+| | `open <skill>` | поручение |
 |---|---|---|
-| Who does the job | the session itself | the executor, which the owner of the assignment chose |
-| The brief | used and gone | stored; the owner can correct it |
-| The result | whatever the agent says | sent with `assignments.complete` and checked against the contract of the skill |
-| "I cannot do this" | said in the conversation | `assignments.problem`, which the owner reads |
-| When the skill or its rules change | the next opening gets the new ones | the assignment can still be read but no longer carried out (`assignment_changed`) |
+| Кто делает | сама сессия | исполнитель, которого выбрал заказчик |
+| Постановка | использована и забыта | сохранена; заказчик может её исправить |
+| Результат | что скажет агент | отправляется через `assignments.complete` и сверяется с контрактом навыка |
+| «Не могу это сделать» | говорят в разговоре | `assignments.problem`, это читает заказчик |
+| Навык или его правила изменились | следующее открытие получает новые | поручение можно прочитать, но выполнить уже нельзя (`assignment_changed`) |
 
-FlowKit starts no agent. The environment does: the one who creates the assignment puts its id into the task of a subagent, and the subagent opens it.
+## Один круг
 
-## One round
+```mermaid
+sequenceDiagram
+    participant o as Заказчик
+    participant f as FlowKit
+    participant e as Субагент
+    o->>f: assignments.create с постановкой
+    f-->>o: id
+    o->>e: запускает через среду агента, id в задании
+    e->>f: open --assignment id
+    f-->>e: постановка и тексты навыка
+    e->>f: assignments.complete с результатом
+    alt форма неверна
+        f-->>e: отказ, поручение не закрыто
+    else форма верна
+        f-->>e: принято
+    end
+    o->>f: assignments.get
+    f-->>o: статус и результат
+```
+
+Обратите внимание: субагента запускает не FlowKit. Он хранит поручение, выдаёт тексты и проверяет форму ответа.
 
 <!-- run -->
 ```sh
@@ -35,9 +55,9 @@ status: open
 ...
 ```
 
-The session `помощник` became the executor by opening the assignment. It got the context that the skill names for executors, the brief with `mode: agent`, which tells it to go on with stated assumptions instead of asking, and the skill. It did not get the conversation of its caller. A second session that opens the same id is refused with `assignment_claimed`: the random id is the permission to take the job, so it goes to the executor alone. An environment that knows the session key of the subagent in advance can name it with `--child-session` instead of `--delegate`.
+Сессия `помощник` стала исполнителем, открыв поручение. Она получила контекст, который навык назначает исполнителям, постановку с `mode: agent` (идти дальше с названными допущениями, а не спрашивать) и сам навык. Разговор заказчика она не получила. Вторую сессию, открывшую тот же id, ждёт отказ `assignment_claimed`: случайный id и есть право взять дело, поэтому он идёт только исполнителю. Среда, которая заранее знает ключ сессии субагента, может назвать его через `--child-session` вместо `--delegate`.
 
-A result of the wrong form is not accepted:
+Результат неверной формы не принимается:
 
 <!-- run: fails -->
 ```sh
@@ -66,10 +86,13 @@ outputs:
   task: Измерить задержку обмена под нагрузкой
 ```
 
-FlowKit checked the form, not the content. Whether the result is good is for the owner to judge, who can send the problem back with `assignments.problem`.
+FlowKit проверил форму, но не содержание. Хорош ли результат, судит заказчик; он может вернуть замечание через `assignments.problem`.
 
-## Where the line is
+## Где проходит граница
 
-The difference is not whether another agent is involved but whether there is something to hand over and check. A skill that you open and follow yourself needs no assignment, even if you asked a subagent to look something up on the way. An assignment may be given to the session that creates it, when you want the form of your own result checked: without `--delegate` and `--child-session` the executor is the owner.
+Дело не в том, участвует ли другой агент, а в том, нужно ли что-то передать и проверить.
 
-A [work](work.md) is something else: it is a record of what has to be finished, lies in the state and travels with git. An assignment is one hand-over of a job; it is kept in `.flowkit/` of this machine and may name a work. All transitions and refusals are in [assignments](../contracts/assignments.md), what the executor receives in [delegated context](../contracts/delegated-context.md), and the steps in [hand work to a subagent](../scenarios/hand-work-to-subagent.md).
+- Вы открыли навык и следуете ему сами, а по дороге попросили субагента что-то посмотреть. Поручение не нужно.
+- Вам нужна проверка формы собственного результата. Поручение можно дать и сессии, которая его создаёт: без `--delegate` и `--child-session` исполнитель — сам заказчик.
+
+[Работа](work.md) — другое: это запись о том, что надо закончить, она лежит в состоянии и едет вместе с git. Поручение — одна передача дела; оно хранится в `.flowkit/` этой машины и может назвать работу. Все переходы и отказы — в [контракте поручений](../contracts/assignments.md), что получает исполнитель — в [переданном контексте](../contracts/delegated-context.md), шаги — в [сценарии передачи субагенту](../scenarios/hand-work-to-subagent.md).

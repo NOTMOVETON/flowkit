@@ -1,10 +1,12 @@
-# What belongs into the state, and what into a note?
+# Что записывать в состояние, а что в заметку?
 
-The state is an instance's memory of how its work goes: what has been started, where it stopped and what comes next. Texts belong into notes, and the state points to them. A finding, a decision, a comparison or any long text is a note. "I am comparing the two estimates", "answer the question about QoS next" and "third item in the queue" are state.
+Состояние — это память экземпляра о ходе дела: что начато, где остановились и что дальше. Тексты живут в заметках, а состояние на них указывает. Находка, решение, сравнение, любой длинный текст — это заметка. «Сравниваю две оценки», «следующим разобрать вопрос о QoS», «третий пункт в очереди» — это состояние.
 
-## Where the line is
+## Где граница: зачем это нужно следующей сессии
 
-The same work produces both. While an agent estimates a latency budget, this goes into the state:
+Чтобы продолжить дело, следующая сессия читает состояние. Чтобы узнать, что выяснили, она идёт по ссылкам из состояния в заметки. Вот агент оценивает бюджет задержки, и из одной работы выходит и то и другое.
+
+**Что он сейчас делает — это состояние:**
 
 <!-- run -->
 ```sh
@@ -14,7 +16,7 @@ flowkit connect core robotics --description "Робототехника"
 flowkit set robotics works.расчёт title="Расчёт задержки" question="Укладываемся ли в 10 мс?" now="Сравниваю две оценки"
 ```
 
-And this goes into a note: the two estimates, where each number comes from and why one is preferred.
+**Сами оценки, откуда взялось каждое число и почему одной веришь больше, — это заметка:**
 
 <!-- run -->
 ```sh
@@ -39,23 +41,41 @@ works:
 ...
 ```
 
-The work says what is being done and names the note. It does not repeat what the note says. The test is what the next session needs it for: to continue the work, it reads the state; to know what was found, it follows the links of the state to the notes. `now` is overwritten all the time, and nothing is lost by that, because what must not be lost is in a note or, at the end, in the `outcome` of the closed work.
+[Работа](work.md) говорит, что делается, и называет заметку, но не пересказывает её. `now` переписывают постоянно, и терять тут нечего: важное уже лежит в заметке, а в конце попадёт в `outcome` закрытой работы.
 
-## What the state looks like
+## Где что лежит
 
-The state lies in the folder of the instance as ordinary YAML files, in git with the notes. Agents change it with one short command, [`set`](../contracts/set-state.md), and never by editing the file. `set` changes the named field only, so two sessions that work on different things do not overwrite each other.
+```mermaid
+flowchart TB
+    subgraph git["В git вместе с проектом"]
+        notes["Заметки и карта"]
+        live["Состояние:<br/>только живое"]
+        arch["archive/:<br/>закрытые работы"]
+    end
+    subgraph local["Только на этой машине: .flowkit/"]
+        sess["Память сессий<br/>и поручения"]
+    end
+    live -- "materials" --> notes
+    live -- "закрытие" --> arch
+```
 
-It consists of parts that the extension declares. Core declares one, the [works](work.md), and other extensions may include it and add parts of their own, such as a queue of things to read or one document of current settings of a process. The kinds of parts and what each can do are in [state parts](../contracts/state-parts.md). An extension may declare no state at all, and an instance may switch a part off (`state: {queue: false}` in [`instance.yaml`](../contracts/instance-yaml.md)).
+Всё, что описывает дело, лежит в git. То, что относится к конкретным разговорам агентов, остаётся на машине.
 
-The current state holds only what is alive. A work that is done or cancelled leaves it for `archive/` of the instance, where `search --archive` finds it and nobody has to read it on entry.
+Состояние — обычные файлы YAML в папке экземпляра. Агенты меняют его одной короткой командой, [`set`](../contracts/set-state.md), а файл руками не правят. `set` меняет только названное поле, поэтому две сессии, занятые разным, не затирают друг друга.
 
-## What is not state
+## Из чего состоит состояние
 
-| It looks like memory | Where it is |
+Состояние состоит из частей, которые объявляет расширение. Core объявляет одну — [работы](work.md). Другое расширение может включить её и добавить свои: например, очередь чтения или один документ с текущими настройками процесса. Какие бывают виды частей и что умеет каждый — в [контракте о частях состояния](../contracts/state-parts.md). Расширение может не объявлять состояния вовсе, а экземпляр может отключить часть (`state: {queue: false}` в [`instance.yaml`](../contracts/instance-yaml.md)).
+
+В текущем состоянии лежит только живое. Сделанная или отменённая работа уходит из него в `archive/` экземпляра. Там её находит `search --archive`, и никто не обязан читать её при входе.
+
+## Что только похоже на память
+
+| Кажется памятью | Где это на самом деле |
 |---|---|
-| what a note says about the subject | the note |
-| the names, types and links of notes | the [map](note.md) |
-| local rules and settings of the instance | `instance.yaml` |
-| which texts a [session](session.md) has received, what it is [bound to](binding.md), [assignments](assignment.md) | `.flowkit/`, on this machine only |
+| что заметка говорит о предмете | в самой заметке |
+| имена, типы и ссылки заметок | в [карте](note.md) |
+| местные правила и настройки экземпляра | в `instance.yaml` |
+| какие тексты получила [сессия](session.md), к чему она [привязана](binding.md), [поручения](assignment.md) | в `.flowkit/`, только на этой машине |
 
-The last row matters when a project moves to another machine: works and queues travel with git, the memory of sessions and the assignments do not.
+Последняя строка важна при переезде на другую машину. Работы и очереди переезжают вместе с git, а память сессий и поручения остаются.

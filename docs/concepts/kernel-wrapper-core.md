@@ -1,53 +1,58 @@
-# What are the kernel, a wrapper and Core?
+# Что такое ядро, обёртка и Core?
 
-The kernel is the mechanisms of FlowKit: commands, storage, search and checks. A wrapper is a thin layer between the kernel and an agent environment, such as the command line or a plugin of Claude Code. Core is the extension that comes with FlowKit: the standard texts and definitions that every project has. The kernel enforces, a wrapper connects, Core advises and defines.
+Ядро — это механизмы FlowKit: команды, хранение, поиск и проверки. Обёртка — тонкий слой между ядром и средой агента, например командная строка или плагин Claude Code. Core — расширение, которое приходит вместе с FlowKit: стандартные тексты и определения, доступные в каждом проекте. Ядро заставляет соблюдать, обёртка соединяет, Core советует и определяет.
 
+```mermaid
+flowchart TB
+    env["Среда агента<br/>Claude Code, Codex, терминал"]
+    plugin["Плагин:<br/>инструменты и хуки"]
+    cli["Командная строка"]
+    subgraph kernel["Ядро"]
+        commands["Одна таблица команд"]
+        parts["Тексты для агента, хранение,<br/>состояние, поиск, операции"]
+    end
+    ext["Расширения пользователя<br/>и Core"]
+    proj["Проект в git<br/>flowkit.yaml и экземпляры"]
+    env --> plugin
+    env --> cli
+    plugin --> commands
+    cli --> commands
+    commands --> parts
+    parts -->|"читает"| ext
+    parts -->|"читает и пишет"| proj
 ```
- agent environment      Claude Code, Codex, a shell
-        │
- wrapper                plugin: tools and hooks   │   command line
-        │
- kernel                 one table of commands
-        │        ┌──────────────┼───────────────┐
-        │     context        storage          state, search, operations
-        │
- extensions             Core, installed ones, working folders      (per user)
-        │
- project                flowkit.yaml                               (in git)
-   ├─ instance          instance.yaml, map.yaml, notes, state/, archive/
-   └─ instance
-       └─ instance
-```
 
-## The kernel
+Оба пути из среды агента сходятся в одной таблице команд. Сама обёртка с проектом ничего не делает: всё идёт через ядро.
 
-The kernel holds one table of commands. The command line, the tools of a plugin and the [command reference](../reference/commands/project.md) are all made from it, so a command takes the same arguments and does the same everywhere. Every file format, every check and every approval is in the kernel. It knows no method: nothing in it says what a note about robotics is or how to review a decision. Where each part of it lies is in the [code map](../architecture/code-map.md).
+## Ядро
 
-Its parts are built to be replaced: methods of search, embedders, kinds of state, sources of extensions, service managers and wrappers are registered behind small interfaces. Which parts those are is in [extension points](../architecture/extension-points.md).
+Таблица команд в ядре одна. Из неё построены командная строка, инструменты плагина и [справочник команд](../reference/commands/project.md), поэтому команда везде принимает одни и те же аргументы и делает одно и то же. Все форматы файлов, все проверки и все разрешения — в ядре. Метода ядро не знает: в нём нигде не сказано, что такое заметка о робототехнике или как пересматривать решение. Где лежит каждая его часть, подсказывает [путеводитель по коду](../architecture/code-map.md).
 
-## A wrapper
+Части ядра сделаны заменяемыми: способы поиска, модели эмбеддингов, виды состояния, источники расширений, диспетчеры служб и обёртки подключаются через небольшие интерфейсы. Какие это части и как их добавить или заменить, описано в [отдельной заметке](../architecture/extension-points.md).
 
-A wrapper translates between one environment and the kernel. It decides nothing about your data. The wrappers are the command line, the MCP server that gives the commands to an agent as tools, and the hooks of Claude Code and Codex.
+## Обёртка
 
-| Wrapper | What it adds |
+Обёртка переводит между одной средой и ядром. О ваших данных она ничего не решает. Обёрток три вида: командная строка, MCP-сервер, который отдаёт команды агенту как инструменты, и хуки Claude Code и Codex.
+
+| Обёртка | Что добавляет |
 |---|---|
-| command line (`flowkit`) | Every command, including those only a person may run. All an agent without a plugin needs |
-| plugin of Claude Code or Codex | The commands as tools, the entry of the project when a session starts, registration of notes the agent edits with its editing tools, and what else the environment allows |
+| командная строка (`flowkit`) | все команды, включая те, что может запускать только человек; агенту без плагина этого достаточно |
+| плагин Claude Code или Codex | команды как инструменты, вводный текст проекта в начале сессии, регистрацию заметок, которые агент правит своими средствами редактирования, и всё остальное, что позволяет среда |
 
-The command line does everything a plugin does; a plugin makes the same things happen without being asked. An agent with a shell runs `flowkit open` itself and `flowkit register` after an edit; a plugin does both by itself. Either way the same kernel command runs and the same result is written. What works by itself in which environment, and what has been observed in a running program, is in [environments](../contracts/environments.md). What a wrapper does and what the kernel never leaves to it is in [wrappers](../architecture/wrappers.md).
+Командная строка умеет всё то же, что плагин; плагин делает это без просьбы. Агент с командной строкой сам запускает `flowkit open`, а после правки — `flowkit register`; плагин делает и то и другое сам. В обоих случаях выполняется одна команда ядра и записывается один результат. Что работает само в какой среде и что из этого проверено в запущенной программе, описано в [средах агентов](../contracts/environments.md). Что делает обёртка и что ядро никогда ей не отдаёт — в [обёртках](../architecture/wrappers.md).
 
 ## Core
 
-Core is an extension: it has an `extension.yaml` of the same format, and any project can apply it to a folder with `flowkit connect core <folder>`. It contains
+Core — расширение: у него `extension.yaml` того же формата, и любой проект может применить его к папке командой `flowkit connect core <folder>`. В нём лежат:
 
-- the text "Working with FlowKit" and the default of [who decides what](who-decides.md), which open every project;
-- the general form of a [brief](brief.md) and of a result, which a skill gets when it declares none of its own;
-- the rule how to write a note, which other extensions include in their skills;
-- the skills `frame`, `initialize` and `use-flowkit`;
-- the note type `note` and the relations `based_on`, `part_of`, `requires`, `refines`, `illustrates` and `about`;
-- the state part `works`, which other extensions include as `core.works`. The rules of works themselves are enforced by the kernel.
+- текст «Working with FlowKit» и правила по умолчанию о том, [кто что решает](who-decides.md); с них начинается каждый проект;
+- общая форма [постановки](brief.md) и результата, которую получает навык без собственной;
+- правило, как писать заметку; другие расширения включают его в свои навыки;
+- навыки `frame`, `initialize` и `use-flowkit`;
+- тип заметок `note` и связи `based_on`, `part_of`, `requires`, `refines`, `illustrates` и `about`;
+- часть состояния `works`, которую другие расширения подключают как `core.works`. Сами правила работ проверяет ядро.
 
-Core differs from other extensions in how it gets there. Nothing has to be installed or declared: it comes with the program and changes when the program is upgraded, and every instance sees it, whatever the instance allows of other extensions. It cannot be replaced:
+От остальных расширений Core отличается тем, как он попадает в проект. Его не нужно устанавливать или объявлять: он приходит с программой, меняется при её обновлении, и его видит каждый экземпляр, какие бы расширения тот ни разрешал себе. Заменить Core нельзя:
 
 <!-- run -->
 ```sh
@@ -79,14 +84,14 @@ error:
 ...
 ```
 
-Writing `core` under `extensions` in `flowkit.yaml` is refused too, as `invalid_project`. An extension may state which Core it needs (`requires: {core: ">=1.0"}`); when the program brings another one, the extension is refused with `core_incompatible`.
+Записать `core` в `extensions` файла `flowkit.yaml` тоже не дадут: это `invalid_project`. Расширение может указать, какой Core ему нужен (`requires: {core: ">=1.0"}`). Если программа принесла другой, расширение отклоняется с `core_incompatible`.
 
-## Where the line is
+## Где проходит граница
 
-Two rules look alike and live in different places.
+Два правила похожи, а живут в разных местах.
 
-"A work cannot be started before the works it comes after are closed" is a mechanism. It is in the kernel: `set` refuses with `blocked`, and no text of an extension or of an instance changes that.
+«Работу нельзя начать, пока не закрыты предшествующие» — механизм. Он в ядре: `set` отказывает с `blocked`, и никакой текст расширения или экземпляра этого не меняет.
 
-"Ask the owner before you cancel a work" is behaviour. It is a text of Core that agents read and follow; the kernel accepts the cancellation. An instance may move this line with a [local rule](../contracts/local-rules.md).
+«Спроси владельца, прежде чем отменить работу» — поведение. Это текст Core, который агенты читают и соблюдают; отмену ядро примет. Экземпляр может сдвинуть эту черту [местным правилом](../contracts/local-rules.md).
 
-So: when something must hold whatever an agent does, look for it in the kernel and in [the contracts](../contracts/works.md). When it is advice on how to work, it is in Core or another extension, and an instance can change it. When the question is how it reaches the agent in this environment, it is the wrapper.
+Итак: если что-то должно выполняться, что бы ни делал агент, ищите это в ядре и в [контрактах](../contracts/works.md). Если это совет, как работать, он в Core или другом расширении, и экземпляр может его изменить. Если вопрос в том, как это доходит до агента в данной среде, — это обёртка.

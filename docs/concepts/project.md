@@ -1,31 +1,53 @@
-# What is a project, and what does its border decide?
+# Что такое проект и что решает его граница?
 
-A project is a folder with `flowkit.yaml`. Everything that belongs together lies under it: the instances, their notes and state, and the list of extensions with their versions. Its border decides what can be linked to what, what a search can reach, which versions of extensions apply and what a person has to approve. Two projects are two separate worlds: FlowKit follows nothing from one into the other.
+Проект — это папка с `flowkit.yaml`. Под ней лежит всё связанное: экземпляры, их заметки и состояние, список расширений с версиями. Граница проекта решает, что с чем можно связать ссылкой, где ищет поиск, какие версии расширений действуют и что человек должен разрешить. Два проекта — два отдельных мира: FlowKit ничего не переносит и не отслеживает из одного в другой.
 
-A project is usually a git repository, and everything in it goes into git except `.flowkit/`, the memory of this machine, and, unless you decide otherwise, `.secrets/`. Which file lies where is in [folders and files](../contracts/folders-and-files.md).
+Обычно проект — это git-репозиторий. В git попадает всё, кроме `.flowkit/`, памяти этой машины, и, если вы не решите иначе, `.secrets/`. Где какой файл лежит, описано в [папках и файлах](../contracts/folders-and-files.md).
 
-## Which project a command works in
+```mermaid
+flowchart TB
+    subgraph wiki["Проект wiki"]
+        w["flowkit.yaml, экземпляры,<br/>заметки, .flowkit/"]
+    end
+    subgraph arm["Проект arm-fw"]
+        a["flowkit.yaml, экземпляры,<br/>заметки, .flowkit/"]
+    end
+    user["Общее на машине:<br/>расширения<br/>настройки, секреты<br/>модели поиска"]
+    user --> wiki
+    user --> arm
+```
 
-A command takes the nearest folder with `flowkit.yaml`, from the current folder upwards, or the one you name with `--root`. You can run it from any subfolder.
+Стрелки идут только от общего к проектам: ими пользуются оба. Между самими проектами стрелок нет.
 
-## What the border decides
+## С каким проектом работает команда
 
-| | Inside one project | Across two projects |
+Команда берёт ближайшую папку с `flowkit.yaml`, от текущей вверх, или ту, что вы назвали в `--root`. Запускать можно из любой подпапки.
+
+## Что решает граница
+
+| | Внутри одного проекта | Между двумя проектами |
 |---|---|---|
-| Links between notes | any note of any instance, as `<address>:<id>`, if its extension is [visible](../contracts/visibility.md) | none |
-| Search | one instance, one with those inside its folder, or the whole project | none |
-| Addresses | unique | each project has its own; the same address may mean different folders |
-| Extension versions | one version of each extension, for all instances | each project chooses its own |
-| Approval of the project | one, for the whole project | each needs its own |
-| Sessions, what they have been told, assignments, search index | in `.flowkit/` | nothing is shared |
+| Ссылки между заметками | на любую заметку любого экземпляра, в виде `<address>:<id>`, если его расширение [видно](../contracts/visibility.md) | нет |
+| Поиск | по одному экземпляру, по нему вместе с вложенными или по всему проекту | нет |
+| Адреса | не повторяются | у каждого свои: один адрес может означать разные папки |
+| Версии расширений | одна на расширение, для всех экземпляров | каждый проект выбирает свою |
+| Разрешение на проект | одно на весь проект | каждому своё |
+| Сессии, что им уже сообщено, поручения, индекс поиска | в `.flowkit/` | ничего общего |
 
-What one user has is shared by all their projects on a machine: the installed extensions, the settings in `config.yaml`, the secrets in the user's store and the downloaded search models.
+Не всё на машине разделено по проектам: установленные расширения, настройки в `config.yaml`, секреты из хранилища пользователя и скачанные модели поиска общие для всех ваших проектов.
 
-So the choice is about links. A wiki where a conclusion about one subject may rest on a note about another is one project. Two bodies of work that never refer to each other can be two. When you work on a code repository from your wiki, keep the instance in the wiki and name the code in it (`project: {code: ...}` in [`instance.yaml`](../contracts/instance-yaml.md)); a folder outside the project has to be [approved](../contracts/paths.md). Notes in the code repository that are to be linked have to lie inside the wiki.
+## Где проходит граница
 
-## The border in an example
+Решают ссылки: должны ли заметки двух дел опираться друг на друга.
 
-Two projects lie next to each other: a wiki and the repository of a robot arm.
+- Вывод по одной теме может опираться на заметку из другой — это один проект.
+- Два дела никогда не ссылаются друг на друга — можно вести два.
+
+Близкий случай: из вики вы работаете с репозиторием кода. Экземпляр держите в вики, а код назовите в нём (`project: {code: ...}` в [`instance.yaml`](../contracts/instance-yaml.md)); папку вне проекта человек должен [разрешить](../contracts/paths.md). А вот заметки из репозитория кода, на которые нужны ссылки, должны лежать внутри вики.
+
+## Граница на примере
+
+Рядом лежат два проекта: вики и репозиторий руки робота.
 
 <!-- run -->
 ```sh
@@ -42,7 +64,7 @@ printf '# Бюджет задержки\n\nСм. [замеры](../../arm-fw/doc
 flowkit register robotics бюджет.md
 ```
 
-The note of the wiki cannot be linked to the note of the other project, because the wiki has no such address:
+Заметку вики нельзя связать с заметкой другого проекта: такого адреса в вики нет.
 
 <!-- run: fails -->
 ```sh
@@ -57,7 +79,7 @@ error:
 ...
 ```
 
-The link in the text stays what it is, an ordinary link for a reader. FlowKit does not report it as broken or as lacking a meaning, and it does not notice when the file it leads to moves:
+Ссылка в тексте остаётся обычной ссылкой для читателя. FlowKit не считает её сломанной, не требует для неё смысла и не замечает, если файл, на который она ведёт, переехал:
 
 <!-- run -->
 ```sh
@@ -72,11 +94,11 @@ instances:
   - бюджет
 ```
 
-(`isolated` only says that no link in any map leaves or reaches the note.)
+(`isolated` говорит только о том, что ни в одной карте нет ссылки от этой заметки или к ней.)
 
-## Approval is per user and machine
+## У каждого пользователя и машины своё разрешение
 
-`flowkit init` shows what it is about to create and, when a person types `yes`, approves the new project. A project that arrives by `git clone`, and also a folder that was copied or moved, has to be approved there with `flowkit allow`; the approval is stored with the user, never in the project. Until then FlowKit gives no text of the project to an agent. Here the approval is withdrawn to show the refusal:
+`flowkit init` показывает, что собирается создать, и, когда человек набирает `yes`, разрешает новый проект. Проект, пришедший через `git clone`, а также скопированную или перемещённую папку на новом месте разрешают командой `flowkit allow`. Разрешение хранится у пользователя, а не в проекте. Пока его нет, FlowKit не даёт агенту ни одного текста проекта. Здесь разрешение отозвано, чтобы показать отказ:
 
 <!-- run: fails -->
 ```sh
@@ -93,4 +115,4 @@ error:
 ...
 ```
 
-`flowkit status` still answers and says that the project is not approved. After `flowkit allow` everything works as before. The other things a person has to approve on each machine are in [approvals](../contracts/approvals.md); taking a project to another machine is in [open a project elsewhere](../scenarios/open-project-elsewhere.md).
+`flowkit status` при этом отвечает и сообщает, что проект не разрешён. После `flowkit allow` всё работает как раньше. Что ещё человек разрешает на каждой машине, перечислено в [разрешениях](../contracts/approvals.md); перенос проекта на другую машину — в [сценарии](../scenarios/open-project-elsewhere.md).

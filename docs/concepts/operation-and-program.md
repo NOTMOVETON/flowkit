@@ -1,21 +1,41 @@
-# Is it an operation or a program?
+# Это операция или программа?
 
-An operation answers one call and ends. A program keeps running. Both are code that an extension carries, and that code is reached only through commands: an agent edits notes and source code directly, as files, but never runs the files of an extension itself and never edits a map or the state by hand. An agent runs an operation through `flowkit call`; a program only a person starts, with `flowkit run` in a terminal. If what you need is "compute this now and give me the answer", it is an operation. If it is "stay there and serve, or watch, until I stop you", it is a program.
+Операция отвечает на один вызов и завершается. Программа продолжает работать. И то и другое — код расширения, и добраться до него можно только командой: заметки и исходный код агент правит прямо как файлы, а файлы расширения сам не запускает и карту или состояние руками не меняет. Операцию агент запускает через `flowkit call`; программу запускает только человек, через `flowkit run` в терминале. Нужно «посчитай это сейчас и ответь» — это операция. Нужно «оставайся и обслуживай или следи, пока не остановлю» — это программа.
 
-## Where the line is
+```mermaid
+sequenceDiagram
+    participant a as Агент
+    participant h as Человек
+    participant f as FlowKit
+    participant o as Операция
+    participant p as Программа
+    a->>f: flowkit call
+    f->>o: входные данные и состояние
+    o-->>f: один ответ, и процесс завершён
+    f-->>a: результат
+    h->>f: flowkit run в терминале
+    f->>p: запуск
+    Note over p: живёт, пока<br/>не остановят
+```
 
-The example extension `reading-list` has one of each, over the same queue of things to read.
+Сверху путь операции: вопрос, ответ, конец. Снизу путь программы: она остаётся.
 
-- "Give me the next thing to read" is an operation, `next`. It reads the queue, marks an item as being read, returns it and ends.
-- "Show the queue on a page in the browser" is a program, `board`. It listens on a port until somebody stops it.
+## Где проходит граница
 
-| | Operation | Program |
+В примере расширения `reading-list` есть по одной, обе работают с одной очередью чтения.
+
+- «Дай следующее, что читать» — операция `next`. Читает очередь, помечает запись как читаемую, возвращает её и завершается.
+- «Покажи очередь страницей в браузере» — программа `board`. Слушает порт, пока её не остановят.
+
+Близкие просьбы расходятся по тому, нужно ли что-то после ответа: «покажи очередь» один раз — это вызов с ответом, а «покажи очередь страницей, которая остаётся открытой» — программа.
+
+| | Операция | Программа |
 |---|---|---|
-| Started by | an agent or a person, with `call`; a [change rule](change-rule.md) | a person, with `run`; the service manager once a person allowed that |
-| Lives | until it answers, at most 1 to 300 seconds as declared (10 by default) | until it is stopped |
-| Is given | inputs and the state as JSON on standard input; an environment that holds nothing but its secrets | the person's environment, variables that name the project and the instance, and its secrets |
-| Answers | one JSON object: a result, what of the state it changes, and which files it wrote | whatever it likes; in the project it works with `flowkit` commands, like an agent |
-| Declared under | `operations` | `programs` |
+| Кто запускает | агент или человек через `call`; [правило на изменение](change-rule.md) | человек через `run`; диспетчер служб, если человек это разрешил |
+| Живёт | до ответа, не дольше объявленных 1–300 секунд (по умолчанию 10) | пока не остановят |
+| Получает | входные данные и состояние в JSON на стандартный ввод; окружение, где есть только её секреты | окружение человека, переменные с именами проекта и экземпляра и свои секреты |
+| Отвечает | одним объектом JSON: результат, что изменить в состоянии и какие файлы записала | чем угодно; в проекте действует командами `flowkit`, как агент |
+| Объявлена в | `operations` | `programs` |
 
 <!-- run -->
 ```sh
@@ -48,12 +68,12 @@ programs:
   start: flowkit run reading board
 ```
 
-The operation has answered and is gone; `running` of the program is empty until a person starts it.
+Операция ответила и ушла. `running` у программы пуст, пока человек её не запустит.
 
-Both need the approval of the extension's code by a person. An agent that tries to start a program is refused and given the command to pass on:
+Обеим нужно, чтобы человек разрешил код расширения. Агента, который пытается запустить программу, ждёт отказ с командой для человека:
 
 ```
-$ flowkit run reading board          # without a terminal
+$ flowkit run reading board          # без терминала
 error:
   code: human_required
   message: 'Only a person can run run, in an interactive terminal: flowkit run reading board'
@@ -61,12 +81,15 @@ error:
     command: run
 ```
 
-`flowkit programs` shows an agent which programs there are, whether they run and the command for the person.
+`flowkit programs` показывает агенту, какие программы есть, работают ли они и какая команда нужна человеку. Исключение: если человек уже отдал эту программу диспетчеру служб, `flowkit run` без дополнительных аргументов выполнится и без терминала; см. [службы](../contracts/services.md).
 
-## Is code needed at all
+## Нужен ли код вообще
 
-Most of a method needs neither. An agent edits notes, links them and keeps the state with commands that exist already, and what it has to know is an instruction of a skill. Write an operation when the answer must be computed the same way every time, when the work needs a [secret](secret.md) that the agent must not see, or when a rule of the state has to hold, such as choosing the next item by priority. Write a program when something has to be there between the commands of the agents.
+Большей части метода не нужно ни то, ни другое. Агент правит заметки, связывает их и ведёт состояние готовыми командами, а то, что ему нужно знать, — это инструкция навыка.
 
-Extensions have no schedules. To run something every night, write your own script outside FlowKit that uses the `flowkit` command, and give it to the scheduler of your system.
+- **Операцию** пишут, когда ответ должен вычисляться всегда одинаково, когда работе нужен [секрет](secret.md), который агент видеть не должен, или когда должно соблюдаться правило состояния, например выбор следующей записи по приоритету.
+- **Программу** пишут, когда что-то должно быть на месте между командами агентов.
 
-What an operation receives and may return is in [operation calls](../contracts/operation-call.md), what `run` guarantees in [programs](../contracts/programs.md); how to write them is in [write an operation](../scenarios/write-operation.md) and [write a program](../scenarios/write-program.md).
+Расписаний у расширений нет. Чтобы запускать что-то каждую ночь, напишите свой скрипт вне FlowKit, который пользуется командой `flowkit`, и отдайте его планировщику своей системы.
+
+Что операция получает и может вернуть, описано в [вызове операций](../contracts/operation-call.md), что гарантирует `run` — в [программах](../contracts/programs.md); как их писать — в сценариях [об операции](../scenarios/write-operation.md) и [о программе](../scenarios/write-program.md).

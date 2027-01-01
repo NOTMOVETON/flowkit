@@ -1,20 +1,38 @@
-# When is an extension used from its folder instead of being installed?
+# Когда расширение берут прямо из папки, а не устанавливают?
 
-While you write or try an extension. What decides is whether the method may change under those who use it. In working mode an instance reads the extension straight from its folder every time, so an edit of an instruction or a contract takes effect with the next command, without a release. Once others rely on the method, install it: an installed version is a fixed copy that changes only when somebody releases and takes over another one.
+Пока вы пишете или пробуете расширение. Решает вопрос, можно ли методу меняться под теми, кто им пользуется. В рабочем режиме экземпляр каждый раз читает расширение прямо из его папки, и правка инструкции или контракта действует со следующей команды, без выпуска. Когда на метод начинают полагаться, установите его: установленная версия — неподвижная копия, она меняется, только когда кто-то выпустил и принял другую.
 
-## The difference
+```mermaid
+flowchart LR
+    dev["Папка расширения<br/>вы правите её"]
+    store["Хранилище расширений<br/>копия версии"]
+    work["Экземпляр в<br/>рабочем режиме"]
+    inst["Экземпляр на<br/>установленной версии"]
+    dev -->|"читается каждой командой"| work
+    dev -->|"install копирует"| store
+    store -->|"читается"| inst
+```
 
-| | Installed | Working mode |
+Правка в папке сразу видна слева. Экземпляр на установленной версии читает копию, и правка до него не доходит.
+
+## Чем режимы различаются
+
+| | Установленное | Рабочий режим |
 |---|---|---|
-| You connect | `flowkit connect <id> <folder>` | `flowkit connect <path to the extension folder> <folder>` |
-| `flowkit.yaml` holds | `version` and `source` | `path` |
-| The files are | copied into the store of the user; the version is fixed | read where they are; no version is fixed |
-| A person approves | the exact files, at `install`; other content needs a new version | the folder, once, with `approve --path`; later changes run without another question |
-| Instances are shown as | `id@version` | `id@version` with the words `working folder`; the version is what the folder says now |
+| Подключение | `flowkit connect <id> <folder>` | `flowkit connect <path to the extension folder> <folder>` |
+| В `flowkit.yaml` записано | `version` и `source` | `path` |
+| Файлы | скопированы в хранилище расширений пользователя; версия закреплена | читаются там, где лежат; версия не закреплена |
+| Что разрешает человек | именно эти файлы, при `install`; другому содержимому нужна новая версия | папку, один раз, через `approve --path`; дальнейшие изменения выполняются без вопросов |
+| Как показаны экземпляры | `id@version` | `id@version` со словами `working folder`; версия та, что сейчас написана в папке |
 
-The fourth row is the reason to keep working mode for your own development: whoever can write into an approved folder decides what code runs.
+Из-за четвёртой строки рабочий режим — только для вашей разработки: кто может писать в разрешённую папку, тот решает, какой код запустится.
 
-## Trying it
+## Где проходит граница
+
+- Вы правите инструкцию своего расширения и тут же пробуете её на своих записях. Пусть меняется под вами — рабочий режим.
+- Тем же методом уже ведут записи, на которые вы полагаетесь. Неожиданная перемена от чужой или случайной правки не нужна — установите версию.
+
+## Как попробовать
 
 <!-- run -->
 ```sh
@@ -44,7 +62,7 @@ instances:
   - names
 ```
 
-Change the description of the skill in the folder, and the next command shows it:
+Измените описание навыка в папке — следующая команда покажет новое:
 
 <!-- run -->
 ```sh
@@ -63,14 +81,14 @@ Extension: minimal@1.0.0, working folder
 ...
 ```
 
-An edit that breaks the extension takes effect just as fast: its instances are disabled with the reason until the folder is right again, and the other instances go on. `flowkit validate <folder>` checks a folder before you rely on it.
+Так же быстро действует и ошибка: экземпляры сломанного расширения отключены с названной причиной, пока папку не исправят, а остальные работают. `flowkit validate <folder>` проверяет папку заранее.
 
-## What it does not do
+## Чего рабочий режим не даёт
 
-- A folder inside the project can be read right away; its operations and programs run only after `flowkit approve --path <folder>`. A folder outside the project is not even read until it is approved (`path_not_approved`).
-- All instances of one extension in a project use the same files. You cannot have one instance on the installed version and another on the folder.
-- The `path` in `flowkit.yaml` is relative to the project. A project that points to a folder outside itself needs that folder on the other machine too.
-- A [permission to use a secret](../contracts/secret-grants.md) does not carry over between an installed version and a working folder.
-- Core cannot be replaced by a folder.
+- Папку внутри проекта можно читать сразу, но её операции и программы запускаются только после `flowkit approve --path <folder>`. Папку вне проекта не читают вообще, пока её не разрешат (`path_not_approved`).
+- Все экземпляры расширения в проекте берут одни и те же файлы. Нельзя держать один на установленной версии, а другой на папке.
+- `path` в `flowkit.yaml` записан относительно проекта. Проекту, который смотрит в папку вне себя, эта папка нужна и на другой машине.
+- [Разрешение на секрет](../contracts/secret-grants.md) не переносится между установленной версией и рабочей папкой.
+- Core папкой не заменить.
 
-The steps, including switching between the two, are in [try an extension from a folder](../scenarios/try-extension-folder.md); what installing guarantees is in [installing extensions](../contracts/installing-extensions.md).
+Шаги, включая переход из одного режима в другой, — в [сценарии о пробе из папки](../scenarios/try-extension-folder.md); что гарантирует установка — в [установке расширений](../contracts/installing-extensions.md).

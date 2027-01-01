@@ -1,18 +1,29 @@
-# What is a change rule, and what is it not?
+# Что такое правило на изменение и чем оно не является?
 
-A change rule (`on_change`) says what happens when a certain file changes: the agent gets the difference, the agent gets a piece of advice, or an operation of the extension runs. It is set on a type of notes by an extension or by the instance, and on a folder or a single note in the map. It is not something that watches in the background: it takes effect when FlowKit notices the change.
+Правило на изменение (`on_change`) говорит, что произойдёт, когда изменится определённый файл: агент получит разницу, получит подсказку или запустится операция расширения. Расширение или экземпляр задаёт его для типа заметок, а в карте его ставят на папку или на одну заметку. Само правило ни за чем не следит: оно срабатывает, когда FlowKit замечает изменение.
 
-| Rule | What happens |
+| Правило | Что происходит |
 |---|---|
-| `notify` | the agent gets the difference |
-| `{hint: <text>}` | the agent gets this advice. A report of [`wait` or `changed`](../contracts/waiting.md), which is also what wakes an idle agent, has the difference beside it; the answers of `check`, `register`, `accept` and `open` have the advice alone |
-| `{operation: <name>}` | the operation runs; a person must have approved the extension's code |
+| `notify` | агент получает разницу |
+| `{hint: <text>}` | агент получает эту подсказку. В сообщении от [`wait` или `changed`](../contracts/waiting.md), которое и будит спящего агента, рядом лежит разница; в ответах `check`, `register`, `accept` и `open` — одна подсказка |
+| `{operation: <name>}` | запускается операция; код расширения должен быть разрешён человеком |
 
-A hint or an operation can also say `urgent: true`: an agent that is told of the change is to handle it now. Without it, it says so in one line and goes on with what it was doing.
+Подсказке и операции можно добавить `urgent: true`: тогда агент, которому сообщили об изменении, занимается им сразу. Без этой пометки он говорит о нём одной строкой и продолжает своё.
 
-## Which rule applies
+## Какое правило действует
 
-The one closest to the file: the rule of the file itself, else of the nearest folder around it, else of its type.
+Самое близкое к файлу: первое, что найдётся по этой цепочке. Действует оно одно, остальные к нему не добавляются.
+
+```mermaid
+flowchart TB
+    file["Правило самого файла"]
+    folder["Правило ближайшей папки"]
+    type["Правило типа заметки"]
+    none["Правила нет"]
+    file -- "не задано" --> folder
+    folder -- "не задано" --> type
+    type -- "не задано" --> none
+```
 
 <!-- run -->
 ```sh
@@ -42,22 +53,30 @@ effects:
   hint: Проверь, не меняет ли ответ расчёт
 ```
 
-The command that noticed the change carries the effect of the rule in its answer. The note got the rule from its folder; a new note put into `вопросы` gets it too.
+Что дало правило, приходит в ответе той команды, которая заметила изменение. Заметка получила правило от папки, и новая заметка в `вопросы` получит его тоже.
 
-## When a rule fires
+## Когда правило срабатывает
 
-- when a note is registered or accepted;
-- when a check finds an edit, which happens on entering the project or the instance, on reading the note and on [`check`](../reference/commands/notes.md#check);
-- while somebody [waits](../contracts/waiting.md) for the file, or when a plugin reports that it changed.
+- когда заметку регистрируют или принимают;
+- когда проверка находит правку: при входе в проект или экземпляр, при чтении заметки и по [`check`](../reference/commands/notes.md#check);
+- пока кто-то [ждёт](../contracts/waiting.md) этот файл или когда плагин сообщает, что он изменился.
 
-If nothing of this happens, nothing happens. A plugin makes it happen sooner, in a session that is [bound](binding.md) to the file; it does not add a process that runs on its own. What an operation of a rule changes itself fires no further rules.
+Если ничего из этого не происходит, не происходит ничего. Плагин приближает срабатывание в сессии, [привязанной](binding.md) к файлу, но отдельного процесса, который работал бы сам, не добавляет. То, что операция правила меняет сама, новых правил не запускает.
 
-## What it is not
+## Где граница: чей теперь ход
 
-**Not a notice to those who rely on the note.** What decides is whose turn it is to act. A rule is about the changed file itself: what to do with the new text. A notice is about the other notes that link to it, which may be wrong now; it comes from the [links](link.md) without any rule. The budget that is based on a measurement learns of the new measurement through its link; the rule on the measurement says what to do with the measurement. See [dependents](../contracts/dependents.md).
+Правило — про сам изменённый файл: что делать с новым текстом. Два соседних случая.
 
-**Not a subscription.** A rule does not say who hears of the change. The session that noticed it gets the effect; others only if they are bound to the file.
+**Вы дописали ответ в файл с вопросом,** и агенту пора что-то с ним сделать. Это правило на изменение.
 
-**Not a protection.** It stops nobody from editing. It even relaxes one caution: normally an edit that was made before a session first looked has to be decided by the owner (`changed_outside`), but a file with a rule is expected to be edited from outside, such as a page where you answer questions, and is taken as it is.
+**Расчёт опирается на замер, а замер переписали.** Расчёт мог устареть. Это не правило, а уведомление: оно идёт по [ссылкам](link.md) к тем, кто опирается на заметку, и правила для него не нужно. См. [зависимые заметки](../contracts/dependents.md).
 
-The exact precedence, the inputs of an operation and what is registered automatically are in [change rules](../contracts/change-rules.md). Using a rule to get answers in a file is in [answer in a file](../scenarios/answer-in-file.md); reacting with code, in [react to a changed note](../scenarios/react-to-changed-note.md).
+У замера может быть и то и другое: расчёт узнаёт о новом замере по ссылке, а правило замера говорит, что делать с самим замером.
+
+## Чем ещё правило не является
+
+**Не подпиской.** Правило не говорит, кто узнает об изменении. Что дало правило, получает сессия, заметившая изменение, а остальные — только если привязаны к файлу.
+
+**Не защитой.** Править файл оно никому не мешает. Оно даже снимает одну предосторожность. Обычно правку, которую сессия застала при первом взгляде, решает владелец (`changed_outside`). У файла с правилом правки извне ожидаются — например, это страница, где вы отвечаете на вопросы, — и принимаются как есть.
+
+Точный порядок, входы операции и что регистрируется само — в [контракте о правилах на изменение](../contracts/change-rules.md). Как получать ответы в файле — в [сценарии об ответах в файле](../scenarios/answer-in-file.md), как реагировать кодом — в [сценарии о реакции на изменённую заметку](../scenarios/react-to-changed-note.md).

@@ -1,18 +1,31 @@
-# What is the difference between an extension and an instance?
+# Чем расширение отличается от экземпляра?
 
-An extension is a method: how one kind of work is done. An instance is that method applied to one case: a folder of your project that holds what is known and going on there. The extension holds skills, instructions, descriptions of note types and, if needed, code, and nothing about you. The instance holds all the data. One extension can serve many instances, and an instance keeps its data when the method gets a new version.
+Расширение — это метод: как делают один вид работы. Экземпляр — этот метод, применённый к одному делу: папка в вашем проекте, где лежит всё, что об этом деле известно и что в нём происходит. В расширении есть навыки, инструкции, описания типов заметок и, если нужно, код, но ничего о вас. Все данные лежат в экземпляре. Одно расширение обслуживает сколько угодно экземпляров, а при переходе на новую версию метода данные экземпляра остаются на месте.
 
-| | Extension | Instance |
+```mermaid
+flowchart TB
+    ext["Расширение reading-list<br/>навыки, инструкции, код<br/>какие части есть у состояния"]
+    subgraph proj["Ваш проект, в git"]
+        a["Экземпляр reading<br/>своя очередь, свои заметки"]
+        b["Экземпляр robotics.reading<br/>своя очередь, свои заметки"]
+    end
+    ext -->|"метод"| a
+    ext -->|"метод"| b
+```
+
+Метод один, а наборов данных два. Стрелка означает «берёт метод отсюда»: в сами экземпляры расширение не копируется.
+
+| | Расширение | Экземпляр |
 |---|---|---|
-| Holds | `extension.yaml`, instructions, contracts, note types and relations, a declaration of the state, a first folder layout, code of operations and programs | `instance.yaml` with local rules and settings, `map.yaml`, notes, `state/`, `archive/` |
-| Lies | in the store of one user (`~/.local/share/flowkit/extensions/<id>/<version>/`), or in a folder that is used in [working mode](working-mode.md) | in the project folder, in git |
-| Changes when | its author releases another version | somebody works in it |
+| Что внутри | `extension.yaml`, инструкции, контракты, типы заметок и связи, объявление состояния, начальная раскладка папок, код операций и программ | `instance.yaml` с местными правилами и настройками, `map.yaml`, заметки, `state/`, `archive/` |
+| Где лежит | в хранилище расширений пользователя (`~/.local/share/flowkit/extensions/<id>/<version>/`) или в папке, которую используют в [рабочем режиме](working-mode.md) | в папке проекта, в git |
+| Когда меняется | когда автор выпускает новую версию | когда в нём работают |
 
-## Where the line is
+## Где проходит граница
 
-Ask of a piece of text or data: would it be just as right in another folder where the same kind of work is done? If so, it belongs to the extension. If it is right only here, it belongs to the instance.
+Спросите о куске текста или данных: годился бы он без изменений в другой папке, где делают ту же работу? Если да, его место в расширении. Если он верен только здесь, его место в экземпляре.
 
-Take the extension `reading-list`, which keeps a queue of things to read. Connect it to two folders and add one item to the queue of the first. Both instances use the same method. The item belongs to one of them.
+Возьмём расширение `reading-list`: оно ведёт очередь того, что прочитать. Подключим его к двум папкам и добавим запись в очередь первой. Метод у обоих экземпляров один, а запись принадлежит одному из них.
 
 <!-- run -->
 ```sh
@@ -46,13 +59,13 @@ state:
   queue: {}
 ```
 
-The second instance has the same kind of queue, because the extension declares it, and nothing in it, because the records belong to the instance. The same split goes through everything else: the extension says that a queue item has a `title` and a `status`, the instance holds the items; the extension offers the skill `read`, the instance holds the summaries that the skill produced.
+У второго экземпляра такая же очередь, потому что её объявляет расширение, и в ней пусто, потому что записи принадлежат экземпляру. Так же делится всё остальное: расширение говорит, что у записи очереди есть `title` и `status`, а сами записи хранит экземпляр; расширение предлагает навык `read`, а полученные им конспекты лежат в экземпляре.
 
-A second pair of cases differs only in where a rule is written. A line under `rules` in `robotics/reading/instance.yaml` ("Summaries are in Russian") changes how agents work in that instance and in no other. The same line added to the instructions of the extension, released as a new version and taken over with [`upgrade`](../scenarios/upgrade-extension.md), changes every instance of the extension in the project. Which of an extension's texts an instance may add to or replace is in [local rules](../contracts/local-rules.md).
+Второй близкий случай: правило одно и то же, а место разное. Строка в `rules` файла `robotics/reading/instance.yaml` («конспекты писать по-русски») меняет работу агентов только в этом экземпляре. Та же строка в инструкциях расширения, выпущенная новой версией и принятая командой [`upgrade`](../scenarios/upgrade-extension.md), меняет все экземпляры этого расширения в проекте. Какие тексты расширения экземпляр может дополнить или заменить, описано в [местных правилах](../contracts/local-rules.md).
 
-## Who states what
+## Где записаны расширение и его версия
 
-`instance.yaml` names the extension by its id alone:
+`instance.yaml` называет расширение только по id:
 
 <!-- run -->
 ```sh
@@ -70,7 +83,7 @@ description: Статьи о роботах
 ...
 ```
 
-The version and the source stand once, in `flowkit.yaml`, so all instances of one extension in a project use the same version. Another version installed next to it does not get into the project through a new folder:
+Версия и источник записаны один раз, в `flowkit.yaml`, поэтому все экземпляры расширения в проекте работают на одной версии. Другая установленная рядом версия не попадёт в проект вместе с новой папкой:
 
 <!-- run: fails -->
 ```sh
@@ -89,11 +102,10 @@ error:
 ...
 ```
 
-The extension also decides whether there is any state at all, and all code that works on the state lies in it. An extension without state is fine: its instances are folders of notes with local rules. An instance of [Core](kernel-wrapper-core.md), the extension that comes with FlowKit, is a folder of notes and works with no particular method.
+## Что из этого следует
 
-## What follows from the split
-
-- **You can delete or replace the method without touching the data.** `disconnect` removes the instance from `flowkit.yaml` and leaves its folder. Uninstalling an extension removes files from the store of the user and nothing from any project; the instances that need it are disabled until it is installed again.
-- **A new version keeps the data.** `upgrade` runs the migration of the new version, if it has one, for every instance of the extension that can be loaded and switches the version only when all of them succeed. What is guaranteed is in [upgrading extensions](../contracts/upgrading-extensions.md).
-- **An instance fails alone.** If its extension is missing on this machine, its files break the format or the extension needs another Core, this instance is disabled with the reason. The other instances go on. See [broken instances](../contracts/broken-instances.md).
-- **A method can be used without an instance.** `ext:<extension>.<skill>` opens a skill with no folder, map or state, and you decide what to keep of its result. See [use a method once](../scenarios/use-method-once.md).
+- **Состояние есть не всегда.** Расширение решает, есть ли оно вообще, и весь его код для состояния лежит в расширении. Расширение без состояния — обычное дело: его экземпляры — папки заметок с местными правилами. Экземпляр [Core](kernel-wrapper-core.md), расширения из поставки FlowKit, — это папка заметок без особого метода.
+- **Метод можно убрать или заменить, не трогая данные.** `disconnect` убирает экземпляр из `flowkit.yaml`, а папку оставляет. Удаление расширения (`uninstall`) стирает файлы из хранилища пользователя и ничего в проектах; экземпляры, которым оно нужно, отключены, пока его не установят снова.
+- **Новая версия сохраняет данные.** `upgrade` запускает перенос состояния новой версии, если он есть, для каждого экземпляра расширения, который удаётся загрузить, и переключает версию, только когда все переносы прошли. Гарантии — в [обновлении расширений](../contracts/upgrading-extensions.md).
+- **Экземпляр ломается в одиночку.** Расширения нет на этой машине, файлы нарушают формат, расширению нужен другой Core — отключён только этот экземпляр, с названной причиной. Остальные работают. См. [сломанные экземпляры](../contracts/broken-instances.md).
+- **Методом можно пользоваться и без экземпляра.** `ext:<extension>.<skill>` открывает навык без папки, карты и состояния, и вы сами решаете, что сохранить из результата. См. [разовое использование](../scenarios/use-method-once.md).

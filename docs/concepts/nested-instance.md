@@ -1,12 +1,27 @@
-# When does a folder become an instance of its own?
+# Когда папке пора стать отдельным экземпляром?
 
-When it needs something of its own that a description cannot give: its own rules, its own works, its own settings or another method. Until then it is a folder of the instance around it, with one line in that instance's map saying what belongs there. Connecting it makes it an instance with its own map, state and rules, and nothing is inherited from the one around it.
+Когда ей нужно своё, чего не даёт описание: свои правила, свои работы, свои настройки или другой метод. До тех пор это просто папка окружающего экземпляра: в его карте одной строкой сказано, что в ней лежит. После подключения это экземпляр со своей картой, состоянием и правилами, и от окружающего он не наследует ничего.
 
-## Where the line is
+```mermaid
+flowchart LR
+    subgraph outer["robotics"]
+        own["Правила, работы,<br/>карта"]
+        plain["статьи/<br/>только описание в карте"]
+    end
+    subgraph inner["robotics.arm, лежит внутри robotics/"]
+        arm["Правила, работы,<br/>карта"]
+    end
+    own <-->|"ссылки между заметками"| arm
+    own -->|"search --tree robotics"| arm
+```
 
-`robotics` is an instance. Its folder `arm` holds notes about a manipulator.
+Обычная папка — часть экземпляра `robotics`, а вложенный экземпляр отделён. Границу пересекают только ссылки и поиск по дереву. Правила, работы и события через неё не проходят.
 
-While the manipulator is only a subject, `arm` stays a folder:
+## Где проходит граница
+
+`robotics` — экземпляр. В его папке `arm` лежат заметки о манипуляторе.
+
+Пока манипулятор — просто тема, `arm` остаётся папкой:
 
 <!-- run -->
 ```sh
@@ -20,9 +35,9 @@ flowkit describe robotics arm --about "Манипулятор"
 flowkit register robotics arm/приводы.md
 ```
 
-The rules of `robotics` apply to these notes, they are found by a search in `robotics`, and a work about them is a work of `robotics`. A description is all the folder has: a folder cannot have rules, works or settings. (A folder, like a single file, can have a [change rule](change-rule.md).)
+На эти заметки действуют правила `robotics`, их находит поиск по `robotics`, а работа о них — это работа `robotics`. У папки есть только описание: правил, работ и настроек у неё быть не может. (Зато у папки, как и у отдельного файла, может быть [правило на изменение](change-rule.md).)
 
-Now one thing has to hold here and not in the rest of `robotics`: the notes about the firmware are to be in English. A folder has no place for that rule, so connect it. A queue of works of its own, a setting or another extension for this folder would be the same reason. Many files, or a subject of its own, are none:
+А теперь одно требование должно действовать здесь, но не во всём `robotics`: заметки о прошивке пишут по-английски. Для такого правила у папки нет места, значит, её подключают. Тем же поводом стали бы своя очередь работ, настройка или другое расширение именно для этой папки. Много файлов или своя тема — не повод.
 
 <!-- run -->
 ```sh
@@ -48,11 +63,11 @@ transferred:
 ...
 ```
 
-The note moved from the map of `robotics` to the map of `robotics.arm` without the file moving. What it keeps on the way is in [notes that change their instance](../contracts/notes-changing-instance.md). The steps and what you see after each are in [nest an instance](../scenarios/nest-instance.md).
+Заметка переехала из карты `robotics` в карту `robotics.arm`, а файл остался на месте. Что она при этом сохраняет, описано в [заметках, сменивших экземпляр](../contracts/notes-changing-instance.md). Шаги и то, что видно после каждого, — в [сценарии о вложении](../scenarios/nest-instance.md).
 
-## What a nested instance does not get
+## Чего вложенный экземпляр не получает
 
-The rule about the language was a rule of `robotics`. It does not hold in `robotics.arm`:
+Правило о языке было правилом `robotics`. В `robotics.arm` оно не действует:
 
 <!-- run -->
 ```sh
@@ -68,11 +83,11 @@ Lies inside: `robotics`. Their rules do not apply here.
 ...
 ```
 
-The same is true of settings, of which other extensions are visible, of own note types, of switched-off skills and of change rules on the folders around it. A rule that has to hold everywhere belongs into `instructions` of [`flowkit.yaml`](../contracts/flowkit-yaml.md); one that both instances need is written into both.
+То же с настройками, с тем, какие другие расширения видны, со своими типами заметок, с выключенными навыками и с правилами на изменение для окружающих папок. Правило, которое должно действовать везде, пишут в `instructions` файла [`flowkit.yaml`](../contracts/flowkit-yaml.md). Правило, нужное двум экземплярам, пишут в оба.
 
-The separation goes the other way too:
+Разделение работает и в обратную сторону:
 
-- `robotics` no longer sees the files of `robotics.arm`. Registering one of them there is refused:
+- `robotics` больше не видит файлы `robotics.arm`. Зарегистрировать один из них там не получится:
 
 <!-- run: fails -->
 ```sh
@@ -87,15 +102,15 @@ error:
 ...
 ```
 
-- A work of one instance cannot have a parent or a prerequisite in the other.
-- [Following](binding.md) `robotics` does not tell of changes in `robotics.arm`.
+- У работы одного экземпляра не может быть родителя или предшествующей работы в другом.
+- [Слежение](binding.md) за `robotics` не сообщает об изменениях в `robotics.arm`.
 
-What does cross the border: a link may lead from a note of one to a note of the other, and a search can take in the instances below (`--tree robotics`).
+Через границу всё же проходят две вещи: заметка одного экземпляра может ссылаться на заметку другого, а поиск может захватить экземпляры ниже (`--tree robotics`).
 
-## The address
+## Адрес
 
-The address of an instance is made of the names of the connected folders around it and its own name: `robotics.arm`. A folder in between that is not connected adds nothing. An instance whose folder is the root of the project, here `wiki`, does not appear in the addresses of the others. A name is the folder name unless you choose one with `--name`.
+Адрес экземпляра складывается из имён окружающих подключённых папок и его собственного имени: `robotics.arm`. Неподключённая папка посередине ничего не добавляет. Экземпляр, чья папка — корень проекта (здесь `wiki`), в адреса остальных не входит. Имя — это имя папки, если вы не задали своё через `--name`.
 
-So connecting or disconnecting a folder in the middle changes the addresses of the instances below it. FlowKit reports which ones and which stored references still use the old address; see [changed addresses](../contracts/changed-addresses.md). The exact rules of names are in [addresses](../contracts/addresses.md).
+Поэтому подключение или отключение папки в середине меняет адреса экземпляров ниже. FlowKit сообщает, какие изменились и какие сохранённые ссылки ещё пользуются старым адресом: см. [изменившиеся адреса](../contracts/changed-addresses.md). Точные правила имён — в [адресах](../contracts/addresses.md).
 
-Going back is possible: [disconnect](../scenarios/disconnect-instance.md) the instance, and with `--merge-into-parent` its notes return to the map around it.
+Можно вернуться назад: [отключите](../scenarios/disconnect-instance.md) экземпляр, и с `--merge-into-parent` его заметки вернутся в карту окружающего.

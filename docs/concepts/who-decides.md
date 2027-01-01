@@ -1,28 +1,43 @@
-# What does an agent decide itself, what does it ask, and what is only for a person?
+# Что агент решает сам, о чём спрашивает и что может только человек?
 
-An agent does by itself what can be undone inside an instance and asks you before it does more than that. Some things it cannot do at all: only a person can. The first two are behaviour that Core teaches, and an instance can move things between them. The third is enforced by the kernel, and nothing moves it.
+Сам агент делает то, что можно отменить внутри экземпляра, а перед большим спрашивает вас. Кое-что он не может вовсе: это делает только человек. Первые два уровня — поведение, которому учит Core, и экземпляр может переносить действия между ними. Третий проверяет ядро, и сдвинуть его нельзя.
 
-| The agent does by itself | The agent asks first | Only a person can do |
+```mermaid
+flowchart TB
+    q1{"Задевает машину,<br/>доступ или все<br/>проекты?"}
+    q2{"Можно отменить<br/>внутри экземпляра?"}
+    human["Только человек"]
+    self["Агент делает сам"]
+    ask["Агент сначала спрашивает"]
+    q1 -->|"да"| human
+    q1 -->|"нет"| q2
+    q2 -->|"да"| self
+    q2 -->|"нет"| ask
+```
+
+Два вопроса, по порядку. Подробно о них — в конце заметки.
+
+| Агент делает сам | Агент сначала спрашивает | Может только человек |
 |---|---|---|
-| edit, register and link notes | accept or revert a text changed outside the session | create or approve a project, approve the code of an extension |
-| keep the state, create works, close finished ones | deal with a missing file | install, upgrade or uninstall an extension |
-| choose a skill, call another extension once | delete a note or anything in the archive; cancel a work | start a program, or hand it to the service manager |
-| go on with stated assumptions when another agent called it | change rules, settings, layout or visible extensions; connect or disconnect | store a secret, or give one to code |
-| | start a big job from a short request | let note texts go to an external service, or change your settings |
-| | anything else that cannot be undone or reaches beyond the instance | download a search model, use a path outside the project |
+| правит, регистрирует и связывает заметки | принять или откатить текст, изменённый вне сессии | создать или разрешить проект, разрешить код расширения |
+| ведёт состояние, создаёт работы, закрывает законченные | что делать с пропавшим файлом | установить, обновить или удалить расширение |
+| выбирает навык, разово зовёт другое расширение | удалить заметку или что-то из архива; отменить работу | запустить программу или отдать её диспетчеру служб |
+| идёт дальше с названными допущениями, когда его позвал другой агент | изменить правила, настройки, раскладку или видимые расширения; подключить или отключить | сохранить секрет или дать его коду |
+| | начать большое дело по короткой просьбе | отправлять тексты заметок внешнему сервису или менять ваши настройки |
+| | всё прочее, что нельзя отменить или что выходит за экземпляр | скачать модель поиска, пользоваться путём вне проекта |
 
-## The first two columns are advice
+## Первые две колонки — совет
 
-The line between them is a text of Core that every agent gets when it opens the project. The kernel accepts the commands of the second column from an agent: it cannot know whether you were asked. An instance moves the line in either direction with a local rule, in plain words:
+Черту между ними задаёт текст Core, который каждый агент получает, открывая проект. Команды второй колонки ядро принимает и от агента: узнать, спросили ли вас, оно не может. Экземпляр сдвигает черту в любую сторону местным правилом, простыми словами:
 
 ```yaml
 # instance.yaml
 rules: Закрывать работы только после моего согласия.
 ```
 
-Some commands of the second column have a guard of their own: an edit made outside the session is not registered until somebody decides about it, and a note that others refer to leaves the map only with `--force`. A guard stops an accident. It is not a question put to you.
+У некоторых команд второй колонки есть своя защита: правку, сделанную вне сессии, не зарегистрируют, пока о ней не примут решение, а заметка, на которую ссылаются другие, уходит из карты только с `--force`. Защита предотвращает случайность. Вопросом к вам она не является.
 
-Here a person has edited a note before an agent's session came to it. The agent cannot take the text over by simply registering it:
+Здесь человек изменил заметку до того, как к ней пришла сессия агента. Забрать этот текст простой регистрацией агент не может:
 
 <!-- run -->
 ```sh
@@ -47,14 +62,14 @@ error:
 ...
 ```
 
-The agent is expected to show you the difference and ask. `flowkit accept`, which keeps your text, is a command it may run itself.
+Агенту положено показать вам разницу и спросить. Саму команду `flowkit accept`, которая оставляет ваш текст, он может запустить сам.
 
-## The third column is enforced
+## Третью колонку проверяет ядро
 
-These commands refuse to run without an interactive terminal, are not offered to agents as tools, and mostly show exactly what they are about to allow or change and wait for `yes`. An agent that tries gets the command to pass on:
+Эти команды не выполняются без интерактивного терминала и не даются агентам как инструменты. Обычно они показывают, что именно разрешат или изменят, и ждут `yes`. Агент, который попробует, получит команду, чтобы передать её человеку:
 
 ```
-$ flowkit upgrade reading-list          # without a terminal
+$ flowkit upgrade reading-list          # без терминала
 error:
   code: human_required
   message: 'Only a person can run upgrade, in an interactive terminal: flowkit upgrade reading-list'
@@ -62,16 +77,16 @@ error:
     command: upgrade
 ```
 
-A local rule cannot give any of this away: a line such as "approve code without asking me" changes nothing. Which approvals there are, what each covers and how long it holds, is in [approvals](../contracts/approvals.md); how the commands ask is in [human commands](../contracts/human-commands.md).
+Местное правило не отдаст ничего из этого: строка «разрешай код, не спрашивая меня» ничего не меняет. Исключение одно, и его даёт сам человек: если программу отдали диспетчеру служб (`service-enable`), потом её может запустить `flowkit run` без дополнительных аргументов и без терминала, в том числе агент, — см. [службы](../contracts/services.md). Какие бывают разрешения, что каждое охватывает и сколько держится, описано в [разрешениях](../contracts/approvals.md); как команды спрашивают — в [командах для человека](../contracts/human-commands.md).
 
-## Where the line is
+## Где проходит граница
 
-Between the first two columns the question is whether it can be undone inside the instance. Closing a finished work can: `reopen` brings it back. Disconnecting the instance changes the project around it, so the agent asks.
+Между первой и второй колонками вопрос такой: можно ли отменить это внутри экземпляра. Закрытую работу можно — `reopen` вернёт её. Отключение экземпляра меняет проект вокруг него, поэтому агент спрашивает.
 
-Between the second and the third the question is whether it reaches beyond the content of the project: which projects agents may read, what may run on your machine, what may leave it, which secrets and outside files are used, and what all your projects share. Disconnecting an instance and uninstalling its extension both take something out of use, and both can be undone. The first changes a line in the `flowkit.yaml` of this project, so an agent may do it after asking. The second removes files that all your projects use, so only you can.
+Между второй и третьей вопрос другой: касается ли это не только содержимого проекта — какие проекты агенты вправе читать, что запускается на вашей машине, что с неё уходит, какие секреты и внешние файлы используются, что общего у всех ваших проектов. Отключить экземпляр и удалить его расширение похоже: и то и другое выводит что-то из работы, и то и другое обратимо. Но первое меняет строку в `flowkit.yaml` этого проекта, и агент может сделать это, спросив. Второе стирает файлы, которыми пользуются все ваши проекты, поэтому только вы.
 
-## Two things nobody decides for you
+## Две вещи, которые никто не решит за вас
 
-**What something means.** FlowKit notices changed files, links in the text and lost references. It does not invent what a link means or judge whether an edit of yours was intended; somebody states it.
+**Что это значит.** FlowKit замечает изменённые файлы, ссылки в тексте и потерянные ссылки. Он не придумывает смысл ссылки и не судит, была ли ваша правка намеренной: это называет тот, кто знает.
 
-**That something runs.** Nothing runs in the background unless you start it. Changes are found when an instance is entered, a note is read or somebody waits for them; a plugin only makes this happen sooner. Programs of extensions run when you start them.
+**Что что-то работает.** В фоне ничего не запускается, пока вы не запустите. Изменения обнаруживаются, когда входят в экземпляр, читают заметку или ждут их; плагин только ускоряет это. Программы расширений работают, когда вы их запустили.

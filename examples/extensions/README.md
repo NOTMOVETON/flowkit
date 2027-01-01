@@ -1,10 +1,22 @@
-# Example extensions
+# Какие есть примеры расширений?
 
-- [`minimal`](minimal/extension.yaml) is the smallest valid extension: a manifest and one instruction. The skill takes the brief of Core and returns the result of Core.
-- [`reading-list`](reading-list/extension.yaml) is small but complete: a queue of things to read and summaries of what was read. It has a brief with a `system` field and a setting, a `frame` skill that fills the same brief, two note types with a relation and a change hint, a layout, works and a queue in the state, an operation, a [program](../../docs/scenarios/write-program.md) that shows both in the browser, and an `initialize` skill.
-- [`signature`](signature/extension.yaml) signs a text with a key: the smallest operation that uses a [secret](../../docs/scenarios/use-secret-in-extension.md).
+Три расширения, от самого маленького к полному. Их берут за образец, на них же проверяют FlowKit тесты и примеры в документации.
 
-Try one in a project of your own. An example outside the project needs your approval first, and so does its code:
+- [`minimal`](minimal/extension.yaml) — самое маленькое расширение, которое принимает FlowKit: манифест и одна инструкция. Навык берёт постановку Core и возвращает результат Core.
+- [`reading-list`](reading-list/extension.yaml) — небольшое, но полное: очередь того, что прочитать, и конспекты прочитанного. В нём есть:
+  - постановка с полем `system` и настройкой;
+  - навык `frame`, который заполняет ту же постановку;
+  - два типа заметок со связью и подсказкой при изменении;
+  - раскладка папок;
+  - работы и очередь в состоянии;
+  - операция;
+  - [программа](../../docs/scenarios/write-program.md), которая показывает работы и очередь в браузере;
+  - навык `initialize`.
+- [`signature`](signature/extension.yaml) подписывает текст ключом: самая маленькая операция с [секретом](../../docs/scenarios/use-secret-in-extension.md).
+
+## Как попробовать
+
+Подключите пример в своём проекте. Примеру, который лежит вне проекта, сначала нужно ваше разрешение, и его коду тоже:
 
 ```
 flowkit approve --path <path to reading-list>
@@ -12,4 +24,4 @@ flowkit connect <path to reading-list> reading
 flowkit open reading
 ```
 
-To write your own, install the extension for authors with `flowkit install bundled:authoring`.
+Чтобы написать своё расширение, установите расширение для авторов: `flowkit install bundled:authoring`.

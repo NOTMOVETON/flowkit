@@ -1,14 +1,32 @@
-# What is an edition, and when does a link name one?
+# Что такое редакция и когда ссылка называет её номер?
 
-An edition is the number of a registered version of a note. The first registration gives 1, and every registration of a changed text adds one. A link names an edition only when what it says rests on that very text, such as a calculation or a decision. Every other link names the note alone and follows its current edition.
+Редакция — это номер зарегистрированного текста заметки. Первая регистрация даёт 1, и каждая регистрация изменённого текста прибавляет единицу. Номер редакции в ссылке называют только тогда, когда сказанное держится именно на этом тексте: расчёт на замере, решение на обзоре. Все остальные ссылки называют одну заметку и идут за её текущей редакцией.
 
-## What makes a new edition
+## Что даёт новую редакцию
 
-Only the registration of another text, whether by `register` or by `accept`. Editing the file without registering it does not, and several edits between two registrations make one new edition. Renaming or moving the file, changing its `about` or type and adding a link do not. `revert` puts the registered text back and leaves the number as it is. With a plugin the edits an agent makes with its editing tools, in folders where notes are kept, are registered by themselves, so the number grows without a command.
+Только регистрация другого текста — через `register` или `accept`. Правка файла без регистрации редакцию не меняет, а несколько правок между двумя регистрациями дают одну новую редакцию. Переименование и перенос файла, новые `about` или тип, новая ссылка номер не меняют. `revert` возвращает зарегистрированный текст, и номер остаётся прежним.
 
-## A link to the current text, a link to an edition
+С плагином правки, которые агент делает своими инструментами там, где лежат заметки, регистрируются сами. Поэтому номер растёт без всякой команды.
 
-A decision relies on a measurement. Written as `замер`, the link means "the measurement, as it is now". Written as `замер@1`, it means "the measurement as it was when this decision was made", and FlowKit keeps that text.
+## Где граница: держится ли сказанное на этом тексте
+
+Возьмём замер, на который смотрят две заметки.
+
+**Решение, принятое по замеру,** пишет `замер@1`: «замер, каким он был, когда решали». FlowKit сохраняет этот текст, даже если замер потом перепишут.
+
+**Обзор, который отсылает читателя к замерам,** пишет `замер`: «замер, какой он сейчас». Старый текст ему не нужен.
+
+```mermaid
+flowchart TB
+    decision["Решение"]
+    overview["Обзор"]
+    kept["Архив: текст<br/>редакции 1"]
+    note["Заметка «замер»,<br/>сейчас редакция 2"]
+    decision -- "замер@1" --> kept
+    overview -- "замер" --> note
+```
+
+На схеме замер уже переписали: решение ведёт к сохранённому тексту, обзор — к новому.
 
 <!-- run -->
 ```sh
@@ -35,9 +53,11 @@ archived: true
 file: /home/you/wiki/robotics/archive/editions/замер/1.md
 ```
 
-The note is at edition 2, and the decision still leads to the text with 3 ms. `file` is where that text lies: `archive/editions/<id>/<N>` with the extension of the note, in the archive of the instance that owns the note, in git with everything else.
+Заметка уже на редакции 2, а решение по-прежнему ведёт к тексту с 3 мс. Этот текст лежит в файле из `file`: `archive/editions/<id>/<N>` с расширением заметки, в архиве того экземпляра, которому она принадлежит. Он попадает в git вместе со всем остальным.
 
-Only the current edition can be pinned for the first time. An older one can be linked to as long as it is still kept because of another reference. One that nobody pinned in time was not kept:
+## Когда редакцию ещё можно закрепить
+
+Впервые закрепить можно только текущую редакцию. На более старую можно сослаться, пока её хранят из-за другой ссылки. Если её вовремя никто не закрепил, текста уже нет:
 
 <!-- run -->
 ```sh
@@ -58,7 +78,9 @@ error:
 ...
 ```
 
-A kept edition lives as long as something refers to it. When the last such reference goes, FlowKit deletes the copy:
+## Сколько живёт сохранённый текст
+
+Пока на него кто-то ссылается. Уходит последняя такая ссылка — FlowKit удаляет копию:
 
 <!-- run -->
 ```sh
@@ -75,12 +97,12 @@ deleted_editions:
 - замер@1
 ```
 
-References come from links and from closed works: a live work names its materials without an edition, and closing it records the editions they had then. The rules are in [editions](../contracts/editions.md).
+Держат текст ссылки и закрытые работы. Живая работа называет свои материалы без редакции, а при закрытии записывает те редакции, что были в этот момент. Правила целиком — в [контракте о редакциях](../contracts/editions.md).
 
-## An edition is not a git commit
+Номер, на котором что-то закреплено, не достанется другому тексту. Если новая заметка берёт id удалённой, а её редакции ещё закреплены, нумерация продолжается после самой большой из них. Когда ничего не закреплено, тот же id начинает снова с 1.
 
-git records what the files held at each commit. An edition counts registrations. A commit changes no edition, and a new edition commits nothing. FlowKit keeps the text of an older edition only while something is pinned to it; for any other past text, look in git.
+## Редакция — не коммит git
 
-Besides the pinned copies, FlowKit keeps on this machine a copy of the current registered text of each note, under `.flowkit/`. It is what a difference is computed from and what `revert` restores. It is not an archive: registering again replaces it.
+git помнит, что было в файлах на каждом коммите. Редакция считает регистрации. Коммит не меняет редакцию, а новая редакция ничего не коммитит. Старый текст FlowKit хранит, только пока на нём что-то закреплено; любой другой прошлый текст ищите в git.
 
-A number that something is pinned to is not given to another text. A note that takes the id of a removed one whose editions are still pinned continues after the highest of them. When nothing is pinned, the same id begins at 1 again.
+Кроме закреплённых копий, FlowKit держит на этой машине, в `.flowkit/`, копию текущего зарегистрированного текста каждой заметки. По ней считается разница, и из неё `revert` восстанавливает файл. Это не архив: следующая регистрация заменяет копию.

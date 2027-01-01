@@ -1,16 +1,39 @@
-# What is a brief, and who fills which field of it?
+# Что такое постановка и кто заполняет каждое её поле?
 
-A brief is the single input of a skill: one set of named fields that says what is to be done. Only its main field is required, such as `task` in the general brief of Core or `source` in the brief of a reading skill. Every other field is there for when somebody has something to say. Some fields the caller fills, some FlowKit fills, and some are settings that have a value already.
+Постановка — единственный вход навыка: один набор именованных полей, который говорит, что сделать. Обязательно только главное поле, например `task` в общей постановке Core или `source` в постановке навыка чтения. Остальные поля — на случай, когда есть что сказать. Часть полей заполняет заказчик, часть — FlowKit, а некоторые — настройки, у которых значение уже есть.
 
-## Three kinds of fields
+```mermaid
+flowchart TB
+    caller["Заказчик<br/>обычные поля"]
+    flow["FlowKit<br/>системные поля"]
+    setting["Настройки<br/>заказчик, иначе экземпляр,<br/>иначе расширение"]
+    brief["Постановка"]
+    check{"Поля верны?"}
+    open["Навык открыт"]
+    refuse["Отказ,<br/>ничего не открыто"]
+    caller --> brief
+    flow --> brief
+    setting --> brief
+    brief --> check
+    check -->|"да"| open
+    check -->|"нет"| refuse
+```
 
-| Kind | Who fills it | May the caller change it |
+Три источника значений сходятся в одну постановку. Проверяется только форма полей.
+
+## Три вида полей
+
+| Вид | Кто заполняет | Может ли заказчик изменить |
 |---|---|---|
-| ordinary | the caller | yes |
-| system | FlowKit | no |
-| setting | the caller, else the instance, else the default of the extension | yes |
+| обычное | заказчик | да |
+| системное | FlowKit | нет |
+| настройка | заказчик, иначе экземпляр, иначе расширение по умолчанию | да |
 
-The caller is whoever opens the skill or hands it over: you, an agent or another skill. A system field is declared next to the others and marked with its source, which is a fact about the instance that does the work (`instance.*`), about the instance that asks for it (`caller.*`), the root of the project or the way of the call (`call.mode`). Only short values come this way, such as a folder or an address. Long texts that an agent needs are part of the instruction, not of the brief.
+Заказчик — тот, кто открывает навык или передаёт его другому: вы, агент или другой навык. Системное поле объявлено рядом с остальными и помечено источником. Это факт об экземпляре, который делает работу (`instance.*`), об экземпляре, который о ней просит (`caller.*`), корень проекта (`project.root`) или способ вызова (`call.mode`). Так приходят только короткие значения, например папка или адрес. Длинные тексты, нужные агенту, входят в инструкцию, а не в постановку.
+
+## Где проходит граница
+
+Системное поле и настройку различает вопрос, есть ли тут выбор. Папка экземпляра — факт: FlowKit знает её сам, и передать её нельзя. Длина конспекта — выбор: у неё есть значение по умолчанию, и заказчик может задать другое.
 
 <!-- run -->
 ```sh
@@ -42,7 +65,7 @@ length: normal
 ...
 ```
 
-The agent sees where each value came from. A system field cannot be passed, not even with the right value:
+Агент видит, откуда взялось каждое значение. Системное поле передать нельзя, даже с верным значением:
 
 <!-- run: fails -->
 ```sh
@@ -57,7 +80,7 @@ error:
 ...
 ```
 
-A field that the brief does not have is refused, and so is a missing main field:
+Не принимаются и поле, которого в постановке нет, и пропуск главного поля:
 
 <!-- run: fails -->
 ```sh
@@ -71,22 +94,22 @@ error:
 ...
 ```
 
-In both cases nothing is opened; correct the fields and call again. When a source of a required system field has no value in this project, the refusal is `missing_system_value` and names the source. How fields are declared is in [contract files](../contracts/contract-files.md); how a setting is stored for an instance is in [adjust an instance](../scenarios/adjust-instance.md). A route from another skill may require more fields than the contract of the called skill; see [call another skill](../scenarios/call-another-skill.md).
+В обоих случаях ничего не открыто: исправьте поля и повторите. Если у обязательного системного поля в этом проекте нет значения, отказ — `missing_system_value`, и он называет источник. Как объявляют поля, описано в [файлах контрактов](../contracts/contract-files.md); как задать настройку экземпляру — в [настройке экземпляра](../scenarios/adjust-instance.md). Вызов из другого навыка может требовать больше полей, чем контракт вызываемого: см. [вызов другого навыка](../scenarios/call-another-skill.md).
 
-## Filling the brief is a job of its own when the job is big
+## Большое дело: постановку можно подготовить отдельно
 
-A skill `frame` gives the same brief, filled, without starting the job. It is for a short request that would be costly to get wrong: the agent looks up what can be looked up, asks only what would change the job, and shows you the brief. `ext:core.frame` does this for the general brief. An extension can have a `frame` of its own, whose result is described by the same contract as the input of the skill it prepares. The brief of a job that takes several sessions can be kept as a note among the materials of its [work](work.md) and refined there.
+Навык `frame` выдаёт ту же постановку, заполненную, но дело не начинает. Он нужен для короткой просьбы, в которой дорого ошибиться: агент узнаёт то, что можно узнать самому, спрашивает только то, что изменило бы работу, и показывает постановку вам. `ext:core.frame` делает это для общей постановки. У расширения может быть свой `frame`: его результат описан тем же контрактом, что и вход навыка, который он готовит. Постановку дела на несколько сессий можно хранить заметкой среди материалов [работы](work.md) и дорабатывать там.
 
-What an agent does with a brief that falls short depends on who sent it, and the field `mode` of the general brief tells it. Which way to take, to do the job at once or to frame it first, is decided by the instruction of the skill. Core has a text for this, `core.framing`, which a skill includes in its instruction:
+Что агент делает с постановкой, которой не хватает, зависит от того, кто её прислал; это подсказывает поле `mode` общей постановки. Делать сразу или сначала уточнить, решает инструкция навыка. У Core есть для этого текст `core.framing`, который навык включает в инструкцию:
 
-- a short request of a person for a big job: say what is unclear and propose to frame it first; go on without that if they prefer;
-- a job from another agent in an [assignment](assignment.md) (`mode: agent`): go on, fill the gaps with assumptions and state them in the result;
-- a brief that cannot be carried out (the main field unclear, fields that contradict each other, a source missing): return it and name the field, what was expected, what was found and what to change.
+- человек коротко просит большое дело: назвать неясное и предложить сначала уточнить постановку, а если от этого отказываются, работать без неё;
+- задание от другого агента в [поручении](assignment.md) (`mode: agent`): идти дальше, заполнить пробелы допущениями и назвать их в результате;
+- постановку выполнить нельзя (неясно главное поле, поля противоречат друг другу, нет источника): вернуть её и назвать поле, чего ждали, что нашли и что изменить.
 
-The same text asks the agent to return the brief as it used it. This is advice to the agent, not a check. FlowKit checks the form of the fields, not whether they make sense.
+Тот же текст просит агента вернуть постановку такой, какой он ею пользовался. Это совет агенту, а не проверка: FlowKit проверяет форму полей, но не смысл.
 
-## The brief comes back
+## Постановка возвращается
 
-Every result may carry `brief`, the brief that was actually used, `assumptions` and `open_questions`, in addition to what the skill returns. So whoever asked can see where the agent filled a gap, and what it left undecided.
+Любой результат может кроме своих полей содержать `brief` (постановку, которой на деле пользовались), `assumptions` и `open_questions`. Заказчик видит, где агент заполнил пробел и что оставил нерешённым.
 
-The brief also is where the difference between two situations goes. The same result in another situation is the same [skill](skill.md) with another `context`; the field is free text, best kept in the order: the situation, what we see, what we expect, what was tried, and the history when the job continues an earlier one.
+Разница между двумя ситуациями тоже живёт в постановке. Тот же результат в другой ситуации — тот же [навык](skill.md) с другим `context`. Это свободное поле, и лучше держать порядок: ситуация, что видим, чего ждём, что пробовали, а когда дело продолжает прежнее, — ещё и история.

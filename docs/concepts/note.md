@@ -1,19 +1,21 @@
-# What is a note, and which files are none?
+# Что такое заметка и какие файлы ею не считаются?
 
-A note is an ordinary file in a folder of an instance that the instance's map records. It is usually Markdown in a folder of your choice, but any kind of file can be one. It has no header: you and agents read and edit it like any other file. What FlowKit knows about it stands in `map.yaml` of the instance, not in the file.
+Заметка — это обычный файл из папки экземпляра, записанный в его карте. Чаще всего это Markdown в папке, которую вы выбрали сами, но заметкой может быть файл любого вида. Шапки у заметки нет: вы и агенты читаете и правите её как любой другой файл. Всё, что FlowKit о ней знает, лежит не в ней, а в `map.yaml` экземпляра.
 
-The map keeps for each note:
+Карта хранит для каждой заметки:
 
-- `id`, a permanent name, made from the file name when you give none (`Обзор DDS.md` becomes `обзор-dds`), and kept when the file is renamed or moved;
-- `type`, `note` unless said otherwise;
-- `about`, one line about what the note says;
-- links to other notes, each with its meaning (see [link](link.md));
-- `edition`, the number of the registered version (see [edition](edition.md)), and a checksum of the file;
-- `on_change`, if the file has a [change rule](change-rule.md) of its own.
+- `id` — постоянное имя. Если его не задать, оно берётся из имени файла (`Обзор DDS.md` даёт `обзор-dds`). Переименование и перенос файла его не меняют;
+- `type` — тип заметки; когда не сказано иное, это `note`;
+- `about` — одну строку о том, что в заметке;
+- [ссылки](link.md) на другие заметки, у каждой свой смысл;
+- `edition` — номер зарегистрированного текста ([редакцию](edition.md)) и контрольную сумму файла;
+- `on_change` — своё [правило на изменение](change-rule.md), если оно есть.
 
-The fields and their form are in [map.yaml](../contracts/map-yaml.md).
+Все поля и их форма — в [описании map.yaml](../contracts/map-yaml.md).
 
-## A file becomes a note when it is registered
+## Где граница: есть ли запись в карте
+
+Решает одно: есть ли у файла запись в карте. Расширение файла, его содержимое и соседство с другими заметками этого не решают. Запись появляется, когда файл регистрируют.
 
 <!-- run -->
 ```sh
@@ -43,13 +45,11 @@ instances:
   other_unregistered: 1
 ```
 
-The file itself has not changed; its entry is in `robotics/map.yaml`. With a plugin, what an agent writes with its editing tools where notes are kept is registered by itself; otherwise the agent or you run `register`.
+Сам файл не изменился: запись о нём появилась в `robotics/map.yaml`. С плагином то, что агент пишет своими инструментами правки там, где лежат заметки, регистрируется само. Без плагина `register` запускаете вы или агент.
 
-## Close cases that are not notes
+**Код рядом с заметками — ещё не заметка.** `ping.py` лежит в папке экземпляра, но не там, где лежат заметки. `check` только считает такие файлы (`other_unregistered`) и не просит их регистрировать. Это не запрет: после `register robotics прошивка/ping.py` он такая же заметка, как все. От места файла зависит одно: предложит ли FlowKit зарегистрировать его сам. Он предлагает новый файл, если тот лежит в описанной в карте папке, рядом с зарегистрированной заметкой или прямо в папке экземпляра (но не в корне проекта).
 
-**Source code next to notes.** `ping.py` lies in the instance folder but in no folder where notes are. `check` only counts it (`other_unregistered`) and does not ask anybody to register it. It is still allowed: `register robotics прошивка/ping.py` makes it a note, and then it is one like any other. The difference is only where the file lies, and with it whether FlowKit proposes it. It proposes a new file that lies in a folder the map describes, next to a registered note, or directly in the folder of an instance other than the project root.
-
-**A file the configuration names.** The file that `instance.yaml` names under `rules`, a replaced text or a type template is given to agents as what it is. It is not a note and cannot become one while it is named there:
+**Файл, который называет настройка, — тоже не заметка**, хотя с виду не отличается. Если `instance.yaml` называет файл под `rules`, заменённым текстом или шаблоном типа, агенты получают его именно в этой роли. Пока его там называют, заметкой он стать не может:
 
 <!-- run: fails -->
 ```sh
@@ -66,9 +66,11 @@ error:
 ...
 ```
 
-A file that was a note before the configuration named it stays one.
+А файл, который стал заметкой раньше, чем его назвала настройка, заметкой и остаётся.
 
-**An ignored file.** Build output and data are kept out with `flowkit ignore`, and in a git repository what git ignores is left out too. A git rule that covers the whole folder of an instance, or a whole folder that the map describes, does not hide it: FlowKit was told to look after that folder.
+## Что ещё не попадает в заметки
+
+**Игнорируемые файлы.** Результаты сборки и данные отсекает `flowkit ignore`, а в репозитории git — ещё и то, что игнорирует git. Но правило git, которое накрывает всю папку экземпляра или всю описанную в карте папку, их не прячет: за этой папкой FlowKit велели следить.
 
 <!-- run: fails -->
 ```sh
@@ -86,15 +88,34 @@ error:
 ...
 ```
 
-This one is a choice and can be overridden with `--force`.
+Этот отказ можно обойти: `--force` зарегистрирует файл.
 
-**FlowKit's own files** (`instance.yaml`, `map.yaml`, everything in the state and archive folders), files and folders whose names begin with a dot, symbolic links, the files of a [nested instance](nested-instance.md) and everything in `.secrets` are never notes of the instance, and `--force` changes nothing about that. The complete list is in [map.yaml](../contracts/map-yaml.md).
+**Некоторые файлы не бывают заметками вовсе, и `--force` тут не помогает:** файлы самого FlowKit (`instance.yaml`, `map.yaml`, всё в папках состояния и архива), файлы и папки с точкой в начале имени, символические ссылки, файлы [вложенного экземпляра](nested-instance.md) и всё в `.secrets`. Полный список — в [описании map.yaml](../contracts/map-yaml.md).
 
-## What follows
+## Какие состояния проходит заметка
 
-- A header that you write into a note is part of its text. FlowKit takes nothing from it: the type, the name and the links come from the map.
-- Because the facts are in the map, renaming a file by hand does not lose them. A moved file that was not edited is followed by itself; see [move or delete a note](../scenarios/move-or-delete-note.md).
-- A file above 4 MiB can be a note but is not searched. Of a file above 16 MiB FlowKit keeps no copy, so it can show no difference for it and cannot revert it.
-- One note answers one question. Core tells agents this rule; FlowKit does not check it.
+```mermaid
+stateDiagram-v2
+    state "Файл не в карте" as plain
+    state "Заметка: текст совпадает с картой" as clean
+    state "Изменена: правка своя" as own
+    state "Изменена: правка извне" as outside
+    [*] --> plain
+    plain --> clean: register
+    clean --> own: правка появилась при сессии
+    clean --> outside: сессия застала правку
+    own --> clean: register или revert
+    outside --> clean: accept или revert
+    clean --> plain: forget
+```
 
-What registering does and refuses is in [registration](../contracts/registration.md).
+Изменённую заметку FlowKit видит по контрольной сумме, но кто сохранил файл, он не знает. Поэтому «своя» и «извне» — это взгляд одной сессии. Правку, которую сессия нашла при первой проверке экземпляра, она считает чужой: `register` откажет с `changed_outside`, пока владелец не решит, принять её (`accept`) или отменить (`revert`). То, что изменилось позже, сессия считает своим. Заметка с [правилом на изменение](change-rule.md) чужой не бывает. Точные условия и остальные статусы (файл пропал, перенесён) — в [заметке о том, как замечают изменения](../contracts/change-detection.md).
+
+## Что из этого следует
+
+- Шапка, которую вы сами впишете в заметку, — часть её текста. FlowKit ничего из неё не берёт: тип, имя и ссылки он берёт из карты.
+- Сведения лежат в карте, поэтому переименование файла вручную их не теряет. Перенесённый без правок файл FlowKit находит сам: см. [перенос и удаление заметки](../scenarios/move-or-delete-note.md).
+- Файл больше 4 MiB может быть заметкой, но в поиск не попадает. У файла больше 16 MiB FlowKit не хранит копию текста, поэтому не покажет разницу и не сможет отменить правку.
+- Одна заметка отвечает на один вопрос. Core говорит это правило агентам, но FlowKit его не проверяет.
+
+Что регистрация делает и в чём отказывает — в [контракте о регистрации](../contracts/registration.md).
