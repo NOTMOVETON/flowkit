@@ -34,6 +34,7 @@ def test_claude_marketplace_and_manifest():
     manifest = load(CLAUDE / ".claude-plugin/plugin.json")
     entry, = marketplace["plugins"]
     assert marketplace["owner"]["name"] and entry["name"] == manifest["name"] == "flowkit"
+    assert manifest["author"] == marketplace["owner"]
     assert (REPOSITORY / entry["source"]).resolve() == CLAUDE
 
 

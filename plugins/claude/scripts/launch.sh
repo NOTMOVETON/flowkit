@@ -8,6 +8,6 @@ if ! command -v "$program" >/dev/null 2>&1; then
     exit 1
 fi
 if [ "${1:-}" = hook ]; then
-    export FLOWKIT_PLUGIN_VERSION=2.0.5
+    export FLOWKIT_PLUGIN_VERSION=2.0.6
 fi
 exec "$program" "$@"
