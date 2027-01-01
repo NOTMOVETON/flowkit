@@ -63,7 +63,7 @@ flowkit open
 ```
 # Working with FlowKit
 ...
-1. `flowkit open` lists the instances. `flowkit open <instance>` gives its rules, folders, skills and works.
+1. `flowkit open` lists instances. `flowkit open <instance>` gives its rules, folders, skills and works.
 ...
 ## Instances
 
