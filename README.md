@@ -133,6 +133,7 @@ status: closed
 | разобраться в двух главных словах | [Чем расширение отличается от экземпляра?](docs/concepts/extension-and-instance.md) |
 | увидеть обычный день работы | [Как проходит сессия до законченной работы?](docs/scenarios/work-session.md) |
 | знать, что разрешаете вы и что решает агент | [Что агент решает сам, а что только человек?](docs/concepts/who-decides.md) |
+| понять, как всё устроено | [Из каких крупных частей состоит FlowKit и как они связаны?](docs/architecture/overview.md) |
 | написать свой метод | [Как написать самое маленькое расширение?](docs/scenarios/write-smallest-extension.md) |
 | найти команду | [Какие команды есть у FlowKit?](docs/reference/commands/index.md) |
 | что-то починить | [Как найти и починить поломку?](docs/scenarios/repair-project.md) |

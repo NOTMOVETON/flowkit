@@ -23,7 +23,7 @@
 - `core.<name>` — часть из Core, например `core.framing`;
 - текст, который FlowKit составляет сам: `instance.metadata`, `project.description`, `project.instructions`, `project.code`, `project.docs`, `project.rules`.
 
-Часть может состоять из других частей. В том же отображении, что и `assemble`, можно объявить имена, которые действуют только внутри него: `{assemble: [intro, method], intro: {text: "Start here."}}`.
+Часть может состоять из других частей. В том же объекте, что и `assemble`, можно объявить имена, которые действуют только внутри него: `{assemble: [intro, method], intro: {text: "Start here."}}`.
 
 | Отказ | Когда |
 |---|---|

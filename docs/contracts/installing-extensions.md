@@ -23,7 +23,7 @@ sequenceDiagram
   f->>f: разрешает код этой версии
 ```
 
-Показывают человеку ту самую копию, которую и сохранят. [Разрешение](approvals.md) на код этой версии даётся вместе с установкой. Ту же проверку без установки делает [`flowkit validate`](extension-validation.md).
+Показывают человеку ту самую копию, которую и сохранят. [Разрешение](code-approval.md) на код этой версии даётся вместе с установкой. Ту же проверку без установки делает [`flowkit validate`](extension-validation.md).
 
 <!-- setup
 mkdir wiki && cd wiki && flowkit init >/dev/null

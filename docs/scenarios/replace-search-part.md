@@ -124,7 +124,7 @@ unavailable: semantic semantic_off
 
 ## Сделать постоянным
 
-`setup=` действует только на ваш скрипт. Чтобы часть видели команда `flowkit`, сервер MCP и хуки:
+`setup=` действует только на ваш скрипт. Чтобы часть видели команда `flowkit`, MCP-сервер и хуки:
 
 1. Перенесите класс в модуль в `flowkit/kernel/search/`.
 2. Назовите его фабрику в `default_parts()` в `defaults.py`, а сервис — в `default_services()` в `flowkit/kernel/api.py`.

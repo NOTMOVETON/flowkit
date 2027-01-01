@@ -132,4 +132,4 @@ instances:
 
 Слияние по полям нужно не только веткам. Операция расширения работает, не блокируя проект, и возвращает состояние, которое за это время мог изменить кто-то ещё. FlowKit сводит обе версии тем же способом: [как выполняется операция](operation-run.md).
 
-Почему так: [решение о полях](../decisions/fields-not-files.md). Точные правила и пределы `merge-file`: [контракт слияния](../contracts/merging.md). Весь путь по шагам: [слить ветки](../scenarios/merge-branches.md). Код: `flowkit/kernel/state/`.
+Почему так: [решение о полях](../decisions/fields-not-files.md). Точные правила и пределы `merge-file`: [контракт слияния](../contracts/merge-file.md). Весь путь по шагам: [слить ветки](../scenarios/merge-branches.md). Код: `flowkit/kernel/state/`.

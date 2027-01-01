@@ -52,5 +52,5 @@ instances:
 
 ## Другие уведомления connect
 
-- `existing_place` — папки с именами `state` или `archive` уже были, и теперь в них лежат и файлы FlowKit. Другие `places` задаются в [instance.yaml](../contracts/instance-yaml.md).
-- `code_not_approved` — код расширения ещё [ждёт вашего разрешения](../contracts/approvals.md).
+- `existing_place` — папки с именами `state` или `archive` уже были, и теперь в них лежат и файлы FlowKit. Другие `places` задаются в [instance.yaml](../contracts/instance-paths.md).
+- `code_not_approved` — код расширения ещё [ждёт вашего разрешения](../contracts/code-approval.md).

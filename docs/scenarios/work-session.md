@@ -114,6 +114,6 @@ Lies inside: `robotics`. Their rules do not apply here.
 flowkit open robotics.reading --full
 ```
 
-Тексты для всех сессий проекта, например на каком языке отвечать, пишут в `instructions` файла `flowkit.yaml` ([все его поля](../contracts/flowkit-yaml.md)). Если экземпляр работает над кодом, который лежит в другом месте, назовите эту папку и файл правил репозитория в блоке `project` его [`instance.yaml`](../contracts/instance-yaml.md).
+Тексты для всех сессий проекта, например на каком языке отвечать, пишут в `instructions` файла `flowkit.yaml` ([все его поля](../contracts/flowkit-yaml.md)). Если экземпляр работает над кодом, который лежит в другом месте, назовите эту папку и файл правил репозитория в блоке `project` его [`instance.yaml`](../contracts/instance-paths.md).
 
 Текст никогда не обрезают ради предела размера: раздел выдаётся целиком или называется пропущенным ([когда ответ слишком большой](../contracts/answer-size.md)).

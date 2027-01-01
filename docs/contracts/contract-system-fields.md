@@ -26,7 +26,7 @@ flowchart TB
 | Источник | Значение |
 |---|---|
 | `instance.address`, `instance.folder`, `instance.description` | экземпляр, чей это навык или операция |
-| `instance.project.code`, `instance.project.docs` | папки из `project` в его [`instance.yaml`](instance-yaml.md) |
+| `instance.project.code`, `instance.project.docs` | папки из `project` в его [`instance.yaml`](instance-paths.md) |
 | `caller.address`, `caller.folder` | экземпляр, который вызывает; его называют через `--from` |
 | `caller.project.code`, `caller.project.docs` | папки из его `instance.yaml` |
 | `project.root` | папка проекта |

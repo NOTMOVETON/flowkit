@@ -91,4 +91,4 @@ Extension: minimal@1.0.0, working folder
 - [Разрешение на секрет](../contracts/secret-grants.md) не переносится между установленной версией и рабочей папкой.
 - Core папкой не заменить.
 
-Шаги, включая переход из одного режима в другой, — в [сценарии о пробе из папки](../scenarios/try-extension-folder.md); что гарантирует установка — в [установке расширений](../contracts/installing-extensions.md).
+Шаги, включая переход из одного режима в другой, — в [сценарии о пробе из папки](../scenarios/switch-folder-and-version.md); что гарантирует установка — в [установке расширений](../contracts/installing-extensions.md).

@@ -14,7 +14,7 @@
 | `version` не `X.Y.Z` | `invalid_version` |
 | Идентификатор расширения или имя экземпляра против правила имён, в том числе папка вроде `my notes` без `name` | `invalid_name` |
 | Папка экземпляра абсолютная, содержит `..` или имеет в пути `.git`, `.flowkit` или `.secrets` | `invalid_path` |
-| Пустые `description`, `instructions`, `source` или `path`; список или отображение не там, где нужны | `invalid_value` |
+| Пустые `description`, `instructions`, `source` или `path`; список или объект не там, где нужны | `invalid_value` |
 | Всё, чего нет в [таблице раздела `search`](flowkit-yaml.md#search) | `schema_validation` |
 | `flowkit.yaml` — символическая ссылка, или у него есть вторая жёсткая ссылка | `invalid_project` |
 

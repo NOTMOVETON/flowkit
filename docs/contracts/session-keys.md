@@ -66,7 +66,7 @@ flowkit: no --session was given, so texts that any conversation received under t
 
 ## Для инструментов
 
-Для вызова [сервера MCP](mcp-server.md) берётся первое из:
+Для вызова [MCP-сервера](mcp-server.md) берётся первое из:
 
 1. При `flowkit mcp codex`: номер беседы, который Codex прикладывает к вызову, как `codex:<thread>`.
 2. Аргумент `_session`.
@@ -87,7 +87,7 @@ flowkit: no --session was given, so texts that any conversation received under t
 
 С ключом заказчика субагент не получил бы текстов, уже прочитанных заказчиком, и оба считались бы одним во всём, что сравнивается между сессиями. Для инструментов это делают плагины. В оболочке они не могут: оболочка субагента Claude Code несёт переменную всей сессии, и FlowKit их не различает. Субагент с командной строкой передаёт `--session` со своим ключом — тем, который заказчик выбрал для [поручения](assignments.md), если выбрал.
 
-[Программа](programs.md) получает ключ от FlowKit при запуске (`program:<address>.<program>`) и ходит с ним в свои команды.
+[Программа](program-environment.md) получает ключ от FlowKit при запуске (`program:<address>.<program>`) и ходит с ним в свои команды.
 
 ## Каким командам нужен ключ
 
@@ -96,7 +96,7 @@ flowkit: no --session was given, so texts that any conversation received under t
 | `open`, `reset`, `ack` | [Какие тексты получены](delivery.md) |
 | `state`, `set`, `reopen`, `move` | Какие значения сессия видела, чтобы [не затереть](field-changed.md) более новые |
 | `follow`, `unfollow`, `watchlist`, `wait`, `changed` | [К чему сессия привязана](bindings.md) и что ей сказано |
-| `check`, `register`, `accept`, `revert` | [Чья это правка](change-detection.md) |
+| `check`, `register`, `accept`, `revert` | [Чья это правка](outside-edits.md) |
 | `assignments.*`, `call` | Кто дал или взял [поручение](assignments.md) |
 | `brief` | Только проверяет, что ключ составлен верно |
 

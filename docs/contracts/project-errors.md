@@ -23,7 +23,7 @@
 | Код | Причина |
 |---|---|
 | `invalid_project`, `invalid_yaml` и другие коды разбора | `flowkit.yaml` не принят: [что в нём не принимается](flowkit-yaml-errors.md) |
-| `project_not_approved` | Проект здесь никто не [разрешил](approvals.md) |
+| `project_not_approved` | Проект здесь никто не [разрешил](project-approval.md) |
 
 Например, два экземпляра с одним адресом:
 

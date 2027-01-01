@@ -81,7 +81,7 @@ methods: lexical, semantic
 
 **Если ваш эмбеддер отправляет тексты наружу,** он должен сначала проверить `context.config.external` и, если там не true, поднять `KernelError("external_not_allowed", …)`. Ядро не видит, что ваш код делает с текстом, так что эта проверка на вас: [когда текст заметки может покинуть машину](../contracts/note-texts-leaving.md). Как это сделано, видно в `HttpEmbedder` в `embedders.py`, ключ там берётся из секрета.
 
-Модель, долго загружающаяся, кладётся в `context.kept.get(key, load)`, чтобы сервер MCP загружал её один раз: [что процесс хранит между двумя командами](../architecture/long-lived-processes.md).
+Модель, долго загружающаяся, кладётся в `context.kept.get(key, load)`, чтобы MCP-сервер загружал её один раз: [что процесс хранит между двумя командами](../architecture/long-lived-processes.md).
 
 ## Локальная модель без кода
 

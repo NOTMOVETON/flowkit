@@ -109,7 +109,7 @@ broken: []
 | `extension_not_installed` | `flowkit sync` или `flowkit install <source>`, если проект не называет источник |
 | `sync_failed` или `source_hint` | проект называет папку одной машины: [исправьте источник](restore-project-extensions.md) |
 | `path_not_approved` | выполните команду из сообщения (`flowkit allow-path` для пути в `instance.yaml`, `flowkit approve --path` для папки расширения) или исправьте путь |
-| сломанный экземпляр с `invalid_…` или `missing_file` | `flowkit rules <address> --check`; для переехавшей папки — [команды из сообщения](nest-instance.md) |
+| сломанный экземпляр с `invalid_…` или `missing_file` | `flowkit rules <address> --check`; для переехавшей папки — [команды из сообщения](move-instance-folder.md) |
 | `unresolved_merge` | [завершите слияние](repair-damaged-files.md) |
 | `invalid_state` или работы, которые «Not available» | [исправьте файл состояния](repair-damaged-files.md) |
 | `secret_missing`, `secret_not_granted` | выполните команду из сообщения: [как дать ключ](give-secret.md) |

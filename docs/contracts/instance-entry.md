@@ -85,7 +85,7 @@ These notes got new texts. Check whether the notes that rely on them are still r
 | Раздел | Имя после адреса | Что в нём |
 |---|---|---|
 | Адрес как заголовок | `context:description` | Расширение с версией, абсолютный путь папки, внешние и вложенные экземпляры, описание |
-| Тексты расширения | `context:entry:0`, `:1`, … | [`entry`](extension-yaml.md) расширения, по разделу на часть. Если `entry` показывает состояние, оно берётся текущее. У экземпляра Core их нет: с них начинается любой вводный текст проекта |
+| Тексты расширения | `context:entry:0`, `:1`, … | [`entry`](extension-texts.md) расширения, по разделу на часть. Если `entry` показывает состояние, оно берётся текущее. У экземпляра Core их нет: с них начинается любой вводный текст проекта |
 | Rules | `context:rules` | `rules` из [`instance.yaml`](instance-yaml.md) целиком |
 | What it works on | `context:facts` | Папки кода и документации и файл правил из `project` в `instance.yaml`. Факт, которым нельзя пользоваться, стоит как `Not available:` с причиной |
 | Repository rules | `context:repository` | Текст файла `project.rules`, если сессия не работает внутри `project.code` (ниже) |

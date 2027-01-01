@@ -6,7 +6,7 @@ FlowKit is a local program that gives agents methods (extensions), and keeps the
 
 - [docs/index.md](docs/index.md) lists all notes of the documentation by reader. [docs/concepts/words.md](docs/concepts/words.md) has the vocabulary: use its words, one word for one thing.
 - [docs/contracts](docs/contracts) and [docs/architecture](docs/architecture) together are the exact behaviour of the kernel: what it guarantees, and how its parts do it. [docs/decisions](docs/decisions) has the decisions of the owner and their reasons. When code and a contract disagree, find out which is wrong; do not adapt one silently.
-- [docs/architecture/layers.md](docs/architecture/layers.md) explains which part may use which, [docs/architecture/code-map.md](docs/architecture/code-map.md) where a mechanism lives, and [docs/architecture/extension-points.md](docs/architecture/extension-points.md) how a part is added or replaced.
+- [docs/architecture/overview.md](docs/architecture/overview.md) shows the large parts and how they work together. [docs/architecture/layers.md](docs/architecture/layers.md) explains which part may use which, [docs/architecture/code-map.md](docs/architecture/code-map.md) where the code of each part lies, and [docs/architecture/extension-points.md](docs/architecture/extension-points.md) how a part is added or replaced.
 
 | Folder | Content |
 |---|---|

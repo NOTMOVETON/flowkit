@@ -1,243 +1,401 @@
-# Where do I find the answer to my question about FlowKit?
+# Где найти ответ на свой вопрос о FlowKit?
 
-Each note answers one question, and its title is that question. Find yourself below, read what stands under "Read first", and then open only the note whose question is yours. The [README](../README.md) shows FlowKit in five minutes.
+Каждая заметка отвечает на один вопрос, и этот вопрос стоит в её заголовке. Найдите себя в таблице, прочитайте то, что стоит первым, а дальше открывайте только свой вопрос. За пять минут FlowKit показывает [README](../README.md).
 
-| You | Go to |
+| Вы хотите | Вам сюда |
 |---|---|
-| install FlowKit, keep a project with it and use extensions | [For users](#for-users) |
-| turn a method, instructions or a skill into an extension | [For authors of extensions](#for-authors-of-extensions) |
-| change the kernel or connect another agent environment | [For developers of FlowKit](#for-developers-of-flowkit) |
-| look up a command, a word, a field or an error | [To look something up](#to-look-something-up) |
-| want to know why it is so | [Decisions](#decisions), in Russian |
+| поставить FlowKit, вести в нём проект и пользоваться расширениями | [Для тех, кто пользуется FlowKit](#для-тех-кто-пользуется-flowkit) |
+| превратить метод, инструкцию или навык в расширение | [Для авторов расширений](#для-авторов-расширений) |
+| понять устройство FlowKit, изменить ядро или подключить другую среду агента | [Для тех, кто меняет сам FlowKit](#для-тех-кто-меняет-сам-flowkit) |
+| найти команду, слово, поле или ошибку | [Чтобы найти точное слово, поле или имя](#чтобы-найти-точное-слово-поле-или-имя) |
+| узнать, почему сделано так | [Решения](#решения) |
 
-The folder of a note says what kind of answer it gives:
+Папка говорит, какого рода ответ в заметке:
 
-| Folder | A note there |
+| Папка | Что в ней |
 |---|---|
-| `concepts/` | says what something is and where its line runs |
-| `scenarios/` | leads one person to one goal, step by step, and shows what happens when a condition is different |
-| `contracts/` | says what FlowKit guarantees, with exact names, values, limits and errors |
-| `architecture/` | says how the parts work together and which of them keeps what |
-| `decisions/` | says what was chosen over what, and when to think about it again |
-| `reference/commands/` | lists commands and arguments; it is generated from the code |
+| `concepts/` | что это такое и где проходит граница |
+| `scenarios/` | как дойти до одной цели: шаг за шагом, и что меняется, когда условия другие |
+| `contracts/` | что FlowKit гарантирует: точные имена, значения, пределы и ошибки |
+| `architecture/` | из каких крупных частей всё состоит и как они работают вместе |
+| `decisions/` | что выбрали вместо чего и когда об этом стоит подумать снова |
+| `reference/commands/` | команды и их аргументы; собирается из кода, описания команд на английском |
 
-When a scenario and a contract seem to disagree, the contract counts. The contracts and the architecture notes together are the specification of the kernel.
+Если сценарий и контракт расходятся, верен контракт. Контракты и заметки об устройстве вместе — это спецификация ядра.
+## Для тех, кто пользуется FlowKit
 
-## For users
+**Прочитать сначала**
 
-**Read first**
+1. [Чем расширение отличается от экземпляра?](concepts/extension-and-instance.md)
+2. [Как поставить программу flowkit?](scenarios/install-program.md) Потом [Как подключить FlowKit к Claude Code?](scenarios/install-in-claude-code.md) или [Как подключить FlowKit к Codex?](scenarios/install-in-codex.md)
+3. [Как создать проект?](scenarios/start-project.md)
+4. [Как сессия проходит путь от начала до законченной работы?](scenarios/work-session.md)
+5. [Что агент решает сам, о чём спрашивает и что может только человек?](concepts/who-decides.md)
 
-1. [What is the difference between an extension and an instance?](concepts/extension-and-instance.md)
-2. [How do I install the flowkit program?](scenarios/install-program.md) Then [How do I connect FlowKit to Claude Code?](scenarios/install-in-claude-code.md) or [How do I connect FlowKit to Codex?](scenarios/install-in-codex.md)
-3. [How do I start a project?](scenarios/start-project.md)
-4. [How does a session go from its start to a finished work?](scenarios/work-session.md)
-5. [What does an agent decide itself, what does it ask, and what is only for a person?](concepts/who-decides.md)
+**Поставить, обновить, удалить**
 
-**Install, upgrade, remove**
+- [Как агенту работать с FlowKit без плагина?](scenarios/work-without-plugin.md)
+- [Как обновить сам FlowKit?](scenarios/upgrade-flowkit.md)
+- [Как удалить FlowKit и что после этого останется?](scenarios/remove-flowkit.md)
+- [Что работает само в Claude Code, в Codex и в оболочке?](contracts/environments.md)
+- [Что плагины делают на хуки Claude Code и Codex?](contracts/plugin-hooks.md)
 
-- [How does an agent use FlowKit without a plugin?](scenarios/work-without-plugin.md)
-- [How do I upgrade FlowKit itself?](scenarios/upgrade-flowkit.md)
-- [How do I remove FlowKit, and what stays?](scenarios/remove-flowkit.md)
-- [What works by itself in Claude Code, in Codex and in a shell?](contracts/environments.md)
+**Проекты и экземпляры**
 
-**Projects and instances**
+- [Что такое проект и что решает его граница?](concepts/project.md)
+- [Как подключить папку, в которой уже есть файлы?](scenarios/connect-existing-folder.md)
+- [Когда папке пора стать отдельным экземпляром?](concepts/nested-instance.md)
+- [Как пользоваться проектом, который пришёл с другой машины?](scenarios/open-project-elsewhere.md)
+- [Как вернуть расширения проекта на новой машине?](scenarios/restore-project-extensions.md)
+- [Как сделать из папки с заметками отдельный экземпляр?](scenarios/nest-instance.md)
+- [Как перенести папку экземпляра и не потерять ссылки?](scenarios/move-instance-folder.md)
+- [Как убрать экземпляр из проекта, не потеряв его данные?](scenarios/disconnect-instance.md)
+- [Как найти и починить поломку в проекте?](scenarios/repair-project.md)
+- [Что делать, если повреждён файл самого FlowKit?](scenarios/repair-damaged-files.md)
+- [Что меняет connect и чего он не трогает никогда?](contracts/connecting.md)
+- [Что отвечает connect и когда он отказывает?](contracts/connect-answer.md)
+- [Что меняет disconnect и что он оставляет на месте?](contracts/disconnecting.md)
+- [Что происходит со ссылками, когда меняется адрес экземпляра?](contracts/changed-addresses.md)
+- [Что исправляет `flowkit relink`?](contracts/relink.md)
+- [Что происходит с проектом, когда один экземпляр сломан?](contracts/broken-instances.md)
+- [Почему экземпляр сломан и как его починить?](contracts/broken-instance-reasons.md)
+- [Что останавливает ошибка: весь проект, экземпляр или отдельную команду?](contracts/project-errors.md)
 
-- [What is a project, and what does its border decide?](concepts/project.md)
-- [When does a folder become an instance of its own?](concepts/nested-instance.md)
-- [How do I use a project that came from another machine?](scenarios/open-project-elsewhere.md)
-- [How do I turn a folder with notes into an instance of its own?](scenarios/nest-instance.md)
-- [How do I take an instance out of a project without losing its data?](scenarios/disconnect-instance.md)
-- [How do I find out what is broken and repair it?](scenarios/repair-project.md)
-- [What do connect and disconnect change, and what never?](contracts/connecting.md)
-- [What happens to references when the address of an instance changes?](contracts/changed-addresses.md)
-- [What happens to a project when one instance is broken?](contracts/broken-instances.md)
+**Расширения**
 
-**Extensions**
+- [Как установить расширение и подключить его к папке?](scenarios/connect-extension.md)
+- [Сколько версий расширения может стоять рядом и как удалить лишнюю?](scenarios/installed-versions.md)
+- [Как перевести проект на новую версию расширения?](scenarios/upgrade-extension.md)
+- [Как вернуться на старую версию расширения?](scenarios/downgrade-extension.md)
+- [Как воспользоваться расширением, не подключая его?](scenarios/use-method-once.md)
+- [Как изменить поведение расширения в одном экземпляре?](scenarios/adjust-instance.md)
+- [Что гарантировано при установке расширения?](contracts/installing-extensions.md)
+- [Что проверяет flowkit validate?](contracts/extension-validation.md)
+- [Откуда берётся расширение и как проект получает его на другой машине?](contracts/extension-sources.md)
+- [Что гарантирует flowkit upgrade?](contracts/upgrading-extensions.md)
+- [Когда flowkit upgrade отказывается переходить?](contracts/upgrade-refusals.md)
+- [Какой текст побеждает и чего экземпляр изменить не может?](contracts/local-rules.md)
+- [Как посмотреть и проверить местные правила экземпляра?](contracts/local-rules-check.md)
+- [Какие чужие расширения и заметки видит экземпляр?](contracts/visibility.md)
 
-- [How do I install an extension and connect it to a folder?](scenarios/connect-extension.md)
-- [How do I move a project to a new version of an extension?](scenarios/upgrade-extension.md)
-- [How do I use an extension without connecting it?](scenarios/use-method-once.md)
-- [How do I change how an extension behaves in one instance?](scenarios/adjust-instance.md)
-- [What is guaranteed when an extension is installed?](contracts/installing-extensions.md)
-- [What does flowkit upgrade guarantee?](contracts/upgrading-extensions.md)
-- [Which text wins, and what can an instance not change?](contracts/local-rules.md)
-- [Which other extensions and notes can an instance use?](contracts/visibility.md)
+**Что вы разрешаете**
 
-**What you allow**
+- [Что должен разрешить человек и как долго это действует?](contracts/approvals.md)
+- [Что разрешает человек, когда разрешает проект или путь?](contracts/project-approval.md)
+- [Когда нужно разрешать код расширения и когда разрешение пропадает?](contracts/code-approval.md)
+- [Что гарантирует команда для человека?](contracts/human-commands.md)
+- [Что человек видит перед тем, как ответить yes?](contracts/command-question.md)
+- [Какие пути FlowKit может читать и куда писать?](contracts/paths.md)
+- [Как FlowKit защищает файлы, когда агент называет путь?](contracts/file-safety.md)
+- [Когда текст заметки может уйти с этой машины?](contracts/note-texts-leaving.md)
 
-- [What must a person approve, and how long does it hold?](contracts/approvals.md)
-- [What does a command for a person guarantee?](contracts/human-commands.md)
-- [Which paths may FlowKit read and write?](contracts/paths.md)
-- [When may the text of a note leave the machine?](contracts/note-texts-leaving.md)
+**Заметки и ссылки**
 
-**Notes and links**
+- [Что такое заметка и какие файлы ею не считаются?](concepts/note.md)
+- [Почему ссылка между заметками стоит и в тексте, и в карте?](concepts/link.md)
+- [Что такое редакция и когда ссылка называет её номер?](concepts/edition.md)
+- [Как написать две заметки и связать их?](scenarios/write-and-link-notes.md)
+- [Что делать, если ссылку не приняли или она больше не нужна?](scenarios/change-link.md)
+- [Как перенести в экземпляр уже готовые заметки?](scenarios/import-notes.md)
+- [Что будет, если зарегистрировать папку ещё раз после правок?](scenarios/register-again.md)
+- [Что происходит, когда я сам правлю заметку?](scenarios/decide-on-outside-edit.md)
+- [Что делать, когда заметка, на которую опираются, изменилась?](scenarios/check-notice.md)
+- [Как перенести или переименовать заметку?](scenarios/move-or-delete-note.md)
+- [Как удалить заметку или вернуть удалённый файл?](scenarios/delete-note.md)
+- [Как найти мёртвые ссылки, незарегистрированные файлы и папки без описания?](scenarios/tidy-notes.md)
+- [Как FlowKit замечает изменённый файл?](contracts/change-detection.md)
+- [Чья это правка и когда FlowKit не даёт её зарегистрировать?](contracts/outside-edits.md)
+- [Что отвечают check и note-status?](contracts/check-results.md)
+- [Как FlowKit узнаёт переименованный или перенесённый файл заметки?](contracts/moved-files.md)
+- [Что делает регистрация заметки и от чего она отказывается?](contracts/registration.md)
+- [Как зарегистрировать сразу несколько файлов или целую папку?](contracts/register-folders.md)
+- [Что делают accept и revert с изменённой заметкой?](contracts/accept-revert.md)
+- [Как изменить запись в карте или убрать заметку из неё?](contracts/describe-and-forget.md)
+- [Какие файлы не становятся заметками?](contracts/ignored-files.md)
+- [Что гарантирует FlowKit о ссылках между заметками?](contracts/links.md)
+- [Как FlowKit читает ссылки в тексте заметки?](contracts/text-links.md)
+- [Когда сохраняется текст старой редакции?](contracts/editions.md)
+- [Кому сообщают, что изменилась заметка, на которую опираются другие?](contracts/dependents.md)
+- [Где видно уведомление и что с ним происходит, пока его не подтвердили?](contracts/notice-lifetime.md)
+- [Что возвращают read, map, types и links?](contracts/looking-up-notes.md)
+- [Какой файл отдаёт read по ссылке на заметку?](contracts/read-note.md)
+- [Что показывает flowkit problems?](contracts/problems.md)
+- [Что делать, если один файл записан в двух картах?](contracts/claimed-twice.md)
+- [Что сохраняет заметка, переходя в другой экземпляр?](contracts/notes-changing-instance.md)
+- [Что происходит с заметками, когда папку подключают или отключают?](contracts/folder-handover.md)
+- [Как FlowKit узнаёт файл, переехавший в другой экземпляр?](contracts/crossed-files.md)
+- [Что происходит, если заметки нельзя передать целиком?](contracts/handover-failures.md)
 
-- [What is a note, and which files are none?](concepts/note.md)
-- [Why is a link between notes both in the text and in the map?](concepts/link.md)
-- [What is an edition, and when does a link name one?](concepts/edition.md)
-- [How do I write two notes and link them?](scenarios/write-and-link-notes.md)
-- [How do I bring notes I already have into an instance?](scenarios/import-notes.md)
-- [What happens when I edit a note myself?](scenarios/decide-on-outside-edit.md)
-- [How do I move, rename or delete a note?](scenarios/move-or-delete-note.md)
-- [How do I find dead links, unregistered files and folders nobody describes?](scenarios/tidy-notes.md)
-- [How does FlowKit notice a changed file, and whose edit is it?](contracts/change-detection.md)
-- [What does registering a note do, and what does it refuse?](contracts/registration.md)
-- [What does FlowKit guarantee about links between notes?](contracts/links.md)
-- [When is the text of an old edition kept?](contracts/editions.md)
-- [Who is told when a note changes that others rely on?](contracts/dependents.md)
-- [What do read, map, types and links return?](contracts/looking-up-notes.md)
-- [What does flowkit problems report?](contracts/problems.md)
-- [What does a note keep when it moves to another instance?](contracts/notes-changing-instance.md)
+**Работы и состояние**
 
-**Works and state**
+- [Что записывать в состояние, а что в заметку?](concepts/state.md)
+- [Что такое работа?](concepts/work.md)
+- [Как провести работу от начала до конца?](scenarios/carry-work.md)
+- [Как агент берёт работу, открывает навык и доводит её до конца?](scenarios/do-work-with-skill.md)
+- [Как продолжить работу, если сессия оборвалась?](scenarios/resume-work.md)
+- [Как вернуть закрытую работу или отменить ненужную?](scenarios/reopen-or-cancel-work.md)
+- [Как отдать часть работы субагенту?](scenarios/hand-work-to-subagent.md)
+- [Что происходит, когда в одном проекте работают несколько сессий?](scenarios/work-in-parallel.md)
+- [Как слить ветки git, в которых менялись заметки и состояние?](scenarios/merge-branches.md)
+- [Что делать, если ветки слили в клоне без настройки FlowKit?](scenarios/merge-without-setup.md)
+- [Каким правилам подчиняется работа от открытия до закрытия?](contracts/works.md)
+- [Как сказать, что работа входит в другую или ждёт её?](contracts/work-order.md)
+- [Что происходит при закрытии работы и как вернуть закрытую?](contracts/work-closing.md)
+- [Как устроена очередь работ и что о работах видят другие сессии?](contracts/work-queue.md)
+- [Что гарантирует flowkit set?](contracts/set-state.md)
+- [Как flowkit set читает значение: где текст, а где число или список?](contracts/set-values.md)
+- [Когда flowkit set отказывается заменить значение?](contracts/field-changed.md)
+- [Что показывает flowkit state?](contracts/state-reading.md)
+- [Как FlowKit сливает карты и состояние двух веток?](contracts/merging.md)
+- [Что нужно git, чтобы сливать карты и состояние по полям?](contracts/git-merge-setup.md)
+- [Что остаётся в файле после конфликта слияния и как его разрешить?](contracts/merge-conflicts.md)
+- [Что делает команда `flowkit merge-file`?](contracts/merge-file.md)
+- [Что делать, если git оставил в файле метки конфликта?](contracts/merge-marks.md)
 
-- [What belongs into the state, and what into a note?](concepts/state.md)
-- [What is a work?](concepts/work.md)
-- [How do I carry a work from its start to its end?](scenarios/carry-work.md)
-- [How do I hand a part of the work to a subagent?](scenarios/hand-work-to-subagent.md)
-- [What happens when several sessions work in one project?](scenarios/work-in-parallel.md)
-- [How do I merge git branches with notes and state?](scenarios/merge-branches.md)
-- [What rules does a work follow from open to closed?](contracts/works.md)
-- [What does flowkit set guarantee?](contracts/set-state.md)
-- [How does FlowKit merge maps and state of two branches?](contracts/merging.md)
+**Поиск**
 
-**Search**
+- [Как найти заметку, если я не помню, какими словами она написана?](scenarios/find-note.md)
+- [Как включить смысловой поиск на своей машине?](scenarios/search-by-meaning.md)
+- [Как искать по смыслу через внешний сервис?](scenarios/search-with-external-service.md)
+- [Что возвращает `flowkit search`?](contracts/search.md)
+- [Где ищет `flowkit search` и как сузить выдачу?](contracts/search-area.md)
+- [Что дают поиску другие формулировки, ссылки и `--careful`?](contracts/search-extras.md)
+- [Когда поисковый индекс актуален?](contracts/search-index.md)
+- [Какие есть модели поиска и что нужно, чтобы они работали?](contracts/search-models.md)
+- [Как сменить модель поиска и чего она стоит машине?](contracts/search-model-choice.md)
 
-- [How do I find a note when I do not remember its words?](scenarios/find-note.md)
-- [How do I switch on search by meaning on my machine?](scenarios/search-by-meaning.md)
-- [How do I search by meaning with an external service?](scenarios/search-with-external-service.md)
-- [What does `flowkit search` return, and where does it look?](contracts/search.md)
-- [When is the search index up to date?](contracts/search-index.md)
-- [Which search models are there, and what does each need?](contracts/search-models.md)
+**Новости: изменённые файлы, ответы, другие сессии**
 
-**News: changed files, answers, other sessions**
+- [Что такое правило на изменение и чем оно не является?](concepts/change-rule.md)
+- [От чего зависит, узнает ли сессия об изменении?](concepts/binding.md)
+- [Что такое сессия и что для неё запоминается?](concepts/session.md)
+- [Как ответить агенту прямо в файле?](scenarios/answer-in-file.md)
+- [Как сделать, чтобы сессия узнавала о новостях экземпляра?](scenarios/follow-instance.md)
+- [Какое правило на изменение действует на файл?](contracts/change-rules.md)
+- [Когда срабатывает правило на изменение?](contracts/rule-triggers.md)
+- [Что получает агент, когда сработало правило на изменение?](contracts/rule-effects.md)
+- [Что происходит, когда правило на изменение запускает операцию?](contracts/rule-operations.md)
+- [Какие бывают события и кому о них сообщают?](contracts/events.md)
+- [Что написано в отчёте о событии?](contracts/event-reports.md)
+- [Когда сессия начинает и перестаёт узнавать об экземпляре?](contracts/bindings.md)
+- [Какая сессия ведёт работу?](contracts/carrying-work.md)
+- [Что переживает привязка и когда пропадает сама?](contracts/binding-lifetime.md)
+- [Что возвращают `wait` и `changed`?](contracts/waiting.md)
+- [Что возвращает `wait`, когда названы заметки?](contracts/wait-for-notes.md)
+- [Когда событие считается сообщённым сессии?](contracts/event-confirmation.md)
 
-- [What is a change rule, and what is it not?](concepts/change-rule.md)
-- [What makes a session hear of a change?](concepts/binding.md)
-- [What is a session, and what is remembered for it?](concepts/session.md)
-- [How do I answer an agent inside a file?](scenarios/answer-in-file.md)
-- [How do I make a session hear of news in one instance?](scenarios/follow-instance.md)
-- [Which change rule applies to a file, and when does it fire?](contracts/change-rules.md)
-- [Which events are there, and who is told?](contracts/events.md)
-- [When does a session begin and stop hearing of an instance?](contracts/bindings.md)
-- [What do wait and changed return?](contracts/waiting.md)
+**Секреты и программы расширений**
 
-**Secrets and programs of extensions**
+- [Что такое секрет и кто его видит?](concepts/secret.md)
+- [Это операция или программа?](concepts/operation-and-program.md)
+- [Как дать расширению ключ?](scenarios/give-secret.md)
+- [Как изменить или забрать выданный расширению ключ?](scenarios/change-secret-grant.md)
+- [Как запустить страницу расширения?](scenarios/run-program.md)
+- [Как сделать, чтобы программа работала и после перезагрузки?](scenarios/keep-program-running.md)
+- [Где лежат секреты и какие файлы ими считаются?](contracts/secret-stores.md)
+- [Как долго действует разрешение на секрет?](contracts/secret-grants.md)
+- [Что flowkit secrets показывает о секретах экземпляров?](contracts/secret-needs.md)
+- [Как код получает секрет и что FlowKit скрывает?](contracts/secret-delivery.md)
+- [Что гарантирует flowkit run программе и пользователю?](contracts/programs.md)
+- [Что получает программа при запуске?](contracts/program-environment.md)
+- [Что происходит, когда программу передают диспетчеру служб?](contracts/services.md)
+- [Когда служба запускает программу и по какому разрешению?](contracts/service-runs.md)
 
-- [What is a secret, and who gets to see it?](concepts/secret.md)
-- [Is it an operation or a program?](concepts/operation-and-program.md)
-- [How do I give a key to an extension?](scenarios/give-secret.md)
-- [How do I start the page of an extension?](scenarios/run-program.md)
-- [How do I keep a program running after a restart?](scenarios/keep-program-running.md)
-- [Where are secrets kept, and which files count as one?](contracts/secret-stores.md)
-- [How long does the permission to use a secret hold?](contracts/secret-grants.md)
-- [How does code get a secret, and what does FlowKit hide?](contracts/secret-delivery.md)
-- [What does flowkit run guarantee to a program and to its user?](contracts/programs.md)
-- [What happens when a program is handed to the service manager?](contracts/services.md)
+## Для авторов расширений
 
-## For authors of extensions
+**Прочитать сначала**
 
-**Read first**
+1. [Что такое навык и что в нём никогда не меняется?](concepts/skill.md)
+2. [Как написать самое маленькое расширение?](scenarios/write-smallest-extension.md)
+3. [Что такое постановка и кто заполняет каждое её поле?](concepts/brief.md)
+4. [Как описать, что навык принимает и что возвращает?](scenarios/define-brief-and-result.md)
+5. [Как проверить расширение перед тем, как отдать его другим?](scenarios/test-extension.md)
 
-1. [What is a skill, and what about it never changes?](concepts/skill.md)
-2. [How do I write the smallest extension?](scenarios/write-smallest-extension.md)
-3. [What is a brief, and who fills which field of it?](concepts/brief.md)
-4. [How do I say what a skill takes and returns?](scenarios/define-brief-and-result.md)
-5. [How do I check an extension before others use it?](scenarios/test-extension.md)
+**Тексты и типы**
 
-**Texts and types**
+- [Как дать владельцу заменить часть моей инструкции?](scenarios/let-instances-replace-text.md)
+- [Что получит агент по вызову и что FlowKit отклонит?](scenarios/check-brief-and-result.md)
+- [Что владелец не может заменить и что ломает его замены?](scenarios/replacement-limits.md)
+- [Как объявить типы заметок, связи и первые папки?](scenarios/define-note-types.md)
+- [Как записать заметки своих типов и связать их?](scenarios/write-typed-notes.md)
+- [Как из одного навыка вызвать другой?](scenarios/call-another-skill.md)
+- [Как передать исполнителю порядок работы вместе с навыком?](scenarios/give-executor-context.md)
+- [Как расширению отозваться на изменение заметки?](scenarios/react-to-changed-note.md)
+- [Как при изменении заметки запустить код расширения?](scenarios/run-operation-on-change.md)
+- [Что агент получает, открыв навык?](contracts/skill-text.md)
+- [Как `open` собирает и проверяет постановку навыка?](contracts/skill-brief.md)
 
-- [How do I let an owner replace a part of my instructions?](scenarios/let-instances-replace-text.md)
-- [How do I add note types, relations and first folders?](scenarios/define-note-types.md)
-- [How does one skill call another?](scenarios/call-another-skill.md)
-- [How does an extension react when a note changes?](scenarios/react-to-changed-note.md)
-- [What does an agent get when it opens a skill?](contracts/skill-text.md)
+**Состояние и код**
 
-**State and code**
+- [Как сделать, чтобы метод что-то помнил между сессиями?](scenarios/remember-state.md)
+- [Что `set` не даст записать в состояние?](scenarios/state-refusals.md)
+- [Как написать операцию?](scenarios/write-operation.md)
+- [Как проверить операции и всё, что не видно из текстов?](scenarios/test-operations.md)
+- [Что может обработчик операции и что бывает, когда он ошибается?](scenarios/operation-handler-limits.md)
+- [Как расширению получить ключ?](scenarios/use-secret-in-extension.md)
+- [Где кончается защита секрета и что должен учесть автор расширения?](scenarios/secret-limits-in-extension.md)
+- [Как написать программу, которая продолжает работать?](scenarios/write-program.md)
+- [Что получает программа расширения и каких правил ей держаться?](scenarios/program-environment.md)
+- [Какие бывают части состояния и что умеет каждая?](contracts/state-parts.md)
+- [Где лежит состояние экземпляра и как выглядят его файлы?](contracts/state-files.md)
+- [Когда FlowKit проверяет состояние по контракту?](contracts/state-validation.md)
+- [Что происходит, если файл состояния повреждён?](contracts/state-damage.md)
+- [Что получает операция и что она может вернуть?](contracts/operation-call.md)
+- [Что лежит в запросе операции и где она работает?](contracts/operation-input.md)
+- [Что происходит, когда операция отказывает или падает?](contracts/operation-failure.md)
+- [Что происходит, если состояние меняют, пока идёт операция?](contracts/operation-conflicts.md)
+- [Что будет, если повторить вызов операции?](contracts/operation-repeat.md)
 
-- [How do I make a method remember something between sessions?](scenarios/remember-state.md)
-- [How do I write an operation?](scenarios/write-operation.md)
-- [How does an extension get a key?](scenarios/use-secret-in-extension.md)
-- [How do I write a program that keeps running?](scenarios/write-program.md)
-- [Which kinds of state are there, and what can each do?](contracts/state-parts.md)
-- [What does an operation receive, and what may it return?](contracts/operation-call.md)
-- [What happens when an operation is repeated or others change the state meanwhile?](contracts/operation-conflicts.md)
+**Поручения**
 
-**Assignments**
+- [Чем поручение отличается от открытия навыка?](concepts/assignment.md)
+- [Что поручение гарантирует заказчику и исполнителю?](contracts/assignments.md)
+- [Кто может исполнить поручение?](contracts/assignment-executor.md)
+- [Через какие состояния проходит поручение?](contracts/assignment-states.md)
+- [Какие тексты получает исполнитель в другой сессии?](contracts/delegated-context.md)
+- [Что получает субагент, открывая что-то повторно или без поручения?](contracts/subagent-opens.md)
 
-- [How does an assignment differ from opening a skill?](concepts/assignment.md)
-- [What does an assignment guarantee to its owner and its executor?](contracts/assignments.md)
-- [Which texts does an executor in another session get?](contracts/delegated-context.md)
+**От пробы до выпуска**
 
-**From trial to release**
+- [Когда расширение берут прямо из папки, а не устанавливают?](concepts/working-mode.md)
+- [Как попробовать расширение из папки, не устанавливая его?](scenarios/try-extension-folder.md)
+- [Как править подключённое расширение и что будет, если сломать манифест?](scenarios/edit-connected-extension.md)
+- [Как поручить агенту написать расширение?](scenarios/write-extension-with-agent.md)
+- [Как перейти с рабочей папки расширения на установленную версию и обратно?](scenarios/switch-folder-and-version.md)
+- [Как сделать расширение из готовой инструкции или навыка?](scenarios/port-skill.md)
+- [Как выглядит перенесённый навык и почему скрипт надо переделать?](scenarios/ported-skill-example.md)
+- [Как выпустить версию, у которой состояние другой формы?](scenarios/migrate-state.md)
+- [Как проверить перенос состояния до того, как им воспользуются?](scenarios/test-migration.md)
+- [Как раздать расширение другим?](scenarios/publish-extension.md)
+- [Как выпустить следующую версию расширения?](scenarios/release-new-version.md)
 
-- [When is an extension used from its folder instead of being installed?](concepts/working-mode.md)
-- [How do I try an extension from a folder without installing it?](scenarios/try-extension-folder.md)
-- [How do I turn instructions or a skill I have into an extension?](scenarios/port-skill.md)
-- [How do I publish a version whose state has another form?](scenarios/migrate-state.md)
-- [How do I hand an extension out?](scenarios/publish-extension.md)
+**Форматы**
 
-**Formats**
+- [Что может стоять в extension.yaml?](contracts/extension-yaml.md)
+- [Как в extension.yaml записываются тексты?](contracts/extension-texts.md)
+- [Как объявляются навыки, операции, программы и секреты?](contracts/extension-skills-and-code.md)
+- [Как расширение объявляет типы заметок, связи, папки и состояние?](contracts/extension-types-and-state.md)
+- [Как описываются вход и результат навыка?](contracts/contract-files.md)
+- [Какие поля контракта FlowKit заполняет сам?](contracts/contract-system-fields.md)
+- [Как передать в постановке заметку или файл?](contracts/contract-values.md)
 
-- [What may stand in extension.yaml?](contracts/extension-yaml.md)
-- [How is the input or output of a skill described?](contracts/contract-files.md)
+## Для тех, кто меняет сам FlowKit
 
-## For developers of FlowKit
+**Прочитать сначала**
 
-**Read first**
+1. [AGENTS.md](../AGENTS.md) — правила репозитория, на английском
+2. [Из каких крупных частей состоит FlowKit и как они связаны?](architecture/overview.md)
+3. [Что такое ядро, обёртка и Core?](concepts/kernel-wrapper-core.md)
+4. [Какая часть ядра на какую может опираться?](architecture/layers.md)
+5. [Как команда проходит путь от вызова до ответа?](architecture/command-path.md)
+6. [Как проверить изменение FlowKit и не задеть свои данные?](scenarios/test-a-change.md)
 
-1. [AGENTS.md](../AGENTS.md), the rules of the repository
-2. [What are the kernel, a wrapper and Core?](concepts/kernel-wrapper-core.md)
-3. [Which part of the kernel may use which?](architecture/layers.md)
-4. [How does one command go from its caller to its answer?](architecture/command-path.md)
-5. [How do I test a change of FlowKit without touching my own data?](scenarios/test-a-change.md)
+**Устройство: система целиком**
 
-**How the parts work together**
+- [Как FlowKit узнаёт проект и его экземпляры?](architecture/project-tree.md)
+- [Что где хранится и что можно потерять?](architecture/stored-state.md)
+- [Почему прерванная запись не портит проект?](architecture/safe-writing.md)
+- [Что процесс держит в памяти между командами?](architecture/long-lived-processes.md)
+- [Какие части ядра можно заменить?](architecture/extension-points.md)
+- [Где лежит код каждой части?](architecture/code-map.md)
 
-- [In which file does a mechanism live?](architecture/code-map.md)
-- [Where is what stored, and what survives when it is lost?](architecture/stored-state.md)
-- [How is an answer of `open` put together?](architecture/opening.md)
-- [How does a question become a list of notes?](architecture/search.md)
-- [How does a change reach a session that is asleep?](architecture/events.md)
-- [How does an operation run without holding up the project?](architecture/operation-run.md)
-- [What does a process keep between two commands?](architecture/long-lived-processes.md)
-- [What does a wrapper do, and what does the kernel not leave to it?](architecture/wrappers.md)
-- [Which parts of the kernel can be replaced, and where are they registered?](architecture/extension-points.md)
+**Устройство: заметки, состояние, поиск**
 
-**Add or replace a part**
+- [Как устроено хранение заметок?](architecture/notes-storage.md)
+- [Как FlowKit замечает изменённый файл и решает, чья это правка?](architecture/change-detection.md)
+- [Как ссылки переживают переименования и правки?](architecture/links-and-editions.md)
+- [Как устроено состояние экземпляра?](architecture/works-state.md)
+- [Что происходит, когда работа закрывается?](architecture/closing-work.md)
+- [Как сливаются заметки и состояние двух веток?](architecture/branch-merging.md)
+- [Как вопрос превращается в список заметок?](architecture/search.md)
+- [Как из нескольких списков находок получается один?](architecture/search-ranking.md)
+- [Почему поиск не отстаёт от заметок?](architecture/search-freshness.md)
+- [Где работает модель поиска и когда она загружена?](architecture/search-model.md)
 
-- [How do I add a command?](scenarios/add-command.md)
-- [How do I connect another agent environment?](scenarios/write-wrapper.md)
-- [How do I add an embedder, a model or another search method?](scenarios/replace-search-part.md)
-- [How do I add a kind of state?](scenarios/add-state-kind.md)
-- [How do I add a source of extensions or a service manager?](scenarios/add-source-or-service-manager.md)
+**Устройство: что получает агент и как доходят новости**
 
-**What a wrapper relies on**
+- [Как собирается ответ `open`?](architecture/opening.md)
+- [Как FlowKit не повторяет сессии одно и то же?](architecture/delivery-once.md)
+- [Что FlowKit знает о сессии?](architecture/sessions.md)
+- [Как изменение доходит до сессии?](architecture/events.md)
+- [Как спящая сессия узнаёт о новостях?](architecture/waiting.md)
+- [Что происходит, когда срабатывает правило на изменение?](architecture/change-rules.md)
+- [Как поручение проходит путь до результата?](architecture/assignments.md)
 
-- [What does an agent get when it opens the project or an instance?](contracts/entries.md)
-- [How does FlowKit avoid telling a session the same twice?](contracts/delivery.md)
-- [What happens when an answer of `open` is too large?](contracts/answer-size.md)
-- [Which files does a wrapper have to watch for a session?](contracts/watchlist.md)
-- [How do the commands behave as MCP tools?](contracts/mcp-server.md)
+**Устройство: расширения, разрешения и чужой код**
 
-## To look something up
+- [Как расширение попадает в проект?](architecture/extensions.md)
+- [Как расширение и местные правила складываются в экземпляр?](architecture/extension-assembly.md)
+- [Как экземпляры переходят на новую версию расширения?](architecture/extension-upgrade.md)
+- [Как FlowKit отличает решение человека от решения агента?](architecture/approvals.md)
+- [Как выполняется операция, не останавливая проект?](architecture/operation-run.md)
+- [Как секрет доходит до кода и не доходит до агента?](architecture/secrets.md)
+- [Как живёт программа расширения?](architecture/programs.md)
 
-- [Which word does FlowKit use for what?](concepts/words.md)
-- [Which commands does FlowKit have?](reference/commands/index.md)
-- [What does every command answer, and how is a refusal reported?](contracts/command-answers.md)
-- [Which key does a session have?](contracts/session-keys.md)
-- [How are instances and notes named?](contracts/addresses.md)
-- [Which folders and files does FlowKit use, and what goes into git?](contracts/folders-and-files.md)
-- [How does FlowKit read and write its YAML files?](contracts/yaml-files.md)
-- [What may stand in flowkit.yaml?](contracts/flowkit-yaml.md)
-- [What may stand in instance.yaml?](contracts/instance-yaml.md)
-- [What stands in map.yaml?](contracts/map-yaml.md)
-- [What stands in works.yaml and in the archive of works?](contracts/works-yaml.md)
-- [What may stand in config.yaml of a user?](contracts/config-yaml.md)
+**Устройство: связь со средой агента**
 
-## Decisions
+- [Что делает обёртка и чего ядро ей не отдаёт?](architecture/wrappers.md)
+- [Как устроена командная строка?](architecture/cli.md)
+- [Как команды становятся инструментами агента?](architecture/mcp.md)
+- [Как хуки связывают FlowKit с событиями среды?](architecture/hooks.md)
+- [Из чего состоит плагин?](architecture/plugins.md)
+**Добавить или заменить часть**
 
-They are written in Russian, the language they were made in. «Решение владельца» marks what the owner confirmed. «Решено без обсуждения», «при реализации» and «по итогам живой проверки» mark weaker grounds. What a note calls «выведено», and every condition for thinking again, is a conclusion of the authors.
+- [Как добавить команду?](scenarios/add-command.md)
+- [Как добавить в ядро слушателя изменений и свой раздел вводного текста?](scenarios/listen-to-changes.md)
+- [Какие особые случаи бывают у новой команды?](scenarios/command-special-cases.md)
+- [Как подключить другую среду агента?](scenarios/write-wrapper.md)
+- [Как довести свою обёртку до готового плагина?](scenarios/finish-wrapper.md)
+- [Как добавить в поиск свой эмбеддер, модель или другой способ?](scenarios/replace-search-part.md)
+- [Как подключить свой эмбеддер или другую локальную модель?](scenarios/add-embedder.md)
+- [Как заменить вторую модель внимательного поиска?](scenarios/add-reranker.md)
+- [Как заменить весь поиск своим?](scenarios/replace-search-service.md)
+- [Как добавить новый вид состояния?](scenarios/add-state-kind.md)
+- [Что ещё решает вид состояния, кроме проверки и записи?](scenarios/state-kind-options.md)
+- [Как добавить источник расширений?](scenarios/add-source-or-service-manager.md)
+- [Как добавить диспетчер служб?](scenarios/add-service-manager.md)
+
+**На что опирается обёртка**
+
+- [Что агент получает, открыв проект или экземпляр?](contracts/entries.md)
+- [Что агент получает, открыв экземпляр?](contracts/instance-entry.md)
+- [Что ещё делает `open` и когда он отказывает?](contracts/open-effects.md)
+- [Как FlowKit не повторяет сессии одно и то же?](contracts/delivery.md)
+- [Когда FlowKit считает текст полученным?](contracts/delivery-confirmation.md)
+- [Что происходит, когда ответ `open` слишком велик?](contracts/answer-size.md)
+- [За какими файлами обёртка следит ради сессии?](contracts/watchlist.md)
+- [Зачем у сессии сигнальный файл?](contracts/signal-file.md)
+- [Как команды ведут себя как инструменты MCP?](contracts/mcp-server.md)
+- [Как MCP-сервер ведёт долгие и одновременные вызовы?](contracts/mcp-long-calls.md)
+
+## Чтобы найти точное слово, поле или имя
+
+- [Каким словом что называется в FlowKit?](concepts/words.md)
+- [Какие команды есть у FlowKit?](reference/commands/index.md)
+- [Что отвечает каждая команда и как выглядит отказ?](contracts/command-answers.md)
+- [Как командам передают аргументы и как они отдают длинные списки?](contracts/command-arguments.md)
+- [Какой ключ у сессии?](contracts/session-keys.md)
+- [Как называются экземпляры и навыки?](contracts/addresses.md)
+- [Как сослаться на заметку, работу или редакцию?](contracts/note-references.md)
+- [Какими папками и файлами пользуется FlowKit и что идёт в git?](contracts/folders-and-files.md)
+- [Что FlowKit хранит в папках пользователя?](contracts/user-folders.md)
+- [Как FlowKit читает и пишет свои YAML-файлы?](contracts/yaml-files.md)
+- [Что FlowKit принимает в своих YAML-файлах и что отклоняет?](contracts/yaml-dialect.md)
+- [Что можно написать в flowkit.yaml?](contracts/flowkit-yaml.md)
+- [Как flowkit.yaml объявляет расширения?](contracts/flowkit-yaml-extensions.md)
+- [Что FlowKit не принимает в flowkit.yaml?](contracts/flowkit-yaml-errors.md)
+- [Что можно написать в instance.yaml?](contracts/instance-yaml.md)
+- [Как в instance.yaml изменить настройки, правила и навыки?](contracts/instance-overrides.md)
+- [Как в instance.yaml указать папки кода, состояния и архива?](contracts/instance-paths.md)
+- [Что FlowKit не принимает в instance.yaml и как это починить?](contracts/instance-errors.md)
+- [Что записано в map.yaml?](contracts/map-yaml.md)
+- [Что записано в works.yaml и в архиве работ?](contracts/works-yaml.md)
+- [Что можно написать в config.yaml пользователя?](contracts/config-yaml.md)
+- [Как изменить настройки пользователя и что при этом проверяется?](contracts/config-command.md)
+
+## Решения
+
+Слова «решение владельца» отмечают то, что подтвердил владелец. «Решено без обсуждения», «при реализации» и «по итогам живой проверки» — более слабые основания. Всё, что заметка называет выведенным, и условия, при которых стоит вернуться к решению, — заключения авторов.
 
 **Метод, экземпляр, проект**
 
@@ -255,7 +413,7 @@ They are written in Russian, the language they were made in. «Решение в
 **Заметки, карта, связи**
 
 - [Почему у заметок нет шапки, а сведения о них лежат в карте?](decisions/clean-notes-and-map.md)
-- [Почему смысл связи записывает агент, а не FlowKit?](decisions/agent-names-links.md)
+- [Почему смысл ссылки записывает агент, а не FlowKit?](decisions/agent-names-links.md)
 - [Почему ссылки не выходят за границу проекта?](decisions/links-within-one-project.md)
 - [Почему у заметки есть постоянное имя и ссылка ведёт на текущую редакцию?](decisions/permanent-note-names.md)
 - [Почему старая редакция хранится, только пока на неё ссылаются?](decisions/old-editions-in-archive.md)
@@ -264,7 +422,7 @@ They are written in Russian, the language they were made in. «Решение в
 **Изменения и сессии**
 
 - [Почему FlowKit сверяет контрольные суммы, а не следит за файлами в фоне?](decisions/checksum-not-watching.md)
-- [Почему чужая правка заметки требует ответа владельца?](decisions/owner-edits-need-answer.md)
+- [Почему правка извне требует ответа владельца?](decisions/owner-edits-need-answer.md)
 - [Почему на изменение файла есть ровно три действия?](decisions/three-change-actions.md)
 - [Почему сессия по умолчанию ни о чём не узнаёт?](decisions/quiet-sessions.md)
 
@@ -288,11 +446,11 @@ They are written in Russian, the language they were made in. «Решение в
 
 - [Почему смысловой поиск по умолчанию считается на своей машине?](decisions/search-on-this-machine.md)
 - [Почему поиск по умолчанию идёт в своём экземпляре, а тип его только сужает?](decisions/search-scope.md)
-- [Почему модель по умолчанию — EmbeddingGemma-2?](decisions/search-model.md)
+- [Почему модель поиска по умолчанию — EmbeddingGemma-2?](decisions/search-model.md)
 - [Почему агент задаёт поиску вопрос в нескольких формулировках?](decisions/several-formulations.md)
 - [Почему поиск по словам не отключается и чего стоит одно совпавшее слово?](decisions/words-always-count.md)
 - [Почему не взят LightRAG или другой графовый поиск?](decisions/no-graph-engine.md)
-- [Почему связи показаны рядом с находками, но не меняют их порядок?](decisions/links-beside-hits.md)
+- [Почему ссылки показаны рядом с находками, но не меняют их порядок?](decisions/links-beside-hits.md)
 - [Почему внимательный поиск включается только по просьбе?](decisions/careful-search-on-request.md)
 
 **Кто решает: агент, человек, код**
@@ -312,6 +470,6 @@ They are written in Russian, the language they were made in. «Решение в
 - [Почему старое поколение удаляется целиком?](decisions/one-generation.md)
 - [Почему FlowKit сразу делается как готовый продукт?](decisions/finished-product.md)
 - [Почему документация FlowKit состоит из мелких заметок?](decisions/small-notes.md)
-- [Почему документы и тексты для агентов на английском, а решения на русском?](decisions/english-texts.md)
+- [Почему документация на русском, а тексты для агентов на английском?](decisions/english-texts.md)
 - [Каким должно быть кодовое расширение?](decisions/code-extension-stages.md)
 - [Почему расширение Wiki тонкое?](decisions/thin-wiki.md)
