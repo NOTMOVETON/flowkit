@@ -60,7 +60,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     "already_initialized": "The folder is already a FlowKit project.",
     "invalid_project": "flowkit.yaml breaks the format rules.",
     "invalid_instance": "instance.yaml breaks the format rules or does not fit its extension.",
-    "invalid_replacement": "An instance replaces an assembly its skill does not use.",
+    "invalid_replacement": "A rule replaces an assembly its skill does not use.",
     "invalid_location": "An instance folder conflicts with another instance.",
     "invalid_address": "An address is malformed.",
     "unknown_instance": "No connected instance has this address.",
@@ -73,7 +73,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     "invalid_session": "The session key is missing or malformed.",
     "invalid_delivery": "A delivery token is malformed.",
     "unknown_skill": "An address names no skill or route.",
-    "skill_disabled": "The instance has switched the skill off.",
+    "skill_disabled": "A user or instance rule has switched the skill off.",
     "not_visible": "An instance may not use this extension or its notes.",
     "route_cycle": "Skill routes lead back to where they started.",
     "route_limit": "A skill route is too long.",
@@ -111,6 +111,10 @@ CODES: Mapping[str, str] = MappingProxyType({
     "attachment_not_found": "An assignment has no attachment at this pointer.",
     "invalid_request_id": "A request id is blank, too long or not printable.",
     "request_id_conflict": "A request id was already used for a different request.",
+    # Remarks
+    "feedback_not_found": "No remark has this number.",
+    "invalid_feedback": "A stored remark is damaged.",
+    "feedback_closed": "The remark is already closed.",
     # Search
     "index_error": "The search index cannot be used.",
     "semantic_off": "Semantic search is switched off in the settings.",

@@ -10,7 +10,7 @@ from flowkit.adapters.common.budget import Budget, fit_lines
 from flowkit.adapters.common.edits import Edit, edited_file, edits_in_patch
 from flowkit.adapters.common.payload import InvalidPayload, read_object
 from flowkit.adapters.common.projects import find_root, is_approved, session_root
-from flowkit.adapters.common.sessions import agent_key, valid_key
+from flowkit.adapters.common.sessions import agent_key, host_session, valid_key
 from flowkit.kernel import api
 
 
@@ -25,6 +25,12 @@ def test_unusable_identifiers_give_no_key(value):
     assert not valid_key(value)
     assert agent_key("claude", value) is None
     assert agent_key("claude", "s", value) is None
+
+
+@pytest.mark.parametrize("transcript", [None, "", 42, "relative.jsonl", "/bad\nname", "/dir/.secrets/record.jsonl",
+                                        "/dir/../record.jsonl"])
+def test_unusable_transcripts_are_left_out(transcript):
+    assert host_session("codex", "conversation", transcript) == {"host": "codex", "id": "conversation"}
 
 
 def test_bindings_survive_the_process_but_not_the_project(space, tmp_path):

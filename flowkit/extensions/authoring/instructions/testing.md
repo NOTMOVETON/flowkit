@@ -24,8 +24,8 @@ An edit that breaks the form disables the instances of the extension, not the pr
 - `flowkit brief <instance>.<skill>` is all a caller sees before calling.
 - `flowkit open <instance>.<skill> --inputs '...' --full` is all the agent gets. Without `--full` texts are left out that the session already has.
 - An executor in another session gets less. Create an assignment with `--delegate` and open it with another `--session`: is everything there that the skill relies on?
-- One-off use: `flowkit open ext:<id>.<skill>`, with and without `--from <instance>`. System fields from `instance` are missing, without `--from` those from `caller` too, settings have their defaults, there is no state. The skill should still make sense or say what it needs.
-- Local rules: put `rules`, a setting, an `add` and a `replace` into `instance.yaml` of the trial, run `flowkit rules <instance> --check` and open the skill again. If you cannot replace a part that a team would want to change, give it a name.
+- One-off use: `flowkit open ext:<id>.<skill>` with and without `--from <instance>`. The target skill uses its defaults. The caller supplies its context, folder structure and note rules, including through `use` and assignments that carry a caller. `instance.*` fields are absent. Test whether the skill still makes sense and names anything it needs.
+- Local rules: put `rules`, a setting, an `add` and a `replace` into the trial’s `instance.yaml`, run `flowkit rules <instance> --check` and open the skill again. Name any assembly a team may want to replace. For user rules, use `flowkit extension-rules <extension>` and check how they appear before the local ones.
 - State: create, change and remove a record with `flowkit set`, and try a wrong value.
 - Secrets: `flowkit secrets <instance>` lists every need. Try the operation without the secret and with a made-up one that a person stores and allows.
 - Notes: write a note of every type from its template, register it, link it with every relation.

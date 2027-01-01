@@ -53,10 +53,11 @@ def _sources(project, folder, digest=None):
 
 def test_what_comes_with_flowkit_has_no_digest(project):
     """Two machines may have releases of FlowKit whose bundled files differ under the same version."""
-    project.ok("install", source="bundled:authoring")
+    installed = project.ok("install", source="bundled:authoring")
+    version = installed["extension"].split("@")[1]
     project.ok("connect", extension="authoring", folder="one")
-    assert project.yaml("flowkit.yaml")["extensions"]["authoring"] == {"version": "1.0.0", "source": "bundled"}
-    project.ok("uninstall", extension="authoring@1.0.0")
+    assert project.yaml("flowkit.yaml")["extensions"]["authoring"] == {"version": version, "source": "bundled"}
+    project.ok("uninstall", extension=installed["extension"])
     done = project.ok("sync")
     assert done["extensions"][0]["status"] == "installed" and "digest_hint" not in done
 

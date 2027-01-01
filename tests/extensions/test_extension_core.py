@@ -12,6 +12,8 @@ def test_a_session_starts_with_the_entry_and_what_it_may_decide(place):
     assert entry.startswith("# Working with FlowKit")
     assert entry.index("ext:core.use-flowkit") < entry.index("## What you decide") < entry.index("# Project")
     assert "Only a person can approve a project" in entry
+    assert "Only record or fix a remark at the owner’s explicit request" in entry
+    assert "flowkit feedback.add" in entry and "flowkit feedback.list" in entry
     # Notes do not limit an answer, and what is not recorded is not invented.
     answer = entry.partition("## What you answer")[2].partition("# Project")[0]
     assert "invent nothing" in answer and "your own view" in answer

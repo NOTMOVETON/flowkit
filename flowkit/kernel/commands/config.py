@@ -1,4 +1,4 @@
-"""Commands for user settings and for the settings and local rules of one instance."""
+"""Commands for user settings, extension rules and the configuration of an instance."""
 
 from __future__ import annotations
 
@@ -9,10 +9,12 @@ from ..context.routing import Extensions
 from ..context.rules import check_rules, describe_rules
 from ..errors import KernelError
 from ..extensions.contracts import declared_settings
+from ..fields import name
 from ..io.files import project_lock, write_text
 from ..io.paths import join
 from ..project.instance import INSTANCE_FILE, check_settings, parse_instance, read_instance_text, set_setting
 from ..project.tree import Instance
+from ..project.user_rules import UserRulesFile
 from ..schema import json_text
 from ..search.api import choose_model
 from .base import Command, arguments, flag, text
@@ -134,11 +136,30 @@ def _rules(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
     project, address = kernel.project(), args["instance"]
     result = {"instance": address, "file": str(kernel.root / project.path_of(address) / INSTANCE_FILE)}
     if args.get("check", False):
-        problems, warnings = check_rules(project, address, kernel.store, kernel.approvals)
+        problems, warnings, user_file = check_rules(project, address, kernel.store, kernel.approvals,
+                                                    kernel.user.config)
         return {**result, "valid": not problems, "problems": [item.as_dict() for item in problems],
+                **({"extension_rules_file": str(user_file)} if user_file is not None else {}),
                 **({"warnings": [item.as_dict() for item in warnings]} if warnings else {})}
     return {**result, **describe_rules(project, project.instance(address),
-                                       Extensions(project, kernel.store, kernel.approvals))}
+                                       Extensions(project, kernel.store, kernel.approvals, kernel.user.config))}
+
+
+def _extension_rules(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    if kernel.has_project:
+        kernel.require_approved()
+    identifier = name(args["extension"], "extension id")
+    if identifier == kernel.core.id:
+        extension = kernel.core
+    elif kernel.has_project:
+        extension = Extensions(kernel.project(), kernel.store, kernel.approvals).load(identifier)
+    else:
+        extension = kernel.store.load(kernel.store.latest(identifier))
+    file = UserRulesFile(kernel.user.config, identifier)
+    skill = args.get("skill")
+    rules = (file.append(extension, kernel.core, skill, args["add"]) if "add" in args
+             else file.load(extension, kernel.core, skill=skill))
+    return {"extension": extension.ref, **rules.describe(skill)}
 
 
 COMMANDS: tuple[Command, ...] = (
@@ -151,8 +172,13 @@ COMMANDS: tuple[Command, ...] = (
                        "unset": flag("Return to the default of the extension.")}, ["address"]),
             _settings, positional=("address", "name", "value")),
     Command("rules", "Show the configuration of an instance in effect and where each part comes from, or check "
-            "instance.yaml after editing it.",
+            "its local and user rules after editing them.",
             arguments({"instance": text("Instance address."),
-                       "check": flag("Report everything that is wrong in instance.yaml, also of a broken instance.")},
+                       "check": flag("Report problems with local and user rules, also of a broken instance.")},
                       ["instance"]), _rules, positional=("instance",)),
+    Command("extension-rules", "Show the user rules for all instances of an extension. Append only on the owner's "
+            "explicit request.",
+            arguments({"extension": text("Extension id."), "skill": text("Restrict the view or addition to this skill."),
+                       "add": text("Text to append to the extension rules or to the selected skill.")}, ["extension"]),
+            _extension_rules, project="optional", positional=("extension",)),
 )

@@ -100,6 +100,18 @@ def test_hints_name_real_agent_commands():
     assert known >= READ_ONLY | ADDITIVE and not READ_ONLY & ADDITIVE
 
 
+def test_feedback_tool_names_schema_and_hints():
+    tools = {tool["name"]: tool for tool in describe_tools(Host())}
+    assert {"flowkit_extension_rules", "flowkit_copy_extension"} <= set(tools)
+    add = tools["flowkit_feedback_add"]
+    assert set(add["inputSchema"]["required"]) == {"words", "expected", "actual"}
+    assert "session_info" not in add["inputSchema"]["properties"]
+    assert add["annotations"] == {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False}
+    for action in ("list", "show", "report"):
+        assert tools[f"flowkit_feedback_{action}"]["annotations"]["readOnlyHint"] is True
+    assert "annotations" not in tools["flowkit_feedback_close"]
+
+
 def test_a_call_and_its_errors(client, space):
     server = client(cwd=space.root / "notes")
     assert server.call("flowkit_status")[0].startswith(f"root: {space.root}\napproved: true")
@@ -195,16 +207,57 @@ def test_an_unapproved_project_is_neither_shown_nor_bound(client, space, service
     assert services.bindings.find("k") is None
 
 
-def _exchange(host, services, *messages):
+def _exchange(host, services, *messages, environ=None):
     stdout = io.StringIO()
     lines = [item if isinstance(item, str) else json.dumps(item) for item in messages]
-    assert serve(host, services, {}, io.StringIO("\n".join([*lines, ""])), stdout) == 0
+    assert serve(host, services, environ or {}, io.StringIO("\n".join([*lines, ""])), stdout) == 0
     return [json.loads(line) for line in stdout.getvalue().splitlines()]
 
 
 def _call(request, name, meta=None, **arguments):
     return {"jsonrpc": "2.0", "id": request, "method": "tools/call",
             "params": {"name": name, "arguments": arguments, **({"_meta": meta} if meta else {})}}
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+@pytest.mark.parametrize("mcp_version", [None, "2.0.5"])
+def test_feedback_calls_send_each_agents_own_session_details(host, mcp_version, space, services, monkeypatch, tmp_path):
+    transcript = str(tmp_path / "parent.jsonl")
+    worker_transcript = str(tmp_path / "worker.jsonl") if host == "codex" else transcript
+    common = {"session_id": "parent", "cwd": str(space.root)}
+    with monkeypatch.context() as startup:
+        startup.setenv("FLOWKIT_PLUGIN_VERSION", "2.0.4")
+        assert hook(host, services, {**common, "source": "startup", "transcript_path": transcript},
+                    "SessionStart")[2] == 0
+        assert hook(host, services, {**common, "agent_id": "worker", "transcript_path": worker_transcript},
+                    "SubagentStart")[2] == 0
+
+    def record(number, identifier, claude_key):
+        meta = {"threadId": identifier} if host == "codex" else None
+        key = {"_session": f"claude:{claude_key}"} if host == "claude" else {}
+        return _call(number, "flowkit_feedback_add", meta, target="flowkit", words="Exact words",
+                     expected="First", actual="Second", **key)
+
+    environ = {"FLOWKIT_PLUGIN_VERSION": mcp_version} if mcp_version else {}
+    replies = _exchange(HOSTS[host], services, record(1, "parent", "parent"), record(2, "worker", "parent:worker"),
+                        environ=environ)
+    assert len(replies) == 2 and all(not reply["result"]["isError"] for reply in replies)
+    asked = {}
+    for reply in replies:
+        text = reply["result"]["content"][0]["text"]
+        number, target = text.split(" · ")
+        assert target == "flowkit"
+        remark = space.ok("feedback.show", id=number.removeprefix("#"))
+        asked[reply["id"]] = remark["session"]
+        assert (remark["words"], remark["expected"], remark["actual"]) == ("Exact words", "First", "Second")
+    worker_key = f"{host}:parent:worker" if host == "claude" else f"{host}:worker"
+    version = mcp_version or "2.0.4"
+    assert asked == {
+        1: {"key": f"{host}:parent", "host": host, "id": "parent", "transcript_path": transcript,
+            "plugin_version": version},
+        2: {"key": worker_key, "host": host, "id": "worker", "plugin_version": version,
+            **({"transcript_path": worker_transcript} if host == "codex" else {})},
+    }
 
 
 def test_malformed_messages(services):

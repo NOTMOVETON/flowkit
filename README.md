@@ -63,7 +63,7 @@ flowkit open
 ```
 # Working with FlowKit
 ...
-1. `flowkit open` lists the instances. `flowkit open <instance>` gives its rules, folders, skills and works.
+1. `flowkit open` lists instances. `flowkit open <instance>` gives its rules, folders, skills and works.
 ...
 ## Instances
 
@@ -124,6 +124,8 @@ status: closed
 
 Пока работа была активна, каждая новая сессия видела её и то, на чём она остановилась. Закрытая работа лежит в `robotics/archive/works.yaml` с редакциями заметок, на которые она опиралась.
 
+Если метод подвёл, попросите агента [записать замечание](docs/scenarios/feedback-add.md). Потом в другой сессии можно [разобрать случай](docs/scenarios/feedback-fix.md) и выбрать исправление. [Правило пользователя](docs/scenarios/adjust-extension-rules.md) действует во всех ваших проектах даже без исходников расширения.
+
 ## Документация
 
 Документация состоит из небольших заметок, каждая отвечает на один вопрос. [docs/index.md](docs/index.md) перечисляет их по читателям: кто пользуется FlowKit, кто пишет расширения и кто разрабатывает сам FlowKit. С чего удобно начать:
@@ -142,4 +144,4 @@ status: closed
 
 ## Состояние разработки
 
-FlowKit разрабатывается на Linux. Версию показывает `flowkit --version`. Плагины проверены тестами на тех сообщениях хуков и MCP, которые описаны в документации Claude Code и Codex. Основные пути проверены и в работающем Claude Code; в Codex вживую ничего не проверялось. Точный список — в заметке [что работает само](docs/contracts/environments.md).
+FlowKit разрабатывается на Linux. Версию показывает `flowkit --version`. В Claude Code 2.1.358 и codex-cli 0.180.0 проверены запуск сессии, инструменты и работа с правками. У каждой среды свои хуки и ограничения. [Что проверено в каждой среде](docs/contracts/environments.md).

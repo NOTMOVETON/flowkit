@@ -1,7 +1,7 @@
 {
   "name": "flowkit",
   "displayName": "FlowKit",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Methods, notes and state of a project: opens instructions, registers edits and coordinates assignments through FlowKit.",
   "repository": "https://github.com/NOTMOVETON/flowkit"
 }

@@ -7,6 +7,7 @@ format: 2
 id: research                   # lowercase letters, digits, - and _
 version: 1.0.0                 # exactly X.Y.Z
 description: Answer questions with evidence
+feedback: https://example.org/research/issues  # optional, one line
 requires: {core: ">=1.0"}      # comparisons joined by commas
 entry: order                   # given when an instance is entered
 assemblies:
@@ -30,6 +31,8 @@ initialize: setup              # only if the skill has another name than initial
 ## Descriptions
 
 Agents choose by descriptions alone. For a skill say which result it gives, in one line. For the extension say which practice it covers. Lists cut a description after 200 characters.
+
+`feedback` is an optional one-line destination where a person can send a remark about the extension. FlowKit prepares reports for the owner to send.
 
 ## Texts and their names
 
@@ -58,9 +61,11 @@ skills:
 
 `replace` takes only names that the skill really uses, those of Core included. So put into assemblies of their own the parts where teams differ: form of the answer, style, limits, delivery. Name them by purpose, and treat a renamed assembly as a breaking change. Contracts, the meaning of types and relations, and operation code cannot be changed by an instance.
 
+The owner can also set rules for every instance of the extension on this machine. `flowkit extension-rules <extension>` shows these rules. The file `$XDG_CONFIG_HOME/flowkit/rules/<id>.yaml` uses the same `rules` and `skills` fields as `instance.yaml`. FlowKit applies the extension text, then the user rules for the extension, then the instance rules. The user rules survive upgrades.
+
 ## Routes
 
-`use` shows a skill which other skills it may call and with what contract. The target is a skill of this extension or `ext:<extension>.<skill>`. `instructions` go to the skill that is called, `assemble` lists texts for the one that calls, `required_inputs` names fields the caller has to fill on this route. A route is an offer; the instructions say when to take it. An executor in another session gets only `delegation.context` and the skill, not the entries, so give it `core.flowkit` there.
+`use` shows a skill which other skills it may call and with what contract. The target is a skill of this extension or `ext:<extension>.<skill>`. `instructions` go to the skill that is called, `assemble` lists texts for the one that calls, `required_inputs` names fields the caller has to fill on this route. A route is an offer; the instructions say when to take it. When the target is `ext:`, the caller supplies the context, folder structure and note rules. The same applies to a direct `ext:` call or assignment with `--from`. An executor in another session gets the skill and `delegation.context`. Include `core.flowkit` there if needed.
 
 ## Types, relations, layout
 

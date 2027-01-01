@@ -24,7 +24,7 @@ FORMAT = 2
 DEFAULT_TIMEOUT = 10
 MAX_TIMEOUT = 300
 
-_KEYS = ("format", "id", "version", "description", "requires", "entry", "assemblies", "skills", "operations",
+_KEYS = ("format", "id", "version", "description", "feedback", "requires", "entry", "assemblies", "skills", "operations",
          "programs", "secrets", "types", "relations", "layout", "state", "migrate", "initialize")
 # Contracts that other extensions may name as core.<name>.
 _CORE_KEYS = ("contracts",)
@@ -252,6 +252,11 @@ def parse_manifest(data: dict[str, Any], forms: Forms) -> dict[str, Any]:
         "format": FORMAT, "id": identifier, "version": version(declared["version"], "extension version"),
         "description": string(declared["description"], "extension description"), "requires": {},
     }
+    if "feedback" in declared:
+        feedback = string(declared["feedback"], "feedback")
+        if feedback.splitlines() != [feedback]:
+            raise KernelError("invalid_value", "Write the feedback address on one line.", field="feedback")
+        manifest["feedback"] = feedback
     if "requires" in declared:
         requires = fields(mapping(declared["requires"], "requires"), (CORE_ID,), "requires")
         for key, value in requires.items():

@@ -16,7 +16,7 @@ from .consent import agreed, at_terminal, entered
 from .parser import COMMAND, build_parser, common_first
 from .progress import show_progress
 from .render import render
-from .session import default_key, is_shared
+from .session import default_key, feedback_session, is_shared
 
 __all__ = ["main", "render"]
 
@@ -30,9 +30,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     options = vars(parser.parse_args(common_first(sys.argv[1:] if argv is None else argv)))
     command = options.pop(COMMAND)
     if command == "help":
-        topic = options["topic"]
-        if topic is not None and topic not in single:
-            parser.error(f"there is no command {topic!r}")
+        words = options["topic"]
+        topic = ".".join(words)
+        if words and topic not in single:
+            parser.error(f"there is no command {' '.join(words)!r}")
         (single[topic] if topic else parser).print_help()
         return 0
     try:
@@ -43,7 +44,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                             sys.stdout, sys.stderr)
         root, session, machine = (options.pop(key) for key in ("root", "session", "json"))
         session = session if session is not None else os.environ.get("FLOWKIT_SESSION") or default_key()
-        return _run(command, options, Agent(_dispatch, session, root), machine=machine)
+        info = feedback_session(session, root) if command == "feedback.add" else None
+        return _run(command, options, Agent(_dispatch, session, root, session_info=info), machine=machine)
     except KeyboardInterrupt:
         return 130
     except api.KernelError as exc:  # The folders of the user are not usable at all.

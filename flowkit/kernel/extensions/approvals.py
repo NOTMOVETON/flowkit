@@ -171,6 +171,21 @@ class Approvals:
         record = self._read(self._file("folder", str(folder)))
         return record is not None and record == {"folder": _identity(folder)}
 
+    def refuse_folder_approval_overlap(self, folder: Path) -> None:
+        """Keep new copies disjoint from present and formerly approved folders."""
+        directory = self._checked_directory(create=False)
+        if directory is None:
+            return
+        for file in directory.glob("folder-*.yaml"):
+            record = self._read(file.name) or {}
+            identity = record.get("folder")
+            if not isinstance(identity, dict) or not isinstance(identity.get("path"), str):
+                raise KernelError("invalid_approvals", "Repair the working folder approval.", path=str(file))
+            approved = Path(identity["path"])
+            if folder.is_relative_to(approved) or approved.is_relative_to(folder):
+                raise KernelError("invalid_path", "Choose a new folder separate from any approved working folder.",
+                                  path=str(folder), approved=str(approved))
+
     def code_approved(self, extension: Extension) -> bool:
         """Tell whether the operations and programs of the extension may run."""
         if extension.origin == "bundled" or not extension.has_code:

@@ -232,6 +232,26 @@ class Secrets:
                 problems=[problem.as_dict() for problem in problems], **{kind: user})
         return Delivery(environment, Mask(hidden))
 
+    def diagnostic_mask(self, extra: Iterable[str] = ()) -> Mask:
+        """Build the same mask used on process output, for explicitly requested private copies.
+
+        The caller gets a filter, never the secret texts. Look in both stores even when a project name
+        shadows a user name. Do not silently write an unfiltered copy when a store cannot be read.
+        """
+        values = list(extra)
+        for place in PLACES:
+            for name in self.stores.names(place):
+                secret = self.stores.find(name, (place,))
+                if secret is not None:
+                    try:
+                        values.append(secret.content(_MAX_HIDDEN_BYTES).decode("utf-8").strip())
+                    except UnicodeError:
+                        continue
+                    except KernelError as exc:
+                        if exc.code != "file_too_large":
+                            raise
+        return Mask(values)
+
     def value(self, name: str) -> str | None:
         """Return a secret that a setting of the user names, or ``None`` when no store has it.
 

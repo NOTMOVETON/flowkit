@@ -30,7 +30,7 @@ GROUPS = {"project": ("Project", "project"), "extensions": ("Extensions and inst
           "state": ("Works and other state", "state"), "work": ("Operations and assignments", "work"),
           "search": ("Search", "search"), "following": ("What a session hears of", "following"),
           "hooks": ("Changes", "changes"), "config": ("Settings and rules", "settings"),
-          "secrets": ("Secrets", "secrets"), "programs": ("Programs", "programs")}
+          "feedback": ("Feedback", "feedback"), "secrets": ("Secrets", "secrets"), "programs": ("Programs", "programs")}
 
 
 def _cell(text: str) -> str:
@@ -53,7 +53,8 @@ def _value(schema: dict[str, Any]) -> str:
 
 def _usage(command: api.Command) -> str:
     """Return the command line with its positional and required arguments."""
-    required, words = command.arguments["required"], [command.name]
+    spelling = command.name.replace("feedback.", "feedback ")
+    required, words = command.arguments["required"], [spelling]
     for name in command.positional:
         word = f"<{name}>" + ("..." if command.arguments["properties"][name].get("type") == "array" else "")
         words.append(word if name in required else f"[{word}]")

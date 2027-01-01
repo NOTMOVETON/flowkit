@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Iterator
 
 from ..errors import KernelError
@@ -10,7 +10,7 @@ from ..extensions.model import CORE_ID
 from ..extensions.templates import NO_BRIEF
 from ..project.tree import Instance
 from ..storage.api import StorageService
-from .document import one_line
+from .document import TextOrigin, one_line
 from .maps import description_of, folders
 from .parts import Owner, expand
 from .providers import Providers, Scope, Section, slot_name
@@ -39,6 +39,7 @@ class EntryText:
 
     slot: str
     section: str
+    origin: TextOrigin | None = None
 
 
 def entry_texts(scope: Scope) -> dict[str, EntryText]:
@@ -52,7 +53,7 @@ def entry_texts(scope: Scope) -> dict[str, EntryText]:
         sections, plain = _project(scope), {"description": scope.project.config.description or "",
                                             "instructions": scope.sources.project_instructions()}
     else:
-        sections, plain = _instance_texts(scope, owner), {}
+        sections, plain = _instance_texts(scope, owner, include_rules=True), {}
         if scope.instance.config.rules is not None:
             plain["rules"] = scope.sources.local_text(scope.instance, scope.instance.config.rules, "rules")
         plain["repository"] = scope.sources.repository_rules(scope.instance)
@@ -60,16 +61,23 @@ def entry_texts(scope: Scope) -> dict[str, EntryText]:
     for section in sections:
         text = plain.get(section.slot, section.text).strip("\n")
         if text:
-            found.setdefault(text, EntryText(slot_name(scope, _NAME, section.slot), section.text))
+            origin = section.origin or TextOrigin(owner.extension.ref, owner.instance.address if owner.instance else None)
+            found.setdefault(text, EntryText(section.delivery_slot or slot_name(scope, _NAME, section.slot),
+                                             section.text, origin))
     return found
 
 
 def entry_sections(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
     """Provide the entry texts of a project or an instance; a skill is rendered elsewhere."""
     if scope.kind == "project":
-        yield from _project(scope)
+        sections, origin = _project(scope), TextOrigin(scope.project.core.ref)
     elif scope.kind == "instance" and scope.instance is not None:
-        yield from _instance(scope, scope.instance)
+        instance = scope.instance
+        sections, origin = _instance(scope, instance), TextOrigin(instance.extension.ref, instance.address)
+    else:
+        return
+    for section in sections:
+        yield replace(section, origin=section.origin or origin)
 
 
 def _assembly(scope: Scope, owner: Owner, slot: str) -> Iterator[Section]:
@@ -78,18 +86,24 @@ def _assembly(scope: Scope, owner: Owner, slot: str) -> Iterator[Section]:
     parts = expand(owner, [owner.extension.manifest["entry"]], scope.sources, where=f"{owner.address} entry")
     for index, part in enumerate(parts):
         # Separate slots: a changed state part does not repeat the texts around it.
-        yield Section(f"{slot}:{index}", scope.texts.text(part, owner.instance, {}, NO_BRIEF))
+        yield Section(f"{slot}:{index}", scope.texts.text(part, owner.instance, {}, NO_BRIEF), origin=part.origin)
 
 
 def _project(scope: Scope) -> Iterator[Section]:
     project = scope.project
     yield from _assembly(scope, Owner(project.core), "core")
     yield Section("description", f"# Project\n\nRoot: `{project.root}`\n\n{project.config.description or ''}")
-    instructions = scope.sources.project_instructions()
+    instructions = project_instructions(scope)
     if instructions:
-        yield Section("instructions", f"## Project instructions\n\n{instructions}")
+        yield instructions
     if scope.requested:
         yield Section("instances", _instances(scope.storage))
+
+
+def project_instructions(scope: Scope) -> Section | None:
+    """The project's instructions, also needed by delegated calls from an instance."""
+    instructions = scope.sources.project_instructions()
+    return Section("instructions", f"## Project instructions\n\n{instructions}") if instructions else None
 
 
 def _instances(storage: StorageService) -> str:
@@ -104,29 +118,77 @@ def _instances(storage: StorageService) -> str:
 
 
 def _instance(scope: Scope, instance: Instance) -> Iterator[Section]:
-    owner = Owner(instance.extension, instance)
+    owner = Owner(instance.extension, instance, scope.extensions.user_rules(instance.extension))
     yield Section("description", _description(scope.storage, instance))
-    yield from _instance_texts(scope, owner)
+    yield from _instance_texts(scope, owner, include_rules=scope.requested)
     yield Section("folders", _folders(scope.storage, instance))
     yield Section("skills", _skills(owner))
     yield Section("extensions", _extensions(scope, instance))
 
 
-def _instance_texts(scope: Scope, owner: Owner) -> Iterator[Section]:
+def _instance_texts(scope: Scope, owner: Owner, *, include_rules: bool) -> Iterator[Section]:
     """What the extension, the instance and its repository tell every agent that works there."""
     instance = owner.instance
     assert instance is not None
     if instance.extension.id != CORE_ID:
         # The entry of Core already opens every project.
         yield from _assembly(scope, owner, "entry")
-    if instance.config.rules is not None:
-        rules = scope.sources.local_text(instance, instance.config.rules, "rules")
-        yield Section("rules", f"## Rules of `{instance.address}`\n\n{rules}")
+    if include_rules:
+        if common := user_rule_section(owner):
+            yield common
+        if rules := instance_rules(scope, instance):
+            yield rules
     yield Section("facts", _facts(instance))
+    if include_rules and (repository := repository_rules(scope, instance)):
+        yield repository
+
+
+def rule_entry(instance: Instance, section: Section) -> EntryText:
+    """Identify a rules section of an instance from any place that gives its text."""
+    return EntryText(f"{instance.address}:{_NAME}:{section.slot}", section.text,
+                     TextOrigin(instance.extension.ref, instance.address))
+
+
+def instance_rule_section(instance: Instance, rules: str) -> Section:
+    """Build the entry section for the rules of the instance."""
+    return Section("rules", f"## Rules of `{instance.address}`\n\n{rules}")
+
+
+def repository_rule_section(instance: Instance, rules: str) -> Section:
+    """Build the entry section for the rules of the repository."""
+    return Section("repository", f"## Repository rules\n\nThey have the same priority as the rules of "
+                   f"`{instance.address}`.\n\n{rules}")
+
+
+def instance_rules(scope: Scope, instance: Instance) -> Section | None:
+    """The rules for all work of this instance, with their entry heading."""
+    source = instance.config.rules
+    if source is None:
+        return None
+    rules = scope.sources.local_text(instance, source, "rules")
+    return instance_rule_section(instance, rules)
+
+
+def repository_rules(scope: Scope, instance: Instance) -> Section | None:
+    """The project's repository rules when the agent environment does not supply them."""
     repository = scope.sources.repository_rules(instance)
-    if repository:
-        yield Section("repository", f"## Repository rules\n\nThey have the same priority as the rules of "
-                      f"`{instance.address}`.\n\n{repository}")
+    return repository_rule_section(instance, repository) if repository else None
+
+
+def user_rule_title(owner: Owner) -> str:
+    """Name the source of rules set by the user for an extension."""
+    return f"User rules for `{owner.extension.id}`"
+
+
+def user_rule_section(owner: Owner) -> Section | None:
+    """Render the common rule with a slot shared by all uses of the extension."""
+    rules = owner.user_rules
+    if rules is None or rules.rules is None:
+        return None
+    text = rules.text(rules.rules, "rules")
+    return Section("user-rules", f"## {user_rule_title(owner)}\n\n{text}",
+                   origin=TextOrigin(owner.extension.ref),
+                   delivery_slot=f":{_NAME}:user-rules:{owner.extension.id}")
 
 
 def _description(storage: StorageService, instance: Instance) -> str:
@@ -176,11 +238,12 @@ def _extensions(scope: Scope, instance: Instance) -> str:
             continue
         try:
             extension = scope.extensions.load(identifier)
+            owner = Owner(extension, user_rules=scope.extensions.user_rules(extension))
         except KernelError as exc:
             lines.append(f"- `ext:{identifier}` — not available: {one_line(exc.message)}")
             continue
         lines.append(f"- `ext:{identifier}` — {one_line(extension.description)} — skills: "
-                     f"{', '.join(extension.manifest['skills'])}")
+                     f"{', '.join(name for name in extension.manifest['skills'] if skill_rules(owner, name).enabled)}")
     if not lines:
         return ""
     return (f"## Other extensions\n\nOpen `ext:<extension>.<skill>` for a single call without an instance, with "

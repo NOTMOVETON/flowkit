@@ -5,14 +5,17 @@ from __future__ import annotations
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any
 
+from ..context.document import Context, Opening
 from ..context.fitting import UNITS, fit, whole
 from ..context.providers import Opened
 from ..context.render import brief_context, open_context
 from ..context.sources import working_folder
 from ..errors import KernelError
+from ..extensions.origin import source_digest, source_description
 from ..hooks.changelog import ChangeLog
 from ..hooks.log import HookLog
 from ..io.store import session_key
+from ..project.tree import Project
 from ..sessions.delivery import Delivery
 from .base import Command, arguments, flag, text
 from .work import assignments, open_assignment
@@ -37,11 +40,13 @@ def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     delivery = Delivery(kernel.database)
     cwd = working_folder(args["cwd"]) if "cwd" in args else None
     received = {} if args.get("full") else delivery.received(key)
+    project = None
     if "assignment" in args:
         answer = open_assignment(kernel, key, args, cwd=cwd, received=received)
     else:
+        project = kernel.project()
         answer = open_context(
-            kernel, kernel.project(), key, args.get("address"), inputs=args.get("inputs"), caller=args.get("from"),
+            kernel, project, key, args.get("address"), inputs=args.get("inputs"), caller=args.get("from"),
             work=args.get("work"), cwd=cwd, received=received, limit_bytes=args.get("limit_bytes"))
     fitted = whole(answer)
     if "budget" in args:
@@ -55,7 +60,8 @@ def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
     for fragment in fitted.given.fragments:
         if fragment.shown is not None:
             fragment.shown()
-    token = delivery.prepare(key, fitted.given.delivered)
+    opening = _opening(kernel, fitted.given, project)
+    token = delivery.prepare(key, fitted.given.delivered, texts=fitted.given.diagnostics, opening=opening)
     results = [seq for fragment in fitted.given.fragments for seq in fragment.results]
     if results:
         token = HookLog(kernel.database).prepare(key, results, token)
@@ -63,11 +69,34 @@ def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
             **({"token": token} if token else {})}
 
 
+def _opening(kernel: Kernel, given: Context, project: Project | None) -> Opening | None:
+    """Bind the issued release and source only to a complete opening that fitted the budget."""
+    opening = given.opening
+    if not opening or "extension" not in opening:
+        return opening
+    if given.opened and given.opened.skill:
+        extension = given.opened.skill.owner.extension
+    elif project and opening.get("instance"):
+        extension = project.instance(opening["instance"]).extension
+    else:
+        return opening
+    opening["origin"] = extension.origin
+    try:
+        description = source_description(kernel.store, kernel.sources, extension)
+        opening["source_digest"] = source_digest(extension, description)
+    except KernelError:
+        pass  # A source that vanished during delivery must not invalidate the answer.
+    return opening
+
+
 def _repeat(args: dict[str, Any]) -> str:
     """Name the call that gives what did not fit into a budget."""
     if "assignment" in args:
         return f"`open` with the assignment `{args['assignment']}`"
-    return f"`open {args['address']}`" if "address" in args else "`open`"
+    if "address" not in args:
+        return "`open`"
+    caller = f" --from {args['from']}" if "from" in args else ""
+    return f"`open {args['address']}{caller}`"
 
 
 def _brief(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Iterable, Sequence
 
 from ..context.maps import description_of
 from ..errors import KernelError
+from ..extensions.origin import source_description
 from ..extensions.sources import BUNDLED, without_password
 from ..extensions.store import fetch_and_install
 from ..io.files import project_lock, write_text
@@ -34,14 +35,17 @@ GIT_HINT = (".gitattributes asks for the merge driver of FlowKit, but git does n
             "and state would be merged line by line. Run: flowkit setup-git")
 
 
-def describe_extensions(kernel: Kernel) -> list[dict[str, Any]]:
-    """Describe what the project declares under ``extensions`` and whether it can be used."""
+def describe_extensions(kernel: Kernel, *, with_sources: bool = False) -> list[dict[str, Any]]:
+    """Describe project extensions and whether they work, optionally with their source and feedback contact."""
     result = []
     for pin in load_config(kernel.root).extensions.values():
         node: dict[str, Any] = {"id": pin.id, **_origin(pin)}
         try:
             extension = load_pinned(pin, kernel.root, kernel.store, kernel.approvals)
             node.update(version=extension.version, code_approved=kernel.approvals.code_approved(extension))
+            if with_sources:
+                details = source_description(kernel.store, kernel.sources, extension)
+                node.update({key: value for key, value in details.items() if key not in node})
         except KernelError as exc:
             node["problem"] = {"code": exc.code, "message": exc.message}
         if not pin.portable:

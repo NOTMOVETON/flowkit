@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any
 
 from ..errors import KernelError
@@ -13,6 +14,7 @@ from ..extensions.model import CORE_ID, Extension
 from ..extensions.store import ExtensionStore
 from ..project.instance import SkillRules
 from ..project.tree import Instance, Project, load_pinned
+from ..project.user_rules import UserRules, UserRulesFile
 from ..schema import Contract
 from .parts import Owner
 
@@ -21,8 +23,21 @@ _MAX_SEGMENTS = 4096
 
 
 def skill_rules(owner: Owner, skill: str) -> SkillRules:
+    """Combine switch, replacements and routes, preferring the instance's declarations."""
+    own = instance_skill_rules(owner, skill)
+    user = user_skill_rules(owner, skill)
+    return SkillRules(switch=own.switch if own.switch is not None else user.switch,
+                      replace={**user.replace, **own.replace}, use={**user.use, **own.use})
+
+
+def instance_skill_rules(owner: Owner, skill: str) -> SkillRules:
     """What the instance changes in one of its skills."""
-    return (owner.instance.config.skills.get(skill) if owner.instance else None) or SkillRules()
+    return owner.instance.config.skills.get(skill, SkillRules()) if owner.instance else SkillRules()
+
+
+def user_skill_rules(owner: Owner, skill: str) -> SkillRules:
+    """What the user changes in a skill across instances."""
+    return owner.user_rules.skills.get(skill, SkillRules()) if owner.user_rules else SkillRules()
 
 
 @dataclass(frozen=True)
@@ -40,6 +55,7 @@ class ResolvedSkill:
 
     ``routes`` are the declarations that led across to it; they may add instructions and
     required inputs. ``caller`` is the instance the call comes from, when there is one.
+    ``caller_skill`` is the skill that called from that instance through a route.
     """
 
     address: str
@@ -49,6 +65,7 @@ class ResolvedSkill:
     outputs: Contract
     routes: tuple[Route, ...] = ()
     caller: Instance | None = None
+    caller_skill: str | None = None
 
     @property
     def instance(self) -> Instance | None:
@@ -81,17 +98,30 @@ class _Step:
     owner: Owner
     name: str
     caller: Instance | None
+    caller_skill: str | None
     routes: tuple[Route, ...] = ()
 
 
 class Extensions:
     """The extensions a project can call, each loaded once per answer."""
 
-    def __init__(self, project: Project, store: ExtensionStore, approvals: Approvals) -> None:
+    def __init__(self, project: Project, store: ExtensionStore, approvals: Approvals,
+                 config: Path | None = None) -> None:
         self._project = project
         self._store = store
         self._approvals = approvals
         self._loaded: dict[str, Extension] = {CORE_ID: project.core}
+        self._config = config
+        self._user_rules: dict[str, UserRules] = {}
+
+    def user_rules(self, extension: Extension) -> UserRules | None:
+        """Load the user rules for this use of an extension, once per answer."""
+        if self._config is None:
+            return None
+        if extension.ref not in self._user_rules:
+            file = UserRulesFile(self._config, extension.id)
+            self._user_rules[extension.ref] = file.load(extension, self._project.core)
+        return self._user_rules[extension.ref]
 
     def ids(self) -> list[str]:
         """Ids of extensions declared by the project or installed for the user."""
@@ -123,7 +153,7 @@ class Router:
         step = self._walk(address, caller, ())
         extension, core = step.owner.extension, self.project.core
         found = ResolvedSkill(address, step.owner, step.name, skill_inputs(extension, step.name, core),
-                              skill_outputs(extension, step.name, core), step.routes, step.caller)
+                              skill_outputs(extension, step.name, core), step.routes, step.caller, step.caller_skill)
         known = found.inputs.caller_schema.get("properties", {})
         unknown = [field for field in found.required_inputs if field not in known]
         if unknown:
@@ -151,43 +181,47 @@ class Router:
                               f"not make {extension_id} visible.", address=address, caller=caller.address,
                               extension=extension_id)
 
-    def _walk(self, address: str, caller: Instance | None, active: tuple[str, ...]) -> _Step:
+    def _walk(self, address: str, caller: Instance | None, active: tuple[str, ...],
+              caller_skill: str | None = None) -> _Step:
         if address in active:
             raise KernelError("route_cycle", f"Routes lead back to {address}.", chain=[*active, address])
         if len(active) >= _MAX_CROSSINGS:
             raise KernelError("route_limit", "Too many routes between instances follow each other.", address=address)
         owner, path = self.locate(address, caller)
+        owner = replace(owner, user_rules=self.extensions.user_rules(owner.extension))
         names = path.split(".")
         if len(names) > _MAX_SEGMENTS:
             raise KernelError("route_limit", "The route is too long.", address=address, maximum=_MAX_SEGMENTS)
-        step = self._enter(owner, names[0], caller, address)
+        step = self._enter(owner, names[0], caller, caller_skill, address)
         for alias in names[1:]:
             step = self._follow(step, alias, address, (*active, address))
         return step
 
-    def _enter(self, owner: Owner, name: str, caller: Instance | None, address: str,
-               routes: tuple[Route, ...] = ()) -> _Step:
+    def _enter(self, owner: Owner, name: str, caller: Instance | None, caller_skill: str | None,
+               address: str, routes: tuple[Route, ...] = ()) -> _Step:
         skills = owner.extension.manifest["skills"]
         if name not in skills:
             known = [item for item in skills if skill_rules(owner, item).enabled]
             raise KernelError("unknown_skill", f"{owner.address} has no skill {name!r}.", address=address, known=known)
         if not skill_rules(owner, name).enabled:
-            raise KernelError("skill_disabled", f"The skill {name} is switched off in {owner.address}.",
-                              address=address)
-        return _Step(owner, name, caller, routes)
+            own = instance_skill_rules(owner, name)
+            source = str(owner.user_rules.path) if owner.user_rules and own.switch is not False else owner.address
+            raise KernelError("skill_disabled", f"The skill {name} is switched off in {source}.", address=address)
+        return _Step(owner, name, caller, caller_skill, routes)
 
     def _follow(self, step: _Step, alias: str, address: str, active: tuple[str, ...]) -> _Step:
-        """Follow one name behind a skill: a route of the extension or one attached by the instance."""
+        """Follow one name behind a skill, looking first for an attached route."""
         caller = step.owner.instance or step.caller
+        caller_skill = step.name if step.owner.instance else step.caller_skill
         attached = skill_rules(step.owner, step.name).use.get(alias)
         if attached is not None:
-            return self._walk(attached, caller, active)
+            return self._walk(attached, caller, active, caller_skill)
         spec = step.owner.extension.manifest["skills"][step.name]["use"].get(alias)
         if spec is None:
             raise KernelError("unknown_skill", f"{step.owner.address}.{step.name} has no route {alias!r}.",
                               address=address, alias=alias)
         route = Route(step.owner, alias, spec)
         if parse_external(spec["target"]) is None:
-            return self._enter(step.owner, spec["target"], caller, address, (route,))
-        reached = self._walk(spec["target"], caller, active)
-        return _Step(reached.owner, reached.name, reached.caller, (*reached.routes, route))
+            return self._enter(step.owner, spec["target"], caller, caller_skill, address, (route,))
+        reached = self._walk(spec["target"], caller, active, caller_skill)
+        return _Step(reached.owner, reached.name, reached.caller, reached.caller_skill, (*reached.routes, route))

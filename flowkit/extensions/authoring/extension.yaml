@@ -1,7 +1,7 @@
 format: 2
 id: authoring
-version: 1.0.0
-description: Make FlowKit extensions out of a practice, existing instructions or a third-party skill
+version: 1.1.0
+description: Make FlowKit extensions from practices or instructions, and act on recorded remarks
 requires: {core: ">=1.0"}
 entry: overview
 
@@ -10,6 +10,7 @@ assemblies:
   design: {file: instructions/design.md}         # how to cut a practice into skills
   create: {file: instructions/create.md}
   port: {file: instructions/port.md}
+  fix: {file: instructions/fix.md}               # from recorded remarks to a rule, a change or a text
   try_out: {file: instructions/try-out.md}       # validate, run in working mode, report
 
 skills:
@@ -26,6 +27,12 @@ skills:
     outputs: contracts/ported.yaml
     instructions: [port, design, try_out]
     operations: [start]
+    delegation: {context: [core.flowkit, core.behaviour]}
+  fix:
+    description: "Act on recorded remarks about an extension or FlowKit at the owner’s request"
+    inputs: contracts/remarks.yaml
+    outputs: contracts/fixed.yaml
+    instructions: [fix]
     delegation: {context: [core.flowkit, core.behaviour]}
   manifest:
     description: "Reference: extension.yaml, instructions and named parts, routes, types, relations, layout"

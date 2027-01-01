@@ -1,0 +1,8 @@
+# What became of every remark.
+required: [target, remarks]
+properties:
+  target: Extension id, or flowkit
+  remarks: "Each id with its cause, the way chosen and how it was closed, or why it is still open"
+  changed: Rules, files and versions that were changed
+  checks: What was tried on the recorded cases and what came out, including failures
+  for_the_owner: "Commands and decisions that only a person can take, such as approving code or sending a text"

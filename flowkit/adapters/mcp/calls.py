@@ -16,7 +16,9 @@ from ..common.bindings import Binding
 from ..common.host import Host
 from ..common.projects import find_root, is_approved
 from ..common.render import error_text, result_text
-from ..common.sessions import SESSION_ARGUMENT, valid_key
+from ..common.sessions import (
+    PLUGIN_VERSION_ENV, SESSION_ARGUMENT, SessionInfo, host_session, valid_key, with_plugin_version,
+)
 from .tools import PROJECT_ARGUMENT, agent_tools, longest_call
 
 
@@ -47,8 +49,10 @@ class Caller:
         self._host = host
         self._services = services
         self._folder = host.process_folder(environ)
+        self._process_key = host.process_key(environ)
+        self._plugin_version = environ.get(PLUGIN_VERSION_ENV)
         # Without any identity the connection itself is the conversation.
-        self._fallback = host.process_key(environ) or environ.get("FLOWKIT_SESSION") or f"mcp:{uuid4().hex}"
+        self._fallback = self._process_key or environ.get("FLOWKIT_SESSION") or f"mcp:{uuid4().hex}"
 
     def call(self, params: Mapping[str, Any], cancelled: Callable[[], bool] | None = None) -> Reply:
         """Run the tool named by ``tools/call`` parameters. ``cancelled`` tells whether the client gave it up."""
@@ -61,26 +65,28 @@ class Caller:
         args = dict(given)
         session, project = args.pop(SESSION_ARGUMENT, None), args.pop(PROJECT_ARGUMENT, None)
         try:
-            key = self._key(meta, session)
-            root = self._root(key, command, project)
+            host_key = self._host.call_key(meta)
+            key = self._key(host_key, session)
+            binding = self._services.bindings.find(key)
+            root = self._root(key, command, project, binding)
         except api.KernelError as exc:
             return Reply(_content(error_text(exc.as_dict()), failed=True))
-        agent = Agent(self._services.dispatch, key, root, cancelled)
-        answer = agent.answer(command.name, self._completed(command, key, args))
+        info = self._feedback_session(key, host_key, binding) if command.name == "feedback.add" else None
+        agent = Agent(self._services.dispatch, key, root, cancelled, info)
+        answer = agent.answer(command.name, self._completed(command, binding, args))
         if not answer.result["ok"]:
             return Reply(_content(error_text(answer.result["error"]), failed=True))
         return Reply(_content(result_text(answer.result)), answer.confirm)
 
-    def _key(self, meta: Mapping[str, Any], given: object) -> str:
+    def _key(self, host_key: str | None, given: object) -> str:
         """The host knows its agents best, then the agent itself, then the process that serves it."""
-        key = self._host.call_key(meta) or (self._fallback if given is None else given)
+        key = host_key or (self._fallback if given is None else given)
         if not valid_key(key):
             raise _failed("invalid_session", f"{SESSION_ARGUMENT} must be 1 to 256 visible characters.")
         return key  # type: ignore[return-value]
 
-    def _root(self, key: str, command: api.Command, given: object) -> Path | None:
+    def _root(self, key: str, command: api.Command, given: object, binding: Binding | None) -> Path | None:
         """Choose the project and bind the session to it, so that it never sees texts of another one."""
-        binding = self._services.bindings.find(key)
         if given is None:
             root = binding.root if binding else find_root(self._folder)
         else:
@@ -103,12 +109,16 @@ class Caller:
             raise _failed("project_not_found", "There is no flowkit.yaml in this folder or above it.", path=given)
         return root
 
-    def _completed(self, command: api.Command, key: str, args: dict[str, Any]) -> dict[str, Any]:
+    def _feedback_session(self, key: str, host_key: str | None, binding: Binding | None) -> SessionInfo:
+        """Use the host's session binding and the version of the plugin serving the call."""
+        identifier = key.partition(":")[2] if key == (host_key or self._process_key) else None
+        fallback = host_session(self._host.name, identifier)
+        return with_plugin_version({**fallback, **(binding.session_info if binding else {})}, self._plugin_version)
+
+    def _completed(self, command: api.Command, binding: Binding | None, args: dict[str, Any]) -> dict[str, Any]:
         """Fill in what the wrapper knows better than the agent."""
-        if command.name == "open" and "cwd" not in args:
-            binding = self._services.bindings.find(key)
-            if binding and binding.cwd:
-                args["cwd"] = binding.cwd
+        if command.name == "open" and "cwd" not in args and binding and binding.cwd:
+            args["cwd"] = binding.cwd
         longest, limited = longest_call(self._host), _LIMITED.get(command.name)
         if limited is not None and longest is not None:
             wanted = args.get(limited, command.arguments["properties"][limited].get("default", math.inf))

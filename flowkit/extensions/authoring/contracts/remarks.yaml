@@ -1,0 +1,9 @@
+# What to fix.
+required: [target]
+properties:
+  target: {type: string, pattern: '\S', description: "Extension id, or flowkit for the program itself"}
+  remarks: {type: array, items: {type: string}, description: Remark ids as strings. Defaults to all open remarks for the target}
+  context: What the owner said about them now, for example which one matters most
+
+system:
+  mode: call.mode

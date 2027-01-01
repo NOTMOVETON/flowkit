@@ -31,6 +31,7 @@ flowchart LR
 
 | Раздел | Заметка |
 |---|---|
+| `feedback` | [адрес для замечаний](extension-feedback-address.md) |
 | `entry`, `assemblies` и тексты навыков | [как записываются тексты](extension-texts.md) |
 | `skills`, `operations`, `programs`, `secrets` | [навыки, операции, программы и секреты](extension-skills-and-code.md) |
 | `types`, `relations`, `layout`, `state`, `migrate` | [типы, связи, папки и состояние](extension-types-and-state.md) |
@@ -60,6 +61,7 @@ format: 2
 id: research
 version: 1.0.0
 description: Answer questions with evidence
+feedback: https://example.org/research/issues
 requires: {core: ">=1.0,<2"}
 entry: order                              # отдаётся при входе в экземпляр
 

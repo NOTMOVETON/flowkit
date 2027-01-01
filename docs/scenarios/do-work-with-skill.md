@@ -61,7 +61,7 @@ question: От чего зависит задержка?
 ...
 ## Instructions
 
-When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the rules of the instance and of its repository, then the instructions of the assignment.
+When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the user rules for the extension, then the rules of the instance and of its repository, then the instructions of the assignment.
 ...
 ## Work `dds`
 ...
@@ -79,7 +79,7 @@ skill: read
 
 Из-за `--work` работа стала `active`, в неё записалось `skill: read`, а эта сессия стала той, которая [ведёт](../concepts/binding.md) работу. Полный порядок текста навыка — [в его контракте](../contracts/skill-text.md).
 
-Навык вызывают словами, а выбирает его агент. С плагином навык можно назвать и прямо: `/flowkit:flowkit robotics.reading.read` в Claude Code, `$flowkit robotics.reading.read` в Codex (Codex вживую не проверен).
+Агент может выбрать навык по просьбе. Если вы знаете адрес, назовите его прямо. В Claude Code введите `/flowkit:flowkit robotics.reading.read`, в Codex — `$flowkit-v2:flowkit robotics.reading.read`.
 
 Постановку без обязательного поля FlowKit не принимает, и ничего не меняется:
 

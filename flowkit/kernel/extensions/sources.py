@@ -166,6 +166,10 @@ class Sources:
         """Add a kind that is asked before the present ones, because a folder accepts almost any text."""
         self.kinds = (kind, *self.kinds)
 
+    def find(self, source: str) -> SourceKind | None:
+        """Find the registered kind for a source without fetching it."""
+        return next((kind for kind in self.kinds if kind.accepts(source)), None)
+
     def fetch(self, source: str, *, base: Path, extension_id: str | None = None) -> ContextManager[Fetched]:
         """Open a source with the kind that understands it. One with a password in it is refused."""
         shown = without_password(source)
@@ -173,9 +177,9 @@ class Sources:
             raise KernelError("unsupported_source", "The address has a password, a token or a query in it, and FlowKit "
                               f"would record it in files that others read. Leave it out: {shown}. Git gets a password "
                               "from its credential helper; git+ssh:// needs none.", source=shown)
-        for kind in self.kinds:
-            if kind.accepts(source):
-                return kind.fetch(source, base, extension_id)
+        kind = self.find(source)
+        if kind is not None:
+            return kind.fetch(source, base, extension_id)
         shown = source.partition("?")[0]
         raise KernelError("unsupported_source", f"Unknown extension source {shown!r}.", source=shown,
                           kinds=[kind.name for kind in self.kinds])

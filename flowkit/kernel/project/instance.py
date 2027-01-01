@@ -44,12 +44,17 @@ class Visibility:
 
 @dataclass(frozen=True)
 class SkillRules:
-    """What an instance changes in one skill."""
+    """What one layer of rules changes in a skill."""
 
-    enabled: bool = True
+    switch: bool | None = None
     add: TextSource | None = None
     replace: Mapping[str, dict] = field(default_factory=dict)
     use: Mapping[str, str] = field(default_factory=dict)
+
+    @property
+    def enabled(self) -> bool:
+        """Tell whether this layer allows the skill to be used."""
+        return self.switch is not False
 
 
 @dataclass(frozen=True)
@@ -96,10 +101,17 @@ def _route_target(value: object, label: str) -> str:
     return target
 
 
-def _skill_rules(value: object, label: str) -> SkillRules:
+def parse_skill_rules(value: object, label: str, *, strict: bool = False) -> SkillRules:
+    """Read the skill changes of one instance or a set of user rules."""
     if type(value) is bool:
-        return SkillRules(enabled=value)
+        return SkillRules(switch=value)
+    if strict and value is None:
+        raise KernelError("invalid_value", f"Expected a mapping or switch in {label}.", field=label)
     node = fields(mapping(value, label), ("add", "replace", "use"), label)
+    if strict:
+        for key in ("replace", "use"):
+            if key in node and node[key] is None:
+                raise KernelError("invalid_value", f"Expected a mapping in {label} {key}.", field=f"{label} {key}")
     return SkillRules(
         add=parse_text_source(node["add"], f"{label} add") if "add" in node else None,
         replace={key: _replacement(section, f"{label} replace {key}")
@@ -158,7 +170,7 @@ def read_instance(text: str, source: str = INSTANCE_FILE) -> tuple[InstanceConfi
         visibility=reader.take(lambda: _visibility(data.get("extensions", "all")), Visibility()),
         places={**{key: key for key in _PLACES}, **reader.each({"places": places}, "places", "place", string)},
         state=reader.each(data, "state", "state part", boolean),
-        skills=reader.each(data, "skills", "skill", _skill_rules),
+        skills=reader.each(data, "skills", "skill", parse_skill_rules),
         types=reader.each(data, "types", "type name", parse_note_type),
         secrets=reader.each(data, "secrets", "secret", secret_name))
     return config, reader.problems
@@ -290,7 +302,7 @@ def _checks(config: InstanceConfig, path: str, extension: Extension, core: Exten
         yield partial(locations.read, path, config.rules, "rules")
     for skill, rules in config.skills.items():
         if skill in manifest["skills"]:
-            yield from _skill_checks(rules, skill, path, extension, core, locations)
+            yield from skill_rule_checks(rules, skill, extension, core, partial(locations.read, path))
     yield partial(_check_type_names, config, extension, core)
     for key, node in config.types.items():
         if "template" in node:
@@ -314,25 +326,26 @@ def _check_type_names(config: InstanceConfig, extension: Extension, core: Extens
                           field="types", names=repeated)
 
 
-def _skill_checks(rules: SkillRules, skill: str, path: str, extension: Extension, core: Extension,
-                  locations: Locations) -> Iterator[Callable[[], object]]:
+def skill_rule_checks(rules: SkillRules, skill: str, extension: Extension, core: Extension,
+                      read: Callable[[TextSource, str], str]) -> Iterator[Callable[[], object]]:
+    """Give the independent checks of one skill's rules and their text sources."""
     label = f"skills {skill}"
     if rules.add is not None:
-        yield partial(locations.read, path, rules.add, f"{label} add")
+        yield partial(read, rules.add, f"{label} add")
     for assembly in rules.replace:
-        yield partial(_check_replacement, rules, skill, assembly, path, extension, core, locations)
+        yield partial(_check_replacement, rules, skill, assembly, extension, core, read)
     yield partial(_check_route_names, rules, skill, extension)
 
 
-def _check_replacement(rules: SkillRules, skill: str, assembly: str, path: str, extension: Extension, core: Extension,
-                       locations: Locations) -> None:
+def _check_replacement(rules: SkillRules, skill: str, assembly: str, extension: Extension, core: Extension,
+                       read: Callable[[TextSource, str], str]) -> None:
     label, section = f"skills {skill} replace", rules.replace[assembly]
     used = used_assemblies(extension, extension.manifest["skills"][skill]["instructions"], core, f"skills {skill}")
     if assembly not in used:
         raise KernelError("invalid_replacement", f"Skill {skill} does not use an assembly {assembly!r}.",
                           field=label, assembly=assembly, used=sorted(used))
     if "file" in section:
-        locations.read(path, TextSource(file=section["file"]), f"{label} {assembly}")
+        read(TextSource(file=section["file"]), f"{label} {assembly}")
     elif "assemble" in section:
         used_assemblies(extension, section, core, f"{label} {assembly}")
 

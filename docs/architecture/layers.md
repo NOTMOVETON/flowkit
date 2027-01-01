@@ -11,6 +11,7 @@ flowchart TB
     wrap["Обёртки"]
     commands["Таблица и группы команд"]
     changes["Изменения"]
+    feedback["Замечания"]
     operations["Операции"]
     programs["Программы"]
     sessions["Сессии"]
@@ -22,8 +23,9 @@ flowchart TB
     project["Проект"]
     ext["Расширения"]
     base["Основание"]
-    wrap --> commands --> changes
-    changes --> operations & programs
+    wrap --> commands
+    commands --> changes & feedback
+    changes & feedback --> operations & programs
     operations & programs --> sessions --> context
     context --> state & search
     state & search --> notes & secrets
@@ -53,6 +55,7 @@ Core на схеме нет, потому что это не код ядра, а
 | Операции | сессии, вводные тексты, состояние, секреты, проект, расширения |
 | Программы | секреты, проект, расширения |
 | Изменения | операции, сессии, вводные тексты, состояние, заметки, проект, расширения |
+| [Замечания](feedback.md) | секреты, расширения |
 | Группы команд | всё, что ниже |
 
 Две строки сначала удивляют.

@@ -1,6 +1,6 @@
 # Что агент получает, открыв экземпляр?
 
-`flowkit open <instance>` отдаёт вводный текст экземпляра: для чего он, его правила, папки, навыки и работы, и то, что требует внимания в нём одном. Перед ним идёт то из [вводного текста проекта](entries.md), чего сессия ещё не получала. Правила действуют только в своём экземпляре: вложенный их не наследует.
+`flowkit open <instance>` отдаёт вводный текст экземпляра: для чего он, его правила, папки, навыки и работы, и то, что требует внимания в нём одном. Перед ним идёт то из [вводного текста проекта](entries.md), чего сессия ещё не получала. Местные правила действуют в своём экземпляре. Общие правила расширения можно задать в [настройках пользователя](extension-rules.md).
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -48,7 +48,7 @@ Contains: `robotics.reading`. The rules of this instance do not apply there.
 
 ## Skills
 
-- `robotics.use-flowkit` — The manual of FlowKit by task: find, keep notes, works, other methods, assignments, settings, repairs
+- `robotics.use-flowkit` — The manual of FlowKit by task: find, keep notes, works, other methods, assignments, rules, feedback, repairs
 - `robotics.frame` — Turn a short request into a full brief without starting the job
 - `robotics.initialize` — Get to know a newly connected instance and describe what its folder already holds
 
@@ -86,7 +86,8 @@ These notes got new texts. Check whether the notes that rely on them are still r
 |---|---|---|
 | Адрес как заголовок | `context:description` | Расширение с версией, абсолютный путь папки, внешние и вложенные экземпляры, описание |
 | Тексты расширения | `context:entry:0`, `:1`, … | [`entry`](extension-texts.md) расширения, по разделу на часть. Если `entry` показывает состояние, оно берётся текущее. У экземпляра Core их нет: с них начинается любой вводный текст проекта |
-| Rules | `context:rules` | `rules` из [`instance.yaml`](instance-yaml.md) целиком |
+| User rules for `<id>` | `:context:user-rules:<id>`, общий для расширения | [Правила пользователя](extension-rules.md) для всех навыков расширения |
+| Rules | `context:rules` | `rules` из [`instance.yaml`](instance-yaml.md) целиком при входе в экземпляр |
 | What it works on | `context:facts` | Папки кода и документации и файл правил из `project` в `instance.yaml`. Факт, которым нельзя пользоваться, стоит как `Not available:` с причиной |
 | Repository rules | `context:repository` | Текст файла `project.rules`, если сессия не работает внутри `project.code` (ниже) |
 | Folders | `context:folders` | Папки, описанные в карте, с описаниями |

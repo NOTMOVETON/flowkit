@@ -50,10 +50,22 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.Argument
     _add_common(parser, root=None, session=None, json=False)
     verbs = parser.add_subparsers(dest=COMMAND, required=True, metavar="COMMAND", parser_class=_Verb)
     single: dict[str, argparse.ArgumentParser] = {}
+    feedback = None
     for command in api.COMMANDS:
         about = command.description + _AUDIENCES.get(command.audience, "")
-        verb = single[command.name] = verbs.add_parser(command.name, help=about, description=about,
-                                                       usage=_usage(command))
+        name = command.name
+        if name.startswith("feedback."):
+            if feedback is None:
+                description = "Record, review and close feedback."
+                group = single["feedback"] = verbs.add_parser("feedback", help=description, description=description)
+                feedback = group.add_subparsers(required=True, metavar="COMMAND")
+            verb = feedback.add_parser(name.removeprefix("feedback."), help=about, description=about,
+                                       usage=_usage(command, name.replace(".", " ", 1)))
+            verbs.choices[name] = verb
+            verb.set_defaults(**{COMMAND: name})
+        else:
+            verb = verbs.add_parser(name, help=about, description=about, usage=_usage(command, name))
+        single[name] = verb
         _add_arguments(verb, command)
         # The same options after the command. A default here would hide a value given before it.
         _add_common(verb, root=argparse.SUPPRESS, session=argparse.SUPPRESS, json=argparse.SUPPRESS)
@@ -77,10 +89,10 @@ def common_first(argv: Sequence[str]) -> list[str]:
     return [*moved, *rest]
 
 
-def _usage(command: api.Command) -> str:
+def _usage(command: api.Command, name: str) -> str:
     """Return the command line with what may be left out in brackets."""
     properties, required = command.arguments["properties"], command.arguments["required"]
-    words = ["flowkit", command.name, "[options]"]
+    words = ["flowkit", name, "[options]"]
     words += [f"{_flag(name)} {name.upper()}" for name in required if name not in command.positional]
     for name in command.positional:
         word = name.upper() + (" ..." if properties[name].get("type") == "array" else "")
@@ -112,7 +124,7 @@ def _add_wrappers(verbs: Any) -> dict[str, argparse.ArgumentParser]:
     hook.add_argument("event", nargs="?", help="Handler to run instead of the one for the event in the input.")
     about = "Show all commands, or how to use one."
     shown = verbs.add_parser("help", help=about, description=about)
-    shown.add_argument("topic", nargs="?", metavar="COMMAND")
+    shown.add_argument("topic", nargs="*", metavar="COMMAND")
     # They change nothing here, but whoever writes them with every command may do so with this one too.
     _add_common(shown, root=argparse.SUPPRESS, session=argparse.SUPPRESS, json=argparse.SUPPRESS)
     return {"mcp": mcp, "hook": hook, "help": shown}

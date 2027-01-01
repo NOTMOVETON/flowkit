@@ -27,7 +27,8 @@ def test_a_session_starts_with_the_project_entry(space, services):
     assert (errors, code) == ("", 0) and set(answer["hookSpecificOutput"]) == {"hookEventName", "additionalContext"}
     assert "- `notes`" in text and "`codex:thr_main`" in text and "`codex:<agent id>`" in text
     assert "every call takes it as `_session`, the command line as `--session`" in text
-    assert services.bindings.find("codex:thr_main").root == space.root
+    binding = services.bindings.find("codex:thr_main")
+    assert binding.root == space.root and binding.session_info == {"host": "codex", "id": "thr_main"}
 
 
 def test_the_budget_counts_bytes(space, services):

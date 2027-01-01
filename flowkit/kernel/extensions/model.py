@@ -62,9 +62,9 @@ class Extension:
         """Whether anything in the extension runs on the computer, so that a person has to approve it."""
         return bool(self.operations or self.programs)
 
-    def read(self, relative: str) -> str:
+    def read(self, relative: str, *, reject_hardlinks: bool = False) -> str:
         """Read a text file that belongs to the extension."""
-        return read_text(self.root, self._own(relative))
+        return read_text(self.root, self._own(relative), reject_hardlinks=reject_hardlinks)
 
     def file(self, relative: str) -> Path:
         """Return the full path of a file that belongs to the extension."""

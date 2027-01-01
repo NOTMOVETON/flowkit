@@ -61,8 +61,11 @@ def test_explicit_additions_and_facts_win(delegated):
 
 def test_a_one_off_call_can_be_delegated(lab, delegated):
     text = delegated("ext:study.check", caller="code").text
-    ordered(text, "## The project of the caller", "# ext:study.check", "Compare the cited wording.")
+    ordered(text, "Keep the example reproducible.", "## The project of the caller", "# ext:study.check",
+            "Compare the cited wording.", "Record decisions in the lab documentation.")
     assert "Rules of the instance" not in text
+    alone = delegated("ext:study.check").text
+    assert "The project of the caller" not in alone and "Keep the example reproducible." not in alone
 
 
 @pytest.mark.parametrize(("options", "code"), [

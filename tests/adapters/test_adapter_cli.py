@@ -99,6 +99,15 @@ def test_help_brackets_what_may_be_left_out(run):
     assert "Needed unless the record is removed" in " ".join(shown.split())
 
 
+def test_feedback_help_accepts_spaced_and_dotted_names(run):
+    help_text = run("help", "feedback", "add")[1]
+    assert "usage: flowkit feedback add" in help_text
+    assert all(f"--{name}" in help_text for name in ("words", "expected", "actual", "files"))
+    assert run("help", "feedback.add")[1] == help_text
+    group_help = run("help", "feedback")[1]
+    assert all(name in group_help for name in ("add", "list", "show", "close", "report"))
+
+
 def test_an_optional_list_may_follow_an_option():
     parser, _ = build_parser()
     given = vars(parser.parse_args(["set", "notes", "works.x", "--session", "s", "title=X", "now=Y"]))
@@ -146,6 +155,55 @@ def test_the_shell_of_a_claude_session_has_the_key_of_its_tools(run, space, serv
     assert "# Working with FlowKit" in run("open", session="given")[1]
     monkeypatch.setenv("FLOWKIT_SESSION", "from-environment")
     assert "# Working with FlowKit" in run("open", session=None)[1]
+
+
+def test_the_shell_of_a_codex_thread_uses_the_same_session_as_its_hook(run, space, services, monkeypatch):
+    """The thread id from the shell matches the one Codex submitted to the startup hook."""
+    event = {"session_id": "thr_9", "cwd": str(space.root), "hook_event_name": "SessionStart", "source": "startup"}
+    _, errors, code = hook("codex", services, event)
+    assert (errors, code) == ("", 0)
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr_9")
+    assert "# Working with FlowKit" not in run("open", "notes", session=None)[1]
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr_10")
+    assert "# Working with FlowKit" in run("open", "notes", session=None)[1]
+    monkeypatch.setenv("FLOWKIT_SESSION", "another")
+    assert "# Working with FlowKit" in run("open", "notes", session=None)[1]
+    assert "# Working with FlowKit" not in run("open", "notes", session="another")[1]
+
+
+@pytest.mark.parametrize(("host", "variable"), [("claude", "CLAUDE_CODE_SESSION_ID"), ("codex", "CODEX_THREAD_ID")])
+def test_feedback_from_a_shell_passes_bound_session_details(run, space, services, host, variable, monkeypatch, tmp_path):
+    transcript = str(tmp_path / "host recordings/session.jsonl")
+    event = {"session_id": "conversation", "cwd": str(space.root), "hook_event_name": "SessionStart",
+             "source": "startup", "transcript_path": transcript}
+    with monkeypatch.context() as startup:
+        startup.setenv("FLOWKIT_PLUGIN_VERSION", "2.0.4")
+        assert hook(host, services, event)[2] == 0
+    monkeypatch.setenv(variable, "conversation")
+    space.write("notes/example.md", "Example evidence")
+    argv = ["flowkit", "--words", "Exact words", "--expected", "First", "--actual", "Second",
+            "--instance", "notes", "--skill", "initialize", "--cause", "Text", "--files", "notes/example.md"]
+    code, out, error = run("feedback", "--json", "add", *argv, session=None)
+    assert (code, error) == (0, "")
+    recorded = json.loads(out)
+    assert recorded["target"] == "flowkit" and recorded["text"] == f"#{recorded['id']} · flowkit"
+    code, out, error = run("feedback", "show", recorded["id"], "--json")
+    assert (code, error) == (0, "")
+    record = json.loads(out)
+    assert record["session"] == {"key": f"{host}:conversation", "host": host, "id": "conversation",
+                                 "plugin_version": "2.0.4", "transcript_path": transcript}
+    assert (record["words"], record["expected"], record["actual"], record["cause"]) == (
+        "Exact words", "First", "Second", "Text")
+    assert (record["instance"], record["skill"], record["files"][0]["path"]) == (
+        "notes", "initialize", "notes/example.md")
+    code, out, error = run("feedback.add", *argv, session=None)
+    assert (code, error) == (0, "") and out.count("\n") == 1 and out.endswith(" · flowkit\n")
+
+
+def test_feedback_add_requires_an_approved_project(run, space):
+    space.ok("revoke")
+    code, out, error = run("feedback", "add", "flowkit", "--words", "Words", "--expected", "First", "--actual", "Second")
+    assert (code, out) == (1, "") and "project_not_approved" in error
 
 
 def test_without_a_key_commands_outside_a_terminal_share_one(run, monkeypatch):

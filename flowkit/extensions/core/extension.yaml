@@ -22,7 +22,7 @@ contracts:
 
 skills:
   use-flowkit:
-    description: "The manual of FlowKit by task: find, keep notes, works, other methods, assignments, settings, repairs"
+    description: "The manual of FlowKit by task: find, keep notes, works, other methods, assignments, rules, feedback, repairs"
     instructions: instructions/use-flowkit.md
   frame:
     description: Turn a short request into a full brief without starting the job

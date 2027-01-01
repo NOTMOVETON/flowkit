@@ -35,11 +35,11 @@ flowkit connect authoring authoring
 <!-- output -->
 ```
 Install this extension for all your projects and let agents run its operations as programs on this computer:
-  extension: authoring@1.0.0
+  extension: authoring@1.1.0
 ...
 address: authoring
 path: authoring
-extension: authoring@1.0.0
+extension: authoring@1.1.0
 ...
 ```
 
@@ -54,4 +54,6 @@ extension: authoring@1.0.0
 
 Чтобы воспользоваться `authoring` один раз и не подключать его, откройте `ext:authoring.create` ([метод на один раз](use-method-once.md)).
 
-То же самое руками описано в [самом маленьком расширении](write-smallest-extension.md).
+Для уже существующего расширения у `authoring` есть отдельный навык [разбора замечаний](feedback-fix.md).
+
+Как написать расширение руками, показывает [самый маленький пример](write-smallest-extension.md).

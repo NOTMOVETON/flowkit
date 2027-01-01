@@ -1,4 +1,4 @@
-"""No command that an agent may run writes a file outside the project, whatever paths it is given."""
+"""An agent cannot choose a destination outside the project, whatever paths it gives a command."""
 
 import pytest
 
@@ -46,16 +46,28 @@ def surrounded(sample, tmp_path, flowkit_home):
 
 
 @pytest.mark.parametrize(("command", "argument"), CASES, ids=lambda item: getattr(item, "name", item))
-def test_agents_cannot_write_outside_the_project(surrounded, tmp_path, command, argument):
+def test_agents_cannot_choose_paths_outside_the_project(surrounded, tmp_path, command, argument, user):
     project, hostile = surrounded
     properties = command.arguments["properties"]
     args = {name: USUAL[name] for name in {*command.arguments["required"], argument} if name in USUAL}
+    # Two commands have fixed destinations of their own under the user's FlowKit folders. A path
+    # passed as content must not change anything else, even in those folders.
+    permitted = set()
+    if command.name == "feedback.add":
+        args.update(words="Quote", expected="Before", actual="After", target="sample")
+        folder = user.data / "feedback"
+        permitted = {folder, folder / ".lock", folder / "sample"}
+        permitted.update(folder / "sample" / f"{n}.json" for n in range(1, 2 * len(hostile) + 1))
+    if command.name == "extension-rules":
+        folder = user.config / "rules"
+        permitted = {folder, folder / "sample.yaml", folder / "sample.yaml.lock"}
     before = everything(tmp_path, project.root)
     for value in hostile:
         given = [value] if properties[argument].get("type") == "array" else value
         for extra in ({}, {"force": True} if "force" in properties else {}):
             project.call(command.name, human=False, **{**args, argument: given, **extra})
-    assert everything(tmp_path, project.root) == before
+    after = everything(tmp_path, project.root)
+    assert {path: data for path, data in after.items() if path not in permitted} == before
 
 
 def test_commands_for_tools_are_not_for_agents(sample):

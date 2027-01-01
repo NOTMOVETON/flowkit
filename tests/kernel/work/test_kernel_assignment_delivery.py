@@ -14,8 +14,9 @@ def test_an_executor_in_another_session_gets_a_complete_answer(lab):
     ordered(text, "The example project publishes a format.",
             "## The project of the caller", f"- Code: `{lab.root}/src`",
             "# code.discuss.architecture", "question: What changed?", "scope: D7", "Required on this route: `scope`",
-            "the later one wins: the instructions of the extension, then those of the calling skill, then the rules of "
-            "the instance and of its repository, then the instructions of the assignment",
+            "the later one wins: the instructions of the extension, then those of the calling skill, "
+            "then the user rules for the extension, then the rules of the instance and of its repository, "
+            "then the instructions of the assignment",
             "### From the extension `design`", "Compare feasible designs.",
             "### From the calling skill", "Hand over a single paragraph on What changed?.",
             "### Rules of the instance `code`", "Record decisions in the lab documentation.", "Keep it local.",
@@ -60,8 +61,8 @@ def test_the_owner_as_executor_continues_its_session(lab):
     record = lab.create("owner", "r", address="code.architecture", instructions="Be brief.")
     first = lab.opened("owner", record)
     ordered(first, "Working with FlowKit", "Keep the example reproducible.", "# code\n", "Discuss before you design.",
-            "Record decisions in the lab documentation.", "# code.architecture", "Compare feasible designs.",
-            "### Rules of the instance `code`", "Keep it local.", "### From the assignment", "Be brief.",
+            "# code.architecture", "Compare feasible designs.",
+            "### Rules of the instance `code`", "Record decisions in the lab documentation.", "Keep it local.", "### From the assignment", "Be brief.",
             "## Assignment")
     assert first.count("Record decisions") == 1 and "The project of the caller" not in first
     second = lab.opened("owner", record)
@@ -163,7 +164,7 @@ def test_the_executor_folder_decides_about_repository_rules(lab, session):
     lab.write("src/AGENTS.md", "Treat this checkout as read-only.\n")
     lab.instance("code", CODE.replace("{code: ../src}", "{code: ../src, rules: ../src/AGENTS.md}"))
     record = lab.create("owner", "r", address="code.discuss.architecture", child_session=session)
-    assert ("Treat this checkout" in lab.opened(session, record)) == (session == "owner")
+    assert "Treat this checkout" in lab.opened(session, record)
     lab.ok(session, "reset")
     assert "Treat this checkout" not in lab.opened(session, record, cwd=str(lab.root / "src"))
 

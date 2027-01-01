@@ -74,6 +74,21 @@ For a person in a terminal.
 |---|---|---|
 | `<source>`, required | text | Folder, git+&lt;url>[@ref][#folder] or bundled:&lt;id>. |
 
+## `copy-extension`
+
+Make an editable copy of an installed version in a new project folder.
+
+```
+flowkit copy-extension <extension> <folder>
+```
+
+For agents and people.
+
+| Argument | Value | Meaning |
+|---|---|---|
+| `<extension>`, required | text | Installed extension: id or id@version. |
+| `<folder>`, required | text | New destination folder relative to the project root. |
+
 ## `uninstall`
 
 Remove an installed extension version.

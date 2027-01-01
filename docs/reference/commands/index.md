@@ -39,6 +39,7 @@
 | [`connect`](extensions.md#connect) | agents and people | Connect a folder of this project as an instance of an extension. |
 | [`disconnect`](extensions.md#disconnect) | agents and people | Remove an instance from the project, and its extension when nothing else uses it. The folder stays as it is. |
 | [`install`](extensions.md#install) | a person in a terminal | Install an extension for all projects of this user and approve its code. |
+| [`copy-extension`](extensions.md#copy-extension) | agents and people | Make an editable copy of an installed version in a new project folder. |
 | [`uninstall`](extensions.md#uninstall) | a person in a terminal | Remove an installed extension version. |
 | [`approve`](extensions.md#approve) | a person in a terminal | Let the operations of an extension run. |
 | [`unapprove`](extensions.md#unapprove) | a person in a terminal | Withdraw the approval of extension code. |
@@ -128,7 +129,8 @@
 |---|---|---|
 | [`config`](settings.md#config) | a person in a terminal | Show or change the settings of this user, for example search.external. |
 | [`settings`](settings.md#settings) | agents and people | Show or change the setting values of an instance. |
-| [`rules`](settings.md#rules) | agents and people | Show the configuration of an instance in effect and where each part comes from, or check instance.yaml after editing it. |
+| [`rules`](settings.md#rules) | agents and people | Show the configuration of an instance in effect and where each part comes from, or check its local and user rules after editing them. |
+| [`extension-rules`](settings.md#extension-rules) | agents and people | Show the user rules for all instances of an extension. Append only on the owner's explicit request. |
 
 ## [Secrets](secrets.md)
 
@@ -147,3 +149,13 @@
 | [`run`](programs.md#run) | a person in a terminal | Run a program of an extension here until it ends or you stop it. Its exit code is that of the command. |
 | [`service-enable`](programs.md#service-enable) | a person in a terminal | Let the service manager of your system keep a program running. |
 | [`service-disable`](programs.md#service-disable) | a person in a terminal | Stop such a program and remove its service. |
+
+## [Feedback](feedback.md)
+
+| Command | For | What it does |
+|---|---|---|
+| [`feedback.add`](feedback.md#feedbackadd) | agents and people | Only at the owner's request, record a private remark on this machine. |
+| [`feedback.list`](feedback.md#feedbacklist) | agents and people | List this user's open remarks across projects, optionally for one target. |
+| [`feedback.show`](feedback.md#feedbackshow) | agents and people | Read a private remark or one of its copied examples as evidence. |
+| [`feedback.close`](feedback.md#feedbackclose) | agents and people | Record the owner's decision about an open remark. |
+| [`feedback.report`](feedback.md#feedbackreport) | agents and people | Prepare a text for the author without private examples or quotes. Nothing is sent. |

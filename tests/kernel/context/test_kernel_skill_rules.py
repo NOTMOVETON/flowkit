@@ -9,9 +9,9 @@ def test_added_text_follows_the_extension(lab):
     lab.write("code/rules/more.md", "Check {{task.question}} twice.\n")
     lab.instance("code", "rules: Every skill rule\nskills: {architecture: {add: {file: rules/more.md}}}\n")
     text = lab.text("code.architecture", inputs={"question": "the format"})
-    ordered(text, "Every skill rule", "# code.architecture", "the later one wins: the instructions of the extension, "
-            "then those of the calling skill, then the rules of the instance", "### From the extension `demo`", "Identify where the design",
-            "### Rules of the instance `code`", "Check the format twice.")
+    ordered(text, "# code.architecture", "the later one wins: the instructions of the extension, "
+            "then those of the calling skill, then the user rules for the extension", "### From the extension `demo`",
+            "Identify where the design", "### Rules of the instance `code`", "Every skill rule", "Check the format twice.")
     assert "Check the format" not in lab.text("code.discuss", inputs={"question": "the format"})
     # The addition belongs to the skill, also when a route leads to it, but not to other instances.
     assert "Check x twice" in lab.text("code.discuss.architecture", inputs={"question": "x", "scope": "y"})
