@@ -1,154 +1,120 @@
-# How is an answer of `open` put together?
+# Как собирается ответ `open`?
 
-`open` collects sections from several areas in a fixed order, leaves out those this session has confirmed before, and cuts the rest to a given size by whole sections. Nothing is noted as told while the text is being built. The answer carries a token, and only the command `ack` with this token makes the kernel remember the sections as received.
+Ответ `open` складывается из разделов. Их по очереди дают разные части ядра: тексты Core и расширения, работы, сверка файлов, уведомления, программы. Разделы, которые сессия уже получила, выбрасываются, а если задан предел размера, лишние целиком убираются с конца. Пока текст собирается, ничего не считается ни начатым, ни сказанным: работа начинается и тексты отмечаются как отправленные, только когда ответ готов.
 
-The area `context` owns the building. It does not know works, notices or programs: each area adds its own sections through a registry. The area `sessions` owns the memory of what arrived.
+Что агент видит в итоге, описано в контрактах: [вводные тексты проекта и экземпляра](../contracts/entries.md) и [текст навыка](../contracts/skill-text.md). Здесь — как этот текст получается.
 
-## The steps
+## Кто участвует
 
-1. **The command** `_open` in `commands/context.py` checks that a person approved the project, reads what the session has confirmed, unless `full` was given, and calls the builder.
-2. **The builder** in `context/render.py` opens notes and state once and decides what the address means. Without an address it is the project, with an instance its entry, with a skill or an assignment the skill.
-3. **Providers** add sections to a `Document`. A section that the session has already is dropped here, unless it was asked for.
-4. **The skill**, if one was opened, is appended after the entries.
-5. **Fitting** in `context/fitting.py` leaves out sections from the end until the text is within `budget`.
-6. **Observers** of the opening run: a work begins, the session is noted as present in the project. If one refuses, for example because the work waits for another one, there is no answer.
-7. **What is told once is used up**: each section that is really given out may have a callback, and it runs now.
-8. **The token** is written with the names and digests of the given sections.
-9. The wrapper delivers the text and calls `ack`.
+```mermaid
+flowchart LR
+    ask["Запрос: адрес, постановка, ключ сессии"] --> entry
+    ask --> skill
+    files["Расширения, flowkit.yaml, instance.yaml, карты, состояние"] --> entry
+    files --> skill
+    subgraph build["Сборка ответа"]
+        entry["Вводные тексты: разделы от разных областей ядра"] --> fit["Подгонка под размер"]
+        skill["Навык: постановка, контракты, инструкции"] --> fit
+    end
+    fit --> answer["Текст для агента"]
+    told[("Что сессия уже получила")] --> entry
+    answer -- "после подтверждения" --> told
+```
 
-The order of the last four is what protects the reader. A section that did not fit starts no work, uses up no message and is not in the token.
+Сборка не знает, что такое работа, уведомление или программа. Каждая область ядра сама говорит, что показать при входе в проект, в экземпляр или в навык, а если сказать нечего, молчит. Поэтому новая область попадает в ответ, не трогая соседей: [какие части ядра можно заменить](extension-points.md).
 
-## Who adds what
+Разделы всегда идут в одном порядке, и это порядок важности: при нехватке места ответ сокращается с конца. Слово в первом столбце стоит в именах разделов, которые `open` перечисляет в поле `delivered`.
 
-A provider is a function `(kernel, session, scope) -> sections`. The scope says what is opened: the project, an instance or a skill. A provider that has nothing to say for a scope returns nothing.
+| Часть | Что говорит |
+|---|---|
+| `context` | Тексты Core, описание и инструкции проекта, список экземпляров; для экземпляра — его правила, папки, навыки, другие расширения |
+| `state` | Активные работы проекта, все работы экземпляра или запись работы, ради которой открыт навык |
+| `git` | Что git на этой машине ещё не умеет сливать файлы FlowKit |
+| `storage` | Какие файлы требуют внимания и что дали правила на изменение |
+| `notices` | У каких заметок, на которые опираются другие, новый текст |
+| `programs` | Какие программы может запустить человек |
+| `following` | Как узнавать о происходящем в этом экземпляре |
 
-| Order | Name | Registered in | Sections |
+Тексты каждый раз читаются заново, готового ответа FlowKit не хранит. Поправленное правило или новая работа видны уже в следующем ответе.
+
+## Путь одного ответа
+
+```mermaid
+sequenceDiagram
+    participant a as Агент
+    participant w as Обёртка
+    participant b as Сборка ответа
+    participant k as Области ядра
+    participant m as Память сессии
+    a->>w: open robotics.frame и постановка
+    w->>b: адрес, ключ сессии, предел размера
+    b->>m: что эта сессия уже получила?
+    b->>b: найти навык, проверить постановку
+    b->>k: что сказать о проекте и экземпляре?
+    k-->>b: разделы
+    b->>b: убрать известное, добавить навык, подогнать под размер
+    b->>k: навык открыт, начать работу
+    b->>m: записать, что вошло в ответ
+    b-->>w: текст и метка ответа
+    w-->>a: текст
+    w->>m: подтвердить метку
+```
+
+Порядок последних шагов защищает читателя. Сначала решается, что поместилось, и только потом что-то меняется. Раздел, который не вошёл, не начинает работу, не тратит сообщение, которое показывают один раз, и не считается полученным. Зачем нужна метка и что значит её подтвердить, рассказано в заметке [как FlowKit не повторяет сессии одно и то же](delivery-once.md).
+
+Постановка проверяется до того, как собраны разделы. Если она не подходит к контракту навыка, сессия не получит инструкций к делу, которое не определено.
+
+Один раздел не только читает. При входе в экземпляр FlowKit сверяет его файлы с картой, а при входе в проект — файлы всех экземпляров. При этом карта следует за перемещёнными файлами и [срабатывают правила на изменение](change-rules.md). Если правило запускает операцию, `open` ждёт её конца. Сверка останется сделанной, даже если потом `open` откажет.
+
+## Из чего складывается навык
+
+Адрес может вести к навыку напрямую или по маршруту: навык вызывает другой навык, в том числе чужого расширения, а экземпляр добавляет к ним свои маршруты. Сборка проходит маршрут до конца и собирает всё, что по дороге добавили вызывающие. Потом она складывает части:
+
+1. адрес и описание навыка;
+2. постановка: каждое значение стоит под своим источником — от заказчика, от FlowKit, из настроек экземпляра, по умолчанию;
+3. контракты входа и результата в том виде, в каком их написал автор;
+4. инструкции четырьмя слоями: расширение, вызывающий навык, правила экземпляра, поручение;
+5. навыки и операции, которые можно вызвать: описание и контракты, без инструкций и без кода;
+6. запись работы, если навык открыт ради неё.
+
+FlowKit только ставит слои в этом порядке и подписывает, чей каждый. Если два текста спорят, верен более поздний, и об этом сказано в самом ответе. Противоречий FlowKit не ищет: агент видит оба текста. Полный порядок старшинства — в контракте [о местных правилах](../contracts/local-rules.md).
+
+Инструкции составлены из именованных частей, и экземпляр может заменить часть своей. Маршрут длиннее 100 переходов, вложенность глубже 96 уровней или больше 4096 ссылок в одном тексте дают отказ. Обрезанной инструкции не бывает.
+
+## Три вида ответа
+
+| | Сессия открывает навык сама | Исполнитель из другой сессии открывает поручение | `brief` |
 |---|---|---|---|
-| 100 | `context` | `context/entry.py` | Texts of Core, description, instructions, instances; for an instance also folders, skills, extensions, rules, facts |
-| 200 | `state` | `commands/state.py` | Active works and other state; the opened work |
-| 290 | `git` | `commands/state.py` | That git needs a setup |
-| 300 | `storage` | `commands/storage.py` | Files that need attention; what change rules did |
-| 310 | `notices` | `commands/hooks.py` | Notes whose material changed |
-| 320 | `programs` | `commands/programs.py` | Programs a person can start |
-| 330 | `following` | `commands/following.py` | How to hear of changes here |
+| Вводные тексты | Те, которых у сессии ещё нет | Нет; вместо них то, что навык назвал нужным исполнителю, и пути проекта заказчика | Нет |
+| Общие правила экземпляра | Во вводном тексте | Среди инструкций | Нет |
+| Навык | Целиком | Целиком, с записью поручения в конце | Только описание и контракты |
+| След в памяти | Да | Да | Никакого |
 
-The order is also the order of importance, since fitting drops from the end. What the reader sees in each entry is a contract of its own: [What does an agent get when it opens the project or an instance?](../contracts/entries.md)
+Исполнитель не видел того, что видел заказчик, поэтому его ответ полон сам по себе: [какие тексты он получает](../contracts/delegated-context.md). Путь самого поручения описан [отдельно](assignments.md).
 
-One provider does more than read. `storage` compares files with the maps and may carry out change rules, so it takes the project lock for a moment. The other providers only look.
+## Размер
 
-## The name of a section
+Вызывающий может назвать предел, `budget`, и тогда ответ состоит из разделов, которые поместились, и строки о пропущенных. Навык считается одним разделом: половина инструкций вводит в заблуждение сильнее, чем их отсутствие. Навык, который не поместился, не открыт: работа не началась, поручение никто не занял.
 
-A section has a slot, and the name of the slot is `<address>:<provider>:<slot>`. For the project the address is empty, and `delivered` and `omitted` show the name without the colon in front: `context:core:0`. This is how the kernel recognises the same section later. For each slot it keeps the SHA-256 of the text, not the text. If the description of an instance changes, the digest differs and the section comes again; the others do not.
+Другой вид предела, `limit_bytes`, вместо сокращения отказывает. Он для тех, кому нужен ответ целиком. Как выбирать — в контракте [о размере ответа](../contracts/answer-size.md).
 
-The project below has the instance `robotics` with one note. The script calls the kernel as a wrapper does; `python` is the interpreter of the environment FlowKit is installed in.
+Обёртка добавляет к вводному тексту абзац от себя: как называются инструменты в этой среде и, где это нужно, какой ключ у сессии. Он не раздел, и ядро о нём не знает, поэтому обёртка заранее вычитает его размер из предела.
 
-<!-- setup
-flowkit init
-mkdir -p robotics/claims && echo "# Захват" > robotics/claims/grip.md
-flowkit connect core robotics --name robotics --description "Wiki about robots"
-flowkit register robotics claims/grip.md --about "Why the gripper slips"
-bin="$(dirname "$(command -v flowkit)")"
-{ echo '#!/bin/sh'; echo "PYTHONPATH='$(sed -n "3s/.*'\(.*\)'.*/\1/p" "$bin/flowkit")' exec '$(sed -n '1s/^#!//p' "$bin/flowkit")' \"\$@\""; } > "$bin/python"
-chmod +x "$bin/python"
--->
-<!-- file: opening.py -->
-```python
-from flowkit.kernel.api import dispatch
+## Когда что-то не получилось
 
-def opened(title, address, **options):
-    answer = dispatch("open", {"address": address, **options}, session="s-1")
-    print(title)
-    for state in ("delivered", "omitted"):
-        for name in answer[state]:
-            print(f"  {state} {name}")
-    return answer
+| Что случилось | Что получит агент |
+|---|---|
+| Ответ не дошёл | Подтверждения нет, и следующий `open` даст те же тексты |
+| Вызов отменили | Перед началом работы сборка спрашивает, ждут ли ещё ответа. Если нет — отказ `cancelled`, и ничего не начато |
+| Работу нельзя начать, она ждёт другую | Отказ вместо ответа, поручение снова свободно |
+| Один экземпляр сломан | Вход в проект называет его с причиной и показывает остальные; отказ получит только тот, кто открывает его самого |
+| Не читается карта или файл состояния | Строка с причиной на месте раздела, остальное как обычно |
+| Не поместилась даже строка о пропущенном | Отказ `context_overflow` |
+| Раздел не удалось составить по другой причине | Отказ на весь ответ |
 
-entry = opened("1. instance", "robotics")
-skill = opened("2. a skill, nothing confirmed", "robotics.frame")
-dispatch("ack", {"token": skill["token"]}, session="s-1")
-opened("3. the skill again", "robotics.frame")
-opened("4. the instance again", "robotics")
-# Room for the entries and one more line. A fixed number would mean something else in a folder with a longer path.
-opened("5. the skill in little space", "robotics.frame", full=True, budget=len(entry["text"]) + 200)
-```
+## Почему так
 
-<!-- run -->
-```sh
-python opening.py
-```
+- **Тексты лежат в расширениях, а не в ядре.** Ядро знает порядок и правила сборки, а слова берёт из Core и метода: [почему стандартные тексты вынесены в Core](../decisions/core-holds-the-texts.md).
+- **Правила репозитория не повторяются.** Если сессия работает внутри кода, среда агента уже прочитала `AGENTS.md` сама, и сборка его пропускает: [почему они не копируются в экземпляр](../decisions/repository-rules.md).
 
-<!-- output -->
-```
-1. instance
-  delivered context:core:0
-  delivered context:core:1
-  delivered context:description
-  delivered robotics:context:description
-  delivered robotics:context:skills
-2. a skill, nothing confirmed
-  delivered context:core:0
-  delivered context:core:1
-  delivered context:description
-  delivered robotics:context:description
-  delivered robotics:context:skills
-  delivered robotics.frame
-3. the skill again
-  delivered robotics.frame
-4. the instance again
-  delivered robotics:context:description
-  delivered robotics:context:skills
-5. the skill in little space
-  delivered context:core:0
-  delivered context:core:1
-  delivered context:description
-  delivered robotics:context:description
-  delivered robotics:context:skills
-  omitted robotics.frame
-```
-
-Five things can be read from this. Answer 2 repeats the entries although answer 1 had them, because nobody confirmed answer 1. After the confirmation, answer 3 is the skill alone. Its instructions come every time: a skill has no slot. Answer 4 leaves out the project part, which only precedes the instance, but gives the sections of the instance itself, since these were asked for. In answer 5 the skill did not fit. It is one section and is given whole or not at all, because half of its instructions would mislead, so in this answer the skill was not opened.
-
-## What a skill consists of
-
-The builder turns the address into a skill in `context/routing.py`, following routes that extensions and instances declare. A route may lead to a skill of another extension; at most 100 crossings are followed. Then it adds, in this order:
-
-1. the address and description;
-2. the brief, sorted by where each value came from (`context/inputs.py`);
-3. both contracts as their author wrote them;
-4. the instructions in layers (`context/bindings.py`): the extension, the calling skill, the rules of the instance, the assignment. Where they disagree, the later layer wins, and the text says so;
-5. the skills and operations it may use, with their contracts and without their code;
-6. sections of providers for a skill, such as the record of the work.
-
-Named parts and placeholders in texts are expanded in `context/parts.py`, at most 96 levels deep and 4,096 references in one text. Beyond that the answer is an error and never a cut text. The rules for authors are in [What does an agent get when it opens a skill?](../contracts/skill-text.md)
-
-If a layer of instructions has a text that the entry of this session gave already word for word, it is left out. For an assignment the builder does the opposite step: its executor has seen no entry, so the texts it gets are remembered as if the entry had given them.
-
-## Who holds what
-
-| Fact | Owner | Kept |
-|---|---|---|
-| The texts | extensions, `flowkit.yaml`, `instance.yaml`, maps, state | in the project and the installed extensions; read anew for each answer |
-| Which section is told once | the provider, by giving it a slot | nowhere, it follows from the code |
-| What a session has received | `sessions/delivery.py` | digests in the database of this machine |
-| What an unconfirmed answer contained | the same | at most 256 tokens for a session, the oldest are dropped |
-| How much the environment passes on | the wrapper | as `budget` in the call |
-
-The memory can always be thrown away. `reset` does it for one session, and a wrapper calls it when the environment has cleared or compacted the history. The texts are then given once more.
-
-## When something goes wrong
-
-**The answer never arrives.** There is no `ack`, so the next `open` gives the same sections. Told twice is the harmless side, and it is chosen everywhere here. A late `ack` may add a missing slot but never replaces the digest of a newer text. An unknown token changes nothing, and the answer is `acknowledged: false`; a text that cannot be a token is refused with `invalid_delivery`.
-
-**The call is cancelled.** The kernel asks after the text is built and before the observers run. The answer is `cancelled`, no work has begun and no token exists.
-
-**One instance is broken.** The entry of the project names it with the reason and goes on with the others. Opening the broken instance itself ends with `broken_instance`.
-
-**Nothing fits.** If not even the line about what was left out fits, the answer is `context_overflow`. With `limit_bytes` instead of `budget` nothing is ever left out: a longer answer is refused with the section at which it became too long, and with `required_bytes` up to there. Giving both is `invalid_request`. How to choose is in [What happens when an answer of open is too large?](../contracts/answer-size.md)
-
-**A provider fails.** An error in a provider refuses the whole answer. Providers therefore turn expected trouble into a line of text, for example "cannot be checked" with the reason.
-
-## What is not a section
-
-What an environment needs to know beside the texts of FlowKit belongs to the wrapper: after the project entry it adds a short paragraph about the names of the tools and, where the environment does not fill in the key, the key of this session. The paragraph has no slot, and the kernel does not count it; the wrapper subtracts its size from the budget before it asks.
-
-`brief` uses the same builder and leaves out the rest. It has no entries, no providers, no token and no observers, so it can be called as often as wanted without a trace. A new area that wants to be seen when an agent starts registers a provider: [Which parts of the kernel can be replaced, and where are they registered?](extension-points.md)
+Код: `flowkit/kernel/context/`

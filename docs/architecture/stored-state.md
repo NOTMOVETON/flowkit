@@ -1,53 +1,78 @@
-# Where is what stored, and what survives when it is lost?
+# Что где хранится и что можно потерять?
 
-Everything that people and agents have written lies as ordinary files in the project and belongs into git: the notes, their maps, the state of works and records, the archive, `flowkit.yaml` and each `instance.yaml`. The folder `.flowkit/` beside them is the memory of this one machine. Nothing in it is a source of truth for a note or a work, and FlowKit goes on without it. But it is not worthless either: running conversations, assignments and the text a note had before its last edit live only there.
+Всё, что написали люди и агенты, лежит в проекте обычными файлами и уходит в git: заметки, карты, работы и записи, архив, `flowkit.yaml` и `instance.yaml` каждого экземпляра. Рядом стоит папка `.flowkit/` — память одной машины. Источником истины для заметки или работы она не бывает, и без неё FlowKit продолжит работать. Но и бесполезной её не назовёшь: только в ней живут начатые поручения, привязки сессий и текст заметки до последней незарегистрированной правки.
 
-Which files a project has in detail is in [Which folders and files does FlowKit use, and what goes into git?](../contracts/folders-and-files.md) This note is about which of them is the original, who writes it, and what a loss costs.
+Третье место — папки пользователя. Там то, что относится к человеку, а не к проекту: его разрешения, установленные расширения, секреты.
 
-## Originals
+```mermaid
+flowchart TB
+    subgraph git["Проект, уходит в git: оригиналы"]
+        notes[("Заметки")]
+        maps[("Карты: имена, ссылки, редакции, контрольные суммы")]
+        state[("Состояние и архив")]
+        config[("flowkit.yaml, instance.yaml")]
+    end
+    subgraph machine[".flowkit, только эта машина"]
+        cache[("Можно построить заново: индекс поиска, разобранные карты")]
+        store[("Нельзя восстановить: сессии, поручения, события")]
+        shadow[("Копии зарегистрированных текстов")]
+    end
+    subgraph user["Папки пользователя"]
+        rights[("Разрешения и настройки")]
+        secrets[("Секреты")]
+        installed[("Расширения, модели")]
+    end
+    notes --> cache
+    notes --> shadow
+    maps --> cache
+```
 
-| File | What it decides | Written by |
+Стрелка ведёт от оригинала к тому, что из него сделано. У базы с сессиями и поручениями оригинала нет, поэтому восстановить её не из чего.
+
+Полный перечень файлов с их местами — в [контракте о папках и файлах](../contracts/folders-and-files.md). Здесь речь о том, что из них оригинал и чего стоит потеря.
+
+## Оригиналы
+
+| Файл | Что он решает | Кто пишет |
 |---|---|---|
-| The notes | Their text | anybody, with any editor |
-| `map.yaml` of an instance | Which files are notes, their ids, types, descriptions, links, editions and the digest of the registered text | `storage/register.py`, `storage/links.py`, `storage/describe.py` |
-| `state/<part>.yaml` | Works, records, documents | `state/service.py`, through `set` and operations |
-| `archive/` | Closed works, and editions that a link is pinned to | `state/closing.py`, `storage/archive.py` |
-| `instance.yaml` | The extension of the folder, settings, local rules | `connect`, `settings`, the owner |
-| `flowkit.yaml` | The extensions and their versions, the connected folders | `connect`, `upgrade`, the owner |
+| заметки | свой текст | кто угодно, любым редактором |
+| `map.yaml` экземпляра | какие файлы — заметки; их имена, типы, описания, ссылки, редакции и контрольная сумма зарегистрированного текста | [блок заметок](notes-storage.md) |
+| `state/` | работы, записи, документы | [блок состояния](works-state.md), через `set` и операции |
+| `archive/` | закрытые работы и редакции, на которые ещё ссылаются | он же вместе с блоком заметок |
+| `instance.yaml` | расширение папки, настройки, местные правила | `connect`, `settings`, владелец |
+| `flowkit.yaml` | расширения с версиями, подключённые папки | `connect`, `upgrade`, владелец |
 
-These files are read again for each command. There is no copy in a database that could disagree with them, so an edit by hand or a `git pull` takes effect with the next command and needs no import.
+Эти файлы читаются заново для каждой команды. Копии в базе, которая могла бы с ними разойтись, нет, поэтому ничего не надо импортировать: правка руками и `git pull` действуют сразу.
 
-Two kinds of originals do not go into git. Secrets lie in `.secrets/` or with the user, and no other place has them. Approvals, installed extensions and settings lie in the folders of the user, outside every project, so that a project cannot approve itself: [Where do approvals lie, and why outside the project?](../decisions/approvals-outside-the-project.md)
+Два вида оригиналов в git не попадают. Секреты лежат в `.secrets/` или у пользователя, и больше их взять неоткуда. Разрешения лежат вне проектов, [чтобы проект не мог разрешить себя сам](../decisions/approvals-outside-the-project.md).
 
-## The memory of the machine
+## Память машины
 
-| Place in `.flowkit/` | Content | Can it be made again? |
-|---|---|---|
-| `maps.json` | The parsed maps with the digests of their files | Yes, at once |
-| `digests.json` | Digests of files with their size and times, so that `check` need not read all of them | Yes, by reading the files |
-| `index/` | Search index and vectors | Yes. Words take a moment, vectors may take minutes |
-| `shadow/<address>/<id>` | The text of each note as it was registered last | Only for notes whose file is unedited. The text before an edit is gone, unless git has it |
-| `signals/` | One small file for each session, changed when there is news | Yes, it has no content |
-| `lock`, `store.lock`, `tasks/` | Locks | Yes |
-| `store.sqlite3` | What sessions and FlowKit remember, below | No |
+| Что в `.flowkit/` | Можно ли сделать заново |
+|---|---|
+| Разобранные карты и контрольные суммы файлов | да, сразу |
+| Индекс поиска | да; слова — быстро, векторы — иногда минуты |
+| Копии зарегистрированных текстов | только для заметок, которые с тех пор не правили. Прежний текст изменённой заметки пропадёт, если его нет в git |
+| Сигнальные файлы сессий, блокировки | да, содержания в них нет |
+| База: сессии, поручения, события | нет |
 
-The database is one file, but it has no common owner. Each area declares its own tables with a version, in the module that uses them, and brings them up to date when it opens them (`io/store.py`). An area never reads the tables of another one.
+База — один файл, но общего хозяина у неё нет. Каждый блок ведёт в ней свои таблицы, сам обновляет их вид и чужих не читает. Поэтому новый блок заводит себе память, не договариваясь с остальными.
 
-| Tables | Module | What is lost with them |
-|---|---|---|
-| `delivery` | `sessions/delivery.py` | Which texts a session has. They are given once more |
-| `assignments`, `attachments` | `sessions/assignments.py`, `attachments.py` | Open assignments and their results. The executor cannot hand in any more |
-| `receipts` | `sessions/receipts.py` | That a request was already carried out. A repeated `call` would run again |
-| `notices` | `sessions/notices.py` | Notices that a material of a note has changed |
-| `outside` | `sessions/outside.py` | Which edits count as somebody else's |
-| `state` | `state/memory.py` | Which fields a session has seen, and who is at which work |
-| `following`, `changes`, `noticed`, `works` | `hooks/` | What a session is bound to, and events it was not told yet |
-| `hooks` | `hooks/log.py` | For which texts a change rule has already run |
-| `programs` | `programs/runs.py` | Which programs run now. They go on running |
+| Чья память | Что пропадёт вместе с ней |
+|---|---|
+| [Полученные тексты](delivery-once.md) | какие тексты у сессии уже есть. Она получит их ещё раз |
+| [Поручения](assignments.md) с вложениями | начатые поручения. Исполнителю некуда сдать результат |
+| Квитанции [операций](operation-run.md) | что вызов уже выполнен. Повтор запустит код снова |
+| Уведомления | отметки, что у заметки изменилась опора |
+| Чужие правки | какие правки ждут решения владельца |
+| Память о состоянии | какие поля сессия видела и кто занят какой работой |
+| [Привязки и события](events.md) | за чем сессия следила и чего ей ещё не сказали |
+| Сработавшие правила на изменение | для каких текстов правило уже выполнено |
+| [Запущенные программы](programs.md) | что именно запущено. Сами программы продолжат работать |
 
-## Losing it, step by step
+## Как выглядит потеря
 
-The project below has two linked notes, and the session follows the instance. One note was edited and not registered when the folder `.flowkit` disappears, as it would in a fresh clone or after `git clean -fdx`.
+В проекте две связанные заметки, сессия следит за экземпляром. Одну заметку поправили и не зарегистрировали, и тут папка `.flowkit` пропала. То же будет в свежем клоне или после `git clean -fdx`.
 
 <!-- setup
 flowkit init
@@ -90,9 +115,9 @@ incoming: []
 bound: []
 ```
 
-The notes, their ids and the link are all there, since they are in the map. The edit is found too, because the map has the digest of the registered text. It is marked `outside: true`: nobody remembers that this session worked here before. The binding is gone, and the session has to `follow` again.
+Заметки, имена и ссылка на месте: они записаны в карте. Правка тоже нашлась, потому что в карте есть контрольная сумма прежнего текста. Но она помечена как чужая, `outside: true`: никто не помнит, что эта сессия здесь уже работала. Привязка пропала, и `follow` придётся вызвать снова.
 
-What cannot be answered any more is what the note said before:
+А вот на вопрос, что было в заметке раньше, ответить больше некому:
 
 <!-- run: fails -->
 ```sh
@@ -108,36 +133,20 @@ error:
     path: claims/grip.md
 ```
 
-If the project is in git, `git diff` still shows the difference. Otherwise the owner decides about the text as it is now, with `accept`.
+Если проект в git, разницу покажет `git diff`. Если нет, владелец решает о тексте в его нынешнем виде, командой `accept`.
 
-This is why deleting `.flowkit/` is a last resort and not a cleaning. It helps when the database itself is damaged (`store_error`) or was written by a newer FlowKit (`incompatible_store`). For search alone `flowkit index rebuild` is enough. The symptoms and the smaller steps are in [How do I find out what is broken and repair it?](../scenarios/repair-project.md)
+Поэтому удалять `.flowkit/` — крайнее средство, а не уборка. Оно помогает, когда повреждена сама база (`store_error`) или её записал более новый FlowKit (`incompatible_store`). Для поиска хватит `flowkit index rebuild`. Шаги поменьше описаны в [сценарии починки](../scenarios/repair-project.md).
 
-## How a write stays whole
+## Где место новому
 
-**One file.** A file is never changed in place. The new text goes into a temporary file `.flowkit-write-<hex>` in the same folder, is flushed to the disk and takes the place of the old one by renaming. A reader sees the old text or the new one. If the computer stops in between, a temporary file may stay behind; it is no note and may be deleted.
+Когда в FlowKit появляется что-то, что надо помнить, место выбирают одним вопросом: что с этим станет в свежем клоне?
 
-**Several files.** Where one action has to change several files, for example an upgrade that converts state, `replace_files` in `io/content.py` keeps the earlier contents and puts them back if one of the writes fails. This protects against an error and not against a power cut.
+- «Останется» — это файл проекта, в таком виде, чтобы git мог его [сливать](branch-merging.md).
+- «Начнётся заново» — это таблица в базе машины.
+- «Вычислится» — хранить не надо вовсе или только как кэш вместе с контрольной суммой того, из чего он сделан.
 
-**Several processes.** Whoever changes files of the project holds the project lock, an exclusive `flock` on `.flowkit/lock`. It works between processes and disappears with the process that held it, so there is no lock to remove by hand after a crash. It is not reentrant: commands take it, and the functions they call expect it. Things that last long have a lock of their own in `tasks/`, taken before the project lock and never after it, so that two commands cannot wait for each other.
+Легко ошибиться с вопросом «кто сейчас ведёт эту работу». Похоже на поле работы, но верно это только на одной машине и недолго. Поэтому оно в базе, а состояние работы, которое после `git pull` должны увидеть все, — в `works.yaml`.
 
-**The database.** Every access is one transaction. A process waits up to 15 s for another one and then answers `store_busy`; repeating the same request is safe.
+Почему прерванная запись ничего из этого не портит, объясняет [следующая заметка](safe-writing.md). Что процесс держит просто в памяти, сказано [отдельно](long-lived-processes.md).
 
-Editors and git do not take the project lock. If a person saves a note while FlowKit registers it, the digest in the map belongs to one of the two texts, and the next `check` shows the other as an edit.
-
-## The order of writes
-
-Where files and memory are both written, the original comes first. If the process dies in between, what is missing is something that can be noticed or made again.
-
-| Action | Order | If it stops half-way |
-|---|---|---|
-| Register a note | map, then copy in `shadow/`, then observers | The note is registered. `revert` may lack its text, notices of this edition may be missing |
-| Register a note that came from another instance | handed over first, then the rest is checked | See [What does registering a note do, and what does it refuse?](../contracts/registration.md) |
-| Close a work | archive, then the live file | The work is in both and never in neither. Closing it again finishes the job |
-| Save what an operation changed | state files, then the receipt | A repeated request runs the operation again |
-| Answer with texts told once | answer, then confirmation | The texts come again |
-
-## What this means for a new feature
-
-Ask what happens to it in a fresh clone. If the answer has to be "it is still there", it belongs into a file of the project with a form that git can merge, and into the area that owns this file. If the answer may be "it begins anew", it belongs into a table of its own in the database. A value that can be computed from the originals belongs into neither, or into a cache with the digest of what it was computed from, as `maps.json` does it. What a process may keep in memory between two commands is a further step and has rules of its own: [What does a process keep between two commands?](long-lived-processes.md)
-
-The close case that is easy to get wrong is the state of a work. "Who works on it right now" looks like a field of the work and is not one. It is true only on this machine and only for a while, so it is in the database (`presence`), while the status, which everybody has to see after a `git pull`, is in `works.yaml`.
+Код: `flowkit/kernel/io/`, а таблицы базы — у каждого блока свои

@@ -1,114 +1,93 @@
-# What does a process keep between two commands?
+# Что процесс держит в памяти между командами?
 
-By default nothing: a command builds what it needs and leaves nothing behind. A process that runs many commands can own one object `Kept` and pass it to every `dispatch`. The kernel then puts four kinds of costly things there: loaded models, parsed maps, the word stems of search and the vectors of search. Before it uses the maps or vectors again, it checks that the files behind them are the same. What nobody has asked for during 10 minutes is let go.
+Обычно ничего: команда собирает всё нужное, отвечает, и процесс заканчивается. Исключение одно — MCP-сервер плагина. Он живёт столько же, сколько сессия, выполняет много команд и держит между ними четыре дорогие вещи: загруженную модель поиска, разобранные карты, основы слов и векторы. Чем не пользовались 10 минут, то он отпускает.
 
-Only the MCP server is such an owner today. Every command line call and every hook is a process of its own and ends with its command.
+Держать это надёжно, потому что перед каждым использованием проверяется, не изменились ли файлы, из которых вещь сделана. Потерять это не страшно: следующая команда сделает всё заново.
 
-## Why it exists
+## Зачем это нужно
 
-Everything the kernel does is quick enough from nothing except for one thing: a search by meaning has to load a model first. A search in a fresh process therefore takes about ten times as long as in one that has everything already; the measured times are in [Which search models are there, and what does each need?](../contracts/search-models.md) An agent that searches ten times in a session would wait for the loading ten times.
+Всё, кроме одного, FlowKit достаточно быстро делает с нуля. Но для смыслового поиска надо сначала загрузить модель, и в новом процессе такой запрос занимает примерно в десять раз больше времени, чем там, где модель уже в памяти ([измерения](../contracts/search-models.md)). Агент, который за сессию ищет десять раз, десять раз бы ждал.
 
-Keeping things has a price. Every open session has an MCP server of its own, so three sessions would hold three models in memory all day. This is why idle things are let go.
+У удобства есть цена: сервер у каждой открытой сессии свой. Три сессии держали бы в памяти три модели целый день. Поэтому простаивающее и отпускают.
 
-## What is kept
+## Как устроен сервер
 
-| Thing | Key | How it is known to be current |
-|---|---|---|
-| Parsed maps of a project | `("maps", <root>)` | The digest of each `map.yaml` is computed for every command and compared |
-| Stems of words | `"normalizer"` | The stem of a word never changes |
-| Matrix of vectors, and that no chunk lacks one | `("vectors", <index folder>)`, `("complete", <index folder>)` | A stamp from the state of the index: the file, its rows, the number of chunks and the highest chunk |
-| A loaded model | its name, revision and number of threads | The files of a revision do not change. Another model or revision has another key |
-
-The object itself is in `flowkit/kernel/io/kept.py` and knows none of these. It has one important method, `get(key, make)`: it gives the thing with this key, and calls `make` if there is none.
-
-- Two threads that ask for the same key at the same time get the same object; the second waits until the first has made it. Threads with other keys are not held up.
-- If `make` fails, nothing is kept, and the next caller tries again. A model that was missing is therefore found as soon as a person has fetched it, without a restart.
-- A command without an owner gets a `Kept` of its own, which ends with it. The code of the kernel does not have to ask whether somebody owns one.
-
-## What is never kept
-
-The project, its instances, the state, bindings, approvals and settings are read for each command. They can change at any time through another process, an editor or git, they are quick to read, and a stale approval would be a mistake with consequences.
-
-Connections to the database are not kept either. Each access opens the file, does one transaction and closes it, so a server that is only waiting holds no lock and nobody has to wait for it.
-
-There is also no state in modules of the kernel: [Which part of the kernel may use which?](layers.md)
-
-## Seen from outside
-
-The script plays a server. It owns a `Kept` with a limit of 3 seconds instead of 600 and searches; then another process registers a note; then it searches again with the same object.
-
-<!-- setup
-flowkit init
-mkdir -p robotics/claims && echo "# Захват" > robotics/claims/grip.md
-flowkit connect core robotics --name robotics --description "Wiki about robots"
-flowkit register robotics claims/grip.md --about "Why the gripper slips"
-flowkit config search.semantic off
-bin="$(dirname "$(command -v flowkit)")"
-{ echo '#!/bin/sh'; echo "PYTHONPATH='$(sed -n "3s/.*'\(.*\)'.*/\1/p" "$bin/flowkit")' exec '$(sed -n '1s/^#!//p' "$bin/flowkit")' \"\$@\""; } > "$bin/python"
-chmod +x "$bin/python"
--->
-<!-- file: server.py -->
-```python
-import subprocess, time
-from flowkit.kernel.api import Kept, dispatch
-
-kept = Kept(idle_seconds=3)
-
-def search():
-    answer = dispatch("search", {"query": "sensor", "instance": "robotics"}, session="s-1", kept=kept)
-    print("found:", [item["path"] for item in answer["results"]], "- things kept:", kept.release_idle())
-
-search()
-with open("robotics/claims/sensor.md", "w") as note:
-    note.write("# Which sensor sees the slip\n")
-subprocess.run(["flowkit", "register", "robotics", "claims/sensor.md"], stdout=subprocess.DEVNULL, check=True)
-search()
-time.sleep(4)
-print("after a pause:", kept.release_idle())
-search()
+```mermaid
+flowchart TB
+    env["Среда агента"]
+    subgraph server["Процесс MCP-сервера"]
+        one["Вызов: search"]
+        two["Вызов: wait"]
+        three["Вызов: register"]
+        kept["Общее хранилище: модель, карты, основы слов, векторы"]
+    end
+    files[("Файлы проекта и база машины")]
+    env --> one
+    env --> two
+    env --> three
+    one --> kept
+    two --> kept
+    three --> kept
+    one --> files
+    two --> files
+    three --> files
 ```
 
-<!-- run -->
-```sh
-python server.py
+Каждый вызов идёт в своём потоке, чтобы `wait` на много минут не задерживал `register` соседнего субагента. Общее у вызовов только это хранилище. Всё остальное каждый собирает себе сам, как если бы работал в отдельном процессе, а изменения проекта выстраивает в очередь [блокировка](safe-writing.md).
+
+Кроме хранилища сервер помнит ключ и папку, с которыми его запустили, — для вызовов, где они не названы.
+
+Когда среда закрывает соединение, начатые вызовы получают 10 секунд, чтобы закончить; остальные прерываются вместе с процессом. Ожидание от этого ничего не теряет: новость считается рассказанной только после того, как ответ записан.
+
+## Что хранится и почему этому можно верить
+
+| Вещь | Как узнаётся, что она ещё верна |
+|---|---|
+| Разобранные карты проекта | контрольная сумма каждого `map.yaml` считается для каждой команды и сравнивается |
+| Векторы поиска | у индекса есть отметка состояния; изменился индекс — векторы читаются снова |
+| Загруженная модель | файлы одной версии модели не меняются, другая версия хранится отдельно |
+| Основы слов | основа слова не меняется никогда |
+
+Поэтому заметку, которую зарегистрировал другой процесс, сервер находит сразу, хотя карты у него в памяти: сумма `map.yaml` стала другой.
+
+Проект, экземпляры, состояние, привязки, разрешения и настройки не хранятся никогда. Их в любой миг может изменить другой процесс, редактор или git, читаются они быстро, а устаревшее разрешение было бы опасной ошибкой. С базой машины сервер тоже не держит соединения: открыл, выполнил одну транзакцию, закрыл. Поэтому сервер, который просто ждёт, никому не мешает.
+
+## Жизнь одной вещи
+
+```mermaid
+stateDiagram-v2
+    state "Нет" as none
+    state "Делается" as making
+    state "Хранится" as held
+    [*] --> none
+    none --> making: кому-то понадобилась
+    making --> held: готова
+    making --> none: не получилось
+    held --> held: снова понадобилась, отсчёт с начала
+    held --> none: 10 минут никому не нужна
 ```
 
-<!-- output -->
-```
-found: [] - things kept: 2
-found: ['robotics/claims/sensor.md'] - things kept: 2
-after a pause: 0
-found: ['robotics/claims/sensor.md'] - things kept: 2
-```
+- Если одну вещь попросили двое сразу, делается она один раз, второй ждёт. Тех, кому нужно другое, это не задерживает.
+- Неудача не запоминается. Модель, которой не было, найдётся при первом же запросе после того, как человек её скачает; перезапускать ничего не надо.
+- Команда, которая ещё пользуется вещью, не пострадает, когда хранилище её отпустит.
+- Память после модели — сотни мегабайт. В Linux сервер сразу возвращает их системе.
 
-The note that the other process registered is found, although the maps were kept: the digest of `map.yaml` was another one, so this map was read again. The two things are the maps and the word stems. No model is among them, since search by meaning is switched off here. After the pause both are gone, and the last search made them anew.
+Следит за временем само хранилище: пока в нём пусто, в процессе ничего не работает.
 
-## When things are let go
+## Что может пойти не так
 
-`Kept` looks at the time by itself. As soon as it holds something, a timer is set for the moment at which the oldest thing could have been idle for long enough; nothing runs while nothing is kept. When a thing is let go, a command that is still using it is not disturbed, because it holds the object itself. On Linux the process then hands the freed memory back to the system, which it would otherwise keep: with a model these are hundreds of megabytes.
+**Модель не помещается в память или не загружается.** Поиск отвечает по словам и называет причину в `unavailable`. Следующий запрос попробует снова.
 
-The time belongs to the owner: the MCP server uses `Kept(600)`. An owner that gives no time keeps everything until it ends, which suits a script that does one long job.
+**Карту изменили, пока команда работает.** Команда, которая только читает, дойдёт до конца с той картой, которую прочла. Команда, которая пишет, перечитывает карту внутри блокировки.
 
-## The server as a process
+**FlowKit обновили, а сервер работает.** До конца сессии он работает по-старому, а хуки и терминал уже по-новому. Если новая версия изменила вид таблиц в базе машины, старый сервер ответит `incompatible_store`. Помогает новая сессия.
 
-The MCP server (`flowkit/adapters/mcp/server.py`) reads one message on each line and starts a thread for every tool call, so a `wait` of many minutes does not stop a `read`. All threads share the one `Kept` and nothing else of the kernel: each call has a `Kernel` of its own. Changes to the project are ordered by the project lock in the file system, as between processes. When the environment closes the connection, running calls get 10 seconds to finish; what is still running then ends with the process. A `wait` loses nothing by this, since nothing counts as told before its answer was written.
+## Что ещё стоило бы хранить
 
-It keeps two more things of its own, both small: the key and the folder it was started with, for calls that name neither.
+Почти ничего. Вещь годится, если она правда долго делается, если по контрольной сумме или отметке видно, что она ещё верна, и если после изготовления её никто не меняет, ведь пользуются ею несколько потоков. Срок давности вместо проверки не подходит.
 
-A restart loses nothing but time. All that has to survive is in files or in the database: [Where is what stored, and what survives when it is lost?](stored-state.md)
+Ближайший кандидат, который не прошёл, — сам загруженный проект. Чтобы узнать, не изменился ли он, пришлось бы перечитать почти всё, из чего он собран. Выигрыш мал, а ошибиться легко.
 
-## What can go wrong
+Держать вещи между командами может и собственная программа на Python, если она вызывает ядро напрямую. Программе расширения это не подходит: она не знает, где установлен FlowKit, и зовёт команду `flowkit` ([гарантии программ](../contracts/programs.md)).
 
-**A model does not fit into memory or cannot be loaded.** The search answers by words and names the reason under `unavailable`. The next call tries again.
-
-**A map is changed while a command runs.** The command goes on with the map as it was when it first asked for it. A command that writes reads again inside the project lock, so it never saves on top of a version that it has not seen.
-
-**The program FlowKit is upgraded while a server runs.** The server goes on with the old code until the session ends, while hooks and shell calls already use the new one. If the new version has changed the tables of an area in the database, the old server answers `incompatible_store` for them. Starting the session anew helps.
-
-## Adding something
-
-Before you put another thing there, three questions need an answer. Is it really slow to make? A few milliseconds are not worth it. How will a later command know that it is still right? It needs a digest, a stamp or a key that changes with the content; a time limit is no answer to that question. And who may change it? Threads share the object, so it is either never changed after it was made or it is replaced as a whole under its key.
-
-The nearest thing that fails this test is the loaded project itself. It is made of `flowkit.yaml`, all `instance.yaml`, the manifests of extensions and the approvals. A stamp for all of these would have to read nearly all of them, so it would save little and could be wrong.
-
-Your own program can be such an owner too. It imports `Kept` and `dispatch` from `flowkit.kernel.api` as the example does. A program of an extension should not do that but call `flowkit`, since it does not know in which environment FlowKit is installed: [What does flowkit run guarantee to a program and to its user?](../contracts/programs.md)
+Код: `flowkit/kernel/io/`, сервер — `flowkit/adapters/mcp/`

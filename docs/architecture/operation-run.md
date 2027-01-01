@@ -1,30 +1,44 @@
-# How does an operation run without holding up the project?
+# Как выполняется операция, не останавливая проект?
 
-The project lock is held twice for a moment: before the operation, while its state is read, and after it, while its result is written. In between, the code of the extension runs in a process of its own and knows nothing of the lock. It gets a copy of the state on its input and prints a proposal. The kernel then compares three versions, the state that was given, the state as it is now and the proposal, and joins them field by field. If two sides changed the same field, nothing of the proposal is written.
+Проект закрывается дважды на мгновение: перед запуском, чтобы прочитать состояние, и после, чтобы записать результат. Между ними код расширения работает в отдельном процессе с копией состояния и возвращает предложение: каким он хотел бы видеть состояние. Ядро сравнивает три версии и объединяет их по полям: что операции дали, что лежит сейчас, что она вернула. Если обе стороны изменили одно поле, из предложения не записывается ничего.
 
-So a calculation of ten minutes stops nobody from working in the same instance, and an operation can never overwrite a change that it has not seen.
+Поэтому расчёт на несколько минут никому не мешает, а операция не может затереть правку, которой не видела.
 
-## The path of one call
+## Путь одного вызова
 
-`flowkit call arm count --request-id count-1` goes through `flowkit/kernel/operations/`:
+```mermaid
+sequenceDiagram
+  participant a as Сессия агента
+  participant k as Ядро
+  participant f as Состояние проекта
+  participant p as Процесс операции
+  participant b as Другая сессия
+  a->>k: flowkit call
+  Note over k,f: проект закрыт
+  k->>k: есть ли экземпляр, разрешён ли код
+  k->>f: прочитать состояние
+  Note over k,f: проект открыт
+  k->>k: нет ли квитанции, верны ли входные данные
+  k->>p: входные данные и копия состояния
+  b->>f: своя правка
+  p-->>k: результат и предложение
+  k->>k: проверить по контрактам
+  Note over k,f: проект закрыт
+  k->>f: прочитать снова, объединить три версии, записать
+  k->>k: сохранить квитанцию
+  Note over k,f: проект открыт
+  k-->>a: результат и список изменённых частей
+```
 
-| Step | Where | Lock |
-|---|---|---|
-| 1. Wait for another call with the same request | `call_operation` in `call.py` | one lock for the request |
-| 2. Read the project and the state, find the operation, check that a person approved its code | the same | + project lock |
-| 3. Look for a receipt of this request | `sessions/receipts.py` | request only |
-| 4. Check the inputs, add system fields and settings, collect secrets | `propose` | request only |
-| 5. Run the code | `run_handler` in `handler.py` | request only |
-| 6. Check the result against the contract and the proposed state against its schema | `propose`, `run_in_instance` | request only |
-| 7. Read the project again. The instance must be the same one, with the same extension | `current_instance` | + project lock |
-| 8. Join the three versions, write the parts that changed, keep the receipt | `save_parts`, `_finish` | + project lock |
-| 9. Note that this session has seen what it changed | `state.memory` | none |
+Сам код расширения занимает на схеме одну стрелку туда и одну обратно. Всё до него решает, можно ли его запускать. Всё после решает, можно ли принять ответ. Записать состояние в обход ядра операции не дают: она возвращает содержимое, а пишет ядро.
 
-All that the code of the extension does lies in step 5. Everything before is a check that the call may run, and everything after is a check of what came back. The code itself has no way to write state: it answers with the new content of a part, and the kernel writes it.
+При второй блокировке ядро заново находит экземпляр. Если его за это время отключили или перевели на другую версию расширения, записывать результат некуда, и вызов отклоняется.
 
-## Two changes at the same time
+Поля, которые изменила операция, считаются увиденными этой сессией: она может сразу менять их через `set`. Остальные поля той же части увиденными не считаются.
 
-The example shows it. The extension `tally` has one document `summary` with two fields and an operation that counts the notes of its folder. The operation is slow: it sleeps for three seconds. While it works there is a file `running` in the folder, only so that the example can see when it has begun. These are its manifest, `tally/extension.yaml`, and the code of the operation, `tally/count.py`; the three contracts beside them only name the fields.
+## Две правки одновременно
+
+Расширение `tally` считает заметки в папке и кладёт число в документ `summary`. Операция работает три секунды. Пока она работает, рядом лежит файл `running`; он нужен только примеру, чтобы поймать этот момент.
 
 <!-- file: tally/extension.yaml -->
 ```yaml
@@ -64,7 +78,7 @@ flowkit init
 flowkit approve --path ./tally
 flowkit connect ./tally robotics/arm --name arm
 -->
-The extension is connected to the folder `robotics/arm` with the address `arm`, and a person has approved its code. While the operation runs in the background, somebody else writes the remark:
+Операция идёт в фоне, а другая сессия в это время пишет замечание в тот же документ:
 
 <!-- run -->
 ```sh
@@ -90,90 +104,42 @@ state:
     total: 1
 ```
 
-`count` was given a state without a remark, and its answer has none. Written as it stands, the answer would have deleted the remark. The kernel saw that the remark was not there when the operation began, is there now, and was not touched by the operation, so it kept it. The rules for this are in [What happens when an operation is repeated or others change the state meanwhile?](../contracts/operation-conflicts.md)
+Операция получила документ без замечания и вернула его без замечания. Если бы ядро записало ответ как есть, чужая строка пропала бы. Но ядро видит: в начале замечания не было, сейчас оно есть, операция его не трогала. Значит, оно остаётся. Что бывает, когда обе стороны меняют одно поле, показывает [контракт о столкновениях](../contracts/operation-conflicts.md).
 
-Now both sides change the same field:
+## Процесс операции
 
-<!-- run: fails -->
-```sh
-echo "# Датчик" > robotics/arm/claims/sensor.md
-flowkit call arm count --request-id count-2 > counted.txt 2>&1 &
-until [ -e robotics/arm/running ]; do sleep 0.1; done
-flowkit state arm summary --session other > /dev/null
-flowkit set arm summary total=99 --session other > /dev/null
-wait $! || { cat counted.txt; exit 1; }
-```
+Код запускает тот же Python, на котором работает FlowKit, но в новом изолированном процессе. Он начинает в папке расширения, запрос получает одним объектом JSON и отвечает одним объектом JSON. В его окружении есть только разрешённые [секреты](secrets.md). Случайная переменная из сессии агента до него не доходит, и операция ведёт себя одинаково, кто бы её ни вызвал. Время и размер ответа ограничены; при превышении процесс завершают вместе со всеми, кого он породил и кто остался в его группе. Полный перечень дан в [контракте о вызове](../contracts/operation-call.md).
 
-<!-- output -->
-```
-error:
-  code: state_changed
-  message: Others changed summary.total while the operation ran. The state is as they left it; repeat the call.
-  details:
-    instance: arm
-    conflicts:
-    - part: summary
-      field: total
-      base: 1
-      ours: 99
-      theirs: 2
-```
+**Это не песочница.** Отдельный процесс удерживает ошибки: падение или бесконечный цикл заканчивают один вызов и ничего больше. Злой умысел он не удержит. Код работает с правами пользователя, читает его файлы и ходит в сеть. Защита стоит раньше: без [разрешения человека](approvals.md) код не запускается.
 
-The value 99 stays, and the call says which field stood in the way. A failed call leaves no receipt, so the same request may simply be repeated. A successful one leaves a receipt, and repeating it gives the first answer without running the code:
+## Один запрос выполняется один раз
 
-<!-- run -->
-```sh
-flowkit call arm count --request-id count-2
-flowkit call arm count --request-id count-2
-```
+Агент может потерять ответ и повторить вызов. Чтобы код не отработал дважды, вызов несёт ключ запроса, а ядро хранит квитанцию: этот запрос уже выполнен, вот ответ. Два одновременных вызова с одним ключом выстраиваются в очередь: второй ждёт первого и получает его ответ. Ждут только они, проект при этом открыт.
 
-<!-- output -->
-```
-total: 2
-saved:
-- summary
-total: 2
-saved:
-- summary
-replayed: true
-```
+Квитанция лежит в базе этой машины и пишется сразу после состояния. Отказ квитанции не оставляет, поэтому тот же запрос можно повторить.
 
-## The process
+## Если дело сделано не до конца
 
-`run_handler` starts the Python of FlowKit with the file of the operation. The process begins in the folder of the extension. Its environment is empty except for the secrets a person has allowed, so a variable that happens to be set in the session of the agent does not reach it. It can import what lies beside its file and in the folder of the extension. The request comes as one JSON object on the input, the answer goes as one JSON object to the output. Each of the two outputs may have 1 MiB. When the time from the manifest is over or an output is too large, the whole process group is killed, children included. If the operation ends by itself, a child that it has started and that has closed the outputs goes on.
-
-What stands in the request and the answer is in [What does an operation receive, and what may it return?](../contracts/operation-call.md)
-
-**This is not a sandbox.** The separate process keeps mistakes apart: a crash, an endless loop or a flood of output ends the call and nothing else. It does not keep a hostile program from anything. The code runs with the rights of the user, it can read and write any file they can, and it can use the network. The barrier against that stands before step 2: no code runs until a person has approved it: exactly this content of an installed version, or a folder of the person's own whatever it contains later.
-
-## Who holds what
-
-| Fact | Owner |
-|---|---|
-| Whether the code may run | the approval outside the project, checked at every call |
-| The state | the kernel; the process has a copy |
-| Files that the operation writes into the project | the operation. The kernel learns of them only from the list `files` in the answer |
-| That a request was answered | the receipt in the database of this machine |
-
-The receipt is written in the same transaction of the database in which the parts are saved. Which of two calls with one request runs first is decided by the lock of the request: the second waits and then finds the receipt.
-
-## Where only a part is done
-
-| What happens | State | Files | Receipt |
+| Что случилось | Состояние | Файлы, которые писал код | Повтор |
 |---|---|---|---|
-| The code fails, is too slow or answers wrongly | unchanged | what it had written stays | none |
-| Another session changed the same field | unchanged | the same | none |
-| The instance was disconnected or got another version of the extension meanwhile | unchanged; `state_changed` | the same | none |
-| FlowKit is killed between writing the state and storing the receipt | written | the same | none: a repeated request runs the code again |
+| Код упал, не уложился во время или ответил не по контракту | прежнее | остаются | запустит код заново |
+| Другая сессия изменила то же поле: `state_changed` | как его оставили другие | остаются | запустит код со свежим состоянием |
+| Экземпляр отключили или перевели на другую версию: `state_changed` | не тронуто | остаются | запустит код новой версии, если экземпляр подключён |
+| Из нескольких изменённых частей записалась только первая, например кончилось место | новое в первой части, прежнее в остальных | остаются | запустит код ещё раз |
+| FlowKit прервали между записью состояния и квитанцией | записано | остаются | запустит код ещё раз |
 
-The kernel can take back state, because it writes it itself and last. It cannot take back what the code did to files or to a service in the network. An operation that has such effects should be written so that running it twice does no harm.
+Почти во всех случаях состояние цело, потому что ядро пишет его само и в самом конце. Файлы и обращения к внешним сервисам оно вернуть не может. Операцию с такими действиями пишут так, чтобы повтор был безвреден.
 
-## Three relatives
+## Родственники обычного вызова
 
-**The operation of a change rule** goes through the same functions, `run_in_instance` and `save_parts`. Instead of a request it has the text of the edited file as its identity: one text, one run. If another session is already running it for the same edit, a check does not wait for it. After `state_changed` the next check tries again.
+**Операция правила на изменение** идёт тем же путём, но ключ ей заменяет текст изменённого файла: один текст, один запуск. Проверка не ждёт операцию, которую по той же правке уже запустила другая сессия. Ошибку, которая может пройти сама, например `state_changed` или нехватку разрешения, следующая проверка пробует снова: [правила на изменение](change-rules.md).
 
-**A call with `ext:<extension>`** has no instance and therefore no state. The result is returned and a receipt written; if the answer has state, it is refused with `invalid_proposal`.
+**Вызов `ext:<расширение>`** обходится без экземпляра, а значит, и без состояния. Результат возвращается, квитанция остаётся, а попытка вернуть состояние отклоняется с кодом `invalid_proposal`.
 
-**`migrate`** is the exception to the title. While a project moves to another version of an extension, the state of all its instances is converted, and nobody may write to it in between. The project lock is held during the whole upgrade: [What does flowkit upgrade guarantee?](../contracts/upgrading-extensions.md)
+**Перенос состояния** при смене версии единственный держит проект закрытым до конца: [почему так](extension-upgrade.md).
 
-A program is something else. It is started by a person, may run for days and never answers a call. It holds no project lock, and to change anything it calls `flowkit` commands like everybody else: [What does flowkit run guarantee to a program and to its user?](../contracts/programs.md) The decision behind the short locks is recorded in [the decision that operations do not lock](../decisions/operations-do-not-lock.md).
+[Программа](programs.md) устроена иначе. Она никому не отвечает, проект не закрывает и меняет его обычными командами.
+
+Почему выбраны короткие блокировки, объясняет [решение об операциях](../decisions/operations-do-not-lock.md).
+
+Код: `flowkit/kernel/operations/`, квитанции в `flowkit/kernel/sessions/`.
