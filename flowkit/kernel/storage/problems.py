@@ -9,10 +9,11 @@ from ..project.tree import Instance
 from . import archive
 from .check import compare
 from .crossing import claims
+from .definitions import check_relation, known_type
 from .links import edges, resolve
 from .prose_index import ProseIndex
 from .refs import Ref, parse_ref
-from .relink import lost_addresses, readable_refs
+from .relink import lost_addresses
 
 if TYPE_CHECKING:
     from .service import Storage
@@ -39,6 +40,8 @@ def _problems_of(storage: Storage, instance: Instance, index: ProseIndex) -> dic
     found: dict[str, Any] = {
         "lost_addresses": lost_addresses(storage, instance),
         "dangling_links": _dangling(storage, instance),
+        "unknown_types": _unknown_types(storage, instance),
+        "unfit_links": _unfit(storage, instance),
         "dead_materials": _dead_materials(storage, instance),
         "broken_prose": _by_note(prose, "broken_prose"),
         "unlinked_prose": _by_note(prose, "unlinked_prose"),
@@ -73,10 +76,39 @@ def _dangling(storage: Storage, instance: Instance) -> list[dict[str, Any]]:
     return result
 
 
+def _unknown_types(storage: Storage, instance: Instance) -> list[dict[str, str]]:
+    """List notes whose type neither Core nor the extension nor the instance defines (any more)."""
+    result = []
+    for entry in storage.maps.of(instance).files.values():
+        try:
+            known_type(storage.project, instance, entry.type)
+        except KernelError:
+            result.append({"note": entry.id, "type": entry.type})
+    return result
+
+
+def _unfit(storage: Storage, instance: Instance) -> list[dict[str, Any]]:
+    """List links to existing notes that ``link`` would refuse now, for the relation or for the types of the notes."""
+    result = []
+    for entry in storage.maps.of(instance).files.values():
+        for relation, targets in entry.links.items():
+            for text in targets:
+                try:
+                    target = resolve(storage, instance, parse_ref(text))
+                except KernelError:
+                    continue  # A dangling link.
+                try:
+                    check_relation(storage.project, relation, (instance, entry.type),
+                                   (target.instance, target.entry.type))
+                except KernelError as exc:
+                    result.append({"note": entry.id, "relation": relation, "target": text, "reason": exc.code})
+    return result
+
+
 def _dead_materials(storage: Storage, instance: Instance) -> list[dict[str, str]]:
     """List materials of live and closed works that lead to no note or edition."""
     result = []
-    for held in readable_refs(storage):
+    for held in storage.held_refs():
         if held.address == instance.address:
             try:
                 resolve(storage, instance, held.ref)

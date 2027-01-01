@@ -16,8 +16,9 @@ from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance, Project
 from .links import edges, resolve
 from .map import Entry
-from .model import HeldRef, Rewritten
+from .model import Rewritten
 from .refs import Ref, parse_ref
+from .unread import not_checked, require_readable, unread
 
 if TYPE_CHECKING:
     from .service import Storage
@@ -55,8 +56,7 @@ def relink(storage: Storage, old: str, new: str) -> dict[str, Any]:
         raise KernelError("invalid_request", f"{old} still is the address of an instance, so references to it are "
                           "not lost.", address=old)
     storage.project.path_of(new)
-    if storage.maps.errors:
-        raise next(iter(storage.maps.errors.values()))
+    require_readable(storage, f"No reference to {old} was corrected")
     change = Readdress(old, new)
     files = [*_maps(storage, change), *_routes(storage.project, change),
              *(item for rewriter in storage.reference_rewriters for item in rewriter(storage.project, change))]
@@ -70,7 +70,7 @@ def relink(storage: Storage, old: str, new: str) -> dict[str, Any]:
             **({"unresolved": unresolved} if unresolved else {}),
             **({"copies_moved": moved} if moved else {}),
             # What a broken instance keeps in its state and its routes cannot be read without its extension.
-            **({"not_checked": sorted(storage.project.broken)} if storage.project.broken else {})}
+            **not_checked(unread(storage))}
 
 
 def _maps(storage: Storage, change: Readdress) -> Iterator[Rewritten]:
@@ -122,24 +122,16 @@ def _routes(project: Project, change: Readdress) -> Iterator[Rewritten]:
         yield Rewritten(address, "routes", project.root / file, text, len(routes))
 
 
-def readable_refs(storage: Storage) -> list[HeldRef]:
-    """Return references outside maps; none when a store cannot be read, which its own commands report."""
-    try:
-        return storage.held_refs()
-    except KernelError:
-        return []
-
-
 def _references(storage: Storage) -> Iterator[tuple[str, Ref]]:
-    """Go through all stored references with the address each is written in; every one has an address."""
+    """Go through all references that can be read, with the address each is written in; every one has an address."""
     for edge in edges(storage):
         yield edge.address, edge.ref
-    for held in readable_refs(storage):
+    for held in storage.held_refs():
         yield held.address, replace(held.ref, address=held.ref.address or held.address)
 
 
 def count_references(storage: Storage, addresses: Iterable[str]) -> dict[str, int]:
-    """Count the stored references to each address."""
+    """Count the stored references to each address, as far as they can be read."""
     found = Counter(ref.address for _, ref in _references(storage))
     lost = [target for _, _, _, target in _lost_routes(storage.project)]
     return {address: found[address] + sum(target.startswith(address + ".") for target in lost)
@@ -166,7 +158,7 @@ def lost_addresses(storage: Storage, instance: Instance) -> list[dict[str, Any]]
     """
     connected = set(storage.project.addresses.values())
     kinds = (("links", (edge.ref for edge in edges(storage) if edge.address == instance.address)),
-             ("materials", (held.ref for held in readable_refs(storage) if held.address == instance.address)))
+             ("materials", (held.ref for held in storage.held_refs() if held.address == instance.address)))
     counts: dict[str, Counter[str]] = {}
     holders: dict[str, set[str]] = {}
     for kind, refs in kinds:

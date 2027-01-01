@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 import sqlite3
 import stat
-from typing import Iterator
+from typing import Collection, Iterator, Mapping
 
 from ..errors import KernelError
 from .files import ensure_dir, lock
@@ -87,6 +87,18 @@ class Store:
             if db is not None:
                 # Closing without a commit rolls back.
                 db.close()
+
+    def rename(self, area: Area, columns: Mapping[str, Collection[str]], old: str, new: str) -> None:
+        """Replace a value, such as the path of a folder, in these columns of the tables of an area.
+
+        A renamed row takes the place of one that is there under its new key already.
+        """
+        if not self.exists:
+            return
+        with self.transaction(area) as db:
+            for table, names in columns.items():
+                for name in names:
+                    db.execute(f"UPDATE OR REPLACE {table} SET {name} = ? WHERE {name} = ?", (new, old))
 
     def _connect(self) -> sqlite3.Connection:
         path = self._path()

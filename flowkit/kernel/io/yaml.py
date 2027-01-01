@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 from io import StringIO
 import math
 import re
+import shlex
 from typing import Any, Callable
 
 from ruamel.yaml import YAML
@@ -12,6 +14,7 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.error import YAMLError as RoundTripError
 import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
+from yaml.tokens import ScalarToken
 
 from ..errors import KernelError
 
@@ -124,14 +127,16 @@ def _unicode_scalars(value: Any) -> Any:
     return value
 
 
-def check_merged(text: str, source: str | None) -> None:
-    """Refuse a file in which git left the marks of a merge that nobody has finished."""
+def check_merged(text: str, source: str | None, advice: str | None = None) -> None:
+    """Refuse a file in which git left the marks of a merge that nobody has finished.
+
+    ``advice`` says how to finish it; by default a person edits the file.
+    """
     if _MERGE_MARK.search(text):
         file = source or "<file>"
-        raise KernelError("unresolved_merge", f"Unresolved git merge in {file}. Either run flowkit setup-git and "
-                          f"then: git checkout --merge -- {file}. Or write the three versions (git show :1:./{file}, "
-                          f":2: and :3:) into files of the project, run flowkit merge-file <base> <ours> <theirs> "
-                          f"{file} and put the result in its place.", source=source)
+        raise KernelError("unresolved_merge", f"Unresolved git merge in {file}. " + (advice or (
+            "Keep what is right in the file, often the lines of both sides, delete the lines that begin with <<<<<<<, "
+            f"|||||||, ======= or >>>>>>>, and then run: git add {shlex.quote(file)}")), source=source)
 
 
 def load_value(text: str, *, source: str | None = None) -> Any:
@@ -216,6 +221,60 @@ def _round_trip(document: CommentedMap) -> YAML:
     return writer
 
 
+def _written(writer: YAML, document: CommentedMap) -> str:
+    stream = StringIO()
+    writer.dump(document, stream)
+    return stream.getvalue()
+
+
+def _with_lost_comments(before: str, after: str) -> str:
+    """Put back the comment lines around a removed entry.
+
+    The writer keeps them with the entry above them, although a person mostly means the one below.
+    """
+    old, new = before.splitlines(keepends=True), after.splitlines(keepends=True)
+    inside = _lines_in_scalars(before)
+
+    def is_comment(number: int) -> bool:
+        return number not in inside and old[number].lstrip()[:1] in {"", "#"}
+    result: list[str] = []
+    for action, start, end, new_start, new_end in SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if action not in {"delete", "replace"}:
+            result += new[new_start:new_end]
+            continue
+        last = start
+        while last < end and is_comment(last):
+            last += 1
+        if any(line.strip() for line in old[start:last]):
+            result += old[start:last]
+        else:
+            last = start
+        result += new[new_start:new_end]
+        first = end
+        while first > last and is_comment(first - 1):
+            first -= 1
+        below = old[first:end]
+        if any(line.strip() for line in below):
+            while not below[0].strip() and (not result or not result[-1].strip()):
+                del below[0]
+            result += below
+    return "".join(result)
+
+
+def _lines_in_scalars(text: str) -> set[int]:
+    """Return the numbers of the lines that belong to a text of several lines, where ``#`` begins no comment."""
+    marks = [(token.start_mark, token.end_mark) for token in yaml.scan(text) if isinstance(token, ScalarToken)]
+    return {line for start, end in marks if start.line != end.line
+            for line in range(start.line, end.line + (end.column > 0))}
+
+
+def _reads_as(text: str, expected: dict[str, Any]) -> bool:
+    try:
+        return load(text) == expected
+    except KernelError:
+        return False
+
+
 def edit(text: str, change: Callable[[dict[str, Any]], None], *, source: str | None = None) -> str:
     """Apply ``change`` to a mapping written by a person and keep its comments and layout.
 
@@ -229,12 +288,14 @@ def edit(text: str, change: Callable[[dict[str, Any]], None], *, source: str | N
         document.preserve_quotes = True
         annotated = document.load(text)
         writer = _round_trip(annotated)
+        before = _written(writer, annotated)
         change(annotated)
-        stream = StringIO()
-        writer.dump(annotated, stream)
-        result = stream.getvalue()
+        written = _written(writer, annotated)
+        result = _with_lost_comments(before, written)
+        if not _reads_as(result, expected):
+            result = written  # A comment would have become a part of a text above it.
         actual = load(result, source=source)
-    except (RoundTripError, KernelError, ValueError, TypeError, RecursionError) as exc:
+    except (RoundTripError, yaml.YAMLError, KernelError, ValueError, TypeError, RecursionError) as exc:
         raise KernelError("edit_failed", "Cannot edit this YAML file while preserving it. Edit it by hand.",
                           source=source) from exc
     if actual != expected:

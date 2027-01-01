@@ -166,3 +166,55 @@ def test_a_type_the_new_instance_does_not_know_stays_readable(two, note):
     assert two.ok("register", instance="b", paths=["x.md"])["notes"][0]["edition"] == 2
     two.ok("problems", instance="b")
     two.ok("open", address="b")
+
+
+@pytest.fixture
+def leaving(two, note):
+    """A pinned and linked note ``a:x`` whose edited file lies in ``b`` now, and an unchanged one, ``a:same``."""
+    note(two, "a", "x.md", "First\n")
+    note(two, "a", "same.md", "Same\n")
+    note(two, "a", "y.md")
+    note(two, "b", "taken.md")
+    two.ok("link", instance="a", note="y", relation="about", targets=["x@1", "same"])
+    (two.root / "a/x.md").unlink()
+    two.write("b/x.md", "Edited\n")
+    (two.root / "a/same.md").rename(two.root / "b/same.md")
+    two.write("b/log.txt", "ignored\n")
+    two.ok("ignore", instance="b", add=["*.txt"])
+    return two
+
+
+@pytest.mark.parametrize("command, code, args", [
+    ("register", "missing_file", {"paths": ["none.md"], "moved_from": "a:x"}),
+    ("register", "unknown_type", {"paths": ["x.md"], "moved_from": "a:x", "type": "gone"}),
+    ("register", "invalid_name", {"paths": ["x.md"], "moved_from": "a:x", "id": "not an id"}),
+    ("register", "id_taken", {"paths": ["x.md"], "moved_from": "a:x", "id": "taken"}),
+    ("register", "id_in_use", {"paths": ["x.md"], "moved_from": "a:x", "id": "fresh"}),
+    ("register", "invalid_value", {"paths": ["x.md"], "moved_from": "a:x", "about": "two\nlines"}),
+    ("register", "unknown_type", {"paths": ["same.md"], "type": "gone"}),
+    ("register", "missing_file", {"paths": ["same.md", "none.md"]}),
+    ("register", "ignored_path", {"paths": ["same.md", "log.txt"]}),
+    ("register", "unknown_type", {"paths": ["."], "type": "gone"}),
+    ("accept", "missing_file", {"notes": ["none.md"], "moved_from": "a:x"}),
+])
+def test_a_refused_registration_hands_nothing_over(leaving, command, code, args):
+    def everything():
+        return {path: path.read_bytes() for path in leaving.root.rglob("*") if path.is_file()
+                and not {"digests.json", "maps.json"} & {path.name} and "store" not in path.name}
+
+    before = everything()
+    leaving.fails(command, code, instance="b", **args)
+    assert everything() == before
+    crossed = leaving.ok("register", instance="b", paths=["x.md"], moved_from="a:x", type="claim")["crossed"]
+    assert crossed == [{"from": "a:x", "to": "b:x", "path": "b/x.md"}]
+    assert leaving.ok("read", instance="a", ref="b:x@1")["archived"] is True
+
+
+def test_a_refused_disconnect_gives_no_notes_back(sample, note):
+    for folder in (".", "wiki", "wiki/arm", "arm"):
+        sample.ok("connect", extension="sample", folder=folder)
+    note(sample, "wiki", "x.md")
+    before = sample.read("wiki/map.yaml"), sample.read("map.yaml")
+    # Without wiki around it the inner instance would have the address arm too.
+    sample.fails("disconnect", "invalid_project", address="wiki", merge_into_parent=True)
+    assert (sample.read("wiki/map.yaml"), sample.read("map.yaml")) == before

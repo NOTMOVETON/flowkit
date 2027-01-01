@@ -212,7 +212,8 @@ class Assignments:
                                   received=received, **fixed)
         document = Document({}, limit_bytes)
         for item in answer.fragments:
-            document.add(item.source, item.text, slot=item.slot, shown=item.shown, stands_for=item.stands_for)
+            document.add(item.source, item.text, slot=item.slot, shown=item.shown, stands_for=item.stands_for,
+                         results=item.results)
         document.add("assignment", _progress(record))
         return Context(document.finish().fragments, answer.opened)
 

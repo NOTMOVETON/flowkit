@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import time
 
 import pytest
 
@@ -73,7 +74,7 @@ def test_an_edit_found_right_before_another_one_needs_the_owner(lab, note):
     assert [run(lab, "s2", "note-status", path=path, before_edit=True)["outside"]["first"] for _ in range(2)] == [
         True, False]
     assert register(lab, "s2", "n.md")["error"]["code"] == "changed_outside"
-    assert register(lab, "s3", "n.md")["ok"]
+    assert run(lab, "s3", "accept", instance="a", notes=["n"])["ok"]
     lab.write("a/n.md", "agent\n")
     assert register(lab, "s2", "n.md")["ok"], "Another text was registered since, so the mark is void"
 
@@ -184,3 +185,102 @@ def test_moving_an_unmarked_note_needs_nobody(lab, note):
     run(lab, "s2", "check", instance="a")
     move(lab, "a/m.md")
     assert register(lab, "s2", "m.md", moved_from="n.md")["notes"][0]["edition"] == 2
+
+
+@pytest.mark.parametrize("paths", [["n.md"], ["."]])
+def test_whoever_never_looked_is_asked_about_an_edit(lab, note, paths):
+    note("n.md", "one\n")
+    note("ruled.md", "one\n", rule="notify")
+    lab.write("a/n.md", "owner\n")
+    lab.write("a/ruled.md", "owner\n")
+    result = register(lab, "s2", *paths)
+    refused = result["error"]["message"] if paths == ["n.md"] else result["changed_outside"]["message"]
+    assert "accept a n" in refused and lab.yaml("a/map.yaml")["files"]["n.md"]["edition"] == 1
+    assert run(lab, "s2", "accept", instance="a", notes=["n"])["ok"]
+    lab.write("a/n.md", "agent\n")
+    assert register(lab, "s2", "n.md", "ruled.md")["ok"]
+
+
+@pytest.mark.parametrize("target", ["a", "b"])
+def test_whoever_never_looked_is_asked_about_a_moved_note(lab, note, target):
+    note("n.md", "one\n")
+    (lab.root / "a/n.md").rename(lab.root / f"{target}/m.md")
+    lab.write(f"{target}/m.md", "owner\n")
+    given = {"instance": target, "moved_from": "n.md" if target == "a" else "a:n"}
+    assert run(lab, "s2", "register", paths=["m.md"], **given)["error"]["code"] == "changed_outside"
+    assert run(lab, "s2", "accept", notes=["m.md"], **given)["ok"]
+
+
+def test_an_executor_is_not_asked_about_its_own_edit(lab, note):
+    note("n.md", "one\n")
+    note("m.md", "one\n")
+    lab.write("a/m.md", "owner\n")
+    made = run(lab, "s1", "assignments.create", address="a.do", inputs={"task": "Look"}, request_id="r",
+               delegate=True)
+    assert made["ok"], made
+    assert run(lab, "s2", "open", assignment=made["id"])["ok"]
+    lab.write("a/n.md", "executor\n")
+    assert register(lab, "s2", "n.md")["ok"]
+    assert register(lab, "s2", "m.md")["error"]["code"] == "changed_outside"
+
+
+def test_being_asked_about_one_note_is_no_check_of_the_others(lab, note):
+    note("n.md", "one\n")
+    note("m.md", "one\n")
+    for name in ("n", "m"):
+        lab.write(f"a/{name}.md", "owner\n")
+    assert register(lab, "s2", "n.md")["error"]["code"] == "changed_outside"
+    assert register(lab, "s2", "m.md")["error"]["code"] == "changed_outside"
+    found = run(lab, "s2", "check", instance="a")["instances"][0]["changed"]
+    assert [item["outside"] for item in found] == [True, True]
+
+
+@pytest.mark.parametrize("look", [False, True])
+def test_who_saw_the_registered_text_before_its_edit_is_not_asked(lab, note, look):
+    note("n.md", "one\n")
+    path = str(lab.root / "a/n.md")
+    assert "outside" not in run(lab, "s2", "note-status", path=path, before_edit=True)
+    lab.write("a/n.md", "agent\n")
+    if look:
+        assert "outside" not in run(lab, "s2", "check", instance="a")["instances"][0]["changed"][0]
+    assert register(lab, "s2", "n.md")["notes"][0]["edition"] == 2
+    lab.write("a/n.md", "owner\n")
+    assert run(lab, "s2", "note-status", path=path, before_edit=True)["outside"]["first"]
+    assert register(lab, "s2", "n.md")["error"]["code"] == "changed_outside"
+
+
+def test_nobody_is_asked_about_new_files_or_without_a_key(lab, note):
+    note("n.md", "one\n")
+    lab.write("a/new.md", "agent\n")
+    assert register(lab, "s2", "new.md")["ok"]
+    lab.write("a/n.md", "somebody\n")
+    assert register(lab, None, "n.md")["notes"][0]["edition"] == 2
+
+
+def test_an_old_mark_of_another_text_does_not_hide_a_new_edit(lab, note):
+    note("n.md", "one\n")
+    path = str(lab.root / "a/n.md")
+    lab.write("a/n.md", "owner\n")
+    assert run(lab, "s2", "note-status", path=path, before_edit=True)["outside"]
+    lab.ok("accept", instance="a", notes=["n"])
+    lab.write("a/n.md", "owner again\n")
+    assert run(lab, "s2", "check", instance="a")["instances"][0]["changed"][0]["outside"]
+
+
+def test_what_a_session_did_is_remembered_as_long_as_it_is_there(lab, note, monkeypatch):
+    note("n.md", "one\n")
+    note("m.md", "one\n")
+    now, day = [time.time()], 24 * 3600
+    monkeypatch.setattr("flowkit.kernel.sessions.outside.time.time", lambda: now[0])
+    lab.write("a/m.md", "owner\n")
+    run(lab, "s2", "check", instance="a")
+    for key in ("s3", "s4"):  # The first check of another session clears away what is old.
+        now[0] += 20 * day
+        run(lab, "s2", "check", instance="a")
+        run(lab, key, "check", instance="a")
+    lab.write("a/n.md", "agent\n")
+    found = {item["id"]: "outside" in item for item in run(lab, "s2", "check", instance="a")["instances"][0]["changed"]}
+    assert found == {"n": False, "m": True}
+    now[0] += 31 * day
+    run(lab, "s5", "check", instance="a")
+    assert run(lab, "s2", "check", instance="a")["instances"][0]["changed"][1]["outside"]

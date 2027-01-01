@@ -51,7 +51,8 @@ def _index(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
 
 def _fetch_model(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     context, reranker = kernel.search_context(), args.get("reranker", False)
-    model = context.parts.reranker_model if reranker else choose_model(context.parts.models, context.config.model)
+    model = context.parts.reranker_model if reranker else choose_model(
+        context.parts.models, context.config.model, by_project="model" in context.config.decided_by_project)
     folder = model.folder(context.models_folder)
     if not model.is_fetched(context.models_folder):
         purpose = "Careful search" if reranker else "Search by meaning"

@@ -3,7 +3,9 @@ import subprocess
 import pytest
 
 from flowkit.kernel.errors import KernelError
-from flowkit.kernel.extensions.sources import default_sources, parse_git
+from flowkit.kernel.extensions import sources
+from flowkit.kernel.extensions.sources import default_sources, parse_git, without_password
+from flowkit.kernel import api
 from flowkit.kernel.api import BUNDLED
 
 
@@ -44,7 +46,7 @@ def test_git_syntax(source, expected):
 
 @pytest.mark.parametrize("source", [
     "git+ext::sh -c x", "git+/local", "git+https://e.org/x@--upload-pack=x", "git+https://e.org/x#../y",
-    "git+https://e.org/x@a:b",
+    "git+https://e.org/x@a:b", "git+https://[x",
 ])
 def test_git_syntax_rejects(source):
     with pytest.raises(KernelError):
@@ -78,3 +80,55 @@ def test_folder_and_bundled(tmp_path, make_extension):
             with sources.fetch(source, base=tmp_path):
                 pass
         assert caught.value.code == code
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("git+https://ann:s3cret@e.org/x.git@v1#a", "git+https://ann@e.org/x.git@v1#a"),
+    ("git+https://:s3cret@e.org/x", "git+https://e.org/x"),
+    ("git+https://ann:s3/cret@e.org/x", "git+https://ann@e.org/x"),
+    ("git+https://ann:s3@cret@e.org:8080/x@v1", "git+https://ann@e.org:8080/x@v1"),
+    ("git+ann:s3cret@e.org/x", "git+ann@e.org/x"),
+    ("git+https://ghp_s3cret@e.org/x@v1", "git+https://e.org/x@v1"),
+    ("git+https://e.org/x?token=s3cret#a", "git+https://e.org/x#a"),
+    ("fatal: 'https://ann:s3cret@e.org/' not found", "fatal: 'https://ann@e.org/' not found"),
+])
+def test_passwords_are_taken_out(source, expected):
+    assert without_password(source) == expected
+
+
+@pytest.mark.parametrize("source", [
+    "git+ssh://git@e.org/x.git@v1", "git+https://ann@e.org:8080/x@v1", "git+https://e.org:8080/x@v1#a",
+    "git+ssh://git@[::1]:22/x@v1", "git+file:///tmp/a:b@c", "../a:b@c", "bundled:authoring",
+])
+def test_an_address_without_a_password_stays(source):
+    assert without_password(source) == source
+
+
+def test_a_password_in_an_address_is_refused_and_not_repeated(project, monkeypatch):
+    monkeypatch.setattr(sources.subprocess, "run", None)  # Git must not even be asked.
+    for source in ("git+https://ann:s3cret@e.org/x", "https://ann:s3cret@e.org/x", "git+ann:s3cret@e.org/x",
+                   "git+https://e.org/x?token=s3cret", "https://e.org/x.zip?token=s3cret"):
+        error = project.fails("install", "unsupported_source", source=source)
+        assert "s3cret" not in str(error)
+    assert "s3cret" not in str(project.fails("install", "human_required", human=False,
+                                             source="git+https://ann:s3cret@e.org/x"))
+
+
+def test_a_password_that_is_recorded_already_is_not_shown(project, make_extension):
+    project.write("flowkit.yaml", "format: 2\nextensions:\n  sample: {version: 1.0.0, "
+                  "source: 'git+https://ann:s3cret@e.org/x'}\n")
+    asked = []
+    for command in ("status", "sync"):
+        result = api.dispatch(command, {}, session="s1", human=True, root=project.root,
+                              confirm=lambda text: asked.append(text) or True)
+        assert "git+https://ann@e.org/x" in str(result) and "s3cret" not in str(result)
+    assert "git+https://ann@e.org/x" in asked[0] and "s3cret" not in asked[0]
+
+
+def test_git_messages_lose_passwords(project, monkeypatch):
+    def run(arguments, **options):
+        return subprocess.CompletedProcess(arguments, 128, "", "fatal: no access to 'https://ann:s3cret@e.org/x/'")
+
+    monkeypatch.setattr(sources.subprocess, "run", run)
+    error = project.fails("install", "source_failed", source="git+https://e.org/x")
+    assert "https://ann@e.org/x/" in error["message"] and "s3cret" not in str(error)

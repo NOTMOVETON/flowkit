@@ -7,14 +7,16 @@ from typing import TYPE_CHECKING, Any, Iterable
 
 from ..context.parts import Owner
 from ..errors import KernelError
+from ..extensions.approvals import approval_command
 from ..extensions.assemblies import section_leaves
 from ..extensions.model import Extension
 from ..fields import version, version_key
 from ..io.content import replace_files
 from ..io.paths import PROJECT_FILE
 from ..project.config import ExtensionPin, parse_config, pin_version, read_config_text
-from ..project.connect import portable_source
-from ..project.tree import Instance, Project, load_project
+from ..project.connect import recorded_pin
+from ..project.instance import read_instance, read_instance_text
+from ..project.tree import BrokenInstance, Instance, Project, load_project
 from ..schema import json_text
 from ..state.api import Part, StateService, parts_of
 from .call import propose
@@ -62,8 +64,7 @@ def upgrade(kernel: Kernel, identifier: str, to: str) -> dict[str, Any]:
     answer = {"extension": identifier, "from": pin.version, "to": target.version}
     if target.version == pin.version:
         return {**answer, "status": "unchanged"}
-    source = portable_source(kernel.store.index()[target.ref], kernel.root)
-    updated = pin_version(text, ExtensionPin(identifier, target.version, source))
+    updated = pin_version(text, recorded_pin(kernel.store.index()[target.ref], kernel.root))
     before = load_project(kernel.root, kernel.store, kernel.approvals, config=config)
     after = load_project(kernel.root, kernel.store, kernel.approvals, config=parse_config(updated))
     state = kernel.open_state(kernel.open_storage(after))
@@ -72,11 +73,14 @@ def upgrade(kernel: Kernel, identifier: str, to: str) -> dict[str, Any]:
     replace_files(kernel.root, {**{part.file: state.text(part, content).encode("utf-8")
                                    for move in moves for part, content in move.parts},
                                 kernel.root / PROJECT_FILE: updated.encode("utf-8")})
+    approved = kernel.approvals.code_approved(target)
     return {**answer, "status": "upgraded",
             "instances": [{"instance": move.instance.address, "migrated": move.result is not None,
                            **({"result": move.result} if move.result else {})} for move in moves],
             **_differences(before, after, [move.instance.address for move in moves]),
-            "code_approved": kernel.approvals.code_approved(target)}
+            # The new version may keep its state in other files.
+            **state.refresh_git(), "code_approved": approved,
+            **({} if approved else {"approve": approval_command(target)})}
 
 
 def _plan(kernel: Kernel, state: StateService, before: Project, identifier: str, old: str,
@@ -85,7 +89,12 @@ def _plan(kernel: Kernel, state: StateService, before: Project, identifier: str,
     after = state.storage.project
     moves, failed = [], []
     for address, broken in after.broken.items():
-        if broken.extension_id == identifier:
+        own = broken.extension_id or _written_extension(kernel, broken)
+        if own is None:
+            unsure = KernelError(broken.error.code, f"FlowKit cannot tell whether it belongs to {identifier}, so "
+                                 f"repair it or disconnect it first. {broken.error.message}", **broken.error.details)
+            failed.append({"instance": address, "problem": unsure.as_dict()})
+        elif own == identifier:
             failed.append({"instance": address, "problem": broken.error.as_dict()})
     for address, instance in after.instances.items():
         if instance.extension.id != identifier:
@@ -100,6 +109,15 @@ def _plan(kernel: Kernel, state: StateService, before: Project, identifier: str,
         raise KernelError("upgrade_failed", f"Nothing was changed. {first['instance']} cannot move to {target.ref}: "
                           f"{first['problem']['message']}", extension=identifier, to=target.version, instances=failed)
     return moves
+
+
+def _written_extension(kernel: Kernel, broken: BrokenInstance) -> str | None:
+    """Return the extension that a malformed ``instance.yaml`` names all the same, if that much can be read."""
+    try:
+        config, _ = read_instance(read_instance_text(kernel.root, broken.path))
+    except KernelError:
+        return None
+    return config.extension if config else None
 
 
 def _migrate(kernel: Kernel, state: StateService, old: Instance, new: Instance, old_version: str) -> _Move:

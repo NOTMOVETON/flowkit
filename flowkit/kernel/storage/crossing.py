@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -15,8 +15,9 @@ from ..project.tree import Instance
 from .check import unregistered
 from .model import NoteMove, Origin, Transferred
 from .refs import Ref
-from .register import lost_entry
-from .transfer import transfer
+from .register import lost_entry, plan_steps
+from .transfer import carry_out, plan_handover, transfer
+from .unread import unread
 
 if TYPE_CHECKING:
     from .service import Storage
@@ -56,12 +57,12 @@ def _crossed(storage: Storage, instance: Instance, paths: Sequence[str] | None =
         for path, entry in content.files.items():
             if address in project.instances and not os.path.lexists(project.instances[address].folder / path):
                 lost[entry.digest].append((project.instances[address], path))
-    if not lost or storage.maps.errors:
+    if not lost:
         return []
     if paths is not None and not {storage.digests.of(join(instance.path, path)) for path in paths} & lost.keys():
         return []
     new = defaultdict(list)
-    for other in project.instances.values():
+    for other in (item for item in project.instances.values() if item.address not in storage.maps.errors):
         content = storage.maps.of(other)
         for path in unregistered(storage, other, content):
             digest = storage.digests.of(join(other.path, path))
@@ -91,21 +92,35 @@ def _moved_note(storage: Storage, target: Instance, path: str, former: str) -> N
     return NoteMove(source, old, target, path)
 
 
-def follow(storage: Storage, instance: Instance, paths: Sequence[str] | None = None) -> list[dict[str, Any]]:
-    """Hand over the notes whose files crossed the border of an instance and describe them."""
-    moves = _crossed(storage, instance, paths)
+def follow(storage: Storage, instance: Instance) -> list[dict[str, Any]]:
+    """Hand over the notes whose files crossed the border of an instance and describe them.
+
+    Nobody has asked for it, so while a damaged file may refer to these notes, or have the lost note
+    itself, they simply stay where they are until a later check.
+    """
+    moves = _crossed(storage, instance)
+    if not moves or any(item.file is not None for item in unread(storage)):
+        return []
     return _described(moves, transfer(storage, moves))
 
 
-def arrivals(storage: Storage, instance: Instance, paths: Sequence[str],
-             moved_from: str | None) -> list[dict[str, Any]]:
-    """Hand over the notes that came from other instances to the paths being registered."""
+def arrivals(storage: Storage, instance: Instance, paths: Sequence[str], moved_from: str | None,
+             values: Mapping[str, Any], *, accept: bool, force: bool) -> list[dict[str, Any]]:
+    """Hand over the notes that came from other instances to the paths being registered.
+
+    The registration that follows is checked first, so that a refusal leaves the notes where they are.
+    """
     found = [storage.note_path(instance, path) for path in paths]
     move = _moved_note(storage, instance, found[0], moved_from) if moved_from is not None else None
-    if move is not None:
-        return _described([move], transfer(storage, [move]))
     new = [path for path in found if path not in storage.maps.of(instance).files]
-    return follow(storage, instance, new) if new else []
+    moves = [move] if move is not None else _crossed(storage, instance, new) if new else []
+    if not moves:
+        return []
+    planned = plan_handover(storage, moves)
+    former = {note: old for old, (address, note) in planned.done.names.items() if address == instance.address}
+    plan_steps(storage, instance, planned.maps.get(instance.address, storage.maps.of(instance)), found, values,
+               accept=accept, force=force, former=former)
+    return _described(moves, carry_out(storage, planned))
 
 
 def origin(storage: Storage, instance: Instance, path: str, note: str | None, moved_from: str | None) -> Origin | None:

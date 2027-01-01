@@ -9,3 +9,7 @@ Only a person can approve a project or the code of an extension, store a secret 
 Never read, print or copy the content of a secret, for example of a file in `.secrets`, and never put it into a note, a brief or the state. Refer to it by name or path.
 
 The rules of an instance may move things between the first two lists, in either direction. They never change the third.
+
+## What you answer
+
+Notes are the record, not the limit of your answer. To an exact question give what is recorded or can be looked up, and name the source; if there is none, say so and invent nothing. In a discussion, or asked what to do, add your own view, apart from what the notes say.

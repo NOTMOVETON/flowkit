@@ -11,6 +11,7 @@ from ..context.render import brief_context, open_context
 from ..context.sources import working_folder
 from ..errors import KernelError
 from ..hooks.changelog import ChangeLog
+from ..hooks.log import HookLog
 from ..io.store import session_key
 from ..sessions.delivery import Delivery
 from .base import Command, arguments, flag, text
@@ -55,6 +56,9 @@ def _open(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
         if fragment.shown is not None:
             fragment.shown()
     token = delivery.prepare(key, fitted.given.delivered)
+    results = [seq for fragment in fitted.given.fragments for seq in fragment.results]
+    if results:
+        token = HookLog(kernel.database).prepare(key, results, token)
     return {"text": fitted.text, "delivered": fitted.delivered, "omitted": fitted.omitted,
             **({"token": token} if token else {})}
 
@@ -79,9 +83,10 @@ def _reset(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
 
 
 def _ack(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    token = args["token"]
-    return {"acknowledged": Delivery(kernel.database).acknowledge(session, token)
-            or ChangeLog(kernel.database).acknowledge(session_key(session), token)}
+    token, key = args["token"], session_key(session)
+    # One answer of ``open`` may have texts and results to confirm under the same token.
+    return {"acknowledged": any([area(kernel.database).acknowledge(key, token)
+                                 for area in (Delivery, HookLog, ChangeLog)])}
 
 
 COMMANDS: tuple[Command, ...] = (

@@ -27,6 +27,19 @@ def set_command(name: str, place: Place = "project") -> str:
     return f"flowkit set-secret {shlex.quote(name)}" + (" --user" if place == "user" else "")
 
 
+def _not_a_store(place: Place, folder: Path) -> KernelError:
+    """Say what is wrong with a store that is no folder itself, and how a person repairs it."""
+    is_link, quoted = folder.is_symlink(), shlex.quote(str(folder))
+    if is_link and folder.is_dir():
+        way = (f"Put a real folder with the files there: rm {quoted} && cp -a "
+               f"{shlex.quote(os.path.realpath(folder))} {quoted}")
+        way += f". Then make sure that git ignores {folder.name}/." if place == "project" else ""
+    else:
+        way = "Remove it; flowkit set-secret creates the folder."
+    return KernelError("invalid_secret", f"The {place} store {folder} is a {'link' if is_link else 'file'}, not a "
+                       f"folder, so no secret is taken from it or put into it. {way}", store=place, path=str(folder))
+
+
 @dataclass(frozen=True)
 class SecretFile:
     """A secret that is there. ``folder`` is its store and ``path`` the file itself, both with links followed."""
@@ -79,8 +92,7 @@ class Stores:
         except FileNotFoundError:
             return None
         if not stat.S_ISDIR(status.st_mode):
-            raise KernelError("invalid_secret", f"{folder} has to be a folder, not a link or a file, to hold secrets.",
-                              path=str(folder))
+            raise _not_a_store(place, folder)
         return Path(os.path.realpath(folder))
 
     def find(self, name: str, places: Sequence[Place] = PLACES) -> SecretFile | None:
@@ -125,6 +137,9 @@ class Stores:
                               "all your projects with --user.")
         self._folder(place)
         path = folder / secret_name(name)
+        if path.name in _ABOUT_FOLDER:
+            raise KernelError("invalid_path", f"{path.name} says something about the folder it lies in and is no "
+                              "secret. Choose another name.", path=name)
         return path, os.path.lexists(path)
 
     def save(self, place: Place, name: str, content: bytes) -> Path:

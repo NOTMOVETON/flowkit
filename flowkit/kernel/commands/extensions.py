@@ -7,18 +7,21 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
+from ..extensions.approvals import approval_command
 from ..extensions.model import CORE_ID, Extension
 from ..extensions.store import fetch_and_install
 from ..fields import split_ref
 from ..io.files import project_lock
 from ..io.paths import join, real_path, within
 from ..operations.upgrade import upgrade, upgrade_target
-from ..project.connect import connect, disconnect
+from ..project.connect import connect, disconnect, plan_disconnect
 from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance
+from ..sessions.homes import settle_home
 from ..storage.api import NoteMove, StorageService, Transferred
 from .base import Command, arguments, flag, text
 from .consent import ask, code_lists, extension_facts
+from .programs import services_left
 from .project import describe_extensions
 from .storage import open_storage
 
@@ -77,22 +80,40 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     with project_lock(kernel.root):
         done = connect(kernel.root, args["extension"], args["folder"], args.get("name"), kernel.store,
                        kernel.approvals, args.get("description"))
-        transferred = {**_take_over(kernel, done.instance.address), **_refresh_git(kernel)}
+        moved = {**_follow_folder(kernel, done.instance), **done.moved}
+        transferred = _take_over(kernel, done.instance.address)
+        if transferred:
+            _follow_folder(kernel, done.instance)  # A later move is recognized by the notes it has now.
+        transferred.update(_refresh_git(kernel))
     instance = done.instance
     result: dict[str, Any] = {"address": instance.address, "path": instance.path,
                               "extension": instance.extension.ref, "reconnected": done.reconnected}
     if instance.extension.origin == "working":
         result["working"] = True
     result.update(_initialize(instance))
-    result.update(_moved(kernel, done.moved))
+    result.update(_moved(kernel, moved))
     result.update(transferred)
     if done.notices:
         result["notices"] = list(done.notices)
     return result
 
 
+def _follow_folder(kernel: Kernel, instance: Instance) -> dict[str, str]:
+    """Let what is kept for an instance follow its folder if that was moved. Return the change of its address."""
+    if not kernel.database.exists:
+        return {}  # Nothing was ever kept.
+    storage = open_storage(kernel)
+    try:
+        former = settle_home(kernel, instance, storage.maps.of(instance))
+    except KernelError:
+        return {}  # The instance is connected all the same, and its next check tries again.
+    return {former: instance.address} if former and former not in storage.project.addresses.values() else {}
+
+
 def _refresh_git(kernel: Kernel) -> dict[str, Any]:
-    return kernel.open_state(kernel.open_storage()).refresh_git()
+    """Bring the list for git up to date. Another instance always changes it, so only a failure is worth telling."""
+    done = kernel.open_state(kernel.open_storage()).refresh_git()
+    return {"git_problem": done["git_problem"]} if "git_problem" in done else {}
 
 
 def _around(storage: StorageService, address: str) -> Instance | None:
@@ -109,17 +130,17 @@ def _take_over(kernel: Kernel, address: str) -> dict[str, Any]:
         return {}
     try:
         moves = storage.enclosed(outer, storage.project.instance(address))
-        return _handed_over(outer.address, storage.transfer(moves, folders=True))
+        return _handed_over(storage, outer.address, storage.transfer(moves, folders=True))
     except KernelError as exc:
         # The instance is connected all the same; check lists the files that both maps have and what to do.
         return {"transfer_problem": exc.as_dict()}
 
 
-def _handed_over(other: str, done: Transferred, key: str = "from") -> dict[str, Any]:
+def _handed_over(storage: StorageService, other: str, done: Transferred, key: str = "from") -> dict[str, Any]:
     if not done.names:
         return {}
     return {"transferred": {key: other, "notes": len(done.names), "references": done.references,
-                            **({"renamed": done.renamed} if done.renamed else {})}}
+                            **({"renamed": done.renamed} if done.renamed else {})}, **storage.not_checked()}
 
 
 def _give_back(kernel: Kernel, address: str, merge: bool) -> dict[str, Any]:
@@ -135,7 +156,7 @@ def _give_back(kernel: Kernel, address: str, merge: bool) -> dict[str, Any]:
         inner = storage.project.instance(address)
         moves = [NoteMove(inner, path, outer, within(outer.path, join(inner.path, path)))
                  for path in storage.maps.of(inner).files]
-        return _handed_over(outer.address, storage.transfer(moves, folders=True), "to")
+        return _handed_over(storage, outer.address, storage.transfer(moves, folders=True), "to")
     content = storage.maps.all().get(address)
     if content is None or not content.files:
         return {}
@@ -156,10 +177,13 @@ def _initialize(instance: Instance) -> dict[str, str]:
 def _disconnect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
     with project_lock(kernel.root):
+        left = services_left(kernel, kernel.project(), args["address"])
+        # Before notes are handed over, so that a refusal leaves them where they are.
+        plan_disconnect(kernel.root, args["address"], kernel.store, kernel.approvals)
         notes = _give_back(kernel, args["address"], args.get("merge_into_parent", False))
         done = disconnect(kernel.root, args["address"], kernel.store, kernel.approvals)
         notes.update(_refresh_git(kernel))
-    return {"address": args["address"], "path": done.path, "connected": False, **notes,
+    return {"address": args["address"], "path": done.path, "connected": False, **notes, **left,
             **({"extension_removed": done.extension} if done.extension else {}), **_moved(kernel, done.moved)}
 
 
@@ -167,7 +191,9 @@ def _moved(kernel: Kernel, addresses: dict[str, str]) -> dict[str, Any]:
     """Report instances that have another address now and the references that ``relink`` has to correct."""
     if not addresses:
         return {}
-    return {"addresses_changed": addresses, "stale_references": open_storage(kernel).count_references(addresses)}
+    storage = open_storage(kernel)
+    return {"addresses_changed": addresses, "stale_references": storage.count_references(addresses),
+            **storage.not_checked()}
 
 
 def _install(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -229,8 +255,11 @@ def _upgrade(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
     kernel.require_approved()
     pin, target = upgrade_target(kernel, args["extension"], args.get("to"))
     if target.version != pin.version:
-        ask(kernel, "Switch the instances of an extension in this project to another version; its operation migrate "
-            "may change their state", {"project": kernel.root, "from": pin.ref, **extension_facts(target)},
+        migrates = "; its operation migrate may change their state" if "migrate" in target.manifest else ""
+        approval = None if kernel.approvals.code_approved(target) else (
+            f"not given by this yes. Its code runs only after: {approval_command(target)}")
+        ask(kernel, f"Switch the instances of an extension in this project to another version{migrates}",
+            {"project": kernel.root, "from": pin.ref, **extension_facts(target), "approval of its code": approval},
             code_lists(target))
     with project_lock(kernel.root):
         return upgrade(kernel, args["extension"], target.version)

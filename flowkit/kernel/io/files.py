@@ -96,7 +96,7 @@ def read_bytes(root: Path, path: str, *, max_bytes: int = MAX_FILE_BYTES,
                         data = stream.read(max_bytes + 1)
                     if len(data) <= max_bytes:
                         return data
-                raise KernelError("file_too_large", f"File exceeds {max_bytes} bytes.", path=path)
+                raise KernelError("file_too_large", f"{path} is larger than {max_bytes} bytes.", path=path)
             finally:
                 os.close(fd)
     except OSError as exc:
@@ -131,7 +131,7 @@ def write_text(root: Path, path: str, text: str, *, exclusive: bool = False) -> 
     except UnicodeError as exc:
         raise KernelError("invalid_utf8", f"Expected UTF-8 text: {path}", path=path) from exc
     if len(payload) > MAX_FILE_BYTES:
-        raise KernelError("file_too_large", f"File exceeds {MAX_FILE_BYTES} bytes.", path=path)
+        raise KernelError("file_too_large", f"{path} is larger than {MAX_FILE_BYTES} bytes.", path=path)
     write_bytes(root, path, payload, exclusive=exclusive)
 
 

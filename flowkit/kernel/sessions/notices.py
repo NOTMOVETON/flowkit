@@ -70,6 +70,10 @@ class Notices:
                     _join(db, (folders.get(address, row["instance"]), place, changed[1], row["since"], row["edition"],
                                notes, row["at"], address, changed[0]))
 
+    def move_folder(self, old: str, new: str) -> None:
+        """Let the notices for an instance and about its notes follow its folder."""
+        self._store.rename(_TABLES, {"notices": ["instance", "owner"]}, old, new)
+
     def pending(self, project: Project, instance: Instance) -> list[dict[str, Any]]:
         """List the notices of an instance, oldest first."""
         if not self._store.exists:
@@ -78,10 +82,14 @@ class Notices:
             return _listed(db, project, instance)
 
     def acknowledge(self, project: Project, instance: Instance) -> list[dict[str, Any]]:
-        """Forget the notices of an instance and return them, so that none disappears unseen."""
+        """Forget the notices of an instance and return them, so that none disappears unseen.
+
+        Those about notes of disconnected instances are not listed, so they stay until these are connected again.
+        """
         with self._store.transaction(_TABLES) as db:
             listed = _listed(db, project, instance)
-            db.execute("DELETE FROM notices WHERE instance=?", (instance.path,))
+            db.executemany("DELETE FROM notices WHERE instance=? AND owner=?",
+                           [(instance.path, owner) for owner in project.addresses])
         return listed
 
     def counts(self, project: Project) -> dict[str, int]:

@@ -12,6 +12,7 @@ from ..io.paths import anchored, join
 from ..project.tree import Instance
 from .map import Entry
 from .refs import Ref, parse_ref
+from .unread import unread
 
 if TYPE_CHECKING:
     from .service import Storage
@@ -55,10 +56,19 @@ def find_edition(storage: Storage, instance: Instance, note_id: str, edition: in
     return editions_of(storage, instance, note_id).get(edition)
 
 
-def unavailable(ref: Ref, current: int | None) -> KernelError:
-    """Build the error for an edition whose text is not kept."""
-    return KernelError("edition_unavailable", f"The text of {ref} is not kept. Only the current edition of a note "
-                       "can be pinned.", reference=str(ref), current=current)
+def unavailable(storage: Storage, owner: Instance, path: str, entry: Entry, ref: Ref) -> KernelError:
+    """Build the error for an edition whose text is not kept: an old one, or the current one without a text."""
+    if ref.edition != entry.edition:
+        reason = "is not kept. Only the current edition of a note can be pinned."
+    else:
+        found = read_content(storage.root, join(owner.path, path))
+        if found is not None and found.digest == entry.digest:
+            reason = "cannot be kept, because the file is over 16 MiB. Refer to the note without an edition."
+        else:
+            reason = (f"is not available: {path} was edited or lost, and this machine has no copy of the registered "
+                      "text. Look for it in git, register the present text and pin that edition, or refer to the note "
+                      "without an edition.")
+    return KernelError("edition_unavailable", f"The text of {ref} {reason}", reference=str(ref), current=entry.edition)
 
 
 def registered_text(storage: Storage, instance: Instance, path: str, entry: Entry) -> bytes | None:
@@ -78,7 +88,7 @@ def pin(storage: Storage, instance: Instance, path: str, entry: Entry, edition: 
         return False
     data = registered_text(storage, instance, path, entry) if edition == entry.edition else None
     if data is None:
-        raise unavailable(Ref(entry.id, instance.address, edition), entry.edition)
+        raise unavailable(storage, instance, path, entry, Ref(entry.id, instance.address, edition))
     target = edition_file(instance, entry.id, edition, PurePosixPath(path).suffix)
     write_bytes(*anchored(storage.root, target), data)
     return True
@@ -93,20 +103,15 @@ def pins(storage: Storage) -> set[Pin]:
 
 
 def unpinned(storage: Storage, editions: Iterable[Pin]) -> set[Pin]:
-    """Return the editions nothing refers to; none while a map or another store cannot be read."""
-    if storage.maps.errors:
-        return set()
-    try:
-        return set(editions) - pins(storage)
-    except KernelError:
-        return set()
+    """Return the editions nothing refers to; none while something that may refer to them cannot be read."""
+    return set() if unread(storage) else set(editions) - pins(storage)
 
 
 def release(storage: Storage, address: str, refs: Iterable[Ref]) -> list[str]:
     """Delete archived editions that lost their last pin and return their references.
 
-    ``refs`` were removed from the instance at ``address``. Nothing is deleted while a map or
-    another store of the project cannot be read, because it may still pin the edition.
+    ``refs`` were removed from the instance at ``address``. Nothing is deleted while a map, another store
+    or a broken instance of the project cannot be read, because it may still pin the edition.
     """
     candidates = {(ref.address or address, ref.id, ref.edition) for ref in refs if ref.edition}
     if not candidates:

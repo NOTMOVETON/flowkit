@@ -46,7 +46,9 @@ def pending(kernel: Kernel) -> dict[str, Any]:
         status = kernel.search.status(kernel.open_storage())
     except KernelError as exc:
         return {"unavailable": [{"method": "index", "code": exc.code, "message": exc.message}]}
+    # Who has just switched it off knows that, but not that the project has.
+    by_project = "semantic" in kernel.search_context().config.decided_by_project
     missing = [{"method": name, **item} for name, item in status.get("methods", {}).items()
-               if not item["available"] and item["code"] != "semantic_off"]
+               if not item["available"] and (by_project or item["code"] != "semantic_off")]
     return {**({"unavailable": missing} if missing else {}),
             **({"waiting": status["waiting"]} if "waiting" in status else {})}

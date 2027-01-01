@@ -4,26 +4,30 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
 from datetime import date
+from functools import partial
 import os
 from pathlib import Path
 from typing import Any
 
 from ..errors import KernelError
 from ..io import yaml
-from ..io.files import read_text, write_text
+from ..io.files import write_text
 from ..io.paths import anchored
 from ..io.store import Store
 from ..project.tree import Instance
-from ..storage.api import Correction, HeldRef, Rewritten, StorageService
+from ..storage.api import Correction, HeldRef, Rewritten, StorageService, Unread
 from . import closing, git, held, merge_files
-from .api import BegunWork, Merged
+from .api import BegunWork, Merged, ReopenedWork
 from .changing import remove, update
+from .disorder import damaged_files, disorder
+from .files import read_state_file
 from .kinds import KINDS
 from .memory import Memory
 from .merge import Conflict, Side
 from .ops import pick
 from .parts import Kind, Part, part_of, parts_of
 from .work_rules import OPEN, Works, begin, cancelled_prerequisites, live_work
+from .works import check_replaced
 
 
 class State:
@@ -40,33 +44,22 @@ class State:
 
     def read(self, part: Part) -> dict[str, Any]:
         """Return the content of a part as it is on disk now; an absent part is empty."""
-        try:
-            text = read_text(*anchored(self.storage.root, part.file))
-        except KernelError as exc:
-            if exc.code == "missing_file":
-                return {}
-            raise
-        try:
-            data = yaml.load_value(text)
-            if data is None:
-                return {}
-            if not isinstance(data, dict):
-                raise KernelError("invalid_value", "Expected a mapping.")
-            return self.kinds[part.kind].load(part, data)
-        except KernelError as exc:
-            raise KernelError("invalid_state", f"{part.file}: {exc.message}", path=str(part.file),
-                              reason=exc.as_dict()) from exc
+        return read_state_file(self.storage.root, part.file, partial(self.kinds[part.kind].load, part))
 
     def read_item(self, part: Part, rest: str) -> Any:
         """Return a part, or with ``rest`` what lies at that dotted path in it; ``None`` when absent."""
         content = self.read(part)
         return pick(content, rest.split(".")) if rest else content
 
-    def checked(self, part: Part, content: Any) -> dict[str, Any]:
+    def checked(self, part: Part, content: Any, before: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Check complete new content, for example from an operation, and return it normalized."""
         if not isinstance(content, dict):
             raise KernelError("invalid_value", f"The state part {part.name} must be a mapping.", part=part.name)
-        return self.kinds[part.kind].validate(part, content)
+        kind = self.kinds[part.kind]
+        result = kind.validate(part, content)
+        if before is not None and kind.closes:
+            check_replaced(self, part, result, before)
+        return result
 
     def text(self, part: Part, content: dict[str, Any]) -> str:
         """Return the text of the file of a part with this content."""
@@ -130,21 +123,29 @@ class State:
         if record != works[name]:
             self.write(part, {**works, name: {**record, "updated": self.today}})
 
-    def reopen(self, part: Part, name: str) -> tuple[dict[str, Any], list[str]]:
-        """Move a closed work back with the status ``open``. Return it and the editions no longer kept."""
+    def reopen(self, part: Part, name: str) -> ReopenedWork:
+        """Move a closed work back with the status ``open``."""
         return closing.reopen(self, part, name)
 
     def move(self, part: Part, name: str, other: str, *, after: bool) -> list[str]:
         """Put a work right before or after a sibling and return the new order of the siblings."""
         return closing.move(self, part, name, other, after=after)
 
-    def held_refs(self) -> Iterator[HeldRef]:
-        """List the notes that state refers to; closed works pin editions."""
+    def held_refs(self) -> Iterator[HeldRef | Unread]:
+        """List the notes that state refers to, and its files that cannot be read. Closed works pin editions."""
         return held.held_refs(self)
 
     def rewrite_refs(self, change: Correction) -> Iterator[Rewritten]:
         """Correct the references in state, also of closed works, after an address or an id changed."""
         return held.rewrite_refs(self, change)
+
+    def damaged(self, instance: Instance) -> list[dict[str, str]]:
+        """List the state and archive files of an instance that cannot be read, each with the reason."""
+        return damaged_files(self, instance)
+
+    def disorder(self, instance: Instance) -> dict[str, list[dict[str, Any]]]:
+        """List by kind what is wrong with the state of an instance; kinds without findings are empty."""
+        return disorder(self, instance)
 
     # Merging, also by git.
 
@@ -169,7 +170,7 @@ class State:
         return git.merged_files(self)
 
     def setup_git(self) -> dict[str, Any]:
-        """Name the merge driver in ``.gitattributes`` and in the local configuration. Safe to repeat."""
+        """Let git merge these files with FlowKit and ignore the machine-local folder. Safe to repeat."""
         return git.setup_git(self)
 
     def refresh_git(self) -> dict[str, Any]:

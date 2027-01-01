@@ -1,3 +1,4 @@
+from dataclasses import replace
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -122,20 +123,27 @@ def test_nothing_is_sent_before_a_person_allows_it(remote, note, service, monkey
     remote.ok("config", key="search.external", value=True)
     text = remote.read("flowkit.yaml")
     remote.write("flowkit.yaml", text + "search: {external: false}\n")
-    assert reason(remote) == "external_not_allowed"
+    [forbidden] = remote.ok("search", instance="a", query="delay")["unavailable"]
+    assert forbidden["code"] == "external_not_allowed" and "enable" not in forbidden
+    assert "flowkit.yaml" in forbidden["message"], "The settings of the user cannot help"
     assert service.requests == []
     remote.write("flowkit.yaml", text)
     result = remote.ok("search", instance="a", query="delay")
     assert result["results"][0]["found_by"] == ["semantic"] and set(service.keys) == {"Bearer secret"}
 
 
-def test_the_service_must_be_configured(remote, note, service, monkeypatch):
+def test_the_service_must_be_configured(remote, note, service, user, monkeypatch):
     monkeypatch.delenv("MY_KEY", raising=False)
     remote.ok("config", key="search.external", value=True)
     assert reason(remote) == "embedding_not_configured"
     monkeypatch.setenv("MY_KEY", "secret")
-    remote.ok("config", key="search.http.url", value="file:///etc/passwd")
-    assert reason(remote) == "embedding_not_configured"
+    user.config_file.write_text(user.config_file.read_text().replace(service.url + "/v1", "file:///etc/passwd"))
+    [missing] = remote.ok("search", instance="a", query="delay")["unavailable"]
+    assert missing["code"] == "embedding_not_configured"
+    assert missing["enable"] == "flowkit config search.http.url <address>"
+    remote.ok("config", key="search.http", value={"url": service.url})
+    [missing] = remote.ok("search", instance="a", query="delay")["unavailable"]
+    assert missing["enable"] == "flowkit config search.http.model <name>" and service.requests == []
 
 
 def test_the_key_can_be_a_secret(remote, note, service, monkeypatch, tmp_path):
@@ -172,14 +180,16 @@ def test_a_project_can_choose_and_forbid_but_not_allow():
     assert merge_search({}, {}) == SearchConfig("local", None, {}, False, 4)
     assert merge_search({"threads": 2}, {"threads": 9}).threads == 2
     assert merge_search(user, {}) == SearchConfig("http", "mine", http, True)
-    assert merge_search(user, {"semantic": "local", "model": "theirs"}) == SearchConfig("local", "theirs", http, True)
-    assert merge_search(user, {"external": False}).external is False
+    assert merge_search(user, {"semantic": "local", "model": "theirs"}) == SearchConfig("local", "theirs", http, True, decided_by_project=frozenset({"semantic", "model"}))
+    forbidden = merge_search(user, {"external": False})
+    assert forbidden.external is False and forbidden.decided_by_project == {"external"}
     assert merge_search({"semantic": "http"}, {"external": True, "http": {"url": "x"}}) == SearchConfig("http")
 
 
 def test_the_local_model_must_be_installed_and_fetched(one, note, without, user):
     without("onnxruntime")
-    assert reason(one) == "semantic_not_installed"
+    result = one.ok("search", instance="a", query="x")["unavailable"][0]
+    assert result["code"] == "semantic_not_installed" and result["enable"].endswith(" && flowkit fetch-model")
     without()
     result = one.ok("search", instance="a", query="x")["unavailable"][0]
     assert (result["code"], result["enable"]) == ("model_not_fetched", "flowkit fetch-model")
@@ -289,6 +299,7 @@ def test_nothing_is_announced_to_those_who_chose_or_have_the_new_model(one, with
 def test_changing_the_model_tells_what_is_needed(one, note, without, parts, embedder):
     note(one, "a", "n.md", "latency")
     one.ok("index", action="sync")
+    parts.models["other"] = replace(PRESETS[FORMER_DEFAULT], name="maker/other")
     other = type(embedder)("fake-2")
     parts.embedders["local"] = lambda context: other if context.config.model == "other" else embedder
     changed = one.ok("config", key="search.model", value="other")

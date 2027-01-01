@@ -61,3 +61,72 @@ def test_edit_refuses_to_change_a_shared_alias():
     with pytest.raises(KernelError) as caught:
         yaml.edit("a: &x {k: 1}\nb: *x\n", lambda data: data["a"].update(k=2))
     assert caught.value.code == "edit_failed"
+
+
+LIST = """\
+items:
+  # above one
+  - one
+  # below one
+
+  - two     # about two
+  # below two
+  - {name: three}   # about three
+
+# Meant for the next field.
+next: 1
+"""
+MAPPING = """\
+items:
+  # above one
+  one: 1
+  # below one
+  two:
+    # inside two
+    deep: 2   # about two
+
+    # below two
+  three: |
+    text
+    # Heading, no comment
+# Meant for the next field.
+next: 1
+"""
+
+
+@pytest.mark.parametrize(("place", "gone"), [
+    (0, ["  - one\n"]), (1, ["  - two     # about two\n"]), (2, ["  - {name: three}   # about three\n"])])
+def test_removing_an_item_keeps_the_comment_lines_around_it(place, gone):
+    result = yaml.edit(LIST, lambda data: data["items"].__delitem__(place))
+    assert result == "".join(line for line in LIST.splitlines(keepends=True) if line not in gone)
+
+
+@pytest.mark.parametrize(("name", "gone"), [
+    ("one", ["  one: 1\n"]), ("two", ["  two:\n", "    # inside two\n", "    deep: 2   # about two\n"]),
+    ("three", ["  three: |\n", "    text\n", "    # Heading, no comment\n"])])
+def test_removing_a_field_keeps_the_comment_lines_around_it(name, gone):
+    result = yaml.edit(MAPPING, lambda data: data["items"].__delitem__(name))
+    assert result == "".join(line for line in MAPPING.splitlines(keepends=True) if line not in gone)
+
+
+@pytest.mark.parametrize("text", [LIST, MAPPING])
+def test_the_next_field_keeps_its_comment_when_everything_above_goes(text):
+    result = yaml.edit(text, lambda data: data.__delitem__("items"))
+    assert result.lstrip() == "# Meant for the next field.\nnext: 1\n"
+
+
+@pytest.mark.parametrize(("text", "field", "kept"), [
+    ("search: {semantic: off}\n# about it\nsettings:\n  depth: deep\n", "settings", "# about it\n"),
+    ("a: {b: 1}\n# about it\nc: 1\n", "c", "# about it\n"),
+])
+def test_a_comment_above_a_removed_field_stays(text, field, kept):
+    assert kept in yaml.edit(text, lambda data: data.pop(field))
+
+
+def test_a_comment_that_would_fall_into_a_text_does_not_stop_an_edit():
+    text = "description: |\n  Notes.\nsettings:\n  depth: deep\n  # folder: sources\n"
+    assert yaml.load(yaml.edit(text, lambda data: data.pop("settings"))) == {"description": "Notes.\n"}
+
+
+def test_removing_the_last_field_keeps_the_comment_at_the_end():
+    assert yaml.edit("a: 1\nb: 2\n# The end.\n", lambda data: data.pop("b")) == "a: 1\n# The end.\n"

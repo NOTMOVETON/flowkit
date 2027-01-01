@@ -129,6 +129,6 @@ def _wake(payload: Mapping[str, Any], services: Services) -> Reply:
     if not result["ok"]:
         finish()
         raise RuntimeError(result["error"]["message"])
-    if not result["changed"]:
+    if not result["text"]:
         return Reply(finish=finish)
     return Reply(wake=fit_message(result["text"], _BUDGET, _CUT), confirm=answer.confirm, finish=finish)

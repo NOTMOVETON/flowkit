@@ -7,6 +7,7 @@ calls :meth:`Storage.publish` after releasing it.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from ..errors import KernelError
@@ -19,7 +20,7 @@ from .check import compare
 from .describe import apply_fields, check_rename
 from .links import change_of
 from .map import Entry, InstanceMap, default_id
-from .model import Change, Check, Event, Registered
+from .model import Change, Check, Event, Name, Registered
 from .scan import require_not_ignored
 
 if TYPE_CHECKING:
@@ -71,15 +72,8 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
     that the file was moved and edited, and so does ``moved_from``, its former path; a former path
     that was no note changes nothing. ``force`` takes new files that the map or git ignores.
     """
-    content = storage.maps.of(instance)
-    steps: dict[str, _Step] = {}
-    for given in paths:
-        path = content.locate(given) if accept and moved_from is None else storage.note_path(instance, given)
-        if path not in steps:
-            if not force and path not in content.files:
-                require_not_ignored(instance, path, content.ignore, storage.hidden(instance, content))
-            steps[path] = _plan(storage, instance, content, path, values, accept, moved_from)
-            content = content.with_file(path, steps[path].entry, moved_from=steps[path].previous_path)
+    content, steps = plan_steps(storage, instance, storage.maps.of(instance), paths, values, accept=accept,
+                                force=force, moved_from=moved_from)
     if any(step.event for step in steps.values()):
         storage.maps.save(instance, content)
     names = {(instance.address, step.previous.id): (instance.address, step.entry.id) for step in steps.values()
@@ -96,8 +90,26 @@ def register(storage: Storage, instance: Instance, paths: Sequence[str], values:
     return [Registered(instance, path, step.entry, changes.get(path)) for path, step in steps.items()]
 
 
+def plan_steps(storage: Storage, instance: Instance, content: InstanceMap, paths: Sequence[str],
+               values: Mapping[str, Any], *, accept: bool, force: bool, moved_from: str | None = None,
+               former: Mapping[str, Name] = MappingProxyType({})) -> tuple[InstanceMap, dict[str, _Step]]:
+    """Check a whole registration against ``content`` without writing and return the map it leads to.
+
+    ``former`` gives, by id, the names that notes in ``content`` have before they are handed over.
+    """
+    steps: dict[str, _Step] = {}
+    for given in paths:
+        path = content.locate(given) if accept and moved_from is None else storage.note_path(instance, given)
+        if path not in steps:
+            if not force and path not in content.files:
+                require_not_ignored(instance, path, content.ignore, storage.hidden(instance, content))
+            steps[path] = _plan(storage, instance, content, path, values, accept, moved_from, former)
+            content = content.with_file(path, steps[path].entry, moved_from=steps[path].previous_path)
+    return content, steps
+
+
 def _plan(storage: Storage, instance: Instance, content: InstanceMap, path: str, values: Mapping[str, Any],
-          accept: bool, moved_from: str | None) -> _Step:
+          accept: bool, moved_from: str | None, former: Mapping[str, Name]) -> _Step:
     found = _current(storage, instance, path)
     old = path if path in content.files else lost_entry(storage, instance, content, found, values.get("id"),
                                                                   moved_from)
@@ -107,7 +119,7 @@ def _plan(storage: Storage, instance: Instance, content: InstanceMap, path: str,
         return _Step(found, replace(entry, edition=archive.last_edition(storage, instance, entry.id) + 1), "new")
     previous = content.files[old]
     entry = apply_fields(storage, instance, content, previous, values)
-    check_rename(storage, instance, previous, entry.id)
+    check_rename(storage, instance, previous, entry.id, former.get(previous.id))
     event: Event | None = "described" if entry != previous else None
     before = None
     if previous.digest != found.digest:
@@ -167,8 +179,9 @@ def revert(storage: Storage, instance: Instance, notes: Sequence[str]) -> list[t
         same = found is not None and found.digest == entry.digest
         text = None if same else storage.shadows.read(instance.address, entry)
         if not same and text is None:
-            raise KernelError("no_shadow", f"This machine has no copy of the registered text of {path}. "
-                              "Look in git, or accept the current text.", path=path)
+            raise KernelError("no_shadow", f"This machine has no copy of the registered text of {path}. Look in git"
+                              + (", or accept the current text." if found is not None else
+                                 ", or forget the note if its file is gone for good."), path=path)
         planned[path] = text
     for path, text in planned.items():
         if text is not None:

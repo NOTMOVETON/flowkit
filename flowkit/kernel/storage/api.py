@@ -8,6 +8,7 @@ Other areas import only this module and get a :class:`StorageService` from
 from __future__ import annotations
 
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Collection, Iterable, Iterator, Mapping, Protocol, Sequence
 
 from ..errors import KernelError
@@ -16,14 +17,14 @@ from ..project.tree import Instance, Project
 from .map import Entry, Folder, InstanceMap, parse_map
 from .model import (
     Change, Check, Correction, Dependent, Edge, FileState, Forgotten, HeldRef, Linked, Move, Name, NoteMove, Observer,
-    Origin, ReferenceSource, Registered, Relation, RenameObserver, Rewriter, Rewritten, Target, Transferred,
+    Origin, ReferenceSource, Registered, Relation, RenameObserver, Rewriter, Rewritten, Target, Transferred, Unread,
 )
 from .refs import Ref, parse_ref
 
 __all__ = ["Change", "Check", "Correction", "Dependent", "Edge", "Entry", "FileState", "Folder", "Forgotten",
            "HeldRef", "InstanceMap", "Linked", "Maps", "Move", "Name", "NoteMove", "Observer", "Origin", "Ref",
            "ReferenceSource", "Registered", "Relation", "RenameObserver", "Rewriter", "Rewritten", "StorageFactory",
-           "StorageService", "Target", "Transferred", "parse_map", "parse_ref"]
+           "StorageService", "Target", "Transferred", "Unread", "parse_map", "parse_ref"]
 
 
 class Maps(Protocol):
@@ -93,7 +94,14 @@ class StorageService(Protocol):
         """Rewrite every stored reference to the address ``old`` so that it leads to ``new``."""
 
     def count_references(self, addresses: Iterable[str]) -> dict[str, int]:
-        """Count the stored references to each address."""
+        """Count the stored references to each address, as far as they can be read; see :meth:`not_checked`."""
+
+    def not_checked(self, *, links_only: bool = False) -> dict[str, Any]:
+        """Name what may hold references and cannot be read: the field ``not_checked`` of an answer, or nothing.
+
+        It lists address and reason of damaged maps and files of works, and of broken instances. With
+        ``links_only`` only damaged maps count.
+        """
 
     # Files and their registered texts.
 
@@ -158,10 +166,19 @@ class StorageService(Protocol):
     # Notes that change their instance.
 
     def follow(self, instance: Instance) -> list[dict[str, Any]]:
-        """Hand over the notes whose files crossed the border of an instance and describe them."""
+        """Hand over the notes whose files crossed the border of an instance and describe them.
 
-    def arrivals(self, instance: Instance, paths: Sequence[str], moved_from: str | None) -> list[dict[str, Any]]:
-        """Hand over the notes that came from other instances to the paths being registered."""
+        While a damaged file may refer to them they stay where they are; see :meth:`not_checked`.
+        """
+
+    def arrivals(self, instance: Instance, paths: Sequence[str], moved_from: str | None,
+                 values: Mapping[str, Any] = MappingProxyType({}), *, accept: bool = False,
+                 force: bool = False) -> list[dict[str, Any]]:
+        """Hand over the notes that came from other instances to the paths being registered.
+
+        The arguments are those of the :meth:`register` that follows. If it would be refused, this is
+        refused with the same error and nothing is handed over.
+        """
 
     def origin(self, instance: Instance, path: str, note: str | None, moved_from: str | None) -> Origin | None:
         """Find the note that a file being registered is, when it lay elsewhere before. Nothing is written.

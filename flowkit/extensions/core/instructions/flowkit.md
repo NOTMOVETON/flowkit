@@ -8,8 +8,8 @@ FlowKit gives you the methods, notes and state of this project through commands.
 4. Keep the work current: `flowkit set <instance> works.<name> now="<what you are doing>"`. A new one needs `title="<title>"`; its name has only letters, digits, `_` and `-`.
 5. Return what the output contract of the skill asks for. Finish the work with `status=done outcome="<what came out>"`.
 
-Notes you wrote and works you carry report changes to you; for the rest: `flowkit follow <instance>`.
+Works you carry and notes you wrote that have a change rule report changes to you; for the rest: `flowkit follow <instance>`.
 
-Change maps and state only with commands, and never run the files of an extension yourself. On the command line pass the same `--session <key>` during the whole conversation.
+Change maps and state only with commands, and never run the files of an extension yourself. On the command line pass the same `--session <key>` throughout.
 
 The manual by task is `flowkit open ext:core.use-flowkit`. `flowkit open ext:core.frame` turns a short request into a full brief.

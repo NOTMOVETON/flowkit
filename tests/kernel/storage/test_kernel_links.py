@@ -316,3 +316,51 @@ def test_command_line_forms(one, capsys):
                  "unlink a x about y@1", "revert a x", "accept a x", "forget a x"):
         words = line.split(" ", 6) if "{" in line else line.split()
         assert main(["--root", str(one.root), *words]) == 0, capsys.readouterr()
+
+
+def test_problems_lists_types_and_relations_that_are_gone(two, make_extension, note):
+    note(two, "b", "x.md", type="claim")
+    note(two, "b", "y.md", type="claim")
+    note(two, "b", "z.md")
+    two.ok("link", instance="b", note="y", relation="contradicts", targets=["x"])
+    two.ok("link", instance="b", note="z", relation="about", targets=["x"])
+    two.ok("link", instance="b", note="z", relation="contradicts", targets=["y"])
+    two.ok("describe", instance="b", note="y", type="note")
+    [found] = two.ok("problems", instance="b")["instances"]
+    assert found["unfit_links"] == [
+        {"note": "z", "relation": "contradicts", "target": "y", "reason": "relation_mismatch"}]
+    assert "unknown_types" not in found
+    two.ok("install", source=str(make_extension("second-new", id="second", version="2.0.0", types={}, relations={})))
+    two.ok("upgrade", extension="second")
+    [found] = two.ok("problems", instance="b")["instances"]
+    assert found["unknown_types"] == [{"note": "x", "type": "claim"}]
+    assert [(item["note"], item["reason"]) for item in found["unfit_links"]] == [
+        ("y", "unknown_relation"), ("z", "unknown_relation")]
+    two.ok("describe", instance="b", note="x", type="note")
+    for name, target in (("y", "x"), ("z", "y")):
+        two.ok("unlink", instance="b", note=name, relation="contradicts", targets=[target])
+    assert not {"unknown_types", "unfit_links"} & set(two.ok("problems", instance="b")["instances"][0])
+
+
+def test_an_unavailable_edition_says_what_can_work(one, note):
+    note(one, "a", "big.md", "x" * (16 * 1024 * 1024 + 1))
+    note(one, "a", "y.md")
+    link = {"instance": "a", "note": "y", "relation": "about"}
+    assert "without an edition" in one.fails("link", "edition_unavailable", targets=["big@1"], **link)["message"]
+    one.ok("link", targets=["big"], **link)
+    note(one, "a", "x.md", "First\n")
+    (one.root / ".flowkit/shadow/a/x").unlink()
+    one.write("a/x.md", "Second\n")
+    message = one.fails("link", "edition_unavailable", targets=["x@1"], **link)["message"]
+    assert "register the present text" in message
+    one.ok("accept", instance="a", notes=["x"])
+    one.ok("link", targets=["x@2"], **link)
+    assert "Only the current edition" in one.fails("link", "edition_unavailable", targets=["x@1"], **link)["message"]
+
+
+def test_a_lost_file_without_a_copy_is_not_to_be_accepted(one, note):
+    note(one, "a", "x.md")
+    (one.root / ".flowkit/shadow/a/x").unlink()
+    (one.root / "a/x.md").unlink()
+    message = one.fails("revert", "no_shadow", instance="a", notes=["x"])["message"]
+    assert "forget" in message and "accept" not in message

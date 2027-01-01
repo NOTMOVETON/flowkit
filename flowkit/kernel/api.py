@@ -84,6 +84,9 @@ def default_services() -> Services:
 Setup = Callable[["Kernel"], None]
 # Sees the state of an instance right before and after a change of it.
 StateGuard = Callable[[StateService, Instance], ContextManager[None]]
+# Hears that an instance lies in another folder, given with the former and the new one. What an area keeps by
+# folder moves along.
+FolderObserver = Callable[[str, str], None]
 # Told how many of all parts a long command has done and, if known, how many seconds are left.
 Progress = Callable[[int, int, "float | None"], None]
 
@@ -120,6 +123,7 @@ class Kernel:
         self.providers = default_providers()
         self.change_observers: list[Observer] = []
         self.rename_observers: list[RenameObserver] = []
+        self.folder_observers: list[FolderObserver] = []
         self.reference_sources: list[ReferenceSource] = []
         self.reference_rewriters: list[Rewriter] = []
         self.open_observers: list[OpenObserver] = []

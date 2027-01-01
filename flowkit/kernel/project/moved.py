@@ -30,31 +30,51 @@ def _unconnected(root: Path, connected: Collection[str]) -> list[str]:
     return found
 
 
-def explain_missing(root: Path, config: ProjectConfig, entry: InstanceEntry, address: str) -> KernelError:
-    """Build the error for a connected folder without an instance file, with what to do about it.
+def _unused(root: Path, config: ProjectConfig) -> set[str]:
+    """Return the extensions that the project declares and no folder it can read belongs to."""
+    unused = set(config.extensions)
+    for entry in config.instances:
+        try:
+            unused.discard(load_instance(root, entry.path).extension)
+        except KernelError:
+            continue
+    return unused
 
-    Which extension the lost instance had is not written anywhere else, so every folder counts whose
-    extension this project uses; one with the same name is preferred.
+
+def _candidates(root: Path, config: ProjectConfig, entry: InstanceEntry) -> tuple[list[tuple[str, str]], str]:
+    """Return the likely folders with their extensions, and what speaks for them.
+
+    Which extension the lost instance had is not written anywhere else. One that the project declares and
+    nobody else uses now tells it best, if there is such a folder.
     """
-    candidates = []
+    found = []
     for path in _unconnected(root, {item.path for item in config.instances}):
         try:
             extension = load_instance(root, path).extension
         except KernelError:
             continue
         if extension == CORE_ID or extension in config.extensions:
-            candidates.append((path, extension))
-    same_name = [item for item in candidates if Path(item[0]).name == Path(entry.path).name]
-    likely = same_name or candidates
+            found.append((path, extension))
+    if same_name := [item for item in found if Path(item[0]).name == Path(entry.path).name]:
+        return same_name, "which has the same name"
+    unused = _unused(root, config)
+    return [item for item in found if item[1] in unused] or found, "but this is only a guess"
+
+
+def explain_missing(root: Path, config: ProjectConfig, entry: InstanceEntry, address: str) -> KernelError:
+    """Build the error for a connected folder without an instance file, with what to do about it."""
+    # The project folder itself cannot have moved inside the project.
+    likely, reason = _candidates(root, config, entry) if entry.path != "." else ([], "")
+    lost = f"{entry.path} has no {INSTANCE_FILE}: the folder was deleted or moved."
     remove = f"flowkit disconnect {address}"
     if not likely:
-        return KernelError("missing_file", f"{entry.path} has no {INSTANCE_FILE}: the folder was deleted or moved. "
-                           f"Restore it, or remove the instance with: {remove}", path=entry.path, commands=[remove])
+        return KernelError("missing_file", f"{lost} Restore it, or remove the instance with: {remove}", path=entry.path,
+                           commands=[remove])
     commands = [f"{remove} && {_connect(config, entry, address, *item)}" for item in likely[:_MAX_NAMED]]
-    names = ", ".join(path for path, _ in likely[:_MAX_NAMED])
-    return KernelError("missing_file", f"{entry.path} has no {INSTANCE_FILE}. The folder seems to have moved to "
-                       f"{names}. Tell FlowKit with: {' or '.join(commands)}", path=entry.path, commands=commands,
-                       moved_to=[path for path, _ in likely[:_MAX_NAMED]])
+    paths = [path for path, _ in likely[:_MAX_NAMED]]
+    return KernelError("missing_file", f"{lost} Restore it, or disconnect the instance. It may be {' or '.join(paths)} "
+                       f"now, {reason}; then run: {' or: '.join(commands)}", path=entry.path, commands=commands,
+                       moved_to=paths)
 
 
 def _connect(config: ProjectConfig, entry: InstanceEntry, address: str, path: str, extension: str) -> str:

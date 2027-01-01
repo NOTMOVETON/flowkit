@@ -43,8 +43,8 @@ class Need:
     """A need of the extension of an instance and how it is met on this machine.
 
     ``secret`` is the name the instance uses and ``bound`` tells whether ``instance.yaml`` gives it. ``file`` is
-    absent when no store has it, and ``unusable`` says why a store could not be asked. ``agreed`` holds the terms a
-    person agreed to at any time, ``terms`` those of now.
+    absent when no store has it, and ``unusable`` says why it cannot be handed over or a store could not be asked.
+    ``agreed`` holds the terms a person agreed to at any time, ``terms`` those of now.
     """
 
     instance: Instance
@@ -112,6 +112,8 @@ class Need:
     @property
     def command(self) -> str | None:
         """What a person runs to make the secret available, if a command can do it."""
+        if self.unusable is not None:
+            return self.unusable.details.get("command")
         allow = f"flowkit allow-secret {shlex.quote(self.instance.address)} {self.name}"
         both = f"{set_command(self.secret)} && {allow}"
         return {"unbound": both, "missing": both, "not_granted": allow}.get(self.status)
@@ -166,6 +168,8 @@ class Secrets:
         secret, file, unusable = bound_name(instance, name), None, None
         try:
             file = self.stores.find(secret)
+            if file is not None and declared[name]["as"] == "value":
+                file.value()
         except KernelError as exc:
             unusable = exc
         return Need(instance, name, secret, file, unusable,

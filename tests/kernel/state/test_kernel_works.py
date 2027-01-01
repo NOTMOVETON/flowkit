@@ -1,7 +1,7 @@
 """Works: fields, transitions, order, closing and reopening."""
 
 import pytest
-from kernel_state import TODAY
+from kernel_state import CONTRACTS, STATE, TODAY
 
 
 def test_create_change_and_canonical_file(lab):
@@ -274,3 +274,98 @@ def test_a_damaged_file_is_named_and_left_alone(lab, text):
     assert lab.refuses("invalid_state", "works.x", "title=X")["path"].endswith("a/state/works.yaml")
     assert lab.workspace.read("a/state/works.yaml") == text
     assert "`a` — not available" in lab.text() and "Not available" in lab.text("a")
+
+
+def test_reopening_makes_no_circle(lab):
+    lab.set("works.x", "title=X")
+    lab.set("works.y", "title=Y", "after=[x]")
+    for name in ("x", "y"):
+        lab.set(f"works.{name}", "status=done", "outcome=Yes")
+    lab.ok("reopen", instance="a", target="works.x")
+    lab.set("works.x", "after=[y]")
+    before = (lab.workspace.read("a/state/works.yaml"), lab.workspace.read("a/archive/works.yaml"))
+    error = lab.workspace.fails("reopen", "work_cycle", instance="a", target="works.y")
+    assert error["details"]["works"] == ["y", "x", "y"]
+    assert error["message"].endswith("flowkit set a works.x after-=y")
+    assert before == (lab.workspace.read("a/state/works.yaml"), lab.workspace.read("a/archive/works.yaml"))
+    lab.set("works.x", "after-=y")
+    lab.ok("reopen", instance="a", target="works.y")
+
+
+def test_reopening_makes_no_circle_through_a_parent(lab):
+    lab.set("works.group", "title=Group")
+    lab.set("works.x", "title=X", "parent=group")
+    lab.set("works.x", "status=done", "outcome=Yes")
+    lab.set("works.group", "status=done", "outcome=Yes")
+    # Two relations of one work, each harmless as long as the other work is closed.
+    lab.ok("reopen", instance="a", target="works.x")
+    lab.set("works.x", "after=[group]")
+    error = lab.workspace.fails("reopen", "work_cycle", instance="a", target="works.group")
+    assert error["message"].endswith("flowkit set a works.x after-=group")
+    lab.set("works.x", "status=cancelled")
+    lab.ok("reopen", instance="a", target="works.group")
+    error = lab.workspace.fails("reopen", "work_cycle", instance="a", target="works.x")
+    assert error["message"].endswith("Both relations are in x itself. Close group, reopen x, run flowkit set a works.x "
+                                     "after-=group, and then reopen group.")
+    lab.set("works.group", "status=done")
+    lab.ok("reopen", instance="a", target="works.x")
+    lab.set("works.x", "after-=group")
+    lab.ok("reopen", instance="a", target="works.group")
+    assert lab.works()["x"]["parent"] == "group"
+
+
+def test_an_empty_file_holds_no_works(lab):
+    for folder in ("state", "archive"):
+        for text in ("", "# nothing yet\n"):
+            lab.workspace.write(f"a/{folder}/works.yaml", text)
+            assert lab.ok("state", instance="a", target="works")["state"] == {"works": {}}
+            lab.fails("reopen", "unknown_work", instance="a", target="works.x")
+    lab.set("works.x", "title=X", "status=done", "outcome=Yes")
+    assert list(lab.archive()) == ["x"]
+
+
+CIRCLE = """\
+format: 1
+works:
+  top: {title: Top, status: open}
+  a: {title: A, status: active, parent: b}
+  b: {title: B, status: open, parent: a, after: [gone, old]}
+  c: {title: C, status: open, parent: b, after: [d]}
+  d: {title: D, status: open, parent: lost, after: [c]}
+"""
+
+
+def test_disorder_that_no_command_makes_is_shown(lab):
+    lab.set("works.old", "title=Old", "status=done", "outcome=Yes")
+    lab.workspace.write("a/state/works.yaml", CIRCLE)
+    found = lab.ok("problems", instance="a")["instances"][0]
+    assert found == {
+        "instance": "a",
+        "unknown_works": [{"work": "works.b", "after": "gone"}, {"work": "works.d", "parent": "lost"}],
+        "work_circles": [{"part": "works", "works": ["a", "b", "a"]}, {"part": "works", "works": ["c", "d", "c"]}]}
+    listed = lab.text("a")
+    assert all(f"`{name}`" in listed for name in ("top", "a", "b", "c", "d"))
+    assert "  - `b` [open]" in listed and "`a` · `a` — A" in lab.text()
+
+
+def test_damaged_files_are_named_with_the_reason(lab):
+    lab.workspace.write("a/state/plan.yaml", "- list\n")
+    lab.workspace.write("a/archive/works.yaml", "format: [")
+    (lab.root / "b/state/queue.yaml").write_bytes(b"\xff\xff\xff")
+    lab.workspace.write("b/instance.yaml", "format: 1\nextension: sample\nstate: {queue: false}\n")
+    found = {item["instance"]: item for item in lab.ok("problems")["instances"]}
+    assert {name: [(entry["part"], entry["code"]) for entry in item["damaged_state"]]
+            for name, item in found.items()} == {
+        "a": [("works", "invalid_yaml"), ("plan", "invalid_value")], "b": [("queue", "invalid_utf8")]}
+    assert "a/archive/works.yaml" in found["a"]["damaged_state"][0]["message"]
+    assert lab.fails("state", "invalid_state", instance="a", target="plan")["reason"]["code"] == "invalid_value"
+
+
+def test_reopening_names_the_values_of_fields_that_the_extension_dropped(lab, make_extension):
+    lab.set("works.x", "title=X", "estimate=6", "status=done", "outcome=Yes")
+    source = make_extension("newer", version="2.0.0", state={**STATE, "works": "core.works"}, files=CONTRACTS)
+    lab.ok("install", source=str(source))
+    lab.ok("upgrade", extension="sample", to="2.0.0")
+    done = lab.ok("reopen", instance="a", target="works.x")
+    assert done["dropped_fields"] == {"estimate": 6} and "estimate" not in done["fields"]
+    assert lab.works()["x"] == done["fields"]

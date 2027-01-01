@@ -12,7 +12,7 @@ what its environment offers:
     Answers a hook event; unknown events get an empty ``Reply``. An implementation reads the ids, the
     folder and the edited files out of the payload and passes them on: ``session_entry`` and
     ``worker_entry`` for a starting agent, ``register_edits`` after an edit, ``watch_paths`` and
-    ``change_result`` where files are watched. ``context_reply`` builds the JSON answer.
+    ``news_after`` where files are watched. ``context_reply`` builds the JSON answer.
 ``call_key(meta)``, ``process_key(environ)``
     The session key of an MCP call: from the call itself, else from the environment of the server.
     Both build it with ``agent_key``, so that a hook and a call of one agent have the same key.

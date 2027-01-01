@@ -1,8 +1,11 @@
 """The command ``upgrade``: migrations, the switch, and what a person should compare afterwards."""
 
+import subprocess
+
 import pytest
 from kernel_operations import FILES, MANIFEST
 
+from flowkit.kernel import api
 from flowkit.kernel.io import content
 
 MIGRATE = """\
@@ -68,6 +71,8 @@ def test_all_instances_move_and_the_project_switches(old, make_extension):
         assert (old.root / folder / "state/notes.yaml").exists()  # nothing is lost
     text = old.read("flowkit.yaml")
     assert text.startswith("# Written by a person\n") and "version: 1.1.0" in text and text.count("next") == 1
+    installed = old.ok("install", source=str(make_extension("next", **next_version())))
+    assert old.yaml("flowkit.yaml")["extensions"]["sample"]["digest"] == installed["digest"]
     assert {item["extension"] for item in old.status()["instances"]} == {"sample@1.1.0"}
     assert old.ok("upgrade", extension="sample")["status"] == "unchanged"
 
@@ -160,3 +165,61 @@ def test_what_cannot_be_upgraded(old, make_extension):
     old.fails("upgrade", "invalid_request", extension="working")
     old.ok("revoke")
     old.fails("upgrade", "project_not_approved", extension="sample")
+
+
+@pytest.mark.parametrize("damage", ["yaml", "folder", "field"])
+def test_a_broken_instance_that_may_belong_to_the_extension_stops_the_switch(old, make_extension, damage):
+    old.ok("install", source=str(make_extension("next", **next_version())))
+    if damage == "folder":
+        (old.root / "second").rename(old.root / "elsewhere")
+    else:
+        old.write("second/instance.yaml", "format: [1\n" if damage == "yaml" else
+                  "format: 1\nextension: sample\nruls: x\n")
+    before = snapshot(old)
+    error = old.fails("upgrade", "upgrade_failed", extension="sample")
+    [failed] = error["details"]["instances"]
+    assert failed["instance"] == "second" and snapshot(old) == before
+    assert ("cannot tell whether it belongs to sample" in failed["problem"]["message"]) == (damage != "field")
+    old.ok("disconnect", address="second")
+    assert [item["instance"] for item in old.ok("upgrade", extension="sample")["instances"]] == ["first"]
+
+
+def test_a_broken_instance_of_another_extension_does_not_matter(old, make_extension):
+    old.ok("install", source=str(make_extension("next", **next_version())))
+    old.ok("connect", extension="core", folder="notes")
+    old.write("notes/instance.yaml", "format: 1\nextension: core\nruls: x\n")
+    assert old.ok("upgrade", extension="sample")["status"] == "upgraded"
+
+
+@pytest.mark.parametrize("approved", [True, False])
+def test_the_question_says_whether_the_new_code_may_run(old, make_extension, approved):
+    old.ok("install", source=str(make_extension("next", version="1.0.1", files=FILES, **{
+        **MANIFEST, "skills": SKILLS, "assemblies": ASSEMBLIES})))
+    if not approved:
+        old.ok("unapprove", extension="sample@1.0.1")
+    asked = []
+    result = api.dispatch("upgrade", {"extension": "sample"}, human=True, root=old.root,
+                          confirm=lambda text: asked.append(text) or True)
+    assert "migrate" not in asked[0]
+    assert ("flowkit approve sample@1.0.1" in asked[0]) == (not approved)
+    assert result["code_approved"] is approved
+    assert result.get("approve") == (None if approved else "flowkit approve sample@1.0.1")
+
+
+def test_the_list_for_git_follows_the_new_version(old, make_extension):
+    old.ok("install", source=str(make_extension("next", **next_version())))
+    subprocess.run(["git", "init", "-q"], cwd=old.root, check=True)
+    result = old.ok("upgrade", extension="sample")
+    assert not (old.root / ".gitattributes").exists() and "git_problem" not in result
+    old.ok("upgrade", extension="sample", to="1.0.0")
+    old.ok("setup-git")
+    assert "/first/state/cards.yaml" not in old.read(".gitattributes")
+    old.ok("upgrade", extension="sample")
+    assert "/first/state/cards.yaml merge=flowkit" in old.read(".gitattributes")
+
+
+def test_connect_adds_the_state_of_the_instance_to_the_list_for_git(old):
+    subprocess.run(["git", "init", "-q"], cwd=old.root, check=True)
+    old.ok("setup-git")
+    old.ok("connect", extension="sample", folder="third")
+    assert "/third/state/notes.yaml merge=flowkit" in old.read(".gitattributes")

@@ -186,7 +186,12 @@ def test_the_advice_installs_what_the_extra_declares():
 def test_semantic_search_can_be_switched_off(one, note):
     note(one, "a", "n.md", "motor")
     one.ok("config", key="search.semantic", value="off")
-    assert search(one)["unavailable"][0]["code"] == "semantic_off"
+    [reason] = search(one)["unavailable"]
+    assert (reason["code"], reason["enable"]) == ("semantic_off", "flowkit config search.semantic local")
+    one.write("flowkit.yaml", one.read("flowkit.yaml") + "search: {semantic: off}\n")
+    [reason] = search(one)["unavailable"]
+    assert reason["code"] == "semantic_off" and "flowkit.yaml" in reason["message"]
+    assert "enable" not in reason, "The project wins over the settings of the user"
 
 
 def test_a_common_word_does_not_outrank_the_best_match_by_meaning(one, embedder):
@@ -300,7 +305,7 @@ def test_searches_and_registrations_run_side_by_side(one, note, embedder):
 
     def run(command, args):
         try:
-            result = api.dispatch(command, args, session="s", root=one.root, kept=kept)
+            result = api.dispatch(command, args, session="s1", root=one.root, kept=kept)  # It wrote the notes.
             failed.extend([] if result["ok"] else [result])
         except Exception as exc:
             failed.append(exc)

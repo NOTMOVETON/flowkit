@@ -11,6 +11,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from ..config import is_service_address
 from ..errors import KernelError
 from .api import Embedder, SearchContext
 from .inference import Inference, LocalModelRunner, local_runner
@@ -112,21 +113,28 @@ class HttpEmbedder:
 
 def local_embedder(context: SearchContext) -> Embedder:
     """Build the embedder for ``search.semantic: local``."""
-    model = choose_model(context.parts.models, context.config.model)
+    model = choose_model(context.parts.models, context.config.model,
+                         by_project="model" in context.config.decided_by_project)
     return LocalOnnxEmbedder(model, local_runner(context, model, FETCH_COMMAND, "embedding_failed"))
 
 
 def http_embedder(context: SearchContext) -> Embedder:
     """Build the embedder for ``search.semantic: http`` if a person has allowed it."""
     config = context.config
+    if "external" in config.decided_by_project:
+        raise KernelError("external_not_allowed", "The project forbids sending note texts to an external service, with "
+                          "search.external: false in its flowkit.yaml.")
     if not config.external:
         raise KernelError("external_not_allowed", "Note texts may not be sent to an external service: a person must "
-                          "set search.external to true, and the project must not forbid it.",
+                          "set search.external to true.",
                           enable="flowkit config search.external true")
     url, name, variable = (config.http.get(key) for key in ("url", "model", "key_env"))
-    if not url or not name or urlsplit(url).scheme not in ("http", "https"):
-        raise KernelError("embedding_not_configured", "Set search.http.url and search.http.model in the user "
-                          "settings.", enable="flowkit config search.http.url <address>")
+    if not url or not is_service_address(url):
+        raise KernelError("embedding_not_configured", "Set search.http.url in the user settings to the address of the "
+                          "service, with http:// or https://.", enable="flowkit config search.http.url <address>")
+    if not name:
+        raise KernelError("embedding_not_configured", "Set search.http.model in the user settings to the name of a "
+                          "model of the service.", enable="flowkit config search.http.model <name>")
     key, secret = context.environ.get(variable) if variable else None, config.http.get("key_secret")
     if not key and secret:
         key = context.secret(secret)

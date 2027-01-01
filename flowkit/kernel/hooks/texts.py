@@ -114,6 +114,16 @@ def _no_diff(event: str) -> str:
     return "Read the file." if event == "new" else "The difference cannot be shown. Read the file."
 
 
+def failures(effects: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Return what failed after a change was saved, apart from what the rules of notes gave."""
+    return [dict(effect) for effect in effects if "action" not in effect and "problem" in effect]
+
+
+def failure_texts(effects: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Say what failed after a change was saved."""
+    return [effect["problem"]["message"] for effect in failures(effects)]
+
+
 def change_text(seen: Mapping[str, Any]) -> str:
     """Write the message about a note that ``wait`` or ``changed`` found, with its effects."""
     if not seen["changed"]:
@@ -141,4 +151,4 @@ def change_text(seen: Mapping[str, Any]) -> str:
             parts.append(effect_text(effect))
         elif effect["action"] != "notify" or "problem" in effect:
             parts += _details(effect)
-    return "\n\n".join(parts)
+    return "\n\n".join([*parts, *failure_texts(seen["effects"])])

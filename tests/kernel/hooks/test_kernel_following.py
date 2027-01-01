@@ -35,6 +35,8 @@ class Session:
         return result["reports"]
 
     def register(self, path: str, text: str, instance: str = "a", **fields) -> dict:
+        # As a plugin does before an edit: what is unchanged now will be the edit of this session.
+        self.ok("note-status", path=f"{instance}/{path}", before_edit=True)
         self.lab.write(f"{instance}/{path}", text)
         return self.ok("register", instance=instance, paths=[path], **fields)
 
@@ -105,6 +107,7 @@ def test_a_follower_hears_of_changes_by_others(lab, note, one, two):
     [report] = one.hears("a/n.md")
     assert (report["id"], report["edition"], report["registered"]) == ("n", 2, True)
     assert "+two" in one.text and "Look again" in one.text and one.text.endswith(GO_ON)
+    two.ok("accept", instance="a", notes=["plain"])
     two.register("n.md", "three\n")
     two.register("plain.md", "three\n")
     assert [item["id"] for item in one.hears()] == ["n"] and one.hears() == []
@@ -232,6 +235,7 @@ def test_the_carrier_hears_of_its_work_and_materials(lab, carrying, two):
     work, plan, far = carrying.hears()
     assert (work["work"], work["fields"]) == ("works.x", {"now": "By another one"})
     assert (plan["id"], far["instance"]) == ("plan", "b")
+    assert not plan["watched"] and not far["watched"], "No rule applies to them"
     lab.write("b/far.md", "by the owner\n")
     [saved] = carrying.hears("b/far.md")
     assert saved["registered"] is False and "+by the owner" in carrying.text

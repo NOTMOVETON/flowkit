@@ -61,5 +61,5 @@ For a person in a terminal.
 
 | Argument | Value | Meaning |
 |---|---|---|
-| `<instance>`, required | text | Address of the instance, or the folder it had. |
+| `<instance>`, required | text | Address of the instance. For one that is gone, the address or the folder it had; ./name is always a folder. |
 | `<program>`, required | text | Name of the program; see programs. |

@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import TYPE_CHECKING, Any, Iterable, Sequence
 
 from ..context.maps import description_of
 from ..errors import KernelError
+from ..extensions.sources import BUNDLED, without_password
 from ..extensions.store import fetch_and_install
 from ..io.files import project_lock, write_text
 from ..io.git import ignore_folder, near_repository
-from ..io.paths import PROJECT_FILE, real_path
+from ..io.paths import PROJECT_FILE, join, real_path
 from ..project.config import ExtensionPin, load_config, new_config
 from ..project.locations import Locations
+from ..project.mapfile import MAP_FILE
 from ..project.pointer import AGENTS, CLAUDE, LINE, add_pointer, files_without_pointer, is_named
 from ..project.tree import load_pinned
 from ..sessions.notices import Notices
@@ -59,7 +61,7 @@ def _not_portable(pins: Iterable[ExtensionPin]) -> str:
 def _origin(pin: ExtensionPin) -> dict[str, Any]:
     if pin.path is not None:
         return {"working": True, "path": pin.path}
-    return {"version": pin.version, **({"source": pin.source} if pin.source else {})}
+    return {"version": pin.version, **({"source": without_password(pin.source)} if pin.source else {})}
 
 
 def _declared(node: dict[str, Any]) -> str:
@@ -86,10 +88,37 @@ def describe_instances(storage: StorageService) -> dict[str, list[dict[str, Any]
     return {"instances": instances, "broken": broken}
 
 
+def _damaged(kernel: Kernel, storage: StorageService) -> list[dict[str, str]]:
+    """List the maps and state files that cannot be read. Their instances go on without them."""
+    state, found = kernel.open_state(storage), []
+    for item in storage.project.instances.values():
+        if (error := storage.maps.errors.get(item.address)) is not None:
+            file = join(item.path, MAP_FILE)
+            found.append({"address": item.address, "code": error.code,
+                          "message": error.message if file in error.message else f"{file}: {error.message}"})
+        found += [{"address": item.address, "code": wrong["code"], "message": wrong["message"]}
+                  for wrong in state.damaged(item)]
+    return found
+
+
+def _project_warnings(kernel: Kernel, storage: StorageService) -> list[dict[str, str]]:
+    """Say why the instructions of the project cannot be read, without which nothing can be opened."""
+    source = storage.project.config.instructions
+    try:
+        if source is not None:
+            Locations(kernel.root, kernel.approvals).read(".", source, "instructions")
+    except KernelError as exc:
+        return [{"code": exc.code, "message": f"{exc.message.rstrip('.')}. As long as this is so, "
+                                              "nothing of this project can be opened."}]
+    return []
+
+
 def _overview(kernel: Kernel, storage: StorageService) -> dict[str, Any]:
     project = storage.project
     description = {"description": project.config.description} if project.config.description else {}
-    return {**description, "core": kernel.core.ref, **describe_instances(storage),
+    warnings = _project_warnings(kernel, storage)
+    return {**description, **({"warnings": warnings} if warnings else {}), "core": kernel.core.ref,
+            **describe_instances(storage),
             "extensions": describe_extensions(kernel)}
 
 
@@ -102,9 +131,11 @@ def _status(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     notices = sum(Notices(kernel.database).counts(project).values())
     secrets = [{"instance": item.address, **problem} for item in project.instances.values()
                for problem in secret_problems(kernel, item)]
-    # Without a session a wrapper only looks whether the project is approved, and nobody would see the hint.
+    # Without a session a wrapper only looks whether the project is approved, and nobody would see the rest.
     hint = model_hint(kernel) if session is not None else {}
+    damaged = _damaged(kernel, storage) if session is not None else []
     return {"root": str(kernel.root), "approved": True, **_overview(kernel, storage),
+            **({"damaged": damaged} if damaged else {}),
             **(cut_inside({"secrets": secrets}) if secrets else {}), **_hints(kernel, storage), **hint,
             "counts": {"instances": len(project.instances), "broken": len(project.broken), "notices": notices}}
 
@@ -122,8 +153,15 @@ def _hints(kernel: Kernel, storage: StorageService) -> dict[str, str]:
     return hints
 
 
+def _refuse_existing(root: Path) -> None:
+    if os.path.lexists(root / PROJECT_FILE):
+        raise KernelError("already_initialized", f"{PROJECT_FILE} already exists here. To approve it, run: "
+                          "flowkit allow", root=str(root))
+
+
 def _init(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     root, append = kernel.root, args.get("agents_file", False)
+    _refuse_existing(root)
     repository = near_repository(root)
     ask(kernel, "Create a FlowKit project and let agents read its texts",
         {"project": root, "description": args.get("description"),
@@ -133,9 +171,7 @@ def _init(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
          if append else None})
     root.mkdir(parents=True, exist_ok=True)
     with project_lock(root):
-        if os.path.lexists(root / PROJECT_FILE):
-            raise KernelError("already_initialized", "flowkit.yaml already exists here. To approve it, run: "
-                              "flowkit allow", root=str(root))
+        _refuse_existing(root)
         ignored = repository and ignore_folder(root, _CACHE)
         write_text(root, PROJECT_FILE, new_config(args.get("description")), exclusive=True)
         pointed = add_pointer(root) if append else []
@@ -187,19 +223,32 @@ def _revoke_path(kernel: Kernel, session: str | None, args: dict[str, Any]) -> d
 
 
 def _sync(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    pins = load_config(kernel.root).extensions.values()
+    pins = tuple(load_config(kernel.root).extensions.values())
     ask(kernel, "Install the extensions of this project where they are missing; their code stays unapproved",
         {"project": kernel.root}, {"extensions": (_declared({"id": pin.id, **_origin(pin)}) for pin in pins)})
     results = [_restore(kernel, pin) for pin in pins]
     failed, hint = [item["id"] for item in results if item["status"] == "failed"], _not_portable(pins)
     if failed:
         raise KernelError("sync_failed", f"Could not restore: {', '.join(failed)}. {hint}".strip(), extensions=results)
-    return {"extensions": results, **({"source_hint": hint} if hint else {})}
+    unknown = _not_compared(kernel, [
+        pin for pin, item in zip(pins, results)
+        if pin.digest is None and pin.source != BUNDLED and item["status"] in ("installed", "restored")])
+    return {"extensions": results, **({"source_hint": hint} if hint else {}),
+            **({"digest_hint": unknown} if unknown else {})}
+
+
+def _not_compared(kernel: Kernel, pins: Sequence[ExtensionPin]) -> str:
+    """Say of which extensions, installed just now, nobody can tell whether their source still gives the same files."""
+    found = [f"{pin.id}: digest: {kernel.store.index()[pin.ref].digest}" for pin in pins]
+    return (f"{PROJECT_FILE} has no digest of the files that the project was made with, so a change at the source "
+            f"would not be noticed. Look at the installed files and add under extensions: {'; '.join(found)}"
+            ) if found else ""
 
 
 def _restore(kernel: Kernel, pin: ExtensionPin) -> dict[str, Any]:
     """Make one declared extension available; a failure does not stop the others."""
     try:
+        _refuse_other_files(kernel, pin)
         if pin.path is not None:
             extension, status = load_pinned(pin, kernel.root, kernel.store, kernel.approvals), "working"
         elif pin.source is None:
@@ -209,11 +258,21 @@ def _restore(kernel: Kernel, pin: ExtensionPin) -> dict[str, Any]:
         else:
             _refuse_hidden_folder(kernel, pin.source)
             extension, status = fetch_and_install(kernel.store, kernel.sources, pin.source, base=kernel.root,
-                                                  expected=pin.ref)
+                                                  expected=pin.ref, digest=pin.digest)
     except KernelError as exc:
         return {"id": pin.id, "status": "failed", "problem": exc.as_dict()}
     return {"id": pin.id, "status": status, "version": extension.version,
             "code_approved": kernel.approvals.code_approved(extension)}
+
+
+def _refuse_other_files(kernel: Kernel, pin: ExtensionPin) -> None:
+    """Refuse to go on with an installed version whose files are not those that the project recorded."""
+    installed = kernel.store.index().get(pin.ref)
+    if pin.digest is not None and installed is not None and installed.digest != pin.digest:
+        raise KernelError("version_conflict", f"{pin.ref} is installed here with other files than the project "
+                          f"recorded. To get those of the project, run flowkit uninstall {pin.ref} and sync again. To "
+                          f"keep those that are here, put their digest into {PROJECT_FILE}: {installed.digest}",
+                          extension=pin.ref, installed=installed.digest, declared=pin.digest)
 
 
 def _refuse_hidden_folder(kernel: Kernel, source: str) -> None:

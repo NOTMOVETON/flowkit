@@ -25,6 +25,16 @@ def outside_edits(storage: StorageService, marks: OutsideEdits, instance: Instan
     return [path for path in changed if files[path].id in marked]
 
 
+def first_look(storage: StorageService, marks: OutsideEdits, instance: Instance) -> None:
+    """Mark the edits that are there when a session gets to work in an instance whose entry it was not given."""
+    if marks.looked(instance.path):
+        return
+    digests, files = storage.file_digests(instance), storage.maps.of(instance).files
+    outside_edits(storage, marks, instance,
+                  [path for path, entry in files.items() if digests.get(path, entry.digest) != entry.digest],
+                  [path for path in files if path not in digests])
+
+
 def refuse_outside(storage: StorageService, marks: OutsideEdits, instance: Instance, paths: Sequence[str],
                    origin: Origin | None = None) -> None:
     """Refuse to register notes whose edit from outside nobody has decided about.
@@ -33,10 +43,12 @@ def refuse_outside(storage: StorageService, marks: OutsideEdits, instance: Insta
     """
     if origin is not None:
         _refuse_moved(storage, marks, instance, paths[0], origin)
-    marked, files = marks.marked(instance.path), storage.maps.of(instance).files
-    found = [path for path in dict.fromkeys(paths) if path in files
-             and marked.get(files[path].id) == files[path].digest and not _expected(storage, instance, path)
-             and storage.file_state(instance, path) == "changed"]
+    files = storage.maps.of(instance).files
+    changed = {path: files[path] for path in dict.fromkeys(paths) if path in files
+               and storage.file_state(instance, path) == "changed" and not _expected(storage, instance, path)}
+    marks.meet(instance.path, {entry.id: entry.digest for entry in changed.values()})
+    marked = marks.marked(instance.path)
+    found = [path for path, entry in changed.items() if marked.get(entry.id) == entry.digest]
     if found:
         notes = [describe_edit(storage, instance, path) for path in found[:_MAX_SHOWN]]
         names = ", ".join(found[:_MAX_SHOWN]) + (f" and {len(found) - _MAX_SHOWN} more" if len(found) > _MAX_SHOWN
@@ -51,8 +63,10 @@ def _refuse_moved(storage: StorageService, marks: OutsideEdits, instance: Instan
     """Refuse to register a moved file whose note had an edit from outside before it was moved."""
     source, former = origin.instance, origin.path
     entry, now = storage.maps.of(source).files[former], read_content(storage.root, origin.file)
-    if (marks.marked(source.path).get(entry.id) != entry.digest or now is None or now.digest == entry.digest
-            or _expected(storage, source, former)):
+    if now is None or now.digest == entry.digest or _expected(storage, source, former):
+        return
+    marks.meet(source.path, {entry.id: entry.digest})
+    if marks.marked(source.path).get(entry.id) != entry.digest:
         return
     before = storage.copy_of(source, entry)
     diff = unified_diff(before, now.data, former) if before is not None and now.data is not None else None
@@ -109,6 +123,7 @@ def file_status(storage: StorageService, marks: OutsideEdits, given: str, *, bef
         storage.keep_copy(instance, path)
         if entry.id in marks.marked(instance.path):
             marks.settle(instance.path, [entry.id])
+        marks.own(instance.path, [entry.id])
     if before_edit and status == "changed" and not _expected(storage, instance, path):
         first = marks.mark(instance.path, entry.id, entry.digest)
         result["outside"] = {**describe_edit(storage, instance, path), "first": first,

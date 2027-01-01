@@ -129,13 +129,17 @@ RERANKER = ModelFiles(
     weights="onnx/model_quantized.onnx", max_tokens=512)
 
 
-def choose_model(models: Mapping[str, LocalModel], name: str | None) -> LocalModel:
-    """Return the configured model: a preset, also under the name of its model."""
+def choose_model(models: Mapping[str, LocalModel], name: str | None, *, by_project: bool = False) -> LocalModel:
+    """Return the configured model: a preset, also under the name of its model.
+
+    ``by_project`` tells that ``flowkit.yaml`` names it, so that the mistake is looked for there.
+    """
     chosen = name or DEFAULT_MODEL
     model = models.get(chosen) or next((item for item in models.values() if item.name == chosen), None)
     if model is None:
-        raise KernelError("unknown_model", f"FlowKit knows no local search model {chosen!r}.", model=chosen,
-                          known=sorted(models))
+        where = ", which flowkit.yaml names under search.model" if by_project else ""
+        raise KernelError("unknown_model", f"FlowKit knows no local search model {chosen!r}{where}. Choose one of: "
+                          f"{', '.join(sorted(models))}.", model=chosen, known=sorted(models))
     return model
 
 

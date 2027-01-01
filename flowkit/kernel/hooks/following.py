@@ -104,6 +104,10 @@ class Following:
             rows = db.execute(f"SELECT * FROM bindings WHERE {where} ORDER BY instance, kind, target", values).fetchall()
         return [Binding(**dict(row)) for row in rows]
 
+    def move_folder(self, old: str, new: str) -> None:
+        """Let the bindings to an instance follow its folder."""
+        self._store.rename(_TABLES, {"bindings": ["instance"]}, old, new)
+
     def rename(self, project: Project, names: Mapping[Name, Name]) -> None:
         """Let bindings to notes follow those that got another address or id."""
         folders = {address: folder for folder, address in project.addresses.items()}

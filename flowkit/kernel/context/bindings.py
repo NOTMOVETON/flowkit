@@ -5,13 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Sequence
 
-from ..errors import KernelError
 from .parts import Part, expand
 from .routing import ResolvedSkill, Route
 from .sources import Sources
 
-PRIORITY = ("When these texts disagree, the later one wins: the instructions of the extension, then the rules of "
-            "the instance and of its repository, then the instructions of the assignment.")
+PRIORITY = ("When these texts disagree, the later one wins: the instructions of the extension, then those of the "
+            "calling skill, then the rules of the instance and of its repository, then the instructions of the "
+            "assignment.")
 
 
 @dataclass(frozen=True)
@@ -26,22 +26,14 @@ def route_additions(target: ResolvedSkill, sources: Sources) -> tuple[Part, ...]
     """What the callers along the route add to the instructions of the skill they call."""
     where = f"{target.address} route instructions"
     return tuple(part for route in target.routes if "instructions" in route.spec
-                 for part in _public(expand(route.caller, [route.spec["instructions"]], sources, where=where), where))
+                 for part in expand(route.caller, [route.spec["instructions"]], sources, where=where))
 
 
 def route_guidance(route: Route, sources: Sources) -> list[Part]:
     """What a caller itself should know before it uses the route."""
     if "assemble" not in route.spec:
         return []
-    where = f"use {route.alias}"
-    return _public(expand(route.caller, [{"assemble": route.spec["assemble"]}], sources, where=where), where)
-
-
-def _public(parts: list[Part], where: str) -> list[Part]:
-    """Refuse state in texts that cross from one skill to another: the state is private."""
-    if any(part.state_fields for part in parts):
-        raise KernelError("invalid_assembly", f"State fields cannot appear in {where}.", field=where)
-    return parts
+    return expand(route.caller, [{"assemble": route.spec["assemble"]}], sources, where=f"use {route.alias}")
 
 
 def instruction_layers(target: ResolvedSkill, sources: Sources, *, additions: Sequence[Part],

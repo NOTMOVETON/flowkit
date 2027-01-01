@@ -1,7 +1,9 @@
 """The process of a handler: its environment, the protocol and the limits."""
 
 import os
+from pathlib import Path
 import signal
+import time
 
 import pytest
 from kernel_operations import HANDLER
@@ -67,6 +69,49 @@ def test_the_time_limit_covers_a_child_that_holds_a_pipe(run, monkeypatch):
     code = "import os, time\nif os.fork() == 0:\n    time.sleep(5)\nos._exit(0)\n"
     assert refused(run, code, {}, 0.4).code == "handler_timeout"
     assert groups == [signal.SIGKILL]
+
+
+def test_an_answer_counts_when_the_system_reaps_children_itself(run):
+    before = signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+    try:
+        assert run("print('{\"result\": {}}')", {}) == {"result": {}}
+    finally:
+        signal.signal(signal.SIGCHLD, before)
+
+
+@pytest.mark.parametrize("ending", ["", "sys.exit(3)"])
+def test_a_child_left_behind_ends_with_the_operation(run, tmp_path, ending):
+    code = """
+import json, os, sys, time
+ready, started = os.pipe()
+child = os.fork()
+if child == 0:
+    for stream in range(3):
+        os.close(stream)
+    os.write(started, b"x")
+    time.sleep(60)
+    os._exit(0)
+os.read(ready, 1)
+print(json.dumps({"result": {"child": child}}), flush=True)
+open("child", "w").write(str(child))
+""" + ending
+    if ending:
+        assert refused(run, code, {}).details == {"exit_code": 3}
+    else:
+        assert run(code, {})["result"]["child"]
+    child, deadline = int((tmp_path / "child").read_text()), time.monotonic() + 5
+    while _alive(child) and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not _alive(child)
+
+
+def _alive(process: int) -> bool:
+    """Tell whether a process runs. An orphan that nobody has reaped yet does not."""
+    try:
+        os.kill(process, 0)
+        return "\nState:\tZ" not in Path(f"/proc/{process}/status").read_text()
+    except (ProcessLookupError, FileNotFoundError):
+        return False
 
 
 def test_the_process_is_isolated(run, tmp_path, monkeypatch):

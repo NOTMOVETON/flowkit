@@ -99,9 +99,7 @@ def test_work_needs_a_provider(kernel):
 def stateful(bare, make_method):
     manifest = {**STUDY, "entry": "latest", "state": {"queue": {"kind": "records", "fields": "brief.yaml"}},
                 "assemblies": {"latest": {"state_fields": ["queue.next"]}, "head": {"text": "Head"}},
-                "skills": {"resume": {"description": "Resume", "instructions": ["latest", "latest"]},
-                           "caller": {"description": "Call", "instructions": {"text": "Go."},
-                                      "use": {"resume": {"target": "resume", "assemble": ["latest"]}}}}}
+                "skills": {"resume": {"description": "Resume", "instructions": ["latest", "latest"]}}}
     bare.ok("install", source=str(make_method(manifest, STUDY_FILES)))
     bare.write("flowkit.yaml", "format: 2\nextensions: {study: {version: 1.0.0}}\ninstances: [a, b]\n")
     bare.instance("a", extension="study")
@@ -128,12 +126,3 @@ def test_state_fields_show_one_snapshot(stateful):
     assert "snapshot" not in opened(kernel, address="b.resume")["text"] and len(calls) == 1
     # Only the skill that owns the state shows it; a one-off call has none.
     assert "snapshot" not in opened(kernel, address="ext:study.resume", **{"from": "a"})["text"]
-
-
-def test_state_stays_out_of_texts_for_callers(stateful):
-    kernel = stateful.kernel()
-    kernel.providers.register_state_reader(lambda *_: "private")
-    with pytest.raises(KernelError) as caught:
-        opened(kernel, address="a.caller")
-    assert caught.value.code == "invalid_assembly"
-    assert "private" not in stateful.ok("brief", address="a.resume")["text"]

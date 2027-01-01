@@ -217,7 +217,16 @@ class _Loader:
                 text = read_text(self.root, file)
             except KernelError:
                 continue  # Whoever needs the file reports what is wrong with it.
-            yaml.check_merged(text, file)
+            yaml.check_merged(text, file, _merge_again(file))
+
+
+def _merge_again(file: str) -> str:
+    """Say how a map or state file with the marks of a merge is merged by FlowKit after all."""
+    name = shlex.quote(file)
+    return (f"In the project folder either run flowkit setup-git and then: git checkout --merge -- {name}. Or write "
+            f"the three versions (git show :1:./{name}, :2: and :3:; without the first, an empty file) into files of the "
+            f"project, run flowkit merge-file <base> <ours> <theirs> {name} and put the result in its place. If the marks are committed already, keep "
+            "what is right in the file and delete the lines with the marks.")
 
 
 def _addresses(config: ProjectConfig, declared: Mapping[str, InstanceConfig | KernelError]) -> dict[str, str]:

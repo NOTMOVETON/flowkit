@@ -50,9 +50,15 @@ def _secrets(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
         return {"secret": found.name, "store": found.place, "path": str(found.path)}
     project = kernel.project()
     chosen = [project.instance(args["instance"])] if "instance" in args else list(project.instances.values())
-    groups = {"needs": [_describe(need) for instance in chosen for need in kernel.secrets.needs(instance)],
-              **{f"unbound_{place}": kernel.secrets.unbound(project.instances.values(), place) for place in PLACES}}
-    return {"needs": [], **cut_groups(groups, args, _LIMIT)}
+    groups: dict[str, list[Any]] = {
+        "needs": [_describe(need) for instance in chosen for need in kernel.secrets.needs(instance)]}
+    unusable = []
+    for place in PLACES:
+        try:
+            groups[f"unbound_{place}"] = kernel.secrets.unbound(project.instances.values(), place)
+        except KernelError as exc:
+            unusable.append({"store": place, "code": exc.code, "message": exc.message})
+    return {"needs": [], **cut_groups(groups, args, _LIMIT), **({"unusable_stores": unusable} if unusable else {})}
 
 
 def _set_secret(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:

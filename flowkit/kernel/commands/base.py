@@ -7,6 +7,7 @@ import re
 import shlex
 from typing import TYPE_CHECKING, Any, Callable, Literal, Mapping, Sequence
 
+from ..extensions.sources import without_password
 from ..schema import json_text
 
 if TYPE_CHECKING:
@@ -42,8 +43,8 @@ _SECRET_KEY = re.compile(r"key|token|secret|password", re.IGNORECASE)
 def command_line(command: Command, args: Mapping[str, Any]) -> str:
     """Write a call as a person types it. Arguments that make no sense there are left out.
 
-    A value set under a key whose name looks like a secret is never repeated: the line may end up in
-    the context of an agent or in a log.
+    A value set under a key whose name looks like a secret, or the password in an address, is never repeated:
+    the line may end up in the context of an agent or in a log.
     """
     known = {name: value for name, value in args.items() if name in command.arguments["properties"]}
     if "value" in known and _SECRET_KEY.search(str(known.get("key", ""))):
@@ -59,7 +60,7 @@ def command_line(command: Command, args: Mapping[str, Any]) -> str:
 
 
 def _word(value: Any) -> str:
-    return shlex.quote(value if isinstance(value, str) else json_text(value))
+    return shlex.quote(without_password(value if isinstance(value, str) else json_text(value)))
 
 
 def arguments(properties: dict[str, dict], required: Sequence[str] = ()) -> dict[str, Any]:

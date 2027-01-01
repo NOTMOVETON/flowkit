@@ -47,7 +47,7 @@ def resolve(storage: Storage, acting: Instance, ref: Ref) -> Target:
     kept = archive.find_edition(storage, owner, ref.id, ref.edition) if ref.edition else None
     if ref.edition and kept is None:
         if ref.edition != entry.edition or archive.registered_text(storage, owner, path, entry) is None:
-            raise archive.unavailable(ref, entry.edition)
+            raise archive.unavailable(storage, owner, path, entry, ref)
     return Target(ref, owner, path, entry, kept)
 
 
@@ -72,9 +72,12 @@ def dependents(storage: Storage, address: str, note_id: str) -> tuple[Dependent,
                  for edge in incoming(storage, address, note_id))
 
 
-def users_of(storage: Storage, address: str, note_id: str) -> list[str]:
-    """Name everything else that refers to a note: notes, works and closed works."""
-    users = [f"{Ref(edge.entry.id, edge.address).seen_from(address)} ({edge.relation})"
+def users_of(storage: Storage, address: str, note_id: str, reader: str | None = None) -> list[str]:
+    """Name everything else that refers to a note: notes, works and closed works, as far as they can be read.
+
+    The names are written for a ``reader`` in another instance if one is given.
+    """
+    users = [f"{Ref(edge.entry.id, edge.address).seen_from(reader or address)} ({edge.relation})"
              for edge in incoming(storage, address, note_id) if (edge.address, edge.entry.id) != (address, note_id)]
     users += [held.holder for held in storage.held_refs()
               if (held.ref.address or held.address, held.ref.id) == (address, note_id)]

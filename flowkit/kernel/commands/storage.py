@@ -3,24 +3,24 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from functools import partial
 from typing import TYPE_CHECKING, Any, Iterator
 
 from ..context.document import one_line
-from ..context.providers import Scope, Section
+from ..context.providers import Opened, Scope, Section
 from ..errors import KernelError
 from ..hooks.arrivals import notice_arrivals, settle_arrivals
 from ..hooks.effects import repeats
 from ..hooks.following import Following
 from ..hooks.log import HookLog
-from ..hooks.outside import file_status, outside_edits, refuse_outside
+from ..hooks.outside import file_status, first_look, outside_edits, refuse_outside
 from ..hooks.signals import signal
-from ..hooks.texts import effect_line, effect_text
+from ..hooks.texts import effect_line, effect_text, failure_texts
 from ..io.files import project_lock
 from ..io.paths import contains, join, relative_path
 from ..project.tree import Instance
+from ..sessions.homes import settle_home
 from ..sessions.outside import OutsideEdits
-from ..storage.api import Folder, Ref, StorageService, parse_ref
+from ..storage.api import Folder, Ref, Registered, StorageService, parse_ref
 from .base import Command, arguments, flag, text
 from .folders import files_below, split_folders
 from .limits import DEFAULT_LIMIT, cut_groups, cut_inside, page, paging, summary
@@ -42,7 +42,9 @@ _ATTENTION = ("unlinked_prose", "broken_prose", "stale_prose", "dependents")
 def setup(kernel: Kernel) -> None:
     """Join the entries with the outcome of a check, and let the marks of outside edits follow their notes."""
     kernel.providers.register("storage", _attention, order=ATTENTION_ORDER)
+    kernel.open_observers.append(_look)
     kernel.rename_observers.append(lambda project, names: OutsideEdits(kernel.database, None).rename(project, names))
+    kernel.folder_observers.append(lambda old, new: OutsideEdits(kernel.database, None).move_folder(old, new))
 
 
 def open_storage(kernel: Kernel) -> StorageService:
@@ -61,6 +63,26 @@ def changing(kernel: Kernel, result: dict[str, Any]) -> Iterator[StorageService]
     effects = storage.publish()
     if effects:
         result["effects"] = effects
+
+
+def _marks(kernel: Kernel, session: str | None, storage: StorageService, instance: Instance) -> OutsideEdits:
+    """Return what a session knows about edits, after what is kept for the instance followed a moved folder."""
+    storage.maps.all()  # Through the cache, which is much faster than reading a big one again.
+    settle_home(kernel, instance, storage.maps.of(instance))
+    return OutsideEdits(kernel.database, session)
+
+
+def _look(kernel: Kernel, session: str, opened: Opened) -> None:
+    """Look at the instance of an assignment, whose executor gets no entries and so no check."""
+    instance = opened.skill.owner.instance if opened.skill is not None else None
+    if instance is None or OutsideEdits(kernel.database, session).looked(instance.path):
+        return
+    with project_lock(kernel.root):
+        storage = open_storage(kernel)
+        try:
+            first_look(storage, _marks(kernel, session, storage, instance), instance)
+        except KernelError:
+            pass  # A damaged map stops the commands on notes, not the skill.
 
 
 def _only(args: dict[str, Any], *names: str) -> dict[str, Any]:
@@ -85,27 +107,31 @@ def _check(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
                     checked.append(_check_one(kernel, session, storage, instance, args, default))
                 except KernelError as exc:
                     checked.append({"instance": instance.address, "problem": _failed(exc)})
+        # A file that is gone or new may be a note that moved, and a note that moved may have references there.
+        if any(item.keys() & {"crossed", "missing", "new"} for item in checked):
+            result.update(storage.not_checked())
     return {**result, **_shown_effects(result, args, _ONE_LIMIT)}
 
 
 def _shown_effects(result: dict[str, Any], args: dict[str, Any], default: int) -> dict[str, Any]:
-    """Shorten the effects of change rules. What an operation gave comes only once, so it is always there."""
+    """Shorten the effects of change rules. What an operation gave comes only once, and so does a failure, so
+    both are always there."""
     effects = result.get("effects", [])
-    repeated = [effect for effect in effects if effect.get("action") != "operation"]
+    repeated = [effect for effect in effects if effect.get("action", "operation") != "operation"]
     kept = page(repeated, args, default)
     if len(kept) == len(repeated):
         return {}
-    return {"effects": [effect for effect in effects if effect.get("action") == "operation"] + kept,
+    return {"effects": [effect for effect in effects if effect.get("action", "operation") == "operation"] + kept,
             "effects_not_shown": len(repeated) - len(kept)}
 
 
 def _check_one(kernel: Kernel, session: str | None, storage: StorageService, instance: Instance,
                args: dict[str, Any], default: int) -> dict[str, Any]:
+    marks = _marks(kernel, session, storage, instance)
     crossed = storage.follow(instance)
     found, moves = storage.check(instance)
     files = storage.maps.of(instance).files
-    outside = outside_edits(storage, OutsideEdits(kernel.database, session), instance, found.changed,
-                            found.missing)
+    outside = outside_edits(storage, marks, instance, found.changed, found.missing)
     lists = {
         "changed": [{"path": path, "id": files[path].id, **({"outside": True} if path in outside else {})}
                     for path in found.changed],
@@ -125,16 +151,16 @@ def _attention(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
     if scope.kind == "skill" or (scope.kind == "project" and not scope.requested):
         return
     entered = scope.project.instances if scope.instance is None else [scope.instance.address]
-    lines = []
+    lines, crossed = [], []
     found_by_hooks: dict[str, Any] = {}
     with changing(kernel, found_by_hooks) as storage:
         for address in entered:
             try:
                 instance = storage.project.instance(address)
-                storage.follow(instance)
+                marks = _marks(kernel, session, storage, instance)
+                crossed += storage.follow(instance)
                 found, _ = storage.check(instance)
-                outside = outside_edits(storage, OutsideEdits(kernel.database, session), instance, found.changed,
-                            found.missing)
+                outside = outside_edits(storage, marks, instance, found.changed, found.missing)
             except KernelError as exc:
                 lines.append(f"- `{address}` — cannot be checked: {one_line(exc.message)}")
                 continue
@@ -144,6 +170,10 @@ def _attention(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
             listed = ", ".join(f"{len(paths)} {status}" for status, paths in counts.items() if paths)
             if listed:
                 lines.append(f"- `{address}` — {listed}")
+        for item in storage.not_checked().get("not_checked", ()) if crossed else ():
+            lines.append(f"- `{item['instance']}` — its works may still use the former names of notes that moved to "
+                         f"another instance: {one_line(item['problem']['message'])}")
+    lines += [f"- {text}" for text in failure_texts(found_by_hooks.get("effects", []))]
     if lines:
         yield Section("files", "## Files that need attention\n\n`check <instance>` names them. Register your own "
                       "edits and new files; ask the owner about changes from outside and missing files.\n\n"
@@ -155,11 +185,11 @@ def _attention(kernel: Kernel, session: str, scope: Scope) -> Iterator[Section]:
             effects.append(effect)
         elif "action" in effect:
             log.keep(scope.project.instances[effect["instance"]].path, effect)
-    # A size limit may leave the section out, so a result stays until an answer has really shown it.
+    # A size limit may leave the section out and an answer may get lost, so a result stays until it is confirmed.
     kept = log.kept(folders)
     if kept or effects:
         yield Section("hooks", _hook_results([*kept.values(), *effects], scope.instance is not None),
-                      partial(log.shown, list(kept)))
+                      results=tuple(kept))
 
 
 def _hook_results(effects: list[dict[str, Any]], complete: bool) -> str:
@@ -180,23 +210,33 @@ def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
     result: dict[str, Any] = {"instance": args["instance"]}
     with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
-        moved_from, marks = args.get("moved_from"), OutsideEdits(kernel.database, session)
+        moved_from, marks = args.get("moved_from"), _marks(kernel, session, storage, instance)
         named, folders = split_folders(storage, instance, args["paths"], args.keys())
         # Before anything is handed over, because that would register half of what is refused.
         refuse_outside(storage, marks, instance, named,
                        storage.origin(instance, named[0], args.get("id"), moved_from) if len(named) == 1 else None)
         found = files_below(storage, marks, instance, folders)
         paths = list(dict.fromkeys((*named, *found.new)))
-        crossed = storage.arrivals(instance, paths, moved_from)
+        crossed = storage.arrivals(instance, paths, moved_from, values, force=args.get("force", False))
         if crossed:
             result["crossed"], moved_from = crossed, None
         done = storage.register(instance, paths, values, force=args.get("force", False), moved_from=moved_from)
         # The type is meant for new files; notes that only lie in the folder keep theirs.
         done += storage.register(instance, [path for path in found.edited if path not in paths], {})
+        if crossed or any(_renamed(item) for item in done):
+            result.update(storage.not_checked())
+        elif any(item.change is not None and item.change.previous is None for item in done):
+            # A new note may be one of a map that cannot be read.
+            result.update(storage.not_checked(links_only=True))
         marks.own(instance.path, [item.entry.id for item in done])
         result.update(found.described(storage, instance))
         result.update(summary(storage.describe_registered(done), _ATTENTION, args, _ONE_LIMIT))
     return {**result, **_shown_effects(result, args, _ONE_LIMIT)}
+
+
+def _renamed(item: Registered) -> bool:
+    previous = item.change.previous if item.change is not None else None
+    return previous is not None and previous.id != item.entry.id
 
 
 def _accept(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -206,16 +246,18 @@ def _accept(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
         raise KernelError("invalid_request", "Give moved_from to one file at a time.")
     with changing(kernel, result) as storage:
         instance = storage.project.instance(args["instance"])
+        marks = _marks(kernel, session, storage, instance)
         if moved_from is not None:
             path = storage.note_path(instance, notes[0])
             if storage.origin(instance, path, None, moved_from) is None:
                 raise KernelError("unknown_note", f"{moved_from} is no note whose file is gone, so {path} cannot be "
                                   "accepted for it.", note=moved_from, path=path)
-            crossed = storage.arrivals(instance, [path], moved_from)
+            crossed = storage.arrivals(instance, [path], moved_from, accept=True)
             if crossed:
                 result["crossed"], moved_from = crossed, None
+                result.update(storage.not_checked())
         done = storage.register(instance, notes, {}, accept=True, moved_from=moved_from)
-        OutsideEdits(kernel.database, session).own(instance.path, [item.entry.id for item in done])
+        marks.own(instance.path, [item.entry.id for item in done])
         result.update(summary(storage.describe_registered(done), _ATTENTION, args, _ONE_LIMIT))
     return {**result, **_shown_effects(result, args, _ONE_LIMIT)}
 
@@ -226,7 +268,7 @@ def _revert(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
         instance = storage.project.instance(args["instance"])
         done = storage.revert(instance, args["notes"])
         files = storage.maps.of(instance).files
-        OutsideEdits(kernel.database, session).settle(instance.path, [files[path].id for path, _ in done])
+        _marks(kernel, session, storage, instance).settle(instance.path, [files[path].id for path, _ in done])
         result.update(summary(({"path": path, "status": "reverted" if written else "unchanged"}
                                for path, written in done), (), args, _ONE_LIMIT))
     return result
@@ -251,6 +293,8 @@ def _describe(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
             settle_arrivals(kernel, storage, instance, path)
         result.update({"folder": path, **entry.as_dict()} if isinstance(entry, Folder)
                       else {"path": path, **entry.shown()})
+        if "id" in values:
+            result.update(storage.not_checked())
     if values.keys() & {"on_change", "type"}:
         # Whoever wrote these notes hears of them only while they have a rule.
         signal(kernel.root, (item.session for item in Following(kernel.database).of_instance(instance.path)))
@@ -269,6 +313,7 @@ def _forget(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
                           file_exists=(instance.folder / done.path).is_file())
             if done.users:
                 result.update(cut_inside({"still_used_by": list(done.users)}))
+            result.update(storage.not_checked())
         if done.editions:
             result["deleted_editions"] = list(done.editions)
     return result
@@ -360,7 +405,8 @@ def _links(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[st
     acting = storage.project.instance(args["instance"])
     found = storage.links_of(acting, parse_ref(args["ref"]))
     shown = cut_groups({key: found[key] for key in ("outgoing", "incoming")}, args, DEFAULT_LIMIT)
-    return {"instance": acting.address, "note": found["note"], "outgoing": [], "incoming": [], **shown}
+    return {"instance": acting.address, "note": found["note"], "outgoing": [], "incoming": [], **shown,
+            **storage.not_checked(links_only=True)}
 
 
 def _relink(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -381,15 +427,20 @@ def _problems(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
         if isinstance(listed, KernelError):
             raise listed
         return {"instances": [{"instance": instance.address, **_shown_problems(
-            {**listed, "secrets": secret_problems(kernel, instance)}, args, _ONE_LIMIT)}]}
+            {**listed, **_beyond_notes(kernel, storage, instance)}, args, _ONE_LIMIT)}], **storage.not_checked()}
     found = []
     for address, listed in storage.problems(project.instances.values()).items():
         shown = ({"problem": _failed(listed)} if isinstance(listed, KernelError) else _shown_problems(
-            {**listed, "secrets": secret_problems(kernel, project.instances[address])}, args, _ALL_LIMIT))
+            {**listed, **_beyond_notes(kernel, storage, project.instances[address])}, args, _ALL_LIMIT))
         if shown:
             found.append({"instance": address, **shown})
     broken = describe_instances(storage)["broken"]
-    return {"instances": found, **({"broken": broken} if broken else {})}
+    return {"instances": found, **({"broken": broken} if broken else {}), **storage.not_checked()}
+
+
+def _beyond_notes(kernel: Kernel, storage: StorageService, instance: Instance) -> dict[str, list[dict[str, Any]]]:
+    """List the problems of an instance that its notes do not show, by kind."""
+    return {**kernel.open_state(storage).disorder(instance), "secrets": secret_problems(kernel, instance)}
 
 
 def _shown_problems(found: dict[str, Any], args: dict[str, Any], default: int) -> dict[str, Any]:

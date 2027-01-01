@@ -36,10 +36,11 @@ class Locations:
         self.root = root
         self.approvals = approvals
 
-    def resolve(self, base: str, path: str, label: str) -> Path:
+    def resolve(self, base: str, path: str, label: str, *, directory: bool = True) -> Path:
         """Return the absolute path meant by ``path`` written in the folder ``base``, with links followed.
 
-        The path may not exist yet. Where it really leads outside the project, it needs an approval.
+        The path may not exist yet; ``directory`` tells what it is to be. Where it really leads outside the
+        project, it needs an approval.
         """
         if "\0" in path or not path.strip():
             raise KernelError("invalid_path", f"Invalid path in {label}.", path=path, field=label)
@@ -51,13 +52,13 @@ class Locations:
                               "to agents, so no configured path may lead there.", path=path, field=label)
         if not target.is_relative_to(self.root) and not self.approvals.path_allowed(self.root, target):
             raise KernelError("path_not_approved", f"{label} points outside the project: {target}. A person can "
-                              f"approve it with: {allow_path_command(self.root, target)}", path=str(target),
-                              field=label)
+                              f"approve it with: {allow_path_command(self.root, target, directory=directory)}",
+                              path=str(target), field=label)
         return target
 
     def existing(self, base: str, path: str, label: str, *, directory: bool) -> Path:
         """Resolve a path that must exist."""
-        target = self.resolve(base, path, label)
+        target = self.resolve(base, path, label, directory=directory)
         try:
             return checked_path(target, directory=directory)
         except KernelError as exc:

@@ -102,7 +102,12 @@ def semantic_retriever(catalogue: Catalogue, context: SearchContext) -> Retrieve
     """Build the retriever with the configured embedder, or explain why it is not available."""
     kind = context.config.semantic
     if kind == "off":
+        if "semantic" in context.config.decided_by_project:
+            raise KernelError("semantic_off", "The project switched semantic search off, with search.semantic: off in "
+                              "its flowkit.yaml.")
         raise KernelError("semantic_off", "Semantic search is switched off in the settings.",
                           enable="flowkit config search.semantic local")
+    # The embedder comes first: a local one names everything that is missing, not only this package.
+    embedder = context.parts.embedders[kind](context)
     require_packages("numpy")
-    return SemanticRetriever(catalogue, context.parts.embedders[kind](context), context)
+    return SemanticRetriever(catalogue, embedder, context)

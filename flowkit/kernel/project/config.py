@@ -23,12 +23,16 @@ _KEYS = ("format", "description", "instructions", "extensions", "instances", "se
 
 @dataclass(frozen=True)
 class ExtensionPin:
-    """Which files a project uses for one extension: an installed version or a working folder."""
+    """Which files a project uses for one extension: an installed version or a working folder.
+
+    ``digest`` is that of the files of an installed version; projects from before it was recorded have none.
+    """
 
     id: str
     version: str | None = None
     source: str | None = None
     path: str | None = None
+    digest: str | None = None
 
     @property
     def ref(self) -> str:
@@ -77,9 +81,9 @@ def _pin(identifier: str, value: object) -> ExtensionPin:
     if "path" in node:
         fields(node, ("path",), label)
         return ExtensionPin(identifier, path=string(node["path"], f"{label} path"))
-    fields(node, ("version", "source"), label, required=("version",))
-    source = string(node["source"], f"{label} source") if "source" in node else None
-    return ExtensionPin(identifier, version(node["version"], label), source)
+    fields(node, ("version", "source", "digest"), label, required=("version",))
+    source, digest = (string(node[key], f"{label} {key}") if key in node else None for key in ("source", "digest"))
+    return ExtensionPin(identifier, version(node["version"], label), source, digest=digest)
 
 
 def _entry(value: object) -> InstanceEntry:
@@ -134,7 +138,7 @@ def add_instance(text: str, entry: InstanceEntry, pin: ExtensionPin | None) -> s
     """Connect an instance and declare its extension, keeping everything a person wrote."""
     def change(data: dict[str, Any]) -> None:
         if pin is not None and pin.id not in (data.get("extensions") or {}):
-            values = {"version": pin.version, "source": pin.source, "path": pin.path}
+            values = {"version": pin.version, "source": pin.source, "digest": pin.digest, "path": pin.path}
             if not data.get("extensions"):
                 data["extensions"] = {}
             data["extensions"][pin.id] = {key: value for key, value in values.items() if value is not None}
@@ -147,14 +151,15 @@ def add_instance(text: str, entry: InstanceEntry, pin: ExtensionPin | None) -> s
 
 
 def pin_version(text: str, pin: ExtensionPin) -> str:
-    """Declare another version of an extension and where it comes from, keeping everything else."""
+    """Declare another version of an extension, where it comes from and its files, keeping everything else."""
     def change(data: dict[str, Any]) -> None:
         node = data["extensions"][pin.id]
         node["version"] = pin.version
-        if pin.source is not None:
-            node["source"] = pin.source
-        else:
-            node.pop("source", None)
+        for key, value in (("source", pin.source), ("digest", pin.digest)):
+            if value is not None:
+                node[key] = value
+            else:
+                node.pop(key, None)
     return yaml.edit(text, change, source=PROJECT_FILE)
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
-from typing import TYPE_CHECKING, Any, Collection, Iterable, Iterator, Mapping
+from typing import TYPE_CHECKING, Any, Collection, Iterable, Iterator, Mapping, Sequence
 
 from ..context.providers import Scope, Section
 from ..errors import KernelError
@@ -15,13 +15,14 @@ from ..hooks.news import attend
 from ..hooks.recorder import MISSING, Recorder
 from ..hooks.rules import effective_rule, has_rules
 from ..hooks.signals import signal
-from ..hooks.texts import change_text, news_text
+from ..hooks.texts import change_text, failure_texts, failures, news_text
 from ..hooks.wait import observe, place_of, stamps, wait_for_stir
 from ..hooks.works import Works
 from ..io.content import read_content
 from ..io.files import project_lock, task_lock
 from ..io.paths import join
 from ..io.store import session_key
+from ..sessions.homes import settle_home
 from ..storage.api import StorageService
 from .base import Command, arguments, flag, text
 from .limits import cut, paging
@@ -90,6 +91,7 @@ def _follow(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
         instance = storage.project.instance(args["instance"])
         # What is there already is no news.
         with project_lock(kernel.root):
+            settle_home(kernel, instance, storage.maps.of(instance))
             Works(kernel).notice(kernel.open_state(storage), instance)
         notice_arrivals(kernel, storage, instance)
         if Following(kernel.database).follow(key, instance.path, ChangeLog(kernel.database).last()):
@@ -115,13 +117,17 @@ def _watchlist(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dic
     return {**({"paths": paths} if args.get("all") else cut("paths", paths, args)), "declared_in": feed.declared_in()}
 
 
-def _look(kernel: Kernel, folder: str, note: str) -> None:
-    """Take a change that somebody made to a file of a note into the map if it has a rule, and report it."""
+def _look(kernel: Kernel, folder: str, note: str) -> list[dict[str, Any]]:
+    """Take a change that somebody made to a file of a note into the map if it has a rule, and report it.
+
+    Return what failed after the change was saved.
+    """
+    result: dict[str, Any] = {}
     with reporting(kernel, folder, [note]), kernel.unattributed():
-        with changing(kernel, {}) as storage:
+        with changing(kernel, result) as storage:
             instance = next((item for item in storage.project.instances.values() if item.path == folder), None)
             if instance is None or note not in storage.maps.of(instance).paths:
-                return
+                return []
             seen = observe(storage, instance, note).result
         if seen["changed"] and not seen["registered"]:
             text, path = read_content(kernel.root, join(folder, seen["path"])), seen["path"]
@@ -129,6 +135,7 @@ def _look(kernel: Kernel, folder: str, note: str) -> None:
             report = {**seen, "effects": []}
             Recorder(kernel).saved(instance, path, note, rule, MISSING if text is None else text.digest,
                                    {**report, "text": change_text(report)})
+    return failures(result.get("effects", []))
 
 
 def _edited(kernel: Kernel, session: str | None, storage: StorageService, path: str | None) -> set[tuple[str, str]]:
@@ -147,28 +154,30 @@ def _edited(kernel: Kernel, session: str | None, storage: StorageService, path: 
 
 
 def _gather(kernel: Kernel, session: str | None, path: str | None = None,
-            instance: str | None = None) -> dict[int, Event]:
-    """Notice what happened outside and return what the session has to hear, by number."""
-    for folder, note in sorted(_edited(kernel, session, open_storage(kernel), path)):
-        _look(kernel, folder, note)
+            instance: str | None = None) -> tuple[dict[int, Event], list[dict[str, Any]]]:
+    """Notice what happened outside. Return what the session has to hear, by number, and what failed meanwhile."""
+    failed = [item for folder, note in sorted(_edited(kernel, session, open_storage(kernel), path))
+              for item in _look(kernel, folder, note)]
     if session is None:
-        return {}
+        return {}, failed
     attend(kernel, session)
     feed = Feed(kernel, session, open_storage(kernel))
     feed.notice()
     kernel.stop_if_cancelled()
-    return feed.news(instance)
+    return feed.news(instance), failed
 
 
-def _told(kernel: Kernel, session: str | None, news: Mapping[int, Event]) -> dict[str, Any]:
+def _told(kernel: Kernel, session: str | None, news: Mapping[int, Event],
+          failed: Sequence[dict[str, Any]] = ()) -> dict[str, Any]:
     reports = [event.report for event in news.values()]
-    return tokened(kernel, session, {"changed": bool(reports), "reports": reports,
-                                     "text": news_text(reports) if reports else ""}, news.keys())
+    text = "\n\n".join([*failure_texts(failed), *([news_text(reports)] if reports else [])])
+    return tokened(kernel, session, {"changed": bool(reports), "reports": reports, "text": text,
+                                     **({"effects": list(failed)} if failed else {})}, news.keys())
 
 
 def _changed(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     key = session_key(session) if session is not None else None
-    return _told(kernel, key, _gather(kernel, key, args["path"]))
+    return _told(kernel, key, *_gather(kernel, key, args["path"]))
 
 
 def wait_for_news(kernel: Kernel, session: str, address: str | None, seconds: float, deadline: float) -> dict[str, Any]:
@@ -187,9 +196,9 @@ def wait_for_news(kernel: Kernel, session: str, address: str | None, seconds: fl
     while True:
         paths = watched()
         before = stamps(paths)
-        news = _gather(kernel, session, instance=folder)
-        if news:
-            return {**_told(kernel, session, news), "timed_out": False}
+        news, failed = _gather(kernel, session, instance=folder)
+        if news or failed:
+            return {**_told(kernel, session, news, failed), "timed_out": False}
         if not wait_for_stir(paths, before, deadline, kernel.stop_if_cancelled):
             return {**_told(kernel, session, {}), "timed_out": True,
                     "text": f"Nothing happened within {seconds:g} seconds that this session is bound to."}

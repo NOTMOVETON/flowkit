@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+from posixpath import normpath
+import shlex
 from typing import TYPE_CHECKING, Any, Iterator
 
 from ..context.providers import Scope, Section
@@ -13,7 +15,6 @@ from ..programs.runs import Runs
 from ..programs.services import Service, choose, service_id
 from ..project.tree import Instance, Project
 from .base import Command, arguments, command_line, text
-from .consent import ask, extension_facts
 from .storage import ATTENTION_ORDER
 
 if TYPE_CHECKING:
@@ -48,12 +49,11 @@ def _start_line(instance: str, program: str) -> str:
 def _describe(kernel: Kernel, project: Project, instance: Instance, program: str) -> dict[str, Any]:
     extension = instance.extension
     url = program_url(extension, program, effective_settings(extension, project.core, instance.config.settings))
-    service = service_id(str(kernel.root), instance.path, program)
     node = {"instance": instance.address, "program": program,
             "description": extension.programs[program]["description"], **({"url": url} if url else {}),
             "running": [{"process": run.process, "since": run.since}
                         for run in Runs(kernel.database).alive(instance.path, program)],
-            "service": any(manager.enabled(service) for manager in kernel.service_managers),
+            "service": _is_enabled(kernel, instance.path, program),
             "start": _start_line(instance.address, program)}
     return node if kernel.approvals.code_approved(extension) else {**node, "problem": "code_not_approved"}
 
@@ -102,11 +102,7 @@ def _enable(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
         raise KernelError("program_running", f"{program} already runs as process {running[0].process}. Stop it "
                           "first, so that the service can start it.", program=program, process=running[0].process)
     command = (flowkit_path(os.environ), "run", instance.address, program, "--root", str(kernel.root))
-    ask(kernel, "Keep a program running: start it now and whenever you log in",
-        {"project": kernel.root, "instance": f"{instance.address} ({instance.path})", **extension_facts(extension),
-         "program": f"{program}: {extension.programs[program]['description']}", "service manager": manager.name,
-         "command": " ".join(command)})
-    kernel.approvals.allow_service(kernel.root, instance.path, program, extension)
+    kernel.approvals.allow_service(kernel.root, instance.path, instance.address, program, extension)
     try:
         done = manager.enable(Service(
             service, f"FlowKit: {program} of {instance.address} in {kernel.root}", command,
@@ -114,19 +110,86 @@ def _enable(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
     except KernelError:
         kernel.approvals.revoke_service(kernel.root, instance.path, program)
         raise
-    return {"instance": instance.address, "program": program, "service": service, "manager": manager.name, **done}
+    return {"instance": instance.address, "program": program, "service": service, "manager": manager.name,
+            "command": shlex.join(command), **done}
+
+
+def _is_enabled(kernel: Kernel, folder: str, program: str) -> bool:
+    service = service_id(str(kernel.root), folder, program)
+    return any(manager.enabled(service) for manager in kernel.service_managers)
+
+
+def _services(kernel: Kernel, project: Project) -> dict[tuple[str, str], str | None]:
+    """Return the services of a project by folder and program, with the address the instance had at that time.
+
+    One whose instance is gone is known by what the person allowed.
+    """
+    found = {(item.path, program): None for item in project.instances.values() for program in item.extension.programs
+             if _is_enabled(kernel, item.path, program)}
+    return {**found, **{(item["instance"], item["program"]): item["address"]
+                        for item in kernel.approvals.services(kernel.root)}}
+
+
+def _disable_line(folder: str, program: str) -> str:
+    """Write the command that removes a service. It names the folder, so it works whatever is connected."""
+    given = folder if folder == "." or "/" in folder and folder[0] != "-" else f"./{folder}"
+    return command_line(_DISABLE, {"instance": given, "program": program})
+
+
+def services_left(kernel: Kernel, project: Project, address: str) -> dict[str, Any]:
+    """Say which services outlive an instance that is about to leave the project, and how a person ends them."""
+    folder = project.path_of(address)
+    programs = sorted(program for place, program in _services(kernel, project) if place == folder)
+    if not programs:
+        return {}
+    return {"services_left": {
+        "programs": programs, "commands": [_disable_line(folder, program) for program in programs],
+        "hint": "The service manager still keeps these programs, but cannot start them again without the instance. "
+                "Only a person can remove the services, with these commands."}}
+
+
+def _folder_of_service(kernel: Kernel, project: Project, given: str, program: str) -> str:
+    """Return the folder of the instance whose service a person means by its address, a former one or the folder.
+
+    The address of a connected instance means this instance. What else might be meant is only named.
+    """
+    services, folder, by_address = _services(kernel, project), normpath(given), "/" not in given
+    here = next((path for path, address in project.addresses.items() if address == given), None) if by_address else None
+    # What was allowed before FlowKit noted the folder is known only by asking for it.
+    if here is not None and ((here, program) in services or _is_enabled(kernel, here, program)):
+        return here
+    found = sorted(place for (place, name), former in services.items() if name == program and (
+        place == folder or by_address and given == former))
+    if not found and _is_enabled(kernel, folder, program):
+        found = [folder]
+    if len(found) == 1 and here is None:
+        return found[0]
+    if found:
+        commands = [_disable_line(place, program) for place in found]
+        raise KernelError("invalid_request", f"{given} is not clear: " + (
+            "the connected instance of this address has no such service, but another folder has. " if here is not None
+            else "several folders have such a service. ") + f"Name the folder: {' or '.join(commands)}",
+            commands=commands)
+    place = folder if here is None else here
+    address = project.addresses.get(place)
+    if address in project.instances and program in project.instances[address].extension.programs:
+        return place
+    commands = [_disable_line(*key) for key in sorted(services)]
+    known = (f"The services of this project end with: {'; '.join(commands)}" if commands else
+             "None is noted for this project. If the instance is gone, give the folder it had.")
+    raise KernelError("unknown_instance" if address is None else "unknown_program",
+                      f"No service keeps {program} of {given} running. {known}", instance=given, program=program,
+                      commands=commands)
 
 
 def _disable(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    program, project = args["program"], kernel.project()
-    known = args["instance"] in project.addresses.values()
-    # An instance may be gone already; its service is still known by the folder.
-    folder = project.path_of(args["instance"]) if known else args["instance"].rstrip("/")
-    ask(kernel, "Stop keeping a program running", {"project": kernel.root, "folder": folder, "program": program})
+    program = args["program"]
+    folder = _folder_of_service(kernel, kernel.project(), args["instance"], program)
     service = service_id(str(kernel.root), folder, program)
     kernel.approvals.revoke_service(kernel.root, folder, program)
     changed = [manager.disable(service) for manager in kernel.service_managers]
-    return {"instance": args["instance"], "program": program, "service": service, "changed": any(changed)}
+    return {"instance": args["instance"], "path": folder, "program": program, "service": service,
+            "changed": any(changed)}
 
 
 _PROGRAM = {"instance": text("Address of the instance."), "program": text("Name of the program; see programs.")}
@@ -136,6 +199,11 @@ _RUN = Command(
                                          "description": "Words for the program, after `--`."}},
               ["instance", "program"]),
     _run, "human", positional=("instance", "program", "arguments"), standing=_is_service)
+_DISABLE = Command(
+    "service-disable", "Stop such a program and remove its service.",
+    arguments({**_PROGRAM, "instance": text("Address of the instance. For one that is gone, the address or the folder "
+                                            "it had; ./name is always a folder.")}, ["instance", "program"]),
+    _disable, "human", positional=("instance", "program"))
 COMMANDS: tuple[Command, ...] = (
     Command("programs", "List the programs of extensions that a person can start, whether they run, where to see "
             "them, and the command that starts each.",
@@ -144,7 +212,5 @@ COMMANDS: tuple[Command, ...] = (
     _RUN,
     Command("service-enable", "Let the service manager of your system keep a program running.",
             arguments(_PROGRAM, ["instance", "program"]), _enable, "human", positional=("instance", "program")),
-    Command("service-disable", "Stop such a program and remove its service.",
-            arguments({**_PROGRAM, "instance": text("Address of the instance, or the folder it had.")},
-                      ["instance", "program"]), _disable, "human", positional=("instance", "program")),
+    _DISABLE,
 )

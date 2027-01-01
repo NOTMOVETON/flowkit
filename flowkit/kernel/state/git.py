@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
 from ..io.files import list_entries, read_text, write_text
-from ..io.git import near_repository, run_git
+from ..io.git import ignore_folder, near_repository, run_git
 from ..io.paths import join
 from ..project.instance import load_instance
 from ..project.mapfile import MAP_FILE
@@ -20,8 +20,18 @@ if TYPE_CHECKING:
 
 ATTRIBUTES = ".gitattributes"
 DRIVER = "flowkit"
-# git replaces the placeholders with files relative to the top of the working tree and quotes the path.
-COMMAND = "flowkit merge-file -- %O %A %B %P"
+# git runs this in a shell, replaces the placeholders with files relative to the top of the working tree and quotes
+# the path. If flowkit is missing or fails, git would take our version for the result, with nothing that hints at the
+# other one. So everything but a clean merge and a conflict that flowkit reports is merged by line, with marks. What
+# the shell says about a missing program is not repeated, because it quotes this whole line.
+COMMAND = ("""o=$(flowkit merge-file -- %O %A %B %P 2>&1); s=$?; """
+           """case $s in 126|127) o='flowkit does not run here';; esac; printf '%%s\\n' "$o" >&2; """
+           """case $s:$o in 0:*|1:*'code: merge_conflict'*) ;; *) git merge-file -L ours -L base -L theirs %A %O %B; """
+           """echo "flowkit did not merge this file, so git merged it by line. Finish it by hand, or remove the cause """
+           """and repeat in the top folder of the repository: git checkout --merge -- '"%P"'" >&2; s=1;; esac; """
+           """exit $s""")
+# What FlowKit remembers about this machine.
+_LOCAL_FOLDER = ".flowkit"
 _BEGIN = "# FlowKit merges these files by record and field. The command setup-git keeps this list."
 _END = "# End of the FlowKit list."
 
@@ -76,7 +86,17 @@ def _in_repository(root: Path) -> bool:
 
 
 def setup_git(state: State) -> dict[str, Any]:
-    """Name the merge driver in ``.gitattributes`` and in the local configuration. Safe to repeat."""
+    """Name the merge driver in ``.gitattributes`` and in the local configuration, and keep the machine-local
+    folder of FlowKit out of git. Safe to repeat."""
+    done = _set_driver(state)
+    try:
+        ignored = ignore_folder(state.storage.root, _LOCAL_FOLDER)
+    except KernelError as exc:  # The driver is set all the same.
+        return {**done, "gitignore_problem": exc.as_dict()}
+    return {**done, **({"gitignore_updated": True} if ignored else {})}
+
+
+def _set_driver(state: State) -> dict[str, Any]:
     root = state.storage.root
     if not _in_repository(root):
         raise KernelError("not_a_repository", "The project does not lie in a git repository.", root=str(root))
@@ -101,14 +121,15 @@ def _attributes(root: Path) -> str:
 
 
 def refresh_git(state: State) -> dict[str, Any]:
-    """Keep the list in ``.gitattributes`` right after instances changed, if the project has one.
+    """Keep the list in ``.gitattributes`` right after instances changed, if ``setup-git`` has made one.
 
-    The instances are changed already, so a failure is returned under ``git_problem``.
+    The answer has ``gitattributes_updated`` when the list was not right. The instances are changed already, so
+    a failure is returned under ``git_problem``.
     """
     root = state.storage.root
     try:
-        if near_repository(root) and _BEGIN in _attributes(root):
-            setup_git(state)
+        if near_repository(root) and _BEGIN in _attributes(root) and _set_driver(state)["changed"]:
+            return {"gitattributes_updated": True}
     except KernelError as exc:
         return {"git_problem": exc.as_dict()}
     return {}

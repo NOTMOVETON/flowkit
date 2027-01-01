@@ -34,6 +34,17 @@ def test_every_instance_gets_one_notice_for_a_note(linked):
     assert own["target"] == "n" and own["text"].endswith("`near` relies on it")
 
 
+def test_a_notice_that_cannot_be_shown_now_is_not_acknowledged(linked):
+    linked.ok("link", instance="b", note="far", relation="based_on", targets=["other"])
+    linked.write("b/other.md", "two\n")
+    linked.ok("register", instance="b", paths=["other.md"])
+    edit(linked, "two\n")
+    linked.ok("disconnect", address="a")
+    assert [item["target"] for item in linked.ok("notices", instance="b", ack=True)["notices"]] == ["other"]
+    linked.ok("connect", extension="sample", folder="a")
+    assert [item["target"] for item in linked.ok("notices", instance="b")["notices"]] == ["a:n"]
+
+
 def test_entries_show_notices_until_they_are_acknowledged(linked):
     edit(linked, "two\n")
     assert linked.status()["counts"] == {"instances": 2, "broken": 0, "notices": 2}

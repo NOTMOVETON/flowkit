@@ -1,6 +1,7 @@
 """Claude Code hooks, with payloads in the shape of https://code.claude.com/docs/en/hooks.md."""
 
 from concurrent.futures import ThreadPoolExecutor
+import shutil
 
 import pytest
 
@@ -84,6 +85,7 @@ def test_no_entry_exceeds_what_the_host_passes_on(space, services, size):
 
 def test_an_unapproved_project_gives_one_line(space, services):
     api.dispatch("revoke", {}, human=True, root=space.root)
+    shutil.rmtree(space.root / ".flowkit")
     answer, _, code = hook("claude", services, start(space.root / "notes"))
     text = context(answer)
     assert code == 0 and "\n" not in text and f"`flowkit allow` in {space.root}" in text
@@ -142,6 +144,7 @@ def test_an_edit_is_registered_silently(space, services):
     file = space.write("notes/a.md", "# A\n")
     assert hook("claude", services, written(space.root, file)) == (None, "", 0)
     assert space.notes()["a.md"]["edition"] == 1
+    assert hook("claude", services, editing(space.root, file, agent_id="a1")) == (None, "", 0)
     file.write_text("# A2\n")
     assert hook("claude", services, written(space.root, file, tool="Edit", agent_id="a1")) == (None, "", 0)
     assert space.notes()["a.md"]["edition"] == 2

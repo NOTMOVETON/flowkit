@@ -61,6 +61,7 @@ def test_a_fresh_clone_and_a_changed_map_are_caught_up(one, note, find):
     note(one, "a", "gone.md", "motor")
     shutil.rmtree(one.root / ".flowkit")
     assert set(find(one, "motor")) == {"n", "gone"}
+    one.ok("check", instance="a")  # A session that never looked would be asked about its own edit.
     # What git pull does: files and maps change without a command.
     before = {name: one.read(f"a/{name}") for name in ("map.yaml", "n.md")}
     note(one, "a", "n.md", "engine")
