@@ -79,6 +79,19 @@ def ensure_dir(root: Path, relative: str) -> Path:
         raise _io_error(exc, relative) from exc
 
 
+def path_exists(root: Path, path: str) -> bool:
+    """Tell whether a file or directory can be reached below the root without following links."""
+    try:
+        parts = _parts(path)
+        if not parts:
+            return True
+        with _directory(root, parts[:-1]) as folder:
+            mode = os.stat(parts[-1], dir_fd=folder, follow_symlinks=False).st_mode
+            return stat.S_ISREG(mode) or stat.S_ISDIR(mode)
+    except (OSError, KernelError):
+        return False
+
+
 def read_bytes(root: Path, path: str, *, max_bytes: int = MAX_FILE_BYTES,
                reject_hardlinks: bool = False) -> bytes:
     """Read a regular file below ``root`` without following links."""

@@ -35,7 +35,7 @@ def _problems_of(storage: Storage, instance: Instance, index: ProseIndex) -> dic
     """List the problems of one instance by kind; kinds without problems are left out."""
     content = storage.maps.of(instance)
     checked = compare(storage, instance, content)
-    prose = {note.entry.id: index.report(instance, note.path) for note in index.notes
+    prose = {note.entry.id: index.report(instance, note.path, boundaries=True) for note in index.notes
              if note.address == instance.address}
     found: dict[str, Any] = {
         "lost_addresses": lost_addresses(storage, instance),

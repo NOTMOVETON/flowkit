@@ -364,3 +364,61 @@ def test_a_lost_file_without_a_copy_is_not_to_be_accepted(one, note):
     (one.root / "a/x.md").unlink()
     message = one.fails("revert", "no_shadow", instance="a", notes=["x"])["message"]
     assert "forget" in message and "accept" not in message
+
+
+def test_only_problems_reports_links_beyond_visibility(two, note, monkeypatch):
+    from flowkit.kernel.storage import prose_index
+
+    note(two, "a", "private.md", "Contents never shown", id="hidden-alias", about="Not supplied")
+    two.write("a/unregistered.md", "Not visible either")
+    edit_instance(two, "b", "extensions: none")
+    text = ("[x](../../other.md) [web](https://example.org) [anchor](#part)\n"
+            "[x](../a/private.md) [[private]]\n"
+            "[x](../a/unregistered.md) [x](../a/unknown.md)\n"
+            "[x](%2e%2e/%2e%2e/escaped.md) [[../../not-here]]\n"
+            "[x](../.secrets/no-probe) [x](../.flowkit/store.sqlite3)\n"
+            "[x](/root/path) `[x](../../code.md)` [x](//example.org/file)")
+    done = note(two, "b", "source.md", text)
+    assert "broken_prose" not in done and "unlinked_prose" not in done
+    before = two.read("b/map.yaml")
+    read_text = prose_index.read_text
+
+    def read_source(root, path):
+        assert path == "b/source.md"
+        return read_text(root, path)
+
+    monkeypatch.setattr(prose_index, "read_text", read_source)
+    monkeypatch.setattr(prose_index, "path_exists", lambda *args: pytest.fail("probed a target"))
+    [shown] = two.ok("problems", instance="b")["instances"]
+    assert shown["broken_prose"] == [
+        {"note": "source", "link": link, "line": line, "reason": reason}
+        for link, line, reason in [
+            ("../../other.md", 1, "outside"), ("../a/private.md", 2, "not_visible"),
+            ("[[private]]", 2, "not_visible"), ("../a/unregistered.md", 3, "not_visible"),
+            ("../a/unknown.md", 3, "not_visible"), ("../../escaped.md", 4, "outside"),
+            ("[[../../not-here]]", 4, "outside"), ("../.secrets/no-probe", 5, "not_visible"),
+            ("../.flowkit/store.sqlite3", 5, "not_visible")]]
+    assert "unlinked_prose" not in shown and "hidden-alias" not in str(shown)
+    assert two.read("b/map.yaml") == before and two.read("b/source.md") == text
+
+
+def test_a_link_is_checked_from_the_note_even_in_a_project_report(two, note):
+    note(two, "a", "item.md", "[source](../b/source.md)")
+    note(two, "b", "source.md", "[x](../a/item.md) [[item]]")
+    edit_instance(two, "b", "extensions: none")
+    result = {item["instance"]: item for item in two.ok("problems")["instances"]}
+    assert result["a"]["unlinked_prose"][0]["target"] == "b:source"
+    assert [item["reason"] for item in result["b"]["broken_prose"]] == ["not_visible", "not_visible"]
+
+
+def test_a_path_in_prose_does_not_follow_symbolic_links(one, note):
+    external = one.root.parent / "other"
+    external.mkdir()
+    (external / "outside").write_text("elsewhere")
+    (one.root / "a/link").symlink_to(external, target_is_directory=True)
+    (one.root / "a/direct").symlink_to(external / "outside")
+    one.write("a/here/file", "a local resource")
+    note(one, "a", "x.md", "[x](link/outside) [y](direct) [z](here/file) [folder](here/)")
+    [shown] = one.ok("problems", instance="a")["instances"]
+    assert [(item["link"], item["reason"]) for item in shown["broken_prose"]] == [
+        ("link/outside", "missing"), ("direct", "missing")]
