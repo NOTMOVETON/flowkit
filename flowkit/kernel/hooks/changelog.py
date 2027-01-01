@@ -15,7 +15,9 @@ from typing import Any, Collection, Iterable, Literal, Mapping
 from uuid import uuid4
 
 from ..io.store import Area, Store
+from ..project.tree import Project
 from ..schema import json_text
+from ..storage.api import Name
 
 EventKind = Literal["note", "file", "work"]
 _KEEP_SECONDS = 24 * 3600
@@ -43,6 +45,10 @@ _TABLES = Area("changes", ((
         seq INTEGER NOT NULL REFERENCES change_events(seq) ON DELETE CASCADE,
         takeover TEXT, PRIMARY KEY(session, instance, seq)) WITHOUT ROWID""",
     "CREATE INDEX change_kept_event ON change_kept(seq)",
+), (
+    """CREATE TABLE change_note_names (
+        seq INTEGER PRIMARY KEY REFERENCES change_events(seq) ON DELETE CASCADE,
+        instance TEXT NOT NULL, note TEXT NOT NULL)""",
 )))
 
 
@@ -62,6 +68,12 @@ class Event:
     report: Mapping[str, Any]
     author: str | None = None
     ruled: bool = True
+    moved_note: tuple[str, str] | None = None
+
+    @property
+    def note_key(self) -> tuple[str, str]:
+        """Name the note by its present folder and id for bindings that follow the note itself."""
+        return self.moved_note or (self.instance, self.name)
 
 
 class ChangeLog:
@@ -126,10 +138,13 @@ class ChangeLog:
         """Return everything others did after an event and the session has not seen, by number, oldest first."""
         with self._store.transaction(_TABLES, write=False) as db:
             rows = db.execute(
-                """SELECT * FROM change_events AS event WHERE seq > ? AND author IS NOT ?
-                   AND NOT EXISTS (SELECT 1 FROM change_seen WHERE seq = event.seq AND session = ?) ORDER BY seq""",
+                """SELECT event.*, moved.instance AS note_folder, moved.note AS note_id
+                   FROM change_events AS event LEFT JOIN change_note_names AS moved USING(seq)
+                   WHERE event.seq > ? AND author IS NOT ?
+                   AND NOT EXISTS (SELECT 1 FROM change_seen WHERE seq = event.seq AND session = ?) ORDER BY event.seq""",
                 (since, session, session)).fetchall()
-        return {row["seq"]: _event(row) for row in rows}
+        return {row["seq"]: _event(row, moved_note=(row["note_folder"], row["note_id"])
+                                  if row["note_folder"] is not None else None) for row in rows}
 
     def keep(self, instance: str, deliveries: Iterable[tuple[str, int]]) -> None:
         """Keep event numbers for sessions whose work binding ends."""
@@ -155,9 +170,27 @@ class ChangeLog:
         with self._store.transaction(_TABLES) as db:
             db.execute("DELETE FROM change_kept WHERE session = ? AND instance = ?", (session, instance))
 
+    def rename(self, project: Project, names: Mapping[Name, Name]) -> None:
+        """Keep the current note names separately from the historical reports and their original instances."""
+        folders = {address: folder for folder, address in project.addresses.items()}
+        moves = {(folders[old], note): (folders[new], other) for (old, note), (new, other) in names.items()
+                 if old in folders and new in folders and (old, note) != (new, other)}
+        if not moves or not self._store.exists:
+            return
+        with self._store.transaction(_TABLES) as db:
+            rows = db.execute(
+                """SELECT event.seq, COALESCE(moved.instance, event.instance) AS instance,
+                          COALESCE(moved.note, event.note) AS note
+                   FROM change_events AS event LEFT JOIN change_note_names AS moved USING(seq)
+                   WHERE event.kind = 'note'""").fetchall()
+            db.executemany("INSERT OR REPLACE INTO change_note_names VALUES (?, ?, ?)",
+                           [(row["seq"], *target) for row in rows
+                            if (target := moves.get((row["instance"], row["note"]))) is not None])
+
     def move_folder(self, old: str, new: str) -> None:
-        """Let the events of an instance follow its folder."""
-        self._store.rename(_TABLES, {"change_events": ["instance"], "change_kept": ["instance"]}, old, new)
+        """Let the source instances, current note names and retained reports follow a moved folder."""
+        self._store.rename(_TABLES, {table: ["instance"] for table in
+                                    ("change_events", "change_note_names", "change_kept")}, old, new)
 
     def prepare(self, session: str, events: Collection[int]) -> str:
         """Note which reports an answer gives and return the token that confirms it."""
@@ -180,8 +213,9 @@ class ChangeLog:
         return True
 
 
-def _event(row: Row, *, takeover: str | None = None) -> Event:
+def _event(row: Row, *, takeover: str | None = None, moved_note: tuple[str, str] | None = None) -> Event:
     report = json.loads(row["report"])
     if takeover is not None:
         report.update(taken_over=True, text=takeover)
-    return Event(row["instance"], row["kind"], row["path"], row["note"], report, row["author"], bool(row["ruled"]))
+    return Event(row["instance"], row["kind"], row["path"], row["note"], report, row["author"],
+                 bool(row["ruled"]), moved_note)

@@ -134,7 +134,7 @@ class Works:
                    for carrier in carriers
                    for seq, event in log.news(carrier.session, carrier.since).items()
                    if seq == closing or (
-                       seq < closing and event.kind == "note" and (event.instance, event.name) in notes))
+                       seq < closing and event.kind == "note" and event.note_key in notes))
         log.keep(instance.path, pending)
 
 

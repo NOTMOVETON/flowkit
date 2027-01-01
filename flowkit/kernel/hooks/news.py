@@ -45,10 +45,10 @@ def _notes(state: StateService, instance: Instance, work: str) -> Iterator[tuple
 
 
 def material_notes(project: Project, instance: Instance, references: Iterable[str]) -> Iterator[tuple[str, str]]:
-    """Name materials by instance folder and note id."""
+    """Name materials visible from a work by instance folder and note id."""
     for reference in map(parse_ref, references):
         owner = project.instances.get(reference.address) if reference.address else instance
-        if owner is not None:
+        if owner is not None and project.visible(instance, owner.extension.id):
             yield owner.path, reference.id
 
 
@@ -63,11 +63,12 @@ def concerns(binding: Binding, event: Event, materials: Materials) -> bool:
     if binding.kind == "work":
         if event.kind == "work":
             return (event.instance, event.name) == (binding.instance, binding.target)
-        return event.kind == "note" and (event.instance, event.name) in materials.get(
-            (binding.instance, binding.target), ())
-    if event.instance != binding.instance or not event.ruled:
+        return event.kind == "note" and event.note_key in materials.get((binding.instance, binding.target), ())
+    if not event.ruled:
         return False
-    return binding.kind == "follow" or (event.kind == "note" and event.name == binding.target)
+    if binding.kind == "follow":
+        return event.instance == binding.instance
+    return event.kind == "note" and event.note_key == (binding.instance, binding.target)
 
 
 def tell(kernel: Kernel, event: Event, materials: Materials, *,
