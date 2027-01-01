@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "flowkit"
-version = "0.10.0"
-description = "Local process state and context for independent agent extensions"
+version = "2.0.0"
+description = "Methods, notes and state of a project for agents"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6.0,<7", "jsonschema>=4.23,<5", "referencing>=0.36,<1", "ruamel.yaml>=0.18,<0.20", "snowballstemmer>=2.2,<4"]
@@ -20,15 +20,11 @@ Issues = "https://github.com/NOTMOVETON/flowkit/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["flowkit"]
 
-[tool.hatch.build.targets.wheel.force-include]
-"plugins/flowkit" = "flowkit/codex/resources/plugin"
-".agents/plugins/marketplace.json" = "flowkit/codex/resources/marketplace.json"
-
 [tool.hatch.build.targets.sdist]
 include = [
-    "/flowkit", "/tests", "/process", "/archive", "/examples",
-    "/plugins/flowkit", "/scripts/install-codex.sh",
-    "/README.md", "/AGENTS.md", "/install.sh", "/instance.yaml", "/pyproject.toml", "/uv.lock",
+    "/flowkit", "/tests", "/examples", "/docs", "/plugins", "/scripts",
+    "/.claude-plugin/marketplace.json",
+    "/README.md", "/AGENTS.md", "/pyproject.toml", "/uv.lock",
 ]
 
 [tool.hatch.build.targets.sdist.force-include]
@@ -36,9 +32,6 @@ include = [
 
 [project.scripts]
 flowkit = "flowkit.adapters.cli:main"
-flowkit-legacy = "flowkit.cli:main"
-flowkit-engine = "flowkit.engine.cli:main"
-flowkit-codex = "flowkit.codex.cli:main"
 
 [dependency-groups]
 dev = ["numpy>=1.26,<3", "pytest>=8,<10"]

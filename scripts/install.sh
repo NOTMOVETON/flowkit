@@ -70,10 +70,6 @@ else
 fi
 
 program=$bin/flowkit
-if ! "$program" help hook >/dev/null 2>&1; then
-    printf '%s\n' "Warning: $program does not have the commands the plugins need. It is the FlowKit of the previous" \
-        'generation. Set FLOWKIT_BIN to a program that runs the new one before you use the plugins.' >&2
-fi
 if [ "$(command -v flowkit || true)" != "$program" ]; then
     printf '%s\n' "$bin is not on PATH, or another flowkit comes first. Run: uv tool update-shell" >&2
 fi

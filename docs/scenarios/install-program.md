@@ -68,7 +68,7 @@ flowkit --version
 
 <!-- output -->
 ```
-FlowKit 0.10.0
+FlowKit 2.0.0
 ```
 
 `flowkit help` перечисляет команды, `flowkit help <command>` — аргументы одной из них. Цель достигнута, когда обе команды отвечают в новом терминале. Больше установка ничего не создаёт: [папки настроек, расширений и кэшей](../contracts/user-folders.md) появляются, когда в них что-то впервые записывают.
@@ -80,7 +80,6 @@ FlowKit 0.10.0
 | `install.sh: uv is required.` | поставьте uv и запустите скрипт ещё раз |
 | `install.sh: <path> is already installed. Repeat with --force to replace the installation made by uv.` | повторите с `--force`. Он заменяет то, что ставил uv, а не `flowkit`, попавший в `PATH` другим путём |
 | `<folder> is not on PATH, or another flowkit comes first.` или позже `flowkit: command not found` | выполните `uv tool update-shell` и откройте новый терминал; `command -v flowkit` покажет, какая программа отвечает |
-| `Warning: <program> does not have the commands the plugins need.` | поставилась программа прежнего поколения, например `--git` со старым тегом. Поставьте новую или укажите в `FLOWKIT_BIN` программу, у которой эти команды есть |
 
 Запуск без `--force` на машине, где программа уже есть, ничего не меняет:
 

@@ -1,7 +1,0 @@
-skills:
-  read-book:
-    source: skills/read-book/SKILL.md
-    views:
-      header: {text: 'read-book — display words from the selected book.'}
-      brief: {text: 'Provide a local UTF-8 text file and, when resuming, the index of the first word to display.'}
-      full: {file: 'skill:/source#/body'}

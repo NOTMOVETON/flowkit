@@ -1,9 +1,0 @@
-# An assignment with complete inputs. Also check inputs against the selected skill.
-type: object
-additionalProperties: false
-required: [session, use, inputs]
-properties:
-  parent_session: {type: string, pattern: '\S', description: Calling session for delegated work. Omit for direct entry.}
-  session: {type: string, pattern: '\S', description: Session assigned by the agent environment.}
-  use: {type: string, pattern: '\S', description: Local alias or complete skill address.}
-  inputs: {type: object, description: Values governed by the selected skill's input schema.}

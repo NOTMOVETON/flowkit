@@ -468,7 +468,7 @@
 
 - [Почему любую часть FlowKit можно заменить?](decisions/replaceable-parts.md)
 - [Почему обёртки тонкие, а командная строка умеет всё?](decisions/thin-wrappers.md)
-- [Почему старое поколение удаляется целиком?](decisions/one-generation.md)
+- [Почему ядро читает один формат проекта?](decisions/one-generation.md)
 - [Почему FlowKit сразу делается как готовый продукт?](decisions/finished-product.md)
 - [Почему документация FlowKit состоит из мелких заметок?](decisions/small-notes.md)
 - [Почему документация на русском, а тексты для агентов на английском?](decisions/english-texts.md)

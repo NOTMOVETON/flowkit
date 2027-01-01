@@ -13,7 +13,7 @@ codex plugin marketplace add ~/flowkit
 codex plugin add flowkit-v2@flowkit-local
 ```
 
-Первая команда добавляет клон как источник плагинов под именем `flowkit-local`, вторая ставит из него плагин `flowkit-v2`. Берите именно это имя: в источнике есть ещё плагин `flowkit`, который с этой программой не работает. После этого `codex plugin list` показывает `flowkit-v2@flowkit-local` как `installed, enabled`. Codex хранит свою копию плагина, поэтому новая версия из клона дойдёт до него, только когда вы [добавите плагин снова](upgrade-flowkit.md). Без клона скрипт установки печатает те же команды с адресом `https://github.com/NOTMOVETON/flowkit.git`; в Codex этот путь не подтверждён.
+Первая команда добавляет клон как источник плагинов под именем `flowkit-local`, вторая ставит из него плагин `flowkit-v2`. После этого `codex plugin list` показывает `flowkit-v2@flowkit-local` как `installed, enabled`. Codex хранит свою копию плагина, поэтому новая версия из клона дойдёт до него, только когда вы [добавите плагин снова](upgrade-flowkit.md). Без клона скрипт установки печатает те же команды с адресом `https://github.com/NOTMOVETON/flowkit.git`; в Codex этот путь не подтверждён.
 
 В плагине хуки, MCP-сервер `flowkit` и один навык. Хуки и сервер запускают установленный `flowkit` или программу из `FLOWKIT_BIN`.
 

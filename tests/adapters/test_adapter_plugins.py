@@ -36,11 +36,11 @@ def test_claude_marketplace_and_manifest():
     assert (REPOSITORY / entry["source"]).resolve() == CLAUDE
 
 
-def test_codex_marketplace_keeps_the_old_plugin():
-    entries = {item["name"]: item for item in load(REPOSITORY / ".agents/plugins/marketplace.json")["plugins"]}
-    assert entries["flowkit"]["source"]["path"] == "./plugins/flowkit"
+def test_codex_marketplace_and_manifest():
+    entry, = load(REPOSITORY / ".agents/plugins/marketplace.json")["plugins"]
     manifest = load(CODEX / "plugin.json")
-    assert (REPOSITORY / entries[manifest["name"]]["source"]["path"]).resolve() == CODEX
+    assert entry["name"] == manifest["name"]
+    assert (REPOSITORY / entry["source"]["path"]).resolve() == CODEX
     assert (CODEX / manifest["extensions"]["com.openai"]["hooks"]).is_file()
 
 

@@ -74,7 +74,7 @@ export FLOWKIT_HOME=$(mktemp -d)
 uv run --project . --locked pytest tests/kernel tests/adapters tests/extensions tests/docs
 ```
 
-Называйте все четыре папки. Голый `pytest` соберёт ещё файлы прямо в `tests/` и папку `tests/engine`, а они относятся к другой, старой программе в этом репозитории.
+Это все тесты репозитория: голый `pytest` соберёт те же четыре папки.
 
 | Папка | Что там падает, если что-то не так |
 |---|---|
