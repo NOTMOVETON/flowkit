@@ -65,7 +65,7 @@ echo '{"hook_event_name": "SessionStart", "session_id": "trial", "source": "star
 
 - `robotics` — core@1.0.0 — Робототехника
 
-FlowKit commands are available as tools named `flowkit_<command>`. The FlowKit session key of this agent is `codex:trial`; every call takes it as `_session`, the command line as `--session`. Every subagent has its own key, `codex:<agent id>`; `flowkit_assignments_create` with `delegate` hands it work.
+Use FlowKit tools named `flowkit_<command>` when available. Use `flowkit run` in a shell only at the owner's explicit request. The FlowKit session key of this agent is `codex:trial`; every call takes it as `_session`, the command line as `--session`. Every subagent has its own key, `codex:<agent id>`; `flowkit_assignments_create` with `delegate` hands it work.
 ```
 
 По ключу из последних строк FlowKit отличает здесь одного агента от другого, и агент передаёт его в каждом вызове. Без ключа тексты, полученные одним агентом, могли бы не достаться другому.

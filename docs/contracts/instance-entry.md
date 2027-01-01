@@ -96,7 +96,7 @@ These notes got new texts. Check whether the notes that rely on them are still r
 | Files that need attention | `storage:files` | Как во вводном тексте проекта, но для этого экземпляра |
 | Changes with a rule | `storage:hooks` | Как там же, но с самой разницей, подсказкой или результатом |
 | Notices | `notices:list` | Сами ждущие уведомления |
-| Programs | `programs:list` | Имена [программ](programs.md) расширения, которые запускает только человек |
+| Programs | `programs:list` | Имена [программ](programs.md) расширения |
 | Following | `following:how` | Как узнавать о происходящем, при условиях ниже |
 
 Перед вводным текстом экземпляра сессия получает то, чего у неё ещё нет: тексты Core, корень и описание проекта, инструкции проекта и `git:driver`. Общих списков проекта нет: ни экземпляров, ни активных работ, ни внимания по всему проекту. Их даёт `flowkit open`. Что сокращается в списках, сказано в [заметке о вводном тексте проекта](entries.md).

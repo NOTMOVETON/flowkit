@@ -3,7 +3,7 @@ name: flowkit
 description: Use FlowKit in this project. Lists its instances, skills and extensions, or opens the instance or skill the person names. Use when the person mentions FlowKit, one of its instances, or a method of this project.
 ---
 
-FlowKit keeps the methods, notes and state of a project. Its commands are tools named `flowkit_<command>`; without the tools the same commands exist in the shell as `flowkit <command>`.
+FlowKit keeps the methods, notes and state of a project. Use tools named `flowkit_<command>` when available. In a shell use `flowkit <command>`.
 
 Decide by what follows the name of this skill, or by the request of the person.
 
@@ -23,7 +23,8 @@ While you work:
 - When the person wants you to work with an instance, call `flowkit_follow` with it: you then hear what others do there. Opening it binds you to nothing. `flowkit_unfollow` ends it.
 - `flowkit_wait` returns at the next such event, or with `paths` when one of these files is saved. Use it where nothing wakes you while idle. When it reports that time ran out, call it again.
 - Hand work to a subagent: call `flowkit_assignments_create` with `delegate`, then start the subagent with the `id` of the answer in its task. It calls `flowkit_open` with the id in `assignment`, which makes it the executor.
-- Run code of an extension only with `flowkit_call`.
+- Use `flowkit_call` for operations. Never run extension files directly.
+- `flowkit_programs` lists programs. Start one with `flowkit run <instance> <program>` in the shell only at the owner's explicit request. If you suggest it, wait for consent. Stop it like any other terminal task.
 - When earlier texts are lost, call `flowkit_open` with `full`.
 
 A tool that answers `project_required` needs the absolute path of the project in `project_root`. An answer that asks for a person means a command such as `flowkit allow`, `flowkit install` or `flowkit approve`: give the person the exact command and let them run it in their own terminal.

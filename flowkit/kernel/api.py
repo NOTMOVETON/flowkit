@@ -29,8 +29,6 @@ from .io.kept import Kept
 from .io.paths import PROJECT_FILE, UserPaths, discover
 from .io.store import Store
 from .io.yaml import dump, load_value
-from .programs.services import ServiceManager
-from .programs.systemd import SystemdUser
 from .project.config import load_config
 from .project.tree import Instance, Project, load_project
 from .schema import json_text, validate
@@ -134,7 +132,6 @@ class Kernel:
         self.state_guards: list[StateGuard] = []
         self.state_kinds: dict[str, Kind] = dict(KINDS)
         self.search_parts = default_parts()
-        self.service_managers: list[ServiceManager] = [SystemdUser(os.environ)]
         for join in (*(getattr(area, "setup", None) for area in AREAS), setup):
             if join is not None:
                 join(self)
@@ -293,21 +290,12 @@ def dispatch(command: str, args: dict[str, Any], *, session: str | None = None, 
         spec = _TABLE.get(command)
         if spec is None:
             raise KernelError("unknown_command", f"Unknown command {command!r}.", known=sorted(_TABLE))
-        refused = spec.audience == "human" and not human
-        if refused and spec.standing is None:
+        if spec.audience == "human" and not human:
             raise _needs_a_person(spec, args)
-        try:
-            validate(spec.arguments, args, label=command)
-            kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
-                            confirm=confirm, enter=enter, progress=progress, kept=kept, setup=setup,
-                            session=session, human=human)
-            allowed = not refused or (spec.standing is not None and spec.standing(kernel, args))
-        except KernelError as exc:
-            if refused:
-                raise _needs_a_person(spec, args) from exc
-            raise
-        if not allowed:
-            raise _needs_a_person(spec, args)
+        validate(spec.arguments, args, label=command)
+        kernel = Kernel(_project_root(spec, root), UserPaths.from_environment(), cancelled=cancelled,
+                        confirm=confirm, enter=enter, progress=progress, kept=kept, setup=setup,
+                        session=session, human=human)
         result = {"ok": True, **spec.run(kernel, session, args)}
         json_text(result)
         return result

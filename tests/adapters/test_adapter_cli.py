@@ -418,10 +418,9 @@ def test_a_program_runs_in_the_terminal_and_its_exit_code_comes_through(run, spa
                                    "raise SystemExit(len(sys.argv))\n")
     space.ok("install", source=str(folder))
     space.ok("connect", extension="sample", folder="s")
-    code, out, errors = run("run", "s", "say", "--", "--port", "1")
-    assert (code, out) == (1, "") and "flowkit run s say -- --port 1" in errors
+    assert run("run", "s", "say", "--", "--root", "elsewhere", "--json") == (4, "", "")
+    assert (space.root / "s/said").read_text() == "['--root', 'elsewhere', '--json']"
     sit_at_terminal(monkeypatch)
-    # Nothing is asked: starting it by hand is the consent.
     assert run("run", "s", "say", "--", "--port", "1") == (3, "", "")
     assert (space.root / "s/said").read_text() == "['--port', '1']"
     assert run("run", "s", "say")[0] == 1

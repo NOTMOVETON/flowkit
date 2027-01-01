@@ -1,4 +1,4 @@
-"""Run a program in the foreground of the terminal or the service that started it."""
+"""Run a program in the foreground and pass on signals."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def flowkit_path(environment: Mapping[str, str]) -> str:
 
 def program_environment(project: Project, instance: Instance, program: str, secrets: Delivery,
                         outer: Mapping[str, str]) -> dict[str, str]:
-    """Return the variables of a program: those of the person who starts it, and what an operation is told."""
+    """Return the variables of a program: those of the calling shell, and what an operation is told."""
     settings = effective_settings(instance.extension, project.core, instance.config.settings)
     kept = {name: value for name, value in outer.items() if not name.startswith(_SECRET)}
     return {**kept, **secrets.environment, "FLOWKIT_PROJECT_ROOT": str(project.root),
@@ -51,7 +51,7 @@ def program_environment(project: Project, instance: Instance, program: str, secr
 
 
 def _start(instance: Instance, program: str, words: Sequence[str], environment: Mapping[str, str]) -> subprocess.Popen:
-    """Start a program in the folder of its instance, with the terminal of this process."""
+    """Start a program in the folder of its instance, inheriting the streams of this process."""
     command = [*command_words(instance.extension, program), *words]
     try:
         return subprocess.Popen(command, cwd=instance.folder, env=dict(environment))

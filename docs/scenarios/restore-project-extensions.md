@@ -71,12 +71,12 @@ git status --short
 
 <!-- output -->
 ```
-Let agents run these operations as programs on this computer:
+Let agents run the code of this extension on this computer:
   extension: reading-list@1.0.0
 ...
   operations:
     next (operations/next.py): Return the item that is being read, or start the next waiting one, by priority and then in order
-  programs, which only you start:
+  programs:
     board (python3 programs/board.py): A page in the browser with the works and the queue
 
 Type yes to go on: yes

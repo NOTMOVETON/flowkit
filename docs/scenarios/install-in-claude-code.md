@@ -70,7 +70,7 @@ echo '{"hook_event_name": "SessionStart", "session_id": "trial", "source": "star
 
 - `robotics` — core@1.0.0 — Робототехника
 
-FlowKit commands are available as tools named `flowkit_<command>`. Use them instead of the command line: they carry the identity of this agent. `flowkit_assignments_create` with `delegate` hands work to a subagent.
+Use FlowKit tools named `flowkit_<command>` when available. Use `flowkit run` in a shell only at the owner's explicit request. The tools carry the identity of this agent. `flowkit_assignments_create` with `delegate` hands work to a subagent.
 ```
 
 Пропущенные строки объясняют агенту, как работать с FlowKit и когда спрашивать вас. Поэтому рассказывать агенту про команды не нужно: просите то, что хотите получить.

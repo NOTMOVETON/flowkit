@@ -4,7 +4,7 @@
 
 **Как читать страницу.** Первая строка команды показывает, что передают без флага, например `<address>`; то, что в квадратных скобках, можно не писать. Аргумент с пометкой «YAML» принимает значение YAML, например `--inputs '{task: "..."}'`. Аргумент с пометкой «switch» передают без значения. Общие для всех команд `--root`, `--session` и `--json`, а также вид ответов и отказов описаны в [контракте об ответах команд](../../contracts/command-answers.md).
 
-**Кто может запускать.** У команд с пометкой «a person in a terminal» [свои правила](../../contracts/human-commands.md). Команды с пометкой «agents and people» агенты с плагином получают [как инструменты](../../contracts/mcp-server.md).
+**Кто может запускать.** У команд с пометкой «a person in a terminal» [свои правила](../../contracts/human-commands.md). Команды с пометкой «agents and people» агенты с плагином получают [как инструменты](../../contracts/mcp-server.md). Пометка «agents and people on the command line» означает, что [программу запускают в командной строке](../../scenarios/run-program.md).
 
 ## Команды только командной строки
 
@@ -40,7 +40,7 @@
 | [`disconnect`](extensions.md#disconnect) | agents and people | Remove an instance from the project, and its extension when nothing else uses it. The folder stays as it is. |
 | [`install`](extensions.md#install) | a person in a terminal | Install an extension for all projects of this user and approve its code. |
 | [`uninstall`](extensions.md#uninstall) | a person in a terminal | Remove an installed extension version. |
-| [`approve`](extensions.md#approve) | a person in a terminal | Let the operations of an extension run. |
+| [`approve`](extensions.md#approve) | a person in a terminal | Let the operations and programs of an extension run. |
 | [`unapprove`](extensions.md#unapprove) | a person in a terminal | Withdraw the approval of extension code. |
 | [`upgrade`](extensions.md#upgrade) | a person in a terminal | Switch the instances of an extension to another version. |
 
@@ -143,7 +143,5 @@
 
 | Command | For | What it does |
 |---|---|---|
-| [`programs`](programs.md#programs) | agents and people | List the programs of extensions that a person can start, whether they run, where to see them, and the command that starts each. |
-| [`run`](programs.md#run) | a person in a terminal | Run a program of an extension here until it ends or you stop it. Its exit code is that of the command. |
-| [`service-enable`](programs.md#service-enable) | a person in a terminal | Let the service manager of your system keep a program running. |
-| [`service-disable`](programs.md#service-disable) | a person in a terminal | Stop such a program and remove its service. |
+| [`programs`](programs.md#programs) | agents and people | List extension programs, whether they run, where to see them and how to start each. |
+| [`run`](programs.md#run) | agents and people on the command line | Run a program of an extension here until it ends or you stop it. Its exit code is that of the command. |

@@ -191,15 +191,12 @@
 - [Как дать расширению ключ?](scenarios/give-secret.md)
 - [Как изменить или забрать выданный расширению ключ?](scenarios/change-secret-grant.md)
 - [Как запустить страницу расширения?](scenarios/run-program.md)
-- [Как сделать, чтобы программа работала и после перезагрузки?](scenarios/keep-program-running.md)
 - [Где лежат секреты и какие файлы ими считаются?](contracts/secret-stores.md)
 - [Как долго действует разрешение на секрет?](contracts/secret-grants.md)
 - [Что flowkit secrets показывает о секретах экземпляров?](contracts/secret-needs.md)
 - [Как код получает секрет и что FlowKit скрывает?](contracts/secret-delivery.md)
 - [Что гарантирует flowkit run программе и пользователю?](contracts/programs.md)
 - [Что получает программа при запуске?](contracts/program-environment.md)
-- [Что происходит, когда программу передают диспетчеру служб?](contracts/services.md)
-- [Когда служба запускает программу и по какому разрешению?](contracts/service-runs.md)
 
 ## Для авторов расширений
 
@@ -352,8 +349,7 @@
 - [Как заменить весь поиск своим?](scenarios/replace-search-service.md)
 - [Как добавить новый вид состояния?](scenarios/add-state-kind.md)
 - [Что ещё решает вид состояния, кроме проверки и записи?](scenarios/state-kind-options.md)
-- [Как добавить источник расширений?](scenarios/add-source-or-service-manager.md)
-- [Как добавить диспетчер служб?](scenarios/add-service-manager.md)
+- [Как добавить источник расширений?](scenarios/add-extension-source.md)
 
 **На что опирается обёртка**
 
@@ -468,7 +464,7 @@
 - [Почему в HTTP-адресе git нельзя указать имя пользователя?](decisions/git-source-without-http-userinfo.md)
 - [Почему файлы правил лежат вне служебных папок?](decisions/rules-outside-private-folders.md)
 - [Почему разрешение на секрет переживает новую версию, но не новый набор операций?](decisions/secret-grant-terms.md)
-- [Почему программу расширения запускает только человек?](decisions/programs-started-by-people.md)
+- [Почему программы расширений запускают через оболочку?](decisions/program-launch.md)
 - [Почему в расширениях нет расписаний?](decisions/no-schedules.md)
 
 **Устройство и развитие FlowKit**

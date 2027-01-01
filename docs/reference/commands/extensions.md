@@ -90,7 +90,7 @@ For a person in a terminal.
 
 ## `approve`
 
-Let the operations of an extension run.
+Let the operations and programs of an extension run.
 
 ```
 flowkit approve [<extension>]

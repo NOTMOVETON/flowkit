@@ -36,7 +36,7 @@ flowkit install ../naming
 
 <!-- output -->
 ```
-Install this extension for all your projects and let agents run its operations as programs on this computer:
+Install this extension for all your projects and let agents run its code on this computer:
   extension: minimal@1.0.0
   description: Name things so that a newcomer understands them
   source: /home/you/naming

@@ -187,47 +187,6 @@ class Approvals:
             raise KernelError("code_not_approved", f"The code of {extension.ref} is not approved on this machine. A "
                               f"person must review it and run: {command}", extension=extension.ref, command=command)
 
-    # Programs that a service manager may start without a person
-
-    def allow_service(self, root: Path, instance: str, address: str, program: str, extension: Extension) -> None:
-        """Let a program of an instance, given by its folder, be started without a person at a terminal.
-
-        The folder and the address of now are noted for :meth:`services`, and decide nothing.
-        """
-        self._outside(root)
-        self._grant(self._file("service", str(root), instance, program),
-                    {**self._service(root, program, extension), "instance": instance, "address": address})
-
-    def revoke_service(self, root: Path, instance: str, program: str) -> bool:
-        """Forget that a program may be started without a person; return whether it was allowed."""
-        return self._revoke(self._file("service", str(root), instance, program))
-
-    def service_allowed(self, root: Path, instance: str, program: str, extension: Extension) -> bool:
-        """Tell whether a person let this program of this very project folder start by itself."""
-        self._outside(root)
-        record = self._read(self._file("service", str(root), instance, program)) or {}
-        return {key: value for key, value in record.items() if key not in ("instance", "address")} == self._service(
-            root, program, extension)
-
-    def services(self, root: Path) -> list[Mapping[str, str]]:
-        """List what may start by itself in this very project folder: ``program`` with the folder ``instance`` and
-        the ``address`` that its instance had then."""
-        directory, found = self._checked_directory(create=False), []
-        for file in sorted(directory.glob("service-*.yaml")) if directory is not None else ():
-            try:
-                record = self._read(file.name) or {}
-            except KernelError:
-                continue  # A damaged record allows nothing.
-            noted = {key: record[key] for key in ("instance", "address", "program")
-                     if isinstance(record.get(key), str)}
-            if record.get("project") == _identity(root) and len(noted) == 3:
-                found.append(noted)
-        return found
-
-    @staticmethod
-    def _service(root: Path, program: str, extension: Extension) -> dict[str, Any]:
-        return {"project": _identity(root), "program": program, **code_origin(extension)}
-
     # Secrets for the code of an extension
 
     def allow_secret(self, root: Path, instance: str, need: str, terms: Mapping[str, Any]) -> None:

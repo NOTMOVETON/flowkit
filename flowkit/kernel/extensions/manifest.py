@@ -118,7 +118,7 @@ def _operation(value: object, label: str) -> dict[str, Any]:
 
 
 def _program(value: object, label: str) -> dict[str, Any]:
-    """Check a program that a person starts and fill in its defaults."""
+    """Check a program declaration and fill in its defaults."""
     node = fields(dict(mapping(value, label)), (*_PROGRAM_KEYS, "secrets", "url", "several"), label,
                   required=_PROGRAM_KEYS)
     for key in ("description", "url"):

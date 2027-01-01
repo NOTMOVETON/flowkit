@@ -95,9 +95,8 @@ def test_the_board_shows_the_works_and_the_queue(reading):
     reading.ok("set", instance="reading", target="queue.raft", changes=["title=Raft & Paxos", "status=waiting"])
     [board] = reading.ok("programs", instance="reading", human=False)["programs"]
     assert board["url"] == "http://127.0.0.1:8321/" and board["start"] == "flowkit run reading board"
-    assert reading.fails("run", instance="reading", program="board", human=False) == "human_required"
     code = ("import sys\nfrom flowkit.kernel import api\ndone = api.dispatch('run', {'instance': 'reading', "
-            f"'program': 'board', 'arguments': ['--port', '0']}}, human=True, root={str(reading.root)!r})\n"
+            f"'program': 'board', 'arguments': ['--port', '0']}}, root={str(reading.root)!r})\n"
             "sys.exit(done.get('exit_code', 99))\n")
     with subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": str(REPOSITORY)},
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True) as process:

@@ -38,7 +38,7 @@ def test_the_person_sees_the_programs_they_approve(project, make_extension):
     folder = make_extension(files=FILES, programs=PROGRAMS, skills=SKILLS, operations=None)
     done = api.dispatch("install", {"source": str(folder)}, human=True, root=project.root,
                         confirm=lambda text: shown.append(text) or True)
-    assert "programs, which only you start:\n    show (python3 programs/show.py first): Write down" in shown[0]
+    assert "programs:\n    show (python3 programs/show.py first): Write down" in shown[0]
     assert [item["name"] for item in done["approved_programs"]] == ["show", "stay"]
 
 
@@ -46,13 +46,14 @@ def test_programs_alone_need_the_approval_of_the_code(lab):
     lab.ok("unapprove", extension="sample")
     [show, _] = lab.ok("programs", human=False)["programs"]
     assert show["problem"] == "code_not_approved"
-    assert "flowkit approve sample@1.0.0" in lab.fails("run", "code_not_approved", instance="a", program="show")["message"]
+    refused = lab.fails("run", "code_not_approved", instance="a", program="show", human=False)
+    assert "flowkit approve sample@1.0.0" in refused["message"]
 
 
 def test_the_listing(lab, agent):
     show, stay = agent("programs", instance="a")["programs"]
     assert show == {"instance": "a", "program": "show", "description": "Write down what it was given",
-                    "url": "http://127.0.0.1:8765/", "running": [], "service": False, "start": "flowkit run a show"}
+                    "url": "http://127.0.0.1:8765/", "running": [], "start": "flowkit run a show"}
     assert "url" not in stay
     lab.ok("settings", address="a", name="port", value="9000")
     assert agent("programs")["programs"][0]["url"] == "http://127.0.0.1:9000/"
@@ -61,5 +62,5 @@ def test_the_listing(lab, agent):
 
 def test_an_entry_names_programs_only_where_there_are_any(lab):
     lab.ok("connect", extension="core", folder="plain")
-    assert "Programs that only a person starts: `show`, `stay`. See `programs a`." in lab.ok("open", address="a")["text"]
+    assert "Programs: `show`, `stay`. See `programs a`." in lab.ok("open", address="a")["text"]
     assert "Programs" not in lab.ok("open", address="plain")["text"]

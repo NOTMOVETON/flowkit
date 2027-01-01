@@ -44,7 +44,7 @@ def code_lists(extension: Extension) -> dict[str, list[str]]:
     """List everything in an extension that runs on the computer: what it runs and the secrets it asks for."""
     programs = _program_lines(extension)
     return {"operations": _operation_lines(extension),
-            **({"programs, which only you start": programs} if programs else {})}
+            **({"programs": programs} if programs else {})}
 
 
 def _asks(node: Mapping[str, Any]) -> str:

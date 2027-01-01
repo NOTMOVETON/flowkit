@@ -171,7 +171,7 @@ python -c 'import json; print(json.load(open("hello.json"))["tell"])' | tail -4
 ```
 - `robotics` — core@1.0.0 — Wiki about robots
 
-FlowKit commands are available as tools named `flowkit_<command>`. The FlowKit session key of this agent is `pal:7`; every call takes it as `_session`, the command line as `--session`. Every subagent has its own key, `pal:<number>`; `flowkit_assignments_create` with `delegate` hands it work.
+Use FlowKit tools named `flowkit_<command>` when available. Use `flowkit run` in a shell only at the owner's explicit request. The FlowKit session key of this agent is `pal:7`; every call takes it as `_session`, the command line as `--session`. Every subagent has its own key, `pal:<number>`; `flowkit_assignments_create` with `delegate` hands it work.
 ```
 
 Перед этими строками стоит вводный текст проекта. Последний абзац называет ключ, потому что вписать его сам Pal не может. Если среда передаёт ключ с каждым вызовом, агенту не нужно о нём думать.

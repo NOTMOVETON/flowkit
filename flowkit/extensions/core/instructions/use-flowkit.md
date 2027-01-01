@@ -4,7 +4,7 @@
 
 ## Enter and choose
 
-- `flowkit open [<instance>[.<skill>]]` gives the texts for the project, an instance or a skill. What you ask for comes in full; texts around it that you have stay out, `--full` repeats them. After losing earlier messages run `flowkit reset` first. `--budget <characters>` limits the size.
+- `flowkit open [<instance>[.<skill>]]` gives the texts for the project, an instance or a skill. Requested texts come in full. Use `--full` to repeat surrounding texts. After context loss run `flowkit reset` first. `--budget <characters>` limits the size.
 - `flowkit brief <address>` shows what a skill or operation takes and returns.
 
 Lists come in pages: `counts` or `total` says there is more, `--offset` gives it.
@@ -43,14 +43,15 @@ Values are plain text. Only `[a, b]`, `{a: b}`, numbers, `true`, `false`, `null`
 
 ## Call another method
 
-- A skill may show routes under `use.<name>`. Open the address given there; the called skill then gets what this skill adds.
+- Open the address in `use.<name>` to pass the skill's additions to the called skill.
 - An extension without an instance: `flowkit open ext:<extension>.<skill>`, with `--from <instance>` when it is about that one. Keep its result yourself. `flowkit extensions` lists what is installed.
-- Extension code runs only through `flowkit call <instance> <operation> '<inputs>' --request-id <key>`. Use a new key for each request and the same one when an answer was lost. After `state_changed` repeat it: others changed the same field.
+- Run operations with `flowkit call <instance> <operation> '<inputs>' --request-id <key>`. Use a fresh key per request. Reuse it after a lost reply. Retry on `state_changed`.
+- `flowkit programs` lists programs and running processes. Use `flowkit run <instance> <program>` in the shell only at the owner's explicit request. If you suggest it, wait for consent.
 
 ## Use a secret
 
 - `flowkit secrets [<instance>]` shows what methods need, under which names, and the command for the owner when something is missing. `secrets: {<need>: <name>}` in `instance.yaml` chooses another name.
-- An operation gets its secrets by itself. For another program take the path from `flowkit secrets --path <name>`, as in `ssh -i <path>`, and do not open the file.
+- Operations and extension programs receive their secrets. For other tools use `flowkit secrets --path <name>`, as in `ssh -i <path>`, and do not open the file.
 - For a new secret ask the owner to run `flowkit set-secret <name>`, never to paste it into the conversation.
 
 ## Hand work to a subagent
@@ -59,14 +60,13 @@ Values are plain text. Only `[a, b]`, `{a: b}`, numbers, `true`, `false`, `null`
 2. The subagent runs `flowkit open --assignment <id>` with a `--session` key of its own and so becomes the executor, works, and sends `flowkit assignments.complete <id> --outputs '<result>' --request-id <key>`. If the brief is unusable, it sends `flowkit assignments.problem` and you answer with `flowkit assignments.correct`.
 3. Read the result with `flowkit assignments.get <id>` and judge its content; FlowKit checked only its form. `assignments.problem` sends it back.
 
-It sees the brief, not your conversation. Where a contract asks for an object with the single field `file` or `path`, give a path from the project root: `file` is copied now, `path` is read later. The subagent reads it with `flowkit assignments.attachment <id> /<field>`. `flowkit assignments.resume` lists your open assignments.
+Subagents see only the brief. For an object with just `file` or `path`, give a path from the project root: `file` is copied now, `path` is read later. The subagent reads it with `flowkit assignments.attachment <id> /<field>`. `flowkit assignments.resume` lists your open assignments.
 
 ## Hear of changes
 
 - When the owner wants you to work with an instance, or a skill says so, run `flowkit follow <instance>`: you hear of changes and new files under a change rule, and of works. `flowkit unfollow <instance>` ends it, `flowkit follow` lists what binds you.
 - You also hear of a work you made active, its materials, and answers in notes with a change rule that you wrote.
 - If nothing wakes you when idle, `flowkit wait <instance>` returns at the next such event, `flowkit wait <instance> <note>...` when one of the notes is saved.
-- `flowkit programs` lists programs that only the owner starts.
 
 ## Settings and local rules
 

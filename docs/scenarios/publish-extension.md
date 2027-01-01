@@ -92,7 +92,7 @@ flowkit connect decisions choices --description "Решения по робот�
 <!-- output -->
 ```
 ...
-Install this extension for all your projects and let agents run its operations as programs on this computer:
+Install this extension for all your projects and let agents run its code on this computer:
   extension: decisions@1.0.0
   description: Prepare decisions and record them with their reasons
   source: /home/you/wiki/vendor/decisions
@@ -149,7 +149,7 @@ extensions:
   status: installed
   version: 1.0.0
   code_approved: false
-Let agents run these operations as programs on this computer:
+Let agents run the code of this extension on this computer:
   extension: decisions@1.0.0
 ...
 approved: true
