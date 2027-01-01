@@ -178,6 +178,10 @@ class State:
         """List the files of the project that FlowKit can merge, relative to its root."""
         return git.merged_files(self)
 
+    def setup_git_needed(self) -> bool | None:
+        """Tell whether Git setup is needed, or return ``None`` outside a working tree."""
+        return git.setup_git_needed(self)
+
     def setup_git(self) -> dict[str, Any]:
         """Let git merge these files with FlowKit and ignore the machine-local folder. Safe to repeat."""
         return git.setup_git(self)

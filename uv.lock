@@ -151,6 +151,7 @@ dependencies = [
     { name = "referencing" },
     { name = "ruamel-yaml" },
     { name = "snowballstemmer" },
+    { name = "tomli", marker = "python_full_version < '3.11'" },
 ]
 
 [package.optional-dependencies]
@@ -180,6 +181,7 @@ requires-dist = [
     { name = "referencing", specifier = ">=0.36,<1" },
     { name = "ruamel-yaml", specifier = ">=0.18,<0.20" },
     { name = "snowballstemmer", specifier = ">=2.2,<4" },
+    { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2,<3" },
     { name = "tokenizers", marker = "extra == 'semantic'", specifier = ">=0.21,<1" },
 ]
 provides-extras = ["semantic"]

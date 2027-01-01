@@ -1,6 +1,6 @@
 # Как написать самое маленькое расширение?
 
-Расширение — это папка с `extension.yaml` и файлами, которые называет этот манифест. Самому маленькому хватает манифеста с пятью полями и одного навыка с описанием и текстом инструкции. Папку проверяют командой `flowkit validate` и подключают к проекту как есть: FlowKit читает её там, где она лежит, поэтому каждая правка действует сразу. Расширение хранит метод, но не данные пользователя; то, что метод производит, живёт в экземплярах ([расширение и экземпляр](../concepts/extension-and-instance.md)).
+Создайте заготовку командой `flowkit new-extension`, опишите в ней один навык и напишите инструкцию. Проверьте папку командой `flowkit validate` и подключите её к проекту. FlowKit читает её там, где она лежит, поэтому каждая правка действует со следующей команды.
 
 Пример: вы хотите, чтобы агенты всегда готовили решения одинаково: называли варианты, сравнивали их и советовали один. Расширение называется `decisions`.
 
@@ -12,18 +12,52 @@
 ```sh
 mkdir ~/wiki && cd ~/wiki && git init -q
 flowkit init --description "Личная вики"
-mkdir -p extensions/decisions/instructions
 ```
 
-`flowkit init` просит подтверждения: это команда для человека ([как начать проект](start-project.md)). `extensions/decisions` — обычная папка проекта. Место для неё любое, но не внутри папок экземпляров: там файлы считаются заметками.
+`flowkit init` просит подтверждения в терминале ([как начать проект](start-project.md)). В готовом проекте сначала можно проверить, свободен ли путь:
+
+<!-- run -->
+```sh
+flowkit new-extension decisions --description "Prepare decisions and record them with their reasons" --check
+```
+
+<!-- output -->
+```
+extension: decisions@0.1.0
+folder: extensions/decisions
+valid: true
+changed: false
+```
+
+Уберите `--check`, чтобы создать папку:
+
+<!-- run -->
+```sh
+flowkit new-extension decisions --description "Prepare decisions and record them with their reasons"
+```
+
+<!-- output -->
+```
+extension: decisions@0.1.0
+folder: extensions/decisions
+valid: true
+changed: true
+next:
+  validate: flowkit validate ./extensions/decisions
+  install: flowkit install ./extensions/decisions
+```
+
+В `extensions/decisions` появились манифест `extension.yaml` и инструкция `instructions/main.md`. Если папка уже существует, команда откажет с `already_exists`. Укажите другой путь через `--folder` или продолжайте работать с той папкой, которая уже есть. Все условия перечислены в [контракте команд автора](../contracts/extension-authoring.md).
 
 ## Манифест
+
+В манифесте уже стоят имя, описание и первая версия. Переименуйте навык `main` в `decide`, опишите его результат и назовите новый путь к инструкции:
 
 <!-- file: extensions/decisions/extension.yaml -->
 ```yaml
 format: 2
 id: decisions
-version: 1.0.0
+version: 0.1.0
 description: Prepare decisions and record them with their reasons
 
 skills:
@@ -32,19 +66,7 @@ skills:
     instructions: instructions/decide.md
 ```
 
-Всё это обязательно, а больше ничего.
-
-| Поле | Правило |
-|---|---|
-| `format` | Число `2` |
-| `id` | Начинается со строчной латинской буквы, дальше строчные буквы, цифры, `_` и `-`. `core` занято |
-| `version` | Ровно `X.Y.Z` |
-| `description` | Непустой текст |
-| `skills` | Хотя бы один. Имя каждого по тому же правилу, что и `id` |
-| `skills.<name>.description` | Непустой текст |
-| `skills.<name>.instructions` | Файл этой папки с окончанием `.md`, сам текст в виде `{text: ...}` или имена текстов, объявленных в манифесте ([заменяемые тексты](let-instances-replace-text.md)) |
-
-Незнакомые поля FlowKit отвергает, поэтому опечатка не пройдёт молча. Остальные поля перечислены в [описании `extension.yaml`](../contracts/extension-yaml.md).
+Это все обязательные поля. Их правила и остальные поля перечислены в [описании `extension.yaml`](../contracts/extension-yaml.md).
 
 **По описанию выбирают навык.** Агент видит список навыков экземпляра и выбирает только по `description`, ещё не читая инструкций. Назовите результат, который даёт навык («Compare the options for one question and recommend one»), а не пишите, что он «помогает с решениями». В списках описание занимает одну строку и обрезается после 200 знаков.
 
@@ -65,6 +87,15 @@ error:
 ```
 
 ## Инструкция
+
+Переименуйте файл заготовки:
+
+<!-- run -->
+```sh
+mv extensions/decisions/instructions/main.md extensions/decisions/instructions/decide.md
+```
+
+Замените его текст:
 
 <!-- file: extensions/decisions/instructions/decide.md -->
 ```markdown
@@ -87,7 +118,7 @@ flowkit validate extensions/decisions
 <!-- output -->
 ```
 valid: true
-extension: decisions@1.0.0
+extension: decisions@0.1.0
 description: Prepare decisions and record them with their reasons
 skills:
 - decide
@@ -110,7 +141,7 @@ flowkit connect ./extensions/decisions choices --description "Решения п�
 ```
 address: choices
 path: choices
-extension: decisions@1.0.0
+extension: decisions@0.1.0
 reconnected: false
 working: true
 initialize: ext:core.initialize
@@ -180,7 +211,7 @@ flowkit open choices.decide --inputs '{task: "Какой DDS взять?"}'
 ...
 # choices
 
-Extension: decisions@1.0.0, working folder
+Extension: decisions@0.1.0, working folder
 Folder: `/home/you/wiki/choices`
 
 Решения по роботу

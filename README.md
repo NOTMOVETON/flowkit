@@ -46,8 +46,7 @@ claude plugin install flowkit@flowkit
 mkdir ~/wiki && cd ~/wiki && git init -q
 flowkit init --description "Личная вики" --agents-file
 flowkit connect core robotics --description "Робототехника"
-flowkit install ~/flowkit/examples/extensions/reading-list
-flowkit connect reading-list reading --description "Что прочитать"
+flowkit install ~/flowkit/examples/extensions/reading-list --connect reading --description "Что прочитать"
 ```
 
 Теперь в проекте два экземпляра. `robotics` работает на Core, расширении из поставки FlowKit: это заметки и работы без особого метода. `reading` работает на расширении из примеров.
@@ -125,6 +124,19 @@ status: closed
 Пока работа была активна, каждая новая сессия видела её и то, на чём она остановилась. Закрытая работа лежит в `robotics/archive/works.yaml` с редакциями заметок, на которые она опиралась.
 
 Если метод подвёл, попросите агента [записать замечание](docs/scenarios/feedback-add.md). Потом в другой сессии можно [разобрать случай](docs/scenarios/feedback-fix.md) и выбрать исправление. [Правило пользователя](docs/scenarios/adjust-extension-rules.md) действует во всех ваших проектах даже без исходников расширения.
+
+## Повторяющиеся задачи
+
+| Что нужно сделать | С чего начать |
+|---|---|
+| Открыть [клон готового проекта](docs/scenarios/open-project-elsewhere.md) | `flowkit setup --check`, затем `flowkit setup` |
+| [Создать расширение](docs/scenarios/write-smallest-extension.md) в проекте | `flowkit new-extension notes --description "Конспекты встреч"` |
+| [Установить и подключить](docs/scenarios/connect-extension.md) его к папке | `flowkit install ./extensions/notes --connect meetings` |
+| Подготовить [новую версию](docs/scenarios/release-new-version.md) после правки | `flowkit extension-version extensions/notes --bump patch --check` |
+| [Перевести весь проект](docs/scenarios/upgrade-extension.md) на эту версию | `flowkit upgrade notes --source ./extensions/notes --check` |
+| [Обновить сам FlowKit и оба плагина](docs/scenarios/upgrade-flowkit.md) из подключённого клона | `flowkit update --source ~/flowkit --plugins both --check` |
+
+`--check` показывает план. Чтобы его выполнить, повторите команду без этого ключа. Для `setup`, `install`, `upgrade` и `update` нужен ваш терминал. Установку программы, выбор версии расширения в проекте и номер в исходниках можно менять независимо.
 
 ## Документация
 

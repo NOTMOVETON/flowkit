@@ -192,7 +192,8 @@ def test_install_from_the_checkout(machine):
     assert done.returncode == 0, done.stderr
     assert log.read_text() == f"tool install --python >=3.10 {REPOSITORY}\n"
     for line in (f"codex plugin marketplace add '{REPOSITORY}'", "codex plugin add flowkit-v2@flowkit-local",
-                 f"claude plugin marketplace add '{REPOSITORY}'", "claude plugin install flowkit@flowkit"):
+                 f"claude plugin marketplace add '{REPOSITORY}'", "claude plugin install flowkit@flowkit",
+                 "flowkit setup --check", "flowkit init"):
         assert line in done.stdout
     assert str(tools / "flowkit") in done.stdout
 

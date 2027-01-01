@@ -64,6 +64,9 @@ def _serve(host: Host) -> int:
 
 def _dispatch(command: str, args: dict[str, Any], **where: Any) -> dict[str, Any]:
     """Run a kernel command; whoever types into a terminal and reads the answer there counts as a person."""
+    if command == "update":
+        from .update import setup
+        where["setup"] = setup
     return api.dispatch(command, args, human=at_terminal(), confirm=agreed, enter=entered,
                         progress=show_progress if sys.stderr.isatty() else None, **where)
 

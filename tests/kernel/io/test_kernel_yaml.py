@@ -130,3 +130,9 @@ def test_a_comment_that_would_fall_into_a_text_does_not_stop_an_edit():
 
 def test_removing_the_last_field_keeps_the_comment_at_the_end():
     assert yaml.edit("a: 1\nb: 2\n# The end.\n", lambda data: data.pop("b")) == "a: 1\n# The end.\n"
+
+
+def test_replace_string_preserves_unrelated_bytes():
+    text = 'description: 0.1.0\r\n"version": "0.1.0"    # release\r\n'
+    assert yaml.replace_string(text, "version", "1.20.30") == text.replace('"0.1.0"', '"1.20.30"')
+    assert yaml.load(yaml.replace_string("v: plain\n", "v", "true")) == {"v": "true"}

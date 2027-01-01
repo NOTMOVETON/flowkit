@@ -32,11 +32,12 @@ def _describe(need: Need) -> dict[str, Any]:
             **need.users, **{key: value for key, value in problem.items() if value is not None}}
 
 
-def secret_problems(kernel: Kernel, instance: Instance) -> list[dict[str, Any]]:
+def secret_problems(kernel: Kernel, instance: Instance, *, verify_value: bool = True) -> list[dict[str, Any]]:
     """List the needs of an instance that are not met, with the command for a person."""
     return [{"need": need.name, "secret": need.secret, "problem": need.status, "message": problem.message,
              **({"command": need.command} if need.command else {})}
-            for need in kernel.secrets.needs(instance) if need.wanted and (problem := need.problem()) is not None]
+            for need in kernel.secrets.needs(instance, verify_value=verify_value)
+            if need.wanted and (problem := need.problem()) is not None]
 
 
 def _secrets(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:

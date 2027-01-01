@@ -3,6 +3,7 @@ import io
 import json
 import os
 import pty
+import shutil
 import subprocess
 import sys
 import warnings
@@ -174,10 +175,11 @@ def test_the_shell_of_a_codex_thread_uses_the_same_session_as_its_hook(run, spac
 @pytest.mark.parametrize(("host", "variable"), [("claude", "CLAUDE_CODE_SESSION_ID"), ("codex", "CODEX_THREAD_ID")])
 def test_feedback_from_a_shell_passes_bound_session_details(run, space, services, host, variable, monkeypatch, tmp_path):
     transcript = str(tmp_path / "host recordings/session.jsonl")
+    plugin_version = "12.3.4"
     event = {"session_id": "conversation", "cwd": str(space.root), "hook_event_name": "SessionStart",
              "source": "startup", "transcript_path": transcript}
     with monkeypatch.context() as startup:
-        startup.setenv("FLOWKIT_PLUGIN_VERSION", "2.0.4")
+        startup.setenv("FLOWKIT_PLUGIN_VERSION", plugin_version)
         assert hook(host, services, event)[2] == 0
     monkeypatch.setenv(variable, "conversation")
     space.write("notes/example.md", "Example evidence")
@@ -191,7 +193,7 @@ def test_feedback_from_a_shell_passes_bound_session_details(run, space, services
     assert (code, error) == (0, "")
     record = json.loads(out)
     assert record["session"] == {"key": f"{host}:conversation", "host": host, "id": "conversation",
-                                 "plugin_version": "2.0.4", "transcript_path": transcript}
+                                 "plugin_version": plugin_version, "transcript_path": transcript}
     assert (record["words"], record["expected"], record["actual"], record["cause"]) == (
         "Exact words", "First", "Second", "Text")
     assert (record["instance"], record["skill"], record["files"][0]["path"]) == (
@@ -484,3 +486,18 @@ def test_a_program_runs_in_the_terminal_and_its_exit_code_comes_through(run, spa
     assert run("run", "s", "say")[0] == 1
     code, out, _ = run("--json", "run", "s", "say", "--", "x")
     assert code == 2 and json.loads(out)["exit_code"] == 2
+
+
+def test_connect_on_install_and_plan_a_switch(run, monkeypatch, tmp_path):
+    shown = sit_at_terminal(monkeypatch)
+    folder = shutil.copytree(REPOSITORY / "examples/extensions/minimal", tmp_path / "source")
+    code, out, _ = run("install", str(folder), "--connect", "lab", "--name", "study", "--description", "Demo", "--json")
+    assert code == 0 and json.loads(out)["connection"]["address"] == "study"
+    assert sum(map(bool, shown)) == 1 and "folder: lab" in shown[-1]
+    manifest = folder / "extension.yaml"
+    manifest.write_text(manifest.read_text().replace("version: 1.0.0", "version: 1.1.0"))
+    args = ["upgrade", "minimal", "--to", "1.1.0", "--source", str(folder), "--json"]
+    code, out, _ = run(*args, "--check")
+    assert code == 0 and json.loads(out)["status"] == "planned" and sum(map(bool, shown)) == 1
+    code, out, _ = run(*args)
+    assert code == 0 and json.loads(out)["status"] == "upgraded" and sum(map(bool, shown)) == 2

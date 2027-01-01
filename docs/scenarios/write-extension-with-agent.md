@@ -56,4 +56,4 @@ extension: authoring@1.1.0
 
 Для уже существующего расширения у `authoring` есть отдельный навык [разбора замечаний](feedback-fix.md).
 
-Как написать расширение руками, показывает [самый маленький пример](write-smallest-extension.md).
+Как начать с заготовки `flowkit new-extension`, показывает [самый маленький пример](write-smallest-extension.md).

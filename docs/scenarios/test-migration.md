@@ -35,7 +35,8 @@ flowkit connect decisions software --description "Решения по софту
 flowkit set choices questions.dds question="Какой DDS взять?" status=waiting
 flowkit set software questions.ci question="Где собирать?" status=deciding
 sed -i 's/enum: \[waiting, deciding, decided\]/enum: [open, decided]/' extensions/decisions/contracts/question-record.yaml
-sed -i 's/^version: .*/version: 2.0.0\nmigrate: migrate/' extensions/decisions/extension.yaml
+flowkit extension-version extensions/decisions --bump major
+printf '\nmigrate: migrate\n' >> extensions/decisions/extension.yaml
 sed -i 's/^state:/operations:\n  migrate:\n    description: Bring the list of questions into the form of this version\n    inputs: contracts\/versions.yaml\n    outputs: contracts\/nothing.yaml\n    handler: operations\/migrate.py\n\nstate:/' extensions/decisions/extension.yaml
 printf 'required: [from, to]\nproperties:\n  from: The version the state was written by\n  to: This version\n' > extensions/decisions/contracts/versions.yaml
 printf 'properties: {}\n' > extensions/decisions/contracts/nothing.yaml
@@ -90,7 +91,7 @@ flowkit upgrade decisions
 ...
 error:
   code: upgrade_failed
-  message: 'Nothing was changed. software cannot move to decisions@2.0.0: questions.ci/status: ''deciding'' is not one of [''open'', ''decided'']'
+  message: 'The project was not changed. software cannot move to decisions@2.0.0: questions.ci/status: ''deciding'' is not one of [''open'', ''decided'']'
 ...
 ```
 
@@ -192,7 +193,7 @@ flowkit upgrade decisions --to 1.0.0
 ...
 error:
   code: upgrade_failed
-  message: 'Nothing was changed. choices cannot move to decisions@1.0.0: questions.dds/status: ''open'' is not one of [''waiting'', ''deciding'', ''decided'']'
+  message: 'The project was not changed. choices cannot move to decisions@1.0.0: questions.dds/status: ''open'' is not one of [''waiting'', ''deciding'', ''decided'']'
 ...
 ```
 

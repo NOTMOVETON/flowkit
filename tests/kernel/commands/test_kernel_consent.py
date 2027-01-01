@@ -39,9 +39,11 @@ def prepared(sample, make_extension, tmp_path, monkeypatch):
     root = str(sample.root)
     operation = "record (scripts/record.py): Save a source"
     return sample, {
+        "update": ({}, ["Replace the installed FlowKit program", "commit: abc123"]),
         "init": ({}, [str(tmp_path / "fresh")]), "allow": ({}, [root, "a (a), sample@1.0.0"]), "revoke": ({}, [root]),
         "allow-path": ({"path": str(outside)}, [root, str(outside)]),
         "revoke-path": ({"path": str(approved)}, [str(approved)]),
+        "setup": ({}, [root, "Set up this FlowKit project", "let agents read the texts of this project"]),
         "sync": ({}, ["sample@1.0.0 from "]),
         "install": ({"source": str(second)}, ["second@1.0.0", str(second), "digest: ", operation]),
         "uninstall": ({"extension": "sample@1.0.0"}, ["sample@1.0.0"]),
@@ -64,20 +66,26 @@ def prepared(sample, make_extension, tmp_path, monkeypatch):
 def test_every_command_for_people_asks_first(prepared, tmp_path, flowkit_home, command):
     project, cases = prepared
     args, expected = cases[command]
+    if command == "setup":
+        project.ok("revoke")  # An already configured project needs no action or confirmation.
     root = tmp_path / "fresh" if command == "init" else project.root
     before, shown = snapshot(project.root, flowkit_home), []
 
     def refuse(text):
         shown.append(text)
         return False
-    result = api.dispatch(command, args, human=True, root=root, confirm=refuse)
+
+    def setup(kernel):
+        kernel.prepare_update = lambda args: ({"commit": "abc123"}, lambda: None)
+
+    result = api.dispatch(command, args, human=True, root=root, setup=setup, confirm=refuse)
     assert result["error"]["code"] == "not_confirmed"
     assert len(shown) == 1 and all(text in shown[0] for text in expected), shown
     after = snapshot(project.root, flowkit_home)
     assert {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)
             and path.name != ".lock"} == set()
     assert not (tmp_path / "fresh").exists()
-    assert api.dispatch(command, args, human=True, root=root, confirm=lambda text: True)["ok"]
+    assert api.dispatch(command, args, human=True, root=root, setup=setup, confirm=lambda text: True)["ok"]
 
 
 def test_a_text_cannot_control_the_terminal(project, make_extension):

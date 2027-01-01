@@ -27,7 +27,7 @@ flowkit upgrade reading-list --to 1.0.0
 ```
 error:
   code: upgrade_failed
-  message: 'Nothing was changed. reading cannot move to reading-list@1.0.0: queue.dds: Additional properties are not allowed (''kind'' was unexpected)'
+  message: 'The project was not changed. reading cannot move to reading-list@1.0.0: queue.dds: Additional properties are not allowed (''kind'' was unexpected)'
 ...
 ```
 

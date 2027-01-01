@@ -34,6 +34,7 @@ class Connected:
     reconnected: bool
     moved: dict[str, str]
     notices: tuple[dict[str, str], ...]
+    unchanged: bool = False
 
 
 @dataclass(frozen=True)
@@ -138,26 +139,49 @@ def _notices(instance: Instance, existing: list[str], content: list[str], core: 
     return tuple(notices)
 
 
+def check_install_pin(config: ProjectConfig, extension: Extension) -> None:
+    """Require the installed files to agree with any version this project already chose."""
+    pin = config.extensions.get(extension.id)
+    if pin and pin.ref != extension.ref:
+        raise KernelError("extension_mismatch", f"The project uses {pin.path or pin.ref}. "
+                          "Connect that version or switch the entire project first.")
+    if pin and pin.digest and pin.digest != extension.digest:
+        raise KernelError("source_mismatch", f"Use the files recorded for {pin.ref} or publish a new version.")
+
+
 def connect(root: Path, reference: str, folder: str, name: str | None, store: ExtensionStore,
-            approvals: Approvals, description: str | None = None) -> Connected:
+            approvals: Approvals, description: str | None = None, *, installed: Extension | None = None) -> Connected:
     """Connect ``folder`` as an instance. The caller holds the project lock.
 
     ``reference`` is ``core``, ``id``, ``id@version`` or the path of a working extension folder
     relative to the project. A folder that already has ``instance.yaml`` is reconnected as is, but
-    for a new ``description``.
+    for a new ``description``. After installation require those exact files and accept an exact repeat.
     """
     path = instance_path(folder, "instance folder")
     if name is not None:
         local_name(name, "instance name")
     text = read_config_text(root)
-    before = load_project(root, store, approvals, config=parse_config(text))
-    if path in (entry.path for entry in before.config.instances):
+    config = parse_config(text)
+    if installed is not None:
+        check_install_pin(config, installed)
+    before = load_project(root, store, approvals, config=config)
+    if path in before.addresses:
+        if installed is not None:
+            current = before.instances.get(before.addresses[path])
+            if (current is not None and current.extension.origin == "installed"
+                    and current.extension.ref == installed.ref
+                    and current.extension.digest == installed.digest
+                    and (name is None or current.address.split(".")[-1] == name)
+                    and (description is None or current.config.description == description)):
+                return Connected(current, False, {}, (), unchanged=True)
         raise KernelError("already_connected", f"{path} is already connected.", path=path)
     if reference == CORE_ID:
         pin, extension = None, store.core
     else:
         pin = _choose_pin(reference, root, before.config, store, approvals)
         extension = load_pinned(pin, root, store, approvals)
+        if installed is not None and extension.digest != installed.digest:
+            raise KernelError("extension_integrity", f"{installed.ref} changed. Check its files and install again.")
 
     existing = [entry for entry in list_entries(root, path) if not entry.startswith(".")]
     reconnected = INSTANCE_FILE in existing

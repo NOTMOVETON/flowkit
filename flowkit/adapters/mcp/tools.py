@@ -31,7 +31,7 @@ READ_ONLY = frozenset({
 ADDITIVE = frozenset({
     "open", "reset", "ack", "check", "register", "link", "assignments.create", "assignments.complete",
     "assignments.problem", "watchlist", "follow",
-    "feedback.add",
+    "feedback.add", "new-extension",
 })
 
 

@@ -5,6 +5,8 @@ import subprocess
 import pytest
 
 from flowkit.kernel import api
+from flowkit.kernel.extensions.sources import Sources
+from flowkit.kernel.secrets.stores import SecretFile
 
 
 def test_init_creates_and_approves(tmp_path):
@@ -266,3 +268,115 @@ def test_the_commands_for_a_moved_folder_work_as_they_are(project, make_extensio
         names = {"disconnect": ["address"], "connect": ["extension", "folder", "--name", "name"]}[words[1]]
         project.ok(words[1], **{name: word for name, word in zip(names, words[2:]) if name != word})
     assert project.addresses() == {"moved to": "bench"} and project.status()["broken"] == []
+
+
+def test_setup_checks_and_prepares_an_existing_git_project(project, make_extension, flowkit_home, monkeypatch):
+    root = project.root
+    make_extension("project/ext", secrets={"key": {"description": "A key", "as": "value", "required": True}},
+                   operations={"record": {"description": "Save a source", "inputs": "contracts/record.yaml",
+                                          "outputs": "contracts/record.yaml", "handler": "scripts/record.py",
+                                          "secrets": ["key"]}},
+                   files={"scripts/record.py": "raise RuntimeError('Do not run during setup')\n"})
+    project.write("flowkit.yaml", "format: 2\nextensions:\n  sample: {version: 1.0.0, source: ext}\ninstances: [a]\n")
+    project.write("a/instance.yaml", "format: 1\nextension: sample\n")
+    project.write(".secrets/key", "only visible to approved code\n")
+    git(root, "init", "-q")
+    project.ok("revoke")
+
+    def no_secret_value(*args):
+        pytest.fail("Setup read a secret value")
+
+    monkeypatch.setattr(SecretFile, "value", no_secret_value)
+
+    def snapshot():
+        return {file: file.read_bytes() for folder in (root, flowkit_home) for file in folder.rglob("*") if file.is_file()}
+
+    before = snapshot()
+    asked = []
+    planned = api.dispatch("setup", {"check": True}, human=True, root=root, session="s",
+                           confirm=lambda text: asked.append(text) or True)
+    assert planned["ok"] and planned["allow"] == "needed"
+    assert planned["extensions"] == [{"id": "sample", "version": "1.0.0", "source": "ext",
+                                      "status": "needed", "command": "flowkit sync"}]
+    assert planned["git"] == {"status": "needed", "command": "flowkit setup-git"}
+    assert not asked and snapshot() == before
+    assert project.fails("setup", "human_required", human=False, check=True)["details"]["command"] == "setup"
+
+    refused = api.dispatch("setup", {}, human=True, root=root, confirm=lambda text: False)
+    assert refused["error"]["code"] == "not_confirmed" and snapshot() == before
+    result = api.dispatch("setup", {}, human=True, root=root, confirm=lambda text: asked.append(text) or True)
+    assert result["ok"] and result["allow"] == "approved" and len(asked) == 1
+    assert "let agents read the texts" in asked[0] and "sample@1.0.0 from ext" in asked[0]
+    assert result["extensions"] == [{"id": "sample", "version": "1.0.0", "status": "installed",
+                                      "code_approved": False, "command": "flowkit approve sample@1.0.0"}]
+    assert result["git"] == {"status": "configured"}
+    assert result["secrets"][0]["command"] == "flowkit allow-secret a key"
+    assert "only visible to approved code" not in str(result)
+    assert "/a/map.yaml merge=flowkit" in project.read(".gitattributes")
+    assert ".flowkit/" in project.read(".gitignore")
+    assert not (root / ".flowkit/store.sqlite3").exists()
+
+    before = snapshot()
+    repeated = api.dispatch("setup", {}, human=True, root=root, confirm=lambda text: pytest.fail(text))
+    assert repeated["ok"] and repeated["allow"] == "allowed"
+    assert repeated["extensions"][0]["status"] == "present" and repeated["git"] == {"status": "ready"}
+    assert snapshot() == before
+
+
+def test_setup_reports_a_partial_result_and_retries_only_missing_steps(project, make_extension):
+    make_extension("project/ext")
+    project.ok("revoke")
+    project.write("flowkit.yaml", "format: 2\nextensions:\n  sample: {version: 1.0.0, source: ext}\n"
+                                 "  other: {version: 1.0.0, source: ext}\n")
+    git(project.root, "init", "-q")
+    partial = project.fails("setup", "setup_failed")["details"]
+    assert partial["allow"] == "approved" and partial["git"]["status"] == "configured"
+    installed, failed = partial["extensions"]
+    assert installed["status"] == "installed" and not installed["code_approved"]
+    assert failed["status"] == "failed" and failed["problem"]["code"] == "source_mismatch"
+    make_extension("project/other", id="other")
+    project.write("flowkit.yaml", project.read("flowkit.yaml").replace("other: {version: 1.0.0, source: ext}",
+                                                                    "other: {version: 1.0.0, source: other}"))
+    asked = []
+    result = api.dispatch("setup", {}, human=True, root=project.root, confirm=lambda text: asked.append(text) or True)
+    assert result["ok"] and result["allow"] == "allowed" and result["git"] == {"status": "ready"}
+    assert [item["status"] for item in result["extensions"]] == ["present", "installed"]
+    assert len(asked) == 1 and "other@1.0.0 from other" in asked[0] and "sample@1.0.0" not in asked[0]
+
+
+def test_setup_leaves_git_alone_outside_a_repository(project, tmp_path):
+    assert project.ok("setup", check=True)["git"] == {"status": "not_a_repository"}
+    result = api.dispatch("setup", {}, human=True, root=project.root, confirm=lambda text: pytest.fail(text))
+    assert result["ok"] and not (project.root / ".gitattributes").exists()
+    missing = api.dispatch("setup", {"check": True}, human=True, root=tmp_path)
+    assert missing["error"]["code"] == "project_not_found"
+
+
+def test_setup_check_leaves_remote_sources_unopened(project, monkeypatch):
+    def no_fetch(*args, **kwargs):
+        pytest.fail("Setup check fetched an extension source")
+
+    monkeypatch.setattr(Sources, "fetch", no_fetch)
+    project.write("flowkit.yaml", "format: 2\nextensions:\n  sample: {version: 1.0.0, "
+                                 "source: 'git+https://example.invalid/repository@v1.0.0'}\n")
+    result = project.ok("setup", check=True)
+    [extension] = result["extensions"]
+    assert extension["status"] == "needed" and extension["version"] == "1.0.0"
+
+
+def test_setup_preserves_restore_when_git_cannot_be_set_up(project, make_extension, tmp_path):
+    make_extension("project/ext")
+    project.write("flowkit.yaml", "format: 2\nextensions:\n  sample: {version: 1.0.0, source: ext}\n")
+    git(project.root, "init", "-q")
+    outside = tmp_path / "outside"
+    outside.write_text("keep this file\n")
+    attributes = project.root / ".gitattributes"
+    attributes.symlink_to(outside)
+    assert project.ok("setup", check=True)["git"]["status"] == "failed"
+    result = project.fails("setup", "setup_failed")["details"]
+    assert result["git"]["status"] == "failed" and result["git"]["problem"]["code"] == "invalid_path"
+    assert result["extensions"][0]["status"] == "installed"
+    assert outside.read_text() == "keep this file\n"
+    attributes.unlink()
+    repaired = project.ok("setup")
+    assert repaired["extensions"][0]["status"] == "present" and repaired["git"]["status"] == "configured"

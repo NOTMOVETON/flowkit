@@ -13,7 +13,7 @@ mkdir -p extensions/decisions/instructions
 cat > extensions/decisions/extension.yaml <<'Y'
 format: 2
 id: decisions
-version: 1.0.0
+version: 0.1.0
 description: Prepare decisions and record them with their reasons
 
 skills:
@@ -47,7 +47,7 @@ flowkit open choices.decide --inputs '{task: "Какой DDS взять?"}' --fu
 3. Recommend exactly one and say what would change your mind.
 ```
 
-Так работает только подключённая папка. Версия, установленная через `flowkit install`, — это копия. Правка исходной папки ничего в ней не меняет, пока не [установлена новая версия](publish-extension.md). Если исходников у вас нет, [сделайте свою копию](copy-extension.md) и подключите её в пробном проекте.
+Так работает только подключённая папка. Версия, установленная через `flowkit install`, — это копия. Правка исходной папки ничего в ней не меняет, пока не [установлена новая версия](release-new-version.md). Если исходников у вас нет, [сделайте свою копию](copy-extension.md) и подключите её в пробном проекте.
 
 ## Если правка ломает манифест
 
@@ -85,7 +85,7 @@ flowkit status
 instances:
 - address: choices
   path: choices
-  extension: decisions@1.0.0
+  extension: decisions@0.1.0
   description: Решения по роботу
   working: true
 broken: []

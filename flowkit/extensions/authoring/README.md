@@ -15,4 +15,4 @@ Ask the agent for the result you need.
 
 To fix a remark without connecting an authoring instance, install the extension and run `flowkit open ext:authoring.fix --inputs '{target: drawings}'`. To select specific remarks, pass the ids as strings, for example `remarks: ["42"]`.
 
-The skills `manifest`, `contracts`, `operations` and `testing` are the reference for the format. New extensions are written to `extensions/<id>` of the project; `template/` is what they start from.
+The skills `manifest`, `contracts`, `operations` and `testing` are the reference for the format. `flowkit new-extension <id> --description "<what it is for>"` writes a new extension to `extensions/<id>` in the project using `template/`.

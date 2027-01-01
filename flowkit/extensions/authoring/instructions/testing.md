@@ -32,7 +32,7 @@ An edit that breaks the form disables the instances of the extension, not the pr
 
 ## Release
 
-1. Raise `version` with every change that is handed out. The same version with other content is refused.
-2. A person runs `flowkit install <folder>`, or `flowkit install git+<url>@<tag>#<folder in the repository>`. Agents cannot do it, because it also approves the code.
-3. Projects keep their version until a person runs `flowkit upgrade <id>`. It names the parts that instances replaced and that changed between the versions.
-4. Test the upgrade on a copy of a project with real state when the state changed.
+1. Raise the version with every release. Run `flowkit extension-version <folder> --bump patch` for a patch release, use `minor` or `major` as needed, or set it with `flowkit extension-version <folder> --to X.Y.Z`. Add `--check` to preview the version change. Installing other content at the same version is refused.
+2. For the first installation a person runs `flowkit install <source> --connect <instance folder>`. A source can be a folder or `git+<url>@<tag>#<folder>`. Omit `--connect` for one-off use. Installation approves the code.
+3. For an existing project ask the owner to preview with `flowkit upgrade <id> --source <source> --check`. Review the affected instances, replacements and layout. The plan does not run migrations. Test a migration on a copy of the project before applying it.
+4. A person runs the command from the plan to change all instances in this project. Check the result and any remaining approvals. Other projects keep their version.

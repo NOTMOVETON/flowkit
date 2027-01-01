@@ -1,6 +1,6 @@
 # Как пользоваться проектом, который пришёл с другой машины?
 
-Клон, новая рабочая копия git (worktree) или скопированная папка приносят заметки, карты, состояние и правила — и ничего из того, что вы разрешали. Посмотрите проект и выполните в его папке `flowkit allow`: до этого агенты не получают из проекта ничего. Потом [верните расширения](restore-project-extensions.md): `flowkit sync`, `flowkit approve <id>` для каждого расширения с кодом и `flowkit setup-git` в свежем клоне.
+В папке клона выполните `flowkit setup --check`. Посмотрите, чего не хватает, и запустите `flowkit setup`. После вашего `yes` FlowKit разрешит чтение проекта агентам, восстановит объявленные версии расширений и настроит git, если это нужно. В ответе будут отдельные команды для разрешений, которые ещё предстоит выдать.
 
 Вы владелец. Ваша вики лежит в git-репозитории. В ней экземпляр `robotics` на Core и экземпляр `robotics.reading` на расширении `reading-list`. Проект хранит это расширение в своей папке `extensions/reading-list` и установил его по этому относительному пути, так что источник путешествует вместе с репозиторием. Вы клонируете его на машину, где FlowKit [установлен](install-program.md), а из этого проекта ничего не разрешалось. Пример берёт локальный клон на машине без расширения — ведёт он себя так же.
 
@@ -18,21 +18,6 @@ git add -A && git commit -qm wiki
 flowkit uninstall reading-list
 cd ~
 -->
-
-```mermaid
-stateDiagram-v2
-    state "Не разрешён" as closed
-    state "Разрешён, расширений нет" as allowed
-    state "Расширения установлены, код не разрешён" as installed
-    state "Всё работает" as ready
-    [*] --> closed: клон
-    closed --> allowed: flowkit allow
-    allowed --> installed: flowkit sync
-    installed --> ready: flowkit approve
-    ready --> [*]
-```
-
-Это путь проекта на новой машине, каждый переход — ваша команда. Уже после `allow` экземпляры без расширений работают.
 
 ## Что переехало, а что нет
 
@@ -79,50 +64,96 @@ error:
 
 Разрешить проект значит позволить агентам читать тексты этой папки и следовать им: правила, заметки, инструкции расширений, на которые она указывает. Прежде чем разрешать, прочтите то, что пришло, — прежде всего `flowkit.yaml`, файлы `instance.yaml` и правила, которые они называют.
 
-## Разрешите проект
+## Проверьте и настройте клон
 
 <!-- run -->
 ```sh
-flowkit allow
-flowkit status
+flowkit setup --check
 ```
-
-Вопрос перечисляет экземпляры и источник каждого расширения:
 
 <!-- output -->
 ```
-Let agents read the texts of this project:
+root: /home/you/wiki-copy
+check: true
+allow: needed
+extensions:
+- id: reading-list
+  status: needed
+  version: 1.0.0
+  source: extensions/reading-list
+  command: flowkit sync
+git:
+  status: needed
+  command: flowkit setup-git
+...
+```
+
+FlowKit показывает три недостающих шага. Агент по-прежнему не имеет доступа к проекту. После просмотра файлов выполните команду без `--check` и ответьте `yes` на вопрос:
+
+<!-- run -->
+```sh
+flowkit setup
+```
+
+<!-- output -->
+```
+Set up this FlowKit project:
   project: /home/you/wiki-copy
   description: Личная вики
+  allow: let agents read the texts of this project
+  sync: restore the listed versions without approving their code
+  git: check and set up FlowKit's merge driver and ignore its local folder
   instances:
     robotics (robotics), core@1.0.0
     robotics.reading (robotics/reading), reading-list
   extensions:
-    reading-list@1.0.0 from extensions/reading-list
+    reading-list@1.0.0 from extensions/reading-list (restore)
 
 Type yes to go on: yes
-...
-broken:
-- address: robotics.reading
-  path: robotics/reading
-  extension: reading-list
-  reason:
-    code: extension_not_installed
-    message: 'reading-list@1.0.0 is not installed on this machine. A person can run: flowkit sync'
-...
-git_hint: '.gitattributes asks for the merge driver of FlowKit, but git does not know it on this machine, so maps and state would be merged line by line. Run: flowkit setup-git'
+root: /home/you/wiki-copy
+check: false
+allow: approved
+extensions:
+- id: reading-list
+  status: installed
+  version: 1.0.0
+  code_approved: false
+  command: flowkit approve reading-list@1.0.0
+git:
+  status: configured
+broken: []
 ...
 ```
 
-`robotics` уже работает. `robotics.reading` отключён — только он, — пока нет расширения. Как вернуть расширение и настроить git, на который указывает `git_hint`: [расширения на новой машине](restore-project-extensions.md).
+Оба экземпляра открываются. Если вам нужны операции `reading-list`, прочтите код этой версии и выполните команду из `extensions`. Если расширение требует секреты, команда для каждого появится в `secrets`.
+
+<!-- run -->
+```sh
+flowkit approve reading-list@1.0.0
+flowkit setup --check
+```
+
+<!-- output -->
+```
+...
+check: true
+allow: allowed
+extensions:
+- id: reading-list
+  status: present
+  version: 1.0.0
+  code_approved: true
+git:
+  status: ready
+broken: []
+...
+```
+
+Клон готов. Если источник недоступен, `setup` ответит `setup_failed`, а в `details` покажет удачные шаги и причину отказа. Исправьте указанный источник и снова запустите `flowkit setup`. Уже выданное разрешение проекта и восстановленные версии сохраняются. Как исправить источник, описано в [сценарии восстановления расширений](restore-project-extensions.md#когда-sync-не-находит-источник).
 
 ## Рабочая копия git (worktree)
 
 У рабочей копии общие с репозиторием настройки git. Поэтому, если вы уже выполнили `flowkit setup-git` в репозитории, драйвер слияния там известен. Разрешение же дано папке, поэтому его спрашивают снова:
-
-<!-- setup
-cd ~/wiki-copy && flowkit setup-git
--->
 
 <!-- run -->
 ```sh
@@ -141,4 +172,4 @@ o=$(flowkit merge-file -- "$@" 2>&1)
 
 То же самое, если вы переместили или пересоздали папку проекта: разрешение принадлежит именно этой папке. Изменениям, которые потом приносит `git pull`, новый `allow` не нужен. Если они приносят другую версию расширения, это видно как `extension_not_installed`, и `flowkit sync` её установит. Расширение, которое проект читает [прямо из папки](try-extension-folder.md), после `pull` выполняет новый код без нового вопроса, если эту папку вы уже разрешили.
 
-Аргументы: [`allow`](../reference/commands/project.md#allow).
+[Гарантии подготовки проекта](../contracts/project-setup.md) и [аргументы `setup`](../reference/commands/project.md#setup).

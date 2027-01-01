@@ -302,3 +302,22 @@ def edit(text: str, change: Callable[[dict[str, Any]], None], *, source: str | N
         raise KernelError("edit_failed", "Editing would change unrelated content, for example a shared alias. "
                           "Edit the file by hand.", source=source)
     return result
+
+
+def replace_string(text: str, key: str, value: str, *, source: str | None = None) -> str:
+    """Edit a top-level string in place when its spelling permits, keeping even spaces and line endings."""
+    expected = load(text, source=source)
+    old = expected.get(key)
+    expected[key] = value
+    if isinstance(old, str) and old:
+        document = yaml.compose(text, Loader=_Loader)
+        for field, node in document.value:
+            if field.value == key:
+                start, end = node.start_mark.index, node.end_mark.index
+                raw = text[start:end]
+                if raw in (old, f"'{old}'", f'"{old}"'):
+                    result = text[:start] + raw.replace(old, value, 1) + text[end:]
+                    if _reads_as(result, expected):
+                        return result
+                break
+    return edit(text, lambda data: data.update({key: value}), source=source)

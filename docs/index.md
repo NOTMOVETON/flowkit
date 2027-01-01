@@ -36,6 +36,7 @@
 
 - [Как агенту работать с FlowKit без плагина?](scenarios/work-without-plugin.md)
 - [Как обновить сам FlowKit?](scenarios/upgrade-flowkit.md)
+- [Какую программу заменит flowkit update?](contracts/update-program.md)
 - [Как удалить FlowKit и что после этого останется?](scenarios/remove-flowkit.md)
 - [Что работает само в Claude Code, в Codex и в оболочке?](contracts/environments.md)
 - [Что плагины делают на хуки Claude Code и Codex?](contracts/plugin-hooks.md)
@@ -96,6 +97,7 @@
 
 - [Что должен разрешить человек и как долго это действует?](contracts/approvals.md)
 - [Что разрешает человек, когда разрешает проект или путь?](contracts/project-approval.md)
+- [Что гарантирует подготовка существующего проекта?](contracts/project-setup.md)
 - [Когда нужно разрешать код расширения и когда разрешение пропадает?](contracts/code-approval.md)
 - [Что гарантирует команда для человека?](contracts/human-commands.md)
 - [Что человек видит перед тем, как ответить yes?](contracts/command-question.md)
@@ -279,6 +281,7 @@
 - [Как проверить перенос состояния до того, как им воспользуются?](scenarios/test-migration.md)
 - [Как раздать расширение другим?](scenarios/publish-extension.md)
 - [Как выпустить следующую версию расширения?](scenarios/release-new-version.md)
+- [Что делают new-extension и extension-version с папкой расширения?](contracts/extension-authoring.md)
 
 **Форматы**
 
@@ -301,6 +304,7 @@
 5. [Как команда проходит путь от вызова до ответа?](architecture/command-path.md)
 6. [Как проверить изменение FlowKit и не задеть свои данные?](scenarios/test-a-change.md)
 7. [Как прогнать тесты FlowKit параллельно?](scenarios/run-tests-in-parallel.md)
+8. [Как подготовить новую версию программы или плагинов FlowKit?](scenarios/release.md)
 
 **Устройство: система целиком**
 
@@ -486,6 +490,8 @@
 
 - [Почему обратимое агент делает сам, а об остальном спрашивает?](decisions/reversible-by-the-agent.md)
 - [Почему разрешения хранятся на машине, а не в проекте?](decisions/approvals-outside-the-project.md)
+- [Почему подготовка клона собрана в одну команду?](decisions/project-setup.md)
+- [Зачем обновлять FlowKit по коммиту через uv?](decisions/update-program.md)
 - [Почему всё, что делает расширение, идёт через команды FlowKit?](decisions/commands-only.md)
 - [Почему секретами занимается ядро, а не расширение?](decisions/secrets-in-the-kernel.md)
 - [Почему в HTTP-адресе git нельзя указать имя пользователя?](decisions/git-source-without-http-userinfo.md)

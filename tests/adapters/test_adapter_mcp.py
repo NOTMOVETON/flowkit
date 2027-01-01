@@ -100,6 +100,16 @@ def test_hints_name_real_agent_commands():
     assert known >= READ_ONLY | ADDITIVE and not READ_ONLY & ADDITIVE
 
 
+def test_authoring_tools_distinguish_new_files_from_a_manifest_edit():
+    tools = {tool["name"]: tool for tool in describe_tools(Host())}
+    new = tools["flowkit_new_extension"]
+    assert set(new["inputSchema"]["required"]) == {"id", "description"}
+    assert new["annotations"]["destructiveHint"] is False
+    version = tools["flowkit_extension_version"]
+    assert set(version["inputSchema"]["properties"]["bump"]["enum"]) == {"major", "minor", "patch"}
+    assert "annotations" not in version
+
+
 def test_feedback_tool_names_schema_and_hints():
     tools = {tool["name"]: tool for tool in describe_tools(Host())}
     assert {"flowkit_extension_rules", "flowkit_copy_extension"} <= set(tools)
@@ -220,13 +230,14 @@ def _call(request, name, meta=None, **arguments):
 
 
 @pytest.mark.parametrize("host", ["claude", "codex"])
-@pytest.mark.parametrize("mcp_version", [None, "2.0.5"])
+@pytest.mark.parametrize("mcp_version", [None, "12.3.5"])
 def test_feedback_calls_send_each_agents_own_session_details(host, mcp_version, space, services, monkeypatch, tmp_path):
     transcript = str(tmp_path / "parent.jsonl")
     worker_transcript = str(tmp_path / "worker.jsonl") if host == "codex" else transcript
+    hook_version = "12.3.4"
     common = {"session_id": "parent", "cwd": str(space.root)}
     with monkeypatch.context() as startup:
-        startup.setenv("FLOWKIT_PLUGIN_VERSION", "2.0.4")
+        startup.setenv("FLOWKIT_PLUGIN_VERSION", hook_version)
         assert hook(host, services, {**common, "source": "startup", "transcript_path": transcript},
                     "SessionStart")[2] == 0
         assert hook(host, services, {**common, "agent_id": "worker", "transcript_path": worker_transcript},
@@ -251,7 +262,7 @@ def test_feedback_calls_send_each_agents_own_session_details(host, mcp_version, 
         asked[reply["id"]] = remark["session"]
         assert (remark["words"], remark["expected"], remark["actual"]) == ("Exact words", "First", "Second")
     worker_key = f"{host}:parent:worker" if host == "claude" else f"{host}:worker"
-    version = mcp_version or "2.0.4"
+    version = mcp_version or hook_version
     assert asked == {
         1: {"key": f"{host}:parent", "host": host, "id": "parent", "transcript_path": transcript,
             "plugin_version": version},

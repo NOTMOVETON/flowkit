@@ -1,13 +1,13 @@
 # Как перевести проект на новую версию расширения?
 
-Установите новую версию на машину (проекты от этого не меняются), а потом выполните `flowkit upgrade <id>` в проекте, в своём терминале. Все экземпляры расширения переходят вместе или не переходит ни один. Если новой версии нужно преобразовать состояние экземпляров, это делает та же команда, и при неудаче хотя бы в одном ничего не записывается.
+В своём терминале выполните `flowkit upgrade <id> --source <source> --check`. Сверьте план и выполните команду из поля `command`. Она установит недостающую версию и переведёт на неё все экземпляры расширения в проекте. Если версия уже стоит на машине, достаточно `flowkit upgrade <id> --to <version>`.
 
 ```mermaid
 flowchart TB
-    install["install: новая версия на машине"] --> upgrade["upgrade: показ кода и ваш yes"]
+    install["upgrade --check: план"] --> upgrade["Показ кода, ваш yes и установка"]
     upgrade --> try["Проба для каждого экземпляра:<br/>перенос состояния и проверки"]
     try -->|"всё прошло"| switch["Записаны состояние<br/>и версия в flowkit.yaml"]
-    try -->|"хоть один не прошёл"| stop["Ничего не записано,<br/>названы все причины"]
+    try -->|"хоть один не прошёл"| stop["Проект остался прежним,<br/>версия установлена"]
 ```
 
 Пример: вы владелец проекта. В нём есть экземпляр `reading` расширения `reading-list` 1.0.0, в очереди два текста, а один текст метода заменён местным правилом. В папке `~/reading-list-1.1` лежит версия 1.1.0. Она добавляет в очередь поле `kind`, преобразует старые записи и отказывается от записи без ссылки.
@@ -50,40 +50,49 @@ cd ~/wiki && git add -A && git commit -qm before
 
 Выполните `flowkit status` и посмотрите на `broken`. Переход останавливается без записи, если экземпляр этого расширения не загружается с новой версией или FlowKit не может определить, к какому расширению относится сломанный экземпляр. Так бывает, когда пропала папка или не читается `instance.yaml`. [Почините](repair-project.md) или отключите такие экземпляры и повторите обновление. Точные условия описаны в [заметке об отказах](../contracts/upgrade-refusals.md#сломанные-экземпляры).
 
-## Установите новую версию
+## Проверьте план
 
 <!-- run -->
 ```sh
 cd ~/wiki
-flowkit install ~/reading-list-1.1
-flowkit status
+flowkit upgrade reading-list --source ~/reading-list-1.1 --check
 ```
-
-Вопрос и ответ `install` такие же, как при [первой установке](connect-extension.md). На машине теперь обе версии, а проект по-прежнему работает на той, что названа в `flowkit.yaml`:
 
 <!-- output -->
 ```
-...
-extensions:
-- id: reading-list
-  version: 1.0.0
-...
+extension: reading-list
+from: 1.0.0
+to: 1.1.0
+status: planned
+instances:
+- reading
+migrate: migrate
+code_approved: false
+digest: <digest>
+replacements_to_review:
+- instance: reading
+  skill: read
+  assembly: summary_form
+install: true
+command: flowkit upgrade reading-list --to 1.1.0 --source /home/you/reading-list-1.1
 ```
+
+`install: true` означает, что предстоит установка. Убедитесь, что в списке нужные экземпляры. В методе изменился текст, который вы заменяли. Сравните свою замену с оригиналом в новой папке. Операция `migrate` пока не запускалась, поэтому план ещё не говорит, справится ли она с каждой записью.
 
 ## Обновите
 
 <!-- run: fails -->
 ```sh
-flowkit upgrade reading-list
+flowkit upgrade reading-list --to 1.1.0 --source ~/reading-list-1.1
 ```
 
-`upgrade` показывает старую версию, новую и весь код новой и ждёт вашего `yes`. Потом пробует преобразование. Код вы разрешили при `install`. Версии, которая попала на машину через `sync`, перед преобразованием нужен `flowkit approve <id>@<version>`. Здесь у одной записи нет ссылки:
+`upgrade` показывает старую версию, новую и весь код новой и ждёт вашего `yes`. Потом пробует преобразование. Здесь одним ответом вы разрешаете установку, код и переход. Версии, которая попала на машину через `sync`, перед преобразованием нужен `flowkit approve <id>@<version>`. Здесь у одной записи нет ссылки:
 
 <!-- output -->
 ```
 error:
   code: upgrade_failed
-  message: 'Nothing was changed. reading cannot move to reading-list@1.1.0: The operation ended with the exit code 1.'
+  message: 'reading-list@1.1.0 is installed. The project was not changed. reading cannot move to reading-list@1.1.0: The operation ended with the exit code 1.'
   details:
     extension: reading-list
     to: 1.1.0
@@ -95,17 +104,21 @@ error:
         details:
           exit_code: 1
           stderr: qos has no link
+    installation:
+      extension: reading-list@1.1.0
+...
+      status: installed
 ...
 ```
 
-«Nothing was changed» относится и к `flowkit.yaml`, и ко всем файлам состояния. В `instances` перечислены все экземпляры, которые не могут перейти, каждый со своей причиной, так что вы видите их разом. То, что напечатало расширение, стоит в `stderr`.
+`flowkit.yaml` и файлы состояния остались прежними, а версия 1.1.0 уже на машине. В `instances` перечислены все экземпляры, которые не могут перейти, каждый со своей причиной, так что вы видите их разом. То, что напечатало расширение, стоит в `stderr`.
 
-Дайте ему то, чего он просит, и запустите команду снова:
+Допишите ссылку и повторите переход. Теперь источник можно опустить.
 
 <!-- run -->
 ```sh
 flowkit set reading queue.qos link=https://example.org/qos
-flowkit upgrade reading-list
+flowkit upgrade reading-list --to 1.1.0
 ```
 
 <!-- output -->

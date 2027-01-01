@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..errors import KernelError
 from ..io.files import list_entries, read_text, write_text
-from ..io.git import ignore_folder, near_repository, run_git
+from ..io.git import ignore_folder, ignore_missing, near_repository, run_git
 from ..io.paths import join
 from ..project.instance import load_instance
 from ..project.mapfile import MAP_FILE
@@ -32,6 +32,7 @@ COMMAND = ("""set -- %O %A %B %P; o=$(flowkit merge-file -- "$@" 2>&1); s=$?; ""
            """else echo 'Neither flowkit nor git could merge this file.' >&2; fi; """
            """printf '%%s%%s\\n' 'Finish it by hand, or remove the cause and repeat in the top folder of the """
            """repository: git checkout --merge --' "$(git rev-parse --sq-quote "$4")" >&2; s=1;; esac; exit $s""")
+_DRIVER_SETTINGS = ((f"merge.{DRIVER}.name", "FlowKit maps and state"), (f"merge.{DRIVER}.driver", COMMAND))
 # What FlowKit remembers about this machine.
 _LOCAL_FOLDER = ".flowkit"
 _BEGIN = "# FlowKit merges these files by record and field. The command setup-git keeps this list."
@@ -98,19 +99,38 @@ def setup_git(state: State) -> dict[str, Any]:
     return {**done, **({"gitignore_updated": True} if ignored else {})}
 
 
+def setup_git_needed(state: State) -> bool | None:
+    """Check Git setup without changing it. Outside a working tree return ``None``."""
+    root = state.storage.root
+    if not near_repository(root) or not _in_repository(root):
+        return None
+    current, updated = _attributes_update(root, merged_files(state))
+    return (updated != current or any(_local_setting(root, key) != value for key, value in _DRIVER_SETTINGS)
+            or ignore_missing(root, _LOCAL_FOLDER))
+
+
+def _local_setting(root: Path, key: str) -> str:
+    return run_git(root, "config", "--local", "--default", "", "--get", key).removesuffix("\n")
+
+
 def _set_driver(state: State) -> dict[str, Any]:
     root = state.storage.root
     if not _in_repository(root):
         raise KernelError("not_a_repository", "The project does not lie in a git repository.", root=str(root))
     files = merged_files(state)
-    block = "\n".join([_BEGIN, *(f"{_pattern(path)} merge={DRIVER}" for path in files), _END]) + "\n"
-    current = _attributes(root)
-    updated = _with_block(current, block)
+    current, updated = _attributes_update(root, files)
     if updated != current:
         write_text(root, ATTRIBUTES, updated)
-    run_git(root, "config", "--local", f"merge.{DRIVER}.name", "FlowKit maps and state")
-    run_git(root, "config", "--local", f"merge.{DRIVER}.driver", COMMAND)
+    for key, value in _DRIVER_SETTINGS:
+        if _local_setting(root, key) != value:
+            run_git(root, "config", "--local", key, value)
     return {"attributes": str(root / ATTRIBUTES), "changed": updated != current, "files": files, "driver": COMMAND}
+
+
+def _attributes_update(root: Path, files: list[str]) -> tuple[str, str]:
+    block = "\n".join([_BEGIN, *(f"{_pattern(path)} merge={DRIVER}" for path in files), _END]) + "\n"
+    current = _attributes(root)
+    return current, _with_block(current, block)
 
 
 def _attributes(root: Path) -> str:

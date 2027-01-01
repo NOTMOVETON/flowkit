@@ -24,6 +24,7 @@
 |---|---|---|
 | [`status`](project.md#status) | agents and people | Show the project, its instances and extensions, and what is broken. |
 | [`init`](project.md#init) | a person in a terminal | Create a project here and approve it. |
+| [`setup`](project.md#setup) | a person in a terminal | Set up an existing project on this machine, or check what it needs. |
 | [`allow`](project.md#allow) | a person in a terminal | Approve this project: its texts may be given to agents. |
 | [`revoke`](project.md#revoke) | a person in a terminal | Withdraw the approval of this project. |
 | [`allow-path`](project.md#allow-path) | a person in a terminal | Let this project use a folder or a file outside it. |
@@ -44,6 +45,13 @@
 | [`approve`](extensions.md#approve) | a person in a terminal | Let the operations and programs of an extension run. |
 | [`unapprove`](extensions.md#unapprove) | a person in a terminal | Withdraw the approval of extension code. |
 | [`upgrade`](extensions.md#upgrade) | a person in a terminal | Switch the instances of an extension to another version. |
+
+## [Extension authoring](authoring.md)
+
+| Command | For | What it does |
+|---|---|---|
+| [`new-extension`](authoring.md#new-extension) | agents and people | Create a validated extension from the bundled template without installing it. |
+| [`extension-version`](authoring.md#extension-version) | agents and people | Prepare a newer version in a working folder. Choose either to or bump. |
 
 ## [What an agent gets](context.md)
 
@@ -157,3 +165,9 @@
 | [`feedback.show`](feedback.md#feedbackshow) | agents and people | Read a private remark or one of its copied examples as evidence. |
 | [`feedback.close`](feedback.md#feedbackclose) | agents and people | Record the owner's decision about an open remark. |
 | [`feedback.report`](feedback.md#feedbackreport) | agents and people | Prepare a text for the author without private examples or quotes. Nothing is sent. |
+
+## [FlowKit updates](update.md)
+
+| Command | For | What it does |
+|---|---|---|
+| [`update`](update.md#update) | a person in a terminal | Check or replace the installed FlowKit program at one Git revision. |

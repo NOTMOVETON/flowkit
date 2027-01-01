@@ -89,3 +89,18 @@ def test_contains_and_join():
     assert paths.contains(".", "a") and paths.contains("a", "a/b") and paths.contains("a", "a")
     assert not paths.contains("a", "ab") and not paths.contains("a/b", "a")
     assert (paths.join(".", "x"), paths.join("a", "x"), paths.join("a", ".")) == ("x", "a/x", "a")
+
+
+def test_publish_directory_reserves_a_new_name_and_cleans_up_on_failure(tmp_path):
+    stage, root = tmp_path / "stage", tmp_path / "root"
+    root.mkdir()
+    assert code(files.publish_directory, root, "a/b", stage) == "missing_file"
+    assert not (root / "a/b").exists()
+    stage.mkdir()
+    (stage / "item").write_text("first")
+    (root / "link").symlink_to(stage)
+    assert code(files.publish_directory, root, "link/new", stage) == "invalid_path"
+    files.publish_directory(root, "a/b", stage)
+    stage.mkdir()
+    assert code(files.publish_directory, root, "a/b", stage) == "already_exists"
+    assert (root / "a/b/item").read_text() == "first"

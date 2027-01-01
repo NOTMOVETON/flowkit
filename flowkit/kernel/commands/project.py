@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, Sequence
+from typing import TYPE_CHECKING, Any, Collection, Iterable, Literal, Sequence
 
 from ..context.maps import description_of
 from ..errors import KernelError
+from ..extensions.approvals import approval_command
 from ..extensions.origin import source_description
 from ..extensions.sources import BUNDLED, refuse_private_source, without_password
 from ..extensions.store import fetch_and_install
@@ -18,7 +19,7 @@ from ..project.config import ExtensionPin, load_config, new_config
 from ..project.locations import Locations
 from ..project.mapfile import MAP_FILE
 from ..project.pointer import AGENTS, CLAUDE, LINE, add_pointer, files_without_pointer, is_named
-from ..project.tree import load_pinned
+from ..project.tree import Project, load_pinned
 from ..sessions.notices import Notices
 from ..storage.api import StorageService
 from .base import Command, arguments, flag, text
@@ -107,9 +108,9 @@ def _damaged(kernel: Kernel, storage: StorageService) -> list[dict[str, str]]:
     return found
 
 
-def _project_warnings(kernel: Kernel, storage: StorageService) -> list[dict[str, str]]:
+def _project_warnings(kernel: Kernel, project: Project) -> list[dict[str, str]]:
     """Say why the instructions of the project cannot be read, without which nothing can be opened."""
-    source = storage.project.config.instructions
+    source = project.config.instructions
     try:
         if source is not None:
             Locations(kernel.root, kernel.approvals).read(".", source, "instructions")
@@ -122,7 +123,7 @@ def _project_warnings(kernel: Kernel, storage: StorageService) -> list[dict[str,
 def _overview(kernel: Kernel, storage: StorageService) -> dict[str, Any]:
     project = storage.project
     description = {"description": project.config.description} if project.config.description else {}
-    warnings = _project_warnings(kernel, storage)
+    warnings = _project_warnings(kernel, project)
     return {**description, **({"warnings": warnings} if warnings else {}), "core": kernel.core.ref,
             **describe_instances(storage),
             "extensions": describe_extensions(kernel)}
@@ -200,14 +201,22 @@ def _init(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
 
 
 def _allow(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
-    overview = _overview(kernel, kernel.open_storage())
+    storage = kernel.open_storage()
+    overview = _overview(kernel, storage)
     ask(kernel, "Let agents read the texts of this project",
         {"project": kernel.root, "description": overview.get("description")},
-        {"instances": (f"{item['address']} ({item['path']}), {item['extension']}"
-                       for item in (*overview["instances"], *overview["broken"])),
-         "extensions": (_declared(item) for item in overview["extensions"])})
+        _trust_lists(storage.project))
     kernel.approvals.allow_project(kernel.root)
     return {"root": str(kernel.root), "approved": True, **overview}
+
+
+def _trust_lists(project: Project, restore: Collection[str] = ()) -> dict[str, Iterable[str]]:
+    """List the instances and extension sources of the project before a person trusts it."""
+    instances = [f"{item.address} ({item.path}), {item.extension.ref}" for item in project.instances.values()]
+    instances += [f"{item.address} ({item.path}), {item.extension_id}" for item in project.broken.values()]
+    return {"instances": instances,
+            "extensions": (_declared({"id": pin.id, **_origin(pin)}) + (" (restore)" if pin.id in restore else "")
+                           for pin in project.config.extensions.values())}
 
 
 def _revoke(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
@@ -246,6 +255,87 @@ def _sync(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str
             **({"digest_hint": unknown} if unknown else {})}
 
 
+def _setup(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
+    check = args.get("check", False)
+    project = kernel.project()
+    pins = tuple(project.config.extensions.values())
+    allowed = kernel.approvals.project_allowed(kernel.root)
+    report: dict[str, Any] = {"root": str(kernel.root), "check": check,
+                              "allow": "allowed" if allowed else "needed"}
+    extensions = [_restore(kernel, pin, mode="check") for pin in pins]
+    missing = [pin for pin, item in zip(pins, extensions) if item["status"] == "needed"]
+    git = _setup_git_step(kernel, project)
+    update_git = git["status"] == "needed" or (git["status"] == "ready" and bool(missing))
+    if not check and (not allowed or missing or update_git):
+        wanted = {pin.id for pin in missing}
+        lists: dict[str, Iterable[str]] = {}
+        if not allowed:
+            lists = _trust_lists(project, wanted)
+        elif missing:
+            lists["restore"] = (_declared({"id": pin.id, **_origin(pin)}) for pin in missing)
+        ask(kernel, "Set up this FlowKit project", {"project": kernel.root, "description": project.config.description,
+            "allow": "let agents read the texts of this project" if not allowed else None,
+            "sync": "restore the listed versions without approving their code" if missing else None,
+            "git": "check and set up FlowKit's merge driver and ignore its local folder" if update_git else None}, lists)
+        if load_config(kernel.root) != project.config:
+            raise KernelError("invalid_project", f"{PROJECT_FILE} changed during confirmation. Run: flowkit setup")
+        if not allowed:
+            kernel.approvals.allow_project(kernel.root)
+            report["allow"] = "approved"
+        kernel.require_approved()
+        extensions = [_restore(kernel, pin, mode="setup") if pin.id in wanted else item
+                      for pin, item in zip(pins, extensions)]
+        project = kernel.project()
+        if update_git:
+            git = _setup_git_step(kernel, project, apply=True)
+    report.update(extensions=extensions, git=git)
+    report.update(_setup_questions(kernel, project, pins, extensions))
+    failed = git["status"] == "failed" or any(item["status"] == "failed" for item in extensions)
+    if failed and not check:
+        raise KernelError("setup_failed", "Some setup steps failed. Fix the reported problems and run: flowkit setup",
+                          **report)
+    return report
+
+
+def _setup_git_step(kernel: Kernel, project: Project, *, apply: bool = False) -> dict[str, Any]:
+    """Check Git setup, and reuse the setup-git operation only when there is work to do."""
+    state = kernel.open_state(kernel.open_storage(project))
+    try:
+        needed = state.setup_git_needed()
+        if needed is None:
+            return {"status": "not_a_repository"}
+        if not needed:
+            return {"status": "ready"}
+        if not apply:
+            return {"status": "needed", "command": "flowkit setup-git"}
+        kernel.require_approved()
+        with project_lock(kernel.root):
+            result = kernel.open_state(kernel.open_storage()).setup_git()
+        if "gitignore_problem" in result:
+            return {"status": "failed", "problem": result["gitignore_problem"], "command": "flowkit setup-git"}
+    except KernelError as exc:
+        return {"status": "failed", "problem": exc.as_dict(), "command": "flowkit setup-git"}
+    return {"status": "configured"}
+
+
+def _setup_questions(kernel: Kernel, project: Project, pins: Sequence[ExtensionPin],
+                     extensions: list[dict[str, Any]]) -> dict[str, Any]:
+    """Report what a person can finish separately, using configuration and secret metadata."""
+    source_hint = _not_portable(pins)
+    digest_hint = _not_compared(kernel, [pin for pin, item in zip(pins, extensions)
+                               if pin.digest is None and pin.source != BUNDLED
+                               and item["status"] in ("installed", "restored")])
+    return {"broken": [{"address": item.address, "problem": item.error.as_dict()}
+                       for item in project.broken.values()],
+            "warnings": [*_project_warnings(kernel, project),
+                         *({"address": item.address, **warning.as_dict()} for item in project.instances.values()
+                           for warning in item.warnings)],
+            "secrets": [{"instance": item.address, **problem} for item in project.instances.values()
+                        for problem in secret_problems(kernel, item, verify_value=False)],
+            **({"source_hint": source_hint} if source_hint else {}),
+            **({"digest_hint": digest_hint} if digest_hint else {})}
+
+
 def _not_compared(kernel: Kernel, pins: Sequence[ExtensionPin]) -> str:
     """Say of which extensions, installed just now, nobody can tell whether their source still gives the same files."""
     found = [f"{pin.id}: digest: {kernel.store.index()[pin.ref].digest}" for pin in pins]
@@ -254,26 +344,27 @@ def _not_compared(kernel: Kernel, pins: Sequence[ExtensionPin]) -> str:
             ) if found else ""
 
 
-def _restore(kernel: Kernel, pin: ExtensionPin) -> dict[str, Any]:
-    """Make one declared extension available; a failure does not stop the others."""
+def _restore(kernel: Kernel, pin: ExtensionPin, *, mode: Literal["sync", "check", "setup"] = "sync") -> dict[str, Any]:
+    """Check or restore one extension with the same version, integrity and source rules."""
     try:
         if pin.source is not None:
             refuse_private_source(pin.source)
         _refuse_other_files(kernel, pin)
         if pin.path is not None:
             extension, status = load_pinned(pin, kernel.root, kernel.store, kernel.approvals), "working"
-        elif pin.source is None:
-            extension, status = kernel.store.load(pin.ref), "present"
-        elif kernel.store.is_intact(pin.ref):
+        elif pin.source is None or kernel.store.is_intact(pin.ref):
             extension, status = kernel.store.load(pin.ref), "present"
         else:
             _refuse_hidden_folder(kernel, pin.source)
+            if mode == "check":
+                return {"id": pin.id, "status": "needed", **_origin(pin), "command": "flowkit sync"}
             extension, status = fetch_and_install(kernel.store, kernel.sources, pin.source, base=kernel.root,
                                                   expected=pin.ref, digest=pin.digest)
     except KernelError as exc:
-        return {"id": pin.id, "status": "failed", "problem": exc.as_dict()}
-    return {"id": pin.id, "status": status, "version": extension.version,
-            "code_approved": kernel.approvals.code_approved(extension)}
+        return {"id": pin.id, "status": "failed", **(_origin(pin) if mode != "sync" else {}), "problem": exc.as_dict()}
+    approved = kernel.approvals.code_approved(extension)
+    return {"id": pin.id, "status": status, "version": extension.version, "code_approved": approved,
+            **({"command": approval_command(extension)} if mode != "sync" and not approved else {})}
 
 
 def _refuse_other_files(kernel: Kernel, pin: ExtensionPin) -> None:
@@ -299,6 +390,9 @@ COMMANDS: tuple[Command, ...] = (
             arguments({"description": text("What the project is, in one line."),
                        "agents_file": flag(f"Add a line about FlowKit to {AGENTS}, and to {CLAUDE} if there is one, "
                                            "for agents without the plugin.")}), _init, "human", "new"),
+    Command("setup", "Set up an existing project on this machine, or check what it needs.",
+            arguments({"check": flag("Show what is missing without changing anything or fetching sources.")}),
+            _setup, "human"),
     Command("allow", "Approve this project: its texts may be given to agents.", arguments({}), _allow, "human"),
     Command("revoke", "Withdraw the approval of this project.", arguments({}), _revoke, "human"),
     Command("allow-path", "Let this project use a folder or a file outside it.", _PATH, _allow_path, "human",

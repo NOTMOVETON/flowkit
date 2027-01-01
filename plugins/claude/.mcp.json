@@ -3,7 +3,7 @@
     "flowkit": {
       "command": "${CLAUDE_PLUGIN_ROOT}/scripts/launch.sh",
       "args": ["mcp", "claude"],
-      "env": {"FLOWKIT_PLUGIN_VERSION": "2.0.4"}
+      "env": {"FLOWKIT_PLUGIN_VERSION": "2.0.5"}
     }
   }
 }

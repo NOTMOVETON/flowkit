@@ -92,6 +92,23 @@ def path_exists(root: Path, path: str) -> bool:
         return False
 
 
+def publish_directory(root: Path, path: str, stage: Path) -> None:
+    """Reserve a new destination below root and move a complete directory into it."""
+    parts = _file_parts(path)
+    try:
+        with _directory(root, parts[:-1], create=True) as parent:
+            os.mkdir(parts[-1], 0o700, dir_fd=parent)
+            try:
+                os.replace(stage, parts[-1], dst_dir_fd=parent)
+            except OSError:
+                os.rmdir(parts[-1], dir_fd=parent)
+                raise
+    except FileExistsError as exc:
+        raise KernelError("already_exists", f"Choose a new folder: {path} already exists.", path=path) from exc
+    except OSError as exc:
+        raise _io_error(exc, path) from exc
+
+
 def read_bytes(root: Path, path: str, *, max_bytes: int = MAX_FILE_BYTES,
                reject_hardlinks: bool = False) -> bytes:
     """Read a regular file below ``root`` without following links."""

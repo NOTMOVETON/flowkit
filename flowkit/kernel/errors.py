@@ -36,7 +36,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     "invalid_extension": "An extension folder cannot be read as an extension.",
     "extension_integrity": "The per-user extension store holds unexpected content.",
     "extension_not_installed": "The requested extension version is not installed.",
-    "version_conflict": "The same version is installed with different content.",
+    "version_conflict": "The version is already taken or has conflicting content.",
     "version_required": "Several versions are installed and none was chosen.",
     "reserved_id": "The id belongs to the bundled Core.",
     "core_incompatible": "The extension needs another version of Core.",
@@ -57,6 +57,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     "invalid_secret": "A secret cannot be handed over as it is, or its store is not a plain folder.",
     # Projects and instances
     "project_not_found": "No flowkit.yaml at the selected location.",
+    "setup_failed": "Some steps of setting up the project failed.",
     "already_initialized": "The folder is already a FlowKit project.",
     "invalid_project": "flowkit.yaml breaks the format rules.",
     "invalid_instance": "instance.yaml breaks the format rules or does not fit its extension.",
@@ -156,6 +157,7 @@ CODES: Mapping[str, str] = MappingProxyType({
     # Events
     "nothing_followed": "The session is bound to nothing whose events it could wait for.",
     # Commands
+    "update_failed": "The installed FlowKit program or its plugins could not be checked or updated.",
     "unknown_command": "No command has this name.",
     "invalid_request": "Command arguments contradict each other.",
     "cancelled": "The caller gave the call up before it was finished.",

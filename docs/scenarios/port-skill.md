@@ -92,20 +92,20 @@ flowkit install bundled:authoring
 flowkit connect authoring authoring
 ```
 
-Агент открывает `authoring.port` с `source: ~/old-skills/review-decision` и идёт по нему. Потом сообщает, что куда попало, что он не перенёс и почему, что проверил и что можете сделать только вы, например разрешить код ([как поручить расширение агенту](write-extension-with-agent.md)). Первый его шаг — создать папку из самого маленького верного расширения. Это можно сделать и самому:
+Агент открывает `authoring.port` с `source: ~/old-skills/review-decision` и идёт по нему. Потом сообщает, что куда попало, что он не перенёс и почему, что проверил и что можете сделать только вы, например разрешить код ([как поручить расширение агенту](write-extension-with-agent.md)). Первый его шаг — создать заготовку расширения. Эту же команду можно выполнить самостоятельно в проекте:
 
 <!-- run -->
 ```sh
-flowkit call authoring start '{id: review, description: "Review decisions before a team accepts them"}' --request-id review
+flowkit new-extension review --description "Review decisions before a team accepts them"
 ```
 
 <!-- output -->
 ```
-created: true
+extension: review@0.1.0
 folder: extensions/review
-files:
-- extension.yaml
-- instructions/main.md
+valid: true
+changed: true
+...
 ```
 
 ## Что получается

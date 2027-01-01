@@ -33,8 +33,8 @@ def near_repository(root: Path) -> bool:
     return any(os.path.lexists(folder / ".git") for folder in (root, *root.parents))
 
 
-def ignore_folder(root: Path, folder: str) -> bool:
-    """Add a folder to ``.gitignore`` of the project; return whether the line was missing."""
+def _ignore_text(root: Path, folder: str) -> tuple[str, str]:
+    """Return the current and updated ignore rules for the named folder."""
     try:
         current = read_text(root, ".gitignore")
     except KernelError as exc:
@@ -42,10 +42,23 @@ def ignore_folder(root: Path, folder: str) -> bool:
             raise
         current = ""
     if any(line.strip().strip("/") == folder for line in current.splitlines()):
-        return False
+        return current, current
     separator = "" if not current or current.endswith("\n") else "\n"
-    write_text(root, ".gitignore", f"{current}{separator}{folder}/\n")
-    return True
+    return current, f"{current}{separator}{folder}/\n"
+
+
+def ignore_missing(root: Path, folder: str) -> bool:
+    """Tell whether the folder still needs an entry in ``.gitignore``."""
+    current, updated = _ignore_text(root, folder)
+    return current != updated
+
+
+def ignore_folder(root: Path, folder: str) -> bool:
+    """Add a folder to ``.gitignore`` of the project; return whether the line was missing."""
+    current, updated = _ignore_text(root, folder)
+    if updated != current:
+        write_text(root, ".gitignore", updated)
+    return updated != current
 
 
 def ignored_by_git(root: Path) -> frozenset[str]:

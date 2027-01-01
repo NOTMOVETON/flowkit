@@ -167,8 +167,8 @@ class Secrets:
         assert self._project is not None  # Instances exist only in a project.
         return self._project
 
-    def need(self, instance: Instance, name: str) -> Need:
-        """Find out how one need of an instance is met."""
+    def need(self, instance: Instance, name: str, *, verify_value: bool = True) -> Need:
+        """Find out how one need is met. Skip reading the value when only setup is checked."""
         declared = instance.extension.manifest["secrets"]
         if name not in declared:
             raise KernelError("unknown_secret", f"{instance.extension.id} declares no secret {name!r}.", need=name,
@@ -176,16 +176,16 @@ class Secrets:
         secret, file, unusable = bound_name(instance, name), None, None
         try:
             file = self.stores.find(secret)
-            if file is not None and declared[name]["as"] == "value":
+            if verify_value and file is not None and declared[name]["as"] == "value":
                 file.value()
         except KernelError as exc:
             unusable = exc
         return Need(instance, name, secret, file, unusable,
                     self._approvals.secret_terms(self._root, instance.path, name))
 
-    def needs(self, instance: Instance) -> list[Need]:
+    def needs(self, instance: Instance, *, verify_value: bool = True) -> list[Need]:
         """Return all needs of an instance."""
-        return [self.need(instance, name) for name in instance.extension.manifest["secrets"]]
+        return [self.need(instance, name, verify_value=verify_value) for name in instance.extension.manifest["secrets"]]
 
     def unbound(self, instances: Iterable[Instance], place: Place) -> list[str]:
         """List the names in a store that none of the instances uses."""

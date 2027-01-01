@@ -1,5 +1,6 @@
 """The command ``upgrade``: migrations, the switch, and what a person should compare afterwards."""
 
+import shlex
 import subprocess
 
 import pytest
@@ -250,3 +251,112 @@ def test_connect_adds_the_state_of_the_instance_to_the_list_for_git(old):
     old.ok("setup-git")
     old.ok("connect", extension="sample", folder="third")
     assert "/third/state/notes.yaml merge=flowkit" in old.read(".gitattributes")
+
+
+def test_plan_from_source_then_switch_all_once(old, make_extension):
+    source = make_extension("new files", **next_version())
+    args = {"source": str(source), "extension": "sample"}
+    asked = []
+    before = snapshot(old)
+    marker = source.parent / "ran"
+    handler = source / "scripts/migrate.py"
+    handler.write_text(f"open({str(marker)!r}, 'a').write('x')\n" + MIGRATE)
+    result = api.dispatch("upgrade", {**args, "check": True}, root=old.root, human=True,
+                          confirm=lambda text: asked.append(text))
+    assert result["status"] == "planned" and result["install"] and not asked
+    assert result["instances"] == ["first", "second"] and result["migrate"] == "migrate"
+    assert result["replacements_to_review"] == [{"instance": "first", "skill": "do", "assembly": "method"}]
+    assert shlex.split(result["command"]) == [
+        "flowkit", "upgrade", "sample", "--to", "1.1.0", "--source", str(source), "--root", str(old.root)]
+    assert not marker.exists() and snapshot(old) == before
+    assert len(old.ok("extensions")["installed"]) == 1
+    denied = api.dispatch("upgrade", args, root=old.root, human=True, confirm=lambda text: False)
+    assert denied["error"]["code"] == "not_confirmed" and len(old.ok("extensions")["installed"]) == 1
+    result = api.dispatch("upgrade", args, root=old.root, human=True, confirm=lambda text: asked.append(text) or True)
+    assert len(asked) == 1 and all(word in asked[0] for word in ("Install", "switch", "migrate", "scripts/migrate.py"))
+    assert marker.read_text() == "xx" and result["installation"]["status"] == "installed"
+    assert old.ok("upgrade", **args)["status"] == "unchanged" and marker.read_text() == "xx"
+
+
+def test_failed_switch_reports_successful_installation(old, make_extension):
+    old.ok("set", instance="second", target="notes.n", changes=["text=bad"])
+    before = snapshot(old)
+    source = str(make_extension("next", **next_version()))
+    error = old.fails("upgrade", "upgrade_failed", source=source, extension="sample")
+    assert snapshot(old) == before and error["details"]["installation"]["status"] == "installed"
+    assert len(old.ok("extensions")["installed"]) == 2
+    old.ok("unapprove", extension="sample@1.1.0")
+    plan = old.ok("upgrade", extension="sample", source=source, check=True)
+    assert plan["approve"] == "flowkit approve sample@1.1.0" and not plan["install"]
+    assert shlex.split(plan["command"]) == [
+        "flowkit", "upgrade", "sample", "--to", "1.1.0", "--source", source, "--root", str(old.root)]
+    failed = old.fails("upgrade", "upgrade_failed", source=source, extension="sample")
+    assert failed["details"]["instances"][0]["problem"]["code"] == "code_not_approved"
+
+
+def test_source_version_and_id_are_checked_before_installing(old, make_extension):
+    for changes, to, code in [({"id": "other"}, {}, "source_mismatch"), ({}, {"to": "1.2.0"}, "source_mismatch"),
+                              ({"version": "0.9.0"}, {}, "invalid_request"), ({}, {"to": "oops"}, "invalid_version"),
+                              ({"requires": {"core": ">=9.0"}}, {}, "core_incompatible")]:
+        source = make_extension("next", **next_version(**changes))
+        old.fails("upgrade", code, extension="sample", source=str(source), **to)
+    assert len(old.ok("extensions")["installed"]) == 1
+    earlier = make_extension("next", **next_version(version="0.9.0"))
+    assert old.ok("upgrade", extension="sample", source=str(earlier), to="0.9.0")["to"] == "0.9.0"
+
+
+def test_plan_checks_user_rules_and_state_without_a_handler(old, user, make_extension):
+    rules = user.config / "rules/sample.yaml"
+    rules.parent.mkdir(parents=True, exist_ok=True)
+    rules.write_text("skills: {removed: false}\n")
+    source = str(make_extension("next", **next_version()))
+    old.fails("upgrade", "unknown_skill", extension="sample", source=source, check=True)
+    rules.unlink()
+    files = {**FILES, "contracts/note.yaml": "required: [title]\nproperties: {title: The title}\n"}
+    make_extension("next", version="2.0.0", **{**MANIFEST, "files": files, "skills": SKILLS, "assemblies": ASSEMBLIES})
+    error = old.fails("upgrade", "upgrade_failed", extension="sample", source=source, check=True)
+    assert [item["problem"]["code"] for item in error["details"]["instances"]] == ["schema_validation"] * 2
+    assert len(old.ok("extensions")["installed"]) == 1
+
+
+def test_changed_user_replacement_is_reported_once_for_all_instances(old, user, make_extension):
+    rules = user.config / "rules/sample.yaml"
+    rules.parent.mkdir(parents=True, exist_ok=True)
+    rules.write_text("skills: {do: {replace: {method: {text: Mine}}}}\n")
+    args = {"extension": "sample", "source": str(make_extension("next", **next_version()))}
+    expected = [{"instance": "first", "skill": "do", "assembly": "method"},
+                {"source": str(rules), "skill": "do", "assembly": "method"}]
+    assert old.ok("upgrade", check=True, **args)["replacements_to_review"] == expected
+    assert old.ok("upgrade", **args)["replacements_to_review"] == expected
+
+
+def test_upgrade_compares_user_replacements_and_layout_without_instances(project, user, make_extension):
+    rules = user.config / "rules/sample.yaml"
+    rules.parent.mkdir(parents=True, exist_ok=True)
+    rules.write_text("skills: {do: {replace: {method: {text: Mine}}}}\n")
+    old = make_extension(**{**MANIFEST, "skills": SKILLS, "assemblies": ASSEMBLIES, "files": FILES})
+    project.ok("install", source=str(old))
+    project.write("flowkit.yaml", "format: 2\nextensions:\n  sample: {version: 1.0.0}\n")
+    source = make_extension("next", **next_version(layout={"reports": "Published reports"}))
+    args = {"extension": "sample", "source": str(source)}
+
+    for check in (True, False):
+        result = project.ok("upgrade", check=check, **args)
+        assert not result["instances"]
+        assert result["replacements_to_review"] == [{"source": str(rules), "skill": "do", "assembly": "method"}]
+        assert result["layout_changes"] == {"reports": "Published reports", "sources": None}
+
+
+def test_change_of_pin_while_confirming_stops_the_switch(old, make_extension):
+    source = str(make_extension("next", **next_version()))
+
+    def change_pin(question):
+        old.write("flowkit.yaml", old.read("flowkit.yaml").replace("version: 1.0.0", "version: 2.0.0"))
+        return True
+
+    result = api.dispatch("upgrade", {"extension": "sample", "source": source}, root=old.root, human=True,
+                          confirm=change_pin)
+    assert result["error"]["code"] == "extension_mismatch"
+    assert result["error"]["details"]["installation"]["status"] == "installed"
+    assert old.yaml("flowkit.yaml")["extensions"]["sample"]["version"] == "2.0.0"
+    assert not (old.root / "first/state/cards.yaml").exists()

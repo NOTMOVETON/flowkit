@@ -285,7 +285,7 @@ def _shared_place(instance: Instance, key: str, place: Path, owner: str) -> Kern
 
 
 def load_project(root: Path, store: ExtensionStore, approvals: Approvals, *, config: ProjectConfig | None = None,
-                 pending: Mapping[str, InstanceConfig] | None = None) -> Project:
+                 pending: Mapping[str, InstanceConfig] | None = None, candidate: Extension | None = None) -> Project:
     """Load a project. An instance that cannot be loaded is reported, the others keep working.
 
     ``config`` and ``pending`` describe a change that is not written yet, to check it first.
@@ -298,6 +298,8 @@ def load_project(root: Path, store: ExtensionStore, approvals: Approvals, *, con
         except KernelError as exc:
             declared[entry.path] = exc
     loader = _Loader(root, config, store, approvals)
+    if candidate is not None:
+        loader.extensions[candidate.id] = candidate
     instances: dict[str, Instance] = {}
     broken: dict[str, BrokenInstance] = {}
     addresses = _addresses(config, declared)

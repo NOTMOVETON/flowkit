@@ -15,7 +15,7 @@ mkdir -p extensions/decisions/instructions extensions/decisions/contracts
 cat > extensions/decisions/extension.yaml <<'Y'
 format: 2
 id: decisions
-version: 1.0.0
+version: 0.1.0
 description: Prepare decisions and record them with their reasons
 
 skills:
@@ -85,7 +85,7 @@ properties:
 ```yaml
 format: 2
 id: decisions
-version: 1.0.0
+version: 0.1.0
 description: Prepare decisions and record them with their reasons
 
 assemblies:
@@ -124,7 +124,7 @@ flowkit brief choices.decide
 <!-- output -->
 ```
 valid: true
-extension: decisions@1.0.0
+extension: decisions@0.1.0
 ...
 ## Inputs
 

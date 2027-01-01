@@ -14,6 +14,8 @@
 | [Основание](safe-writing.md): файлы, блокировки, база, YAML, git | `io/` | `io/` |
 | Форматы, настройки, коды ошибок | `fields.py`, `schema.py`, `config.py`, `errors.py` | `schema/`, остальное — через команды |
 | [Расширения](extensions.md) и [разрешения](approvals.md) | `extensions/` | `extensions/` |
+| [Создание и смена версии расширения](../contracts/extension-authoring.md) | `commands/authoring.py`, `extensions/authoring.py` | `commands/test_kernel_authoring.py`, `commands/test_kernel_extension_roundtrip.py` |
+| [Подготовка клона](../contracts/project-setup.md) | `commands/project.py`, `state/git.py` | `commands/test_kernel_project_commands.py` |
 | [Проект и экземпляры](project-tree.md) | `project/` | `project/` |
 | [Заметки](notes-storage.md) | `storage/`, в том числе `unread.py` для недоступных источников ссылок (`not_checked` или отказ при обязательной проверке) | `storage/` |
 | [Состояние](works-state.md) | `state/`, в том числе `files.py` для чтения состояния и архива, `disorder.py` для [диагностики](../contracts/problems.md) повреждений, пропавших работ и кругов ожидания | `state/` |
@@ -35,13 +37,15 @@
 | Часть | Код | Тесты |
 |---|---|---|
 | [Командная строка](cli.md) | `flowkit/adapters/cli/` | `tests/adapters/`, `tests/kernel/adapters/` |
+| [Обновление программы и плагинов](../contracts/update-program.md) | `flowkit/kernel/commands/update.py`, `flowkit/adapters/cli/update.py`, `flowkit/adapters/cli/update_plugins.py` | `tests/adapters/test_update.py`, `tests/adapters/test_update_plugins.py` |
+| [Подготовка выпуска](../scenarios/release.md) | `scripts/release.py` | `tests/adapters/test_release.py` |
+| [Параллельная проверка](../scenarios/run-tests-in-parallel.md) | `scripts/check.py`, `tests/docs/_example_cli.py` | `tests/docs/test_check.py`, `tests/docs/test_docs_examples.py` |
 | [MCP-сервер](mcp.md) | `flowkit/adapters/mcp/` | `tests/adapters/` |
 | [Хуки](hooks.md): общее для всех сред | `flowkit/adapters/common/` | `tests/adapters/` |
 | Особенности Claude Code и Codex | `flowkit/adapters/claude/`, `flowkit/adapters/codex/`; список сред — `flowkit/adapters/hosts.py` | `tests/adapters/` |
 | [Плагины](plugins.md) | `plugins/claude/`, `plugins/codex/` | `tests/adapters/` |
 | Расширения, которые приходят с FlowKit | `flowkit/extensions/core/`, `flowkit/extensions/authoring/` | `tests/extensions/` |
 | Примеры расширений | `examples/extensions/` | `tests/extensions/` |
-| [Параллельная проверка](../scenarios/run-tests-in-parallel.md) | `scripts/check.py`, `tests/docs/_example_cli.py` | `tests/docs/test_check.py`, `tests/docs/test_docs_examples.py` |
 | Документация | `docs/` | `tests/docs/`: примеры выполняются, ссылки и схемы проверяются |
 
 В `tests/adapters/` есть и обёртка для выдуманной среды: по ней видно, что нужно новой.

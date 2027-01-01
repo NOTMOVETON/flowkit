@@ -12,7 +12,8 @@ from types import MappingProxyType
 from typing import Any, Callable, ContextManager, Iterable, Iterator, Mapping
 
 from .commands import (
-    config, context, extensions, feedback, following, hooks, programs, project, search, secrets, state, storage, work,
+    authoring, config, context, extensions, feedback, following, hooks, programs, project, search, secrets, state,
+    storage, update, work,
 )
 from .commands.base import Command, command_line
 from .config import UserConfig, merge_search
@@ -49,7 +50,8 @@ __all__ = ["BUNDLED", "COMMANDS", "Command", "Kept", "Kernel", "KernelError", "S
            "discover", "dispatch", "dump", "load_value", "text_size"]
 
 BUNDLED = Path(__file__).resolve().parents[1] / "extensions"
-AREAS = (project, extensions, context, storage, state, work, search, following, hooks, config, secrets, programs, feedback)
+AREAS = (project, extensions, authoring, context, storage, state, work, search, following, hooks, config, secrets,
+         programs, feedback, update)
 COMMANDS: tuple[Command, ...] = tuple(command for area in AREAS for command in area.COMMANDS)
 
 
@@ -126,6 +128,7 @@ class Kernel:
         # Extension points. An area joins in from the optional ``setup(kernel)`` function of its
         # commands module, so adding or replacing an area never means editing another one.
         self.services = default_services()
+        self.prepare_update: update.Prepare | None = None
         self.providers = default_providers()
         self.command_observers: list[CommandObserver] = []
         self.change_observers: list[Observer] = []

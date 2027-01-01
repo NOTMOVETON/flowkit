@@ -29,12 +29,13 @@ Add the plugin to Claude Code, then start a new session:
   claude plugin marketplace add '/home/you/flowkit'
   claude plugin install flowkit@flowkit
 
-Approve a project you trust, in its folder:
-  flowkit allow        for a project that already has flowkit.yaml
-  flowkit init         to create one
+In the folder of a project you trust:
+  flowkit setup --check    preview what an existing project needs
+  flowkit setup            allow the project, restore extensions and set up Git
+  flowkit init             create a new project instead
 ```
 
-Клон не удаляйте: команды плагинов берут плагины из него, а при [обновлении](upgrade-flowkit.md) вы подтягиваете в него новую версию. Установленная программа — это копия, поэтому изменения в клоне начинают действовать, только когда вы снова запустите скрипт.
+Сохраните клон для плагинов и [обновления программы](upgrade-flowkit.md). Установленная программа — это копия. Чтобы заменить её версией из последнего коммита клона, выполните `flowkit update`.
 
 ```mermaid
 flowchart LR

@@ -209,20 +209,14 @@ class ExtensionStore:
             raise KernelError("reserved_id", "The id core belongs to the bundled Core.", path=str(folder))
         return extension
 
-    def install(self, folder: Path, source: str, *, relative: bool = False, expected: str | None = None,
-                digest: str | None = None, agree: Agree | None = None) -> tuple[Extension, InstallStatus]:
-        """Copy a validated extension into the store and record its source.
-
-        ``relative`` tells that the source was named as a relative path. ``expected`` and ``digest`` are
-        the version and the files that a project asks for. ``agree`` is called with exactly the copy that
-        will be installed and stops it by raising.
-
-        An equal copy is left alone. A copy damaged after installation is restored. Another
-        content under the same version is ``version_conflict``.
-        """
+    @contextmanager
+    def stage(self, folder: Path, source: str, *, expected: str | None = None,
+              digest: str | None = None, preview: bool = False) -> Iterator[Extension]:
+        """Check an isolated copy. For previews leave even the store directory untouched."""
         refuse_private_source(source)
-        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with TemporaryDirectory(prefix=".install-", dir=self.directory) as temporary:
+        if not preview:
+            self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix=".install-", dir=None if preview else self.directory) as temporary:
             stage = Path(temporary) / "payload"
             stage.mkdir(mode=0o700)
             extension = self._read(stage, "installed", digest=folder_digest(folder, copy_to=stage))
@@ -237,20 +231,27 @@ class ExtensionStore:
                                   "recorded: somebody changed them without a new version. Ask for one. Or look at the "
                                   f"files and, if they are right, put their digest into {PROJECT_FILE}: "
                                   f"{extension.digest}", expected=digest, actual=extension.digest, source=source)
-            if agree is not None:
-                agree(extension, source)
-            with self._locked():
-                return self._publish(stage, extension, source, relative)
+            yield extension
 
-    def _publish(self, stage: Path, extension: Extension, source: str,
-                 relative: bool) -> tuple[Extension, InstallStatus]:
-        """Move a checked copy into its place."""
-        ref, digest, records = extension.ref, extension.digest, self.index()
-        known = records.get(ref)
+    def matching(self, extension: Extension, records: dict[str, Installed] | None = None) -> Installed | None:
+        """Return the matching index record, refusing other files under the same version."""
+        ref, digest = extension.ref, extension.digest
+        known = (self.index() if records is None else records).get(ref)
         if known is not None and known.digest != digest:
             raise KernelError("version_conflict", f"{ref} is already installed with other content. "
                               "Publish a new version or uninstall it first.",
                               extension=ref, installed=known.digest, candidate=digest)
+        return known
+
+    def publish(self, extension: Extension, source: str, relative: bool) -> tuple[Extension, InstallStatus]:
+        """Publish the staged files, repeating the conflict check under the store lock."""
+        with self._locked():
+            return self._publish(extension, source, relative)
+
+    def _publish(self, extension: Extension, source: str, relative: bool) -> tuple[Extension, InstallStatus]:
+        ref, digest = extension.ref, extension.digest
+        records = self.index()
+        known = self.matching(extension, records)
         if known is not None and known.source == source and relative and not known.relative:
             self._write_index({**records, ref: replace(known, relative=True)})
         if known is not None and self.is_intact(ref):
@@ -259,7 +260,7 @@ class ExtensionStore:
         ensure_dir(self.directory, target.parent.name)
         if target.exists():
             shutil.rmtree(target)
-        os.rename(stage, target)
+        os.rename(extension.root, target)
         # Restoring the same files leaves the first installation's source in the index.
         if known is None:
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -302,5 +303,7 @@ def fetch_and_install(store: ExtensionStore, sources: Sources, source: str, *, b
     """
     extension_id = split_ref(expected)[0] if expected else None
     with sources.fetch(source, base=base, extension_id=extension_id) as fetched:
-        return store.install(fetched.folder, fetched.source, relative=fetched.relative, expected=expected,
-                             digest=digest, agree=agree)
+        with store.stage(fetched.folder, fetched.source, expected=expected, digest=digest) as extension:
+            if agree is not None:
+                agree(extension, fetched.source)
+            return store.publish(extension, fetched.source, fetched.relative)

@@ -73,6 +73,9 @@ For a person in a terminal.
 | Argument | Value | Meaning |
 |---|---|---|
 | `<source>`, required | text | Folder, git+&lt;url>[@ref][#folder] or bundled:&lt;id>. |
+| `--connect` | text | Also connect this version to a project folder. |
+| `--name` | text | Name in addresses; by default the last part of the folder. |
+| `--description` | text | What the instance is for, in one line; lists show it. |
 
 ## `copy-extension`
 
@@ -146,4 +149,6 @@ For a person in a terminal.
 | Argument | Value | Meaning |
 |---|---|---|
 | `<extension>`, required | text | Extension id. |
-| `--to` | text | Target version; by default the newest installed one. |
+| `--to` | text | Exact target version; required to go backwards. |
+| `--source` | text | Use this install source instead of choosing the newest installed version. |
+| `--check` | switch | Plan without installing, running migrations or writing project files. |

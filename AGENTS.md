@@ -28,7 +28,7 @@ export FLOWKIT_HOME=$(mktemp -d)
 uv run --project . --locked pytest tests/kernel tests/adapters tests/extensions tests/docs
 ```
 
-For a [parallel run](docs/scenarios/run-tests-in-parallel.md), use `uv run --project . --locked python scripts/check.py --jobs 4` with the same temporary home.
+For a [parallel run](docs/scenarios/run-tests-in-parallel.md), use `uv run --project . --locked python scripts/check.py --jobs 4` with the same temporary home. [Check release versions](docs/scenarios/release.md) with `python3 scripts/release.py --check`.
 
 Try things in a scratch project outside the repository. Run the current code with `uv run --project . python -m flowkit.adapters.cli`; the installed `flowkit` may be another version. Commands that only a person can run need a terminal; tests call `flowkit.kernel.api.dispatch(..., human=True)` instead. Never use that to approve something in a real project.
 

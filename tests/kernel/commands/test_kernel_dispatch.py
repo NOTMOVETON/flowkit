@@ -7,7 +7,7 @@ import pytest
 from flowkit.kernel import api
 from flowkit.kernel.errors import CODES
 
-HUMAN = {"init", "allow", "revoke", "allow-path", "revoke-path", "sync", "install", "uninstall",
+HUMAN = {"update", "init", "setup", "allow", "revoke", "allow-path", "revoke-path", "sync", "install", "uninstall",
          "approve", "unapprove", "upgrade", "config", "fetch-model",
          "set-secret", "allow-secret", "revoke-secret"}
 

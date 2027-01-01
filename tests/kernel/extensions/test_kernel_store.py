@@ -1,6 +1,8 @@
 import pytest
 import yaml
 
+from flowkit.kernel import api
+
 
 def store(home):
     return home / "data/extensions"
@@ -76,3 +78,59 @@ def test_bad_folders(project, make_extension, make):
     else:
         (folder / "link.md").symlink_to("/etc/passwd")
         project.fails("install", "invalid_path", source=str(folder))
+
+
+def test_install_and_connect_use_the_exact_version_and_repeat_safely(project, make_extension):
+    project.ok("install", source=str(make_extension("latest", version="2.0.0")))
+    args = {"source": str(make_extension()), "connect": "lab", "name": "study", "description": "First"}
+    answer = project.ok("install", **args)["connection"]
+    assert answer["address"] == "study" and answer["extension"] == "sample@1.0.0" and "initialize" in answer
+    project.write("lab/keep.md", "Keep this")
+    before = [project.read(file) for file in ("flowkit.yaml", "lab/instance.yaml", "lab/keep.md")]
+    assert project.ok("install", **args)["connection"]["status"] == "unchanged"
+    error = project.fails("install", "already_connected", **{**args, "description": "Other"})
+    assert error["details"]["installation"]["status"] == "unchanged"
+    assert before == [project.read(file) for file in ("flowkit.yaml", "lab/instance.yaml", "lab/keep.md")]
+    project.fails("connect", "already_connected", extension="sample", folder="lab")
+
+
+def test_install_connect_refusals_and_partial_result(project, make_extension):
+    source = str(make_extension())
+    project.fails("install", "human_required", human=False, source=source, connect="a")
+    project.fails("install", "invalid_request", source=source, name="a")
+    project.fails("install", "invalid_path", source=source, connect="../a")
+    project.ok("revoke")
+    project.fails("install", "project_not_approved", source=source, connect="a")
+    assert project.ok("extensions")["installed"] == []
+    project.ok("allow")
+    project.ok("connect", extension="core", folder="a")
+    before = project.read("flowkit.yaml")
+    error = project.fails("install", "already_connected", source=source, connect="a")
+    assert error["details"]["installation"]["status"] == "installed"
+    assert project.read("flowkit.yaml") == before
+
+
+def test_install_cannot_take_over_a_broken_connected_folder(project, make_extension):
+    project.ok("connect", extension="core", folder="occupied")
+    project.write("occupied/instance.yaml", "not a mapping\n")
+    error = project.fails("install", "already_connected", source=str(make_extension()), connect="occupied")
+    assert error["details"]["installation"]["status"] == "installed"
+
+
+@pytest.mark.parametrize("connected", [False, True])
+def test_install_connect_rechecks_the_pin_after_confirmation(project, make_extension, connected):
+    args = {"source": str(make_extension()), "connect": "lab"}
+    if connected:
+        project.ok("install", **args)
+    config = project.yaml("flowkit.yaml")
+    config.setdefault("extensions", {})["sample"] = {"version": "1.0.0", "digest": "0" * 64}
+
+    def change_pin(question):
+        project.write("flowkit.yaml", yaml.safe_dump(config))
+        return True
+
+    result = api.dispatch("install", args, root=project.root, human=True, confirm=change_pin)
+    assert result["error"]["code"] == "source_mismatch"
+    assert result["error"]["details"]["installation"]["status"] == ("unchanged" if connected else "installed")
+    assert project.yaml("flowkit.yaml") == config
+    assert (project.root / "lab/instance.yaml").exists() is connected

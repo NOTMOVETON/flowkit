@@ -1,6 +1,6 @@
 # Как установить расширение и подключить его к папке?
 
-Двумя шагами. `flowkit install <source>` в вашем терминале копирует расширение на машину: один раз для всех проектов и с вашим разрешением на его код. Потом `flowkit connect <id> <folder>` применяет расширение к папке одного проекта. Установка ни один проект не меняет, а подключение можно поручить агенту.
+В разрешённом проекте выполните в своём терминале `flowkit install <source> --connect <folder>`. Вы один раз увидите, чей код разрешаете и куда подключаете расширение. Если версию уже установили, можно поручить агенту только подключение командой `flowkit connect <id> <folder>`.
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,7 @@ error:
 
 Агент, получивший такую ошибку, называет вам команду и ждёт.
 
-## Установите
+## Установите и подключите
 
 Источник бывает трёх видов:
 
@@ -71,16 +71,19 @@ error:
 
 <!-- run -->
 ```sh
-flowkit install ~/flowkit/examples/extensions/reading-list
+flowkit install ~/flowkit/examples/extensions/reading-list --connect robotics/reading --description "Что прочитать по робототехнике"
 ```
 
 <!-- output -->
 ```
-Install this extension for all your projects and let agents run its code on this computer:
+Install for all projects, approve the code for agents and connect this project folder:
   extension: reading-list@1.0.0
   description: Keep a queue of things to read and turn each into a short summary
   source: /home/you/flowkit/examples/extensions/reading-list
   digest: <digest>
+  project: /home/you/wiki
+  folder: robotics/reading
+  instance_description: Что прочитать по робототехнике
   operations:
     next (operations/next.py): Return the item that is being read, or start the next waiting one, by priority and then in order
   programs:
@@ -91,25 +94,19 @@ extension: reading-list@1.0.0
 description: Keep a queue of things to read and turn each into a short summary
 status: installed
 ...
+connection:
+  address: robotics.reading
+  path: robotics/reading
+  extension: reading-list@1.0.0
+  reconnected: false
+  initialize: robotics.reading.initialize
 ```
 
 Прочитайте вопрос, прежде чем отвечать. Операции и программы — это код, который будет работать на вашем компьютере с вашими правами. У расширения без кода на их месте стоит `none`, но его тексты всё равно инструкции, которым будут следовать агенты. Контрольная сумма посчитана ровно по тем файлам, которые будут установлены. FlowKit хранит свою копию, поэтому поздние правки в папке-источнике ничего не меняют, пока вы не установите расширение заново.
 
-## Подключите
+Если подключение не удалось, посмотрите `error.details.installation`. При `status: installed` копия уже на машине. Исправьте причину ошибки и повторите ту же команду. Если папка уже подключена с теми же параметрами, вы увидите `connection.status: unchanged`.
 
-<!-- run -->
-```sh
-flowkit connect reading-list robotics/reading --description "Что прочитать по робототехнике"
-```
-
-<!-- output -->
-```
-address: robotics.reading
-path: robotics/reading
-extension: reading-list@1.0.0
-reconnected: false
-initialize: robotics.reading.initialize
-```
+## Проверьте папку
 
 Теперь в папке лежит то, чем владеет экземпляр. Начальные папки расширения записаны в новую карту вместе с описаниями:
 
