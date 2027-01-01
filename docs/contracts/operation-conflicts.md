@@ -1,8 +1,8 @@
-# What happens when an operation is repeated or others change the state meanwhile?
+# Что происходит, если состояние меняют, пока идёт операция?
 
-A request with the same `--request-id` and the same content runs once: a repetition gives the first answer with `replayed: true`. While an operation runs, nothing is locked, and other sessions go on working. When it ends, FlowKit merges its new state with what changed in the meantime, field by field; if both changed the same field, nothing is stored and the call ends with `state_changed`, after which it can simply be repeated.
+Пока операция работает, ничего не заблокировано, и другие сессии занимаются своим. Когда она заканчивается, FlowKit объединяет её новое состояние с тем, что изменилось за это время, по полям. Если обе стороны изменили одно и то же поле, не записывается ничего, вызов кончается отказом `state_changed`, и его можно просто повторить.
 
-What an operation receives and returns is in [What does an operation receive, and what may it return?](operation-call.md).
+Что операция получает и возвращает, сказано в [контракте вызова](operation-call.md), что будет при [повторе того же запроса](operation-repeat.md) — отдельно.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -47,77 +47,34 @@ json.dump({"result": {"offset": 0.4}, "state": {"stand": stand}}, sys.stdout)
 P
 flowkit connect ./lab robotics/lab
 flowkit approve --path ./lab
--->
-
-## The same request twice
-
-The operation `fit` of this example computes a correction for a sensor and counts its runs in the state. The caller sends the same request twice, as an agent does when it does not know whether the first answer got lost:
-
-<!-- run -->
-```sh
 flowkit call robotics.lab fit '{sensor: left}' --request-id fit-left
-flowkit call robotics.lab fit '{sensor: left}' --request-id fit-left
-flowkit state robotics.lab stand
-```
-
-<!-- output -->
-```
-offset: 0.4
-saved:
-- stand
-offset: 0.4
-saved:
-- stand
-replayed: true
-instance: robotics.lab
-state:
-  stand:
-    offset: 0.4
-    runs: 1
-```
-
-`runs` is 1. The second call did not start the operation; it returned the stored answer and added `replayed: true`.
-
-**The key.** `--request-id` is chosen by the caller: 1 to 256 printable characters that are not only spaces, otherwise `invalid_request_id` or `schema_validation`. Take a new key for each thing you want done, and the same key only to get a lost answer. Keys belong to the [session](session-keys.md): two sessions may use the same one without disturbing each other. For the same reason a new session cannot fetch the answer of an old one. Keys of operations and keys of [assignments](assignments.md) are separate too.
-
-**The same request** means the same address, operation, inputs and `--from`, and the same version of the extension, for an installed one with the same content. The order of the inputs does not matter. The same key with anything else changed is refused, because the caller would get an answer to another question:
-
-<!-- run: fails -->
-```sh
-flowkit call robotics.lab fit '{sensor: right}' --request-id fit-left
-```
-
-<!-- output -->
-```
-error:
-  code: request_id_conflict
-  message: This request_id already belongs to a different request.
-  details:
-    request_id: fit-left
-```
-
-The case where this stops: an edit of an extension in [working mode](../concepts/working-mode.md) is not noticed, because such a folder has no fixed content. As long as the `version` in its manifest is the same, a key that was used before the edit gives the answer of the old code, with `replayed: true`. Take a new key for each trial.
-
-**What the stored answer is.** It is the answer from then. A replay does not compare it with the state of today and does not look for the secrets of the operation. It does check again that the instance is there, that the project and the code of the extension are approved, and that the caller may see the extension.
-
-**What leaves no receipt.** A call that ended with an error is not remembered, whatever the reason was. The same key may be used again and runs the operation anew. The receipt is written together with the state: an answer that said `saved` can be repeated, and a state without its receipt can only come from the computer stopping in that very moment.
-
-Two calls with the same key at the same time do not both run. The second waits until the first has ended and gets its answer; if the first failed, the second runs.
-
-Receipts lie in `.flowkit/store.sqlite3` of the project and do not expire. Whoever deletes that folder deletes them.
-
-## Others change the state while it runs
-
-FlowKit holds the lock of the project only while it reads the state for the operation and while it stores the result. A model that computes for a minute therefore blocks nobody. In the next example the call goes to the background, and another field is changed before it ends:
-
-<!-- setup
 touch robotics/lab/pause
 -->
+
+## Путь одного вызова
+
+```mermaid
+sequenceDiagram
+    participant k as FlowKit
+    participant o as Операция
+    participant s as Другая сессия
+    Note over k: читает под блокировкой
+    k->>o: состояние и входные данные
+    s->>k: set другого поля
+    o-->>k: новое состояние
+    Note over k: пишет под блокировкой
+```
+
+Блокировка проекта держится только на чтении и на записи. Модель, считающая минуту, никому не мешает.
+
+## Изменения разных полей складываются
+
+Здесь операция `fit` считает поправку датчика и свои запуски в `runs` (один запуск уже был). Вызов уходит в фон, и до его конца меняется другое поле:
 
 <!-- run -->
 ```sh
 flowkit call robotics.lab fit --request-id second > answer.txt &
-while [ -e robotics/lab/pause ]; do sleep 0.1; done   # the operation takes this file away when it begins
+while [ -e robotics/lab/pause ]; do sleep 0.1; done   # операция убирает этот файл, когда начинает работу
 flowkit set robotics.lab stand owner="Аня"
 wait $! && cat answer.txt
 flowkit state robotics.lab stand
@@ -137,9 +94,9 @@ state:
     owner: Аня
 ```
 
-Both changes are there. The operation returned the whole document without `owner`, and still did not delete it: FlowKit compares three versions of each part, **what the operation was given**, **what is stored now** and **what the operation returned**. A field that only one side changed takes that change. The rules for lists, records and nested mappings are those of the merge of two git branches ([How does FlowKit merge maps and state of two branches?](merging.md)). The merged content is checked against the contracts once more before it is stored.
+Есть оба изменения. Операция вернула документ без `owner` и всё же его не стёрла. FlowKit сравнивает три версии каждой части: **что операция получила**, **что лежит сейчас** и **что она вернула**. Поле, изменённое только одной стороной, берёт это изменение. Правила для списков, записей и вложенных объектов те же, что при [слиянии двух веток](merging.md). Перед записью результат ещё раз проверяется по контрактам.
 
-When both sides changed the same field to different values, there is no right answer without a decision:
+## Одно и то же поле — отказ
 
 <!-- setup
 touch robotics/lab/pause
@@ -168,14 +125,14 @@ error:
       theirs: 3
 ```
 
-In `conflicts`, `base` is the value that the operation was given, `ours` the one that is stored now, and `theirs` the one that the operation returned. `field` is a path in the part.
+В `conflicts` `base` — значение, которое получила операция, `ours` — то, что лежит сейчас, `theirs` — то, что она вернула. `field` — путь в части.
 
-After `state_changed`:
+После `state_changed`:
 
-- **no** part of the answer is stored, not even fields without a conflict, and the result is lost;
-- the state is as the others left it;
-- there is no receipt, so repeat the call with the same key; the operation then works with the new state;
-- files that the operation wrote, and anything else it did outside the state, stay done.
+- из ответа не записано **ничего**, даже поля без конфликта, и результат потерян;
+- состояние такое, каким его оставили другие;
+- квитанции нет, поэтому повторите вызов с тем же ключом — операция возьмёт новое состояние;
+- файлы, записанные операцией, и всё прочее, что она сделала вне состояния, остаётся сделанным.
 
 <!-- run -->
 ```sh
@@ -196,28 +153,18 @@ state:
     owner: Аня
 ```
 
-The same code comes without `conflicts`, only with `instance`, when the instance itself is no longer the one the operation started for: it was disconnected, connected again, or its extension has another version now or, if it is installed, other content.
+Тот же код без `conflicts`, только с `instance`, приходит, если сам экземпляр уже не тот, для которого операция стартовала: его отключили, подключили заново, либо у расширения теперь другая версия или, у установленного, другое содержимое.
 
-An operation that is called often should change few fields and return only the parts it changes. A counter that every run raises, like `runs` here, is a conflict as soon as two runs overlap.
+Часто вызываемая операция должна менять мало полей и возвращать только части, которые меняет. Счётчик, растущий при каждом запуске, как `runs`, конфликтует, едва два запуска пересеклись.
 
-**What the session has seen.** The fields that the operation changed count as seen by the session that called it, so it may replace them with [`set`](set-state.md) without `field_changed`. Other fields of the same part do not.
+**Что сессия видела.** Поля, изменённые операцией, считаются виденными вызвавшей сессией, и она может заменить их через [`set`](set-state.md) без [`field_changed`](field-changed.md). Остальные поля той же части — нет.
 
-## Operations that a change rule starts
+## Перенос состояния на новую версию
 
-An operation can also be started because a note changed ([Which change rule applies to a file](change-rules.md)). There is no caller with a key then, and FlowKit uses the text of the note instead: for one text the operation runs once.
+`migrate` новой версии расширения устроен иначе: пока состояние переезжает, менять его нельзя никому. Он идёт во время `flowkit upgrade`, который всё это время держит блокировку проекта, и остальные команды ждут. Все переносы всех экземпляров выполняются и проверяются до записи первого файла, так что объединять нечего, а ошибка не меняет ничего. Остальное — в [обновлении расширений](upgrading-extensions.md).
 
-- The state is given, merged and stored exactly as above.
-- An error does not make the registration of the note fail. It stands under `problem` in the effect that is reported with the change.
-- When the change is found by a check, these errors are tried again with the next check, because they go away without a change of the note: `code_not_approved`, `unknown_operation`, `state_changed`, `secret_missing`, `secret_not_granted`, `invalid_secret`.
-- Every other error is remembered for this text. The checks do not repeat it; editing the note again, or registering it, does.
-- A check does not wait for an operation that another session has started for the same edit; it goes on without it.
+## Чего FlowKit не гарантирует
 
-## Operations that move the state to a new version
-
-`migrate` of a new version is different, because nobody may change the state while it moves. It runs during `flowkit upgrade`, which holds the lock of the project all the time. Other commands that need the lock wait for it. All migrations of all instances run and are checked before the first file is written, so there is nothing to merge, and an error changes nothing. The rest is in [What does flowkit upgrade guarantee?](upgrading-extensions.md).
-
-## What FlowKit does not guarantee
-
-- **Not exactly once for effects outside.** If an operation sends a message and then fails, or the computer stops before the answer is stored, the next call with the same key sends it again. Give the other service a key of the request too, if it takes one.
-- **No order.** Two operations that run at the same time store their results in the order in which they end.
-- **No reservation.** That a field was free of conflicts says only that nobody changed it in this time, not that the result still makes sense beside the other changes.
+- **Порядка.** Две одновременные операции записывают результаты в том порядке, в каком заканчиваются.
+- **Резервирования.** Отсутствие конфликта говорит лишь, что поле никто не менял за это время, а не что результат имеет смысл рядом с другими изменениями.
+- **Одной записи для нескольких частей.** Части пишутся по очереди. Если машина остановится между ними, сохранится только часть изменений, а квитанции не будет.

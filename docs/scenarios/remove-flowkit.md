@@ -1,8 +1,8 @@
-# How do I remove FlowKit, and what stays?
+# Как удалить FlowKit и что после этого останется?
 
-Disable the programs you keep running, remove the plugin from your agent environment and run `uv tool uninstall flowkit`. Your projects stay: notes, maps and state are ordinary files. In each git repository also remove the section `merge.flowkit` from the git configuration, because git would go on calling the program that is gone.
+Отключите программы, которые вы держите запущенными, уберите плагин из среды агента и выполните `uv tool uninstall flowkit`. Проекты останутся: заметки, карты и состояние — обычные файлы. В каждом git-репозитории ещё удалите раздел `merge.flowkit` из настроек git, иначе git будет и дальше звать программу, которой нет.
 
-You are the owner and want FlowKit off your machine.
+Вы владелец и хотите убрать FlowKit с машины.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q -b main
@@ -16,21 +16,28 @@ git checkout -q main && printf '# ROS\n' > robotics/ros.md && flowkit register r
 cp -a ~/wiki ~/forgotten
 -->
 
-## Remove the program and the plugin
+## Уберите программу и плагин
 
-Do this in this order, because the first step needs the program:
+Порядок важен: первому шагу нужна программа.
 
-1. Stop the programs that systemd keeps running for you, because nothing else removes them. `ls ~/.config/systemd/user/flowkit-*.service` lists them, and the line `Description` in each file names the program, the instance and the project. In that project run `flowkit service-disable <instance> <program>`. For an instance that you have [disconnected](disconnect-instance.md), give its folder instead of its address.
-2. Remove the plugin:
-   - Claude Code: `claude plugin uninstall flowkit@flowkit`, then `claude plugin marketplace remove flowkit`
-   - Codex: `codex plugin remove flowkit-v2@flowkit-local`, then `codex plugin marketplace remove flowkit-local`
+```mermaid
+flowchart LR
+    services["1. Отключить службы<br/>нужен flowkit"] --> plugin["2. Убрать плагин"]
+    plugin --> program["3. Удалить программу"]
+    program --> repos["4. Почистить<br/>репозитории"]
+```
+
+1. Остановите программы, которые для вас держит запущенными systemd: больше их никто не уберёт. `ls ~/.config/systemd/user/flowkit-*.service` перечисляет их, а строка `Description` в каждом файле называет программу, экземпляр и проект. В этом проекте выполните `flowkit service-disable <instance> <program>`. Для [отключённого](disconnect-instance.md) экземпляра вместо адреса укажите его папку.
+2. Уберите плагин:
+   - Claude Code: `claude plugin uninstall flowkit@flowkit`, потом `claude plugin marketplace remove flowkit`
+   - Codex: `codex plugin remove flowkit-v2@flowkit-local`, потом `codex plugin marketplace remove flowkit-local`
 3. `uv tool uninstall flowkit`
 
-In each pair the first command removes the plugin and the second forgets where it came from. They were tried in Claude Code 2.1.358 and codex-cli 0.180.0; the `uv` command was not run for this note. The checkout `~/flowkit` is an ordinary folder that you can delete afterwards.
+В каждой паре первая команда убирает плагин, а вторая заставляет среду забыть, откуда он взят. Они опробованы в Claude Code 2.1.358 и codex-cli 0.180.0; команда `uv` для этой заметки не выполнялась. Клон `~/flowkit` — обычная папка, потом её можно удалить.
 
-## Clean up a repository
+## Почистите репозиторий
 
-In each project that lies in git:
+В каждом проекте, который лежит в git:
 
 <!-- run -->
 ```sh
@@ -48,27 +55,27 @@ git status --short
  M AGENTS.md
 ```
 
-The first line removes the merge driver from `.git/config`, the second the list of files that FlowKit wrote into `.gitattributes` between its two comment lines, the third the line that sends agents to `flowkit open`; if your `CLAUDE.md` has that line too, remove it there as well. `.flowkit/` holds only the memory of this machine and is ignored by git. Commit the two changes.
+Первая строка убирает драйвер слияния из `.git/config`. Вторая — список файлов, который FlowKit записал в `.gitattributes` между двумя своими строками-комментариями. Третья — строку, которая отправляет агентов в `flowkit open`; если она есть и в вашем `CLAUDE.md`, уберите её и там. В `.flowkit/` только память этой машины, git её игнорирует. Два изменения закоммитьте.
 
-`flowkit.yaml`, `instance.yaml`, `map.yaml` and the folders `state/` and `archive/` are your data: ids, links, descriptions and works. Keep them. They are plain YAML, readable without FlowKit, and a later installation picks them up; it asks for `flowkit allow` again if you deleted your configuration folder. `.secrets/` in a project holds the keys you stored for it; delete it when nothing else reads them.
+`flowkit.yaml`, `instance.yaml`, `map.yaml` и папки `state/` и `archive/` — ваши данные: имена, ссылки, описания и работы. Сохраните их. Это простой YAML, он читается и без FlowKit, а новая установка подхватит его; если вы удалили папку настроек, она снова попросит `flowkit allow`. В `.secrets/` проекта лежат ключи, которые вы для него сохранили; удалите папку, если их больше никто не читает.
 
-The goal is reached when `command -v flowkit` and `ls ~/.config/systemd/user/flowkit-*.service` find nothing, a new session of your agent mentions nothing of FlowKit, and `git config --get-regexp merge.flowkit` in your repositories prints nothing.
+Цель достигнута, когда `command -v flowkit` и `ls ~/.config/systemd/user/flowkit-*.service` ничего не находят, новая сессия агента ничего не говорит о FlowKit, а `git config --get-regexp merge.flowkit` в репозиториях ничего не печатает.
 
-## What is left on the machine
+## Что остаётся на машине
 
-Your own folders are not removed by uninstalling:
+Ваши личные папки удаление не трогает:
 
-| Folder | Holds |
+| Папка | Что в ней |
 |---|---|
-| `~/.config/flowkit/` | your settings, your secrets for all projects, everything you approved |
-| `~/.local/share/flowkit/` | installed extensions |
-| `~/.cache/flowkit/` | downloaded search models, some hundreds of megabytes each |
+| `~/.config/flowkit/` | настройки, секреты для всех проектов, всё, что вы разрешили |
+| `~/.local/share/flowkit/` | установленные расширения |
+| `~/.cache/flowkit/` | скачанные модели поиска, по несколько сотен мегабайт каждая |
 
-With `FLOWKIT_HOME` or the XDG variables set they are [elsewhere](../contracts/folders-and-files.md). Delete them by hand if you do not mean to come back. Deleting the configuration folder deletes your secrets, and nothing brings them back.
+Если заданы `FLOWKIT_HOME` или переменные XDG, папки лежат [в другом месте](../contracts/folders-and-files.md). Если возвращаться не собираетесь, удалите их руками. Вместе с папкой настроек удалятся ваши секреты, и вернуть их будет нечем.
 
-## If you forget a service
+## Если вы забыли про службу
 
-A service whose program is gone stays enabled. systemd tries to start it at each login, fails, and gives up after five tries. Without `flowkit` remove it with the tools of the system, once for each file that `ls ~/.config/systemd/user/flowkit-*.service` shows:
+Служба, программа которой исчезла, остаётся включённой. systemd пытается запустить её при каждом входе, не может и после пяти попыток сдаётся. Без `flowkit` уберите её средствами системы — по разу для каждого файла, который показывает `ls ~/.config/systemd/user/flowkit-*.service`:
 
 ```sh
 systemctl --user disable --now flowkit-board-2e5a060936b0.service
@@ -76,11 +83,11 @@ rm ~/.config/systemd/user/flowkit-board-2e5a060936b0.service
 systemctl --user daemon-reload
 ```
 
-These are the steps that `service-disable` takes; they were not run against a real systemd for this note. The permission that `service-enable` stored stays in `~/.config/flowkit/` and goes with that folder.
+Это те же шаги, что делает `service-disable`; на настоящем systemd для этой заметки они не выполнялись. Разрешение, которое сохранил `service-enable`, остаётся в `~/.config/flowkit/` и исчезнет вместе с этой папкой.
 
-## If you forget the git configuration
+## Если вы забыли про настройки git
 
-A repository that still names the merge driver calls `flowkit` at the next merge of a map or a state file. The example runs the merge with a `PATH` that does not hold the program, in a second copy of the repository that was not cleaned:
+Репозиторий, где драйвер слияния всё ещё назван, вызовет `flowkit` при следующем слиянии карты или файла состояния. Пример делает слияние с таким `PATH`, где программы нет, во второй копии репозитория, которую не чистили:
 
 <!-- run: fails -->
 ```sh
@@ -96,7 +103,7 @@ CONFLICT (content): Merge conflict in robotics/map.yaml
 Automatic merge failed; fix conflicts and then commit the result.
 ```
 
-Among the lines before stands `flowkit: not found`. **Do not commit this state.** The map has no conflict marks: it holds only the entries of your branch, so a commit would drop those of the other one without a word. `git merge --abort` returns the repository to where it was:
+Среди пропущенных строк стоит `flowkit: not found`. **Не коммитьте это состояние.** Меток конфликта в карте нет: в ней только записи вашей ветки, поэтому коммит молча потеряет записи другой. `git merge --abort` вернёт репозиторий в прежний вид:
 
 <!-- run -->
 ```sh
@@ -105,4 +112,4 @@ git config --remove-section merge.flowkit
 git status --short
 ```
 
-Now merge again. Without the driver git merges these files line by line and marks what it cannot join. Two branches that both added notes to the same map can then conflict where FlowKit would have joined them; resolve such a conflict by hand, keeping both entries, as in any YAML file. Install FlowKit again and run `flowkit setup-git` to have [merging by record and field](../contracts/merging.md) back.
+Теперь повторите слияние. Без драйвера git сливает эти файлы построчно и помечает то, что соединить не смог. Две ветки, которые обе добавили заметки в одну карту, могут тогда конфликтовать там, где FlowKit соединил бы их сам. Разрешайте такой конфликт руками и оставляйте обе записи, как в любом YAML. Чтобы вернуть [слияние по записям и полям](../contracts/merging.md), поставьте FlowKit снова и выполните `flowkit setup-git`.

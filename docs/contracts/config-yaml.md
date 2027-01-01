@@ -1,160 +1,78 @@
-# What may stand in config.yaml of a user?
+# Что можно написать в config.yaml пользователя?
 
-`config.yaml` holds the settings of one person on one machine, for all their projects. At present these are the settings of search, all under the single key `search`: whether and how to search by meaning, how many threads to use, and which external service may get the text of notes. The file is optional, and so is every field in it. Without it FlowKit searches by words, and by meaning with a model on this machine if one is installed.
+`config.yaml` хранит настройки одного человека на одной машине для всех его проектов. Сейчас это только настройки поиска под одним ключом `search`: искать ли по смыслу и как, сколько потоков брать и какой внешний сервис может получать тексты заметок. Файл необязателен, и любое поле в нём тоже. Без него FlowKit ищет по словам, а по смыслу моделью на этой машине, если она установлена.
 
-The file lies in the configuration folder of FlowKit, usually `~/.config/flowkit/config.yaml`; other places are listed in [Which folders and files does FlowKit use](folders-and-files.md). It is not part of a project and never goes into git.
+Файл лежит в папке настроек FlowKit, обычно это `~/.config/flowkit/config.yaml`; другие варианты есть в [папках пользователя](user-folders.md). Он не часть проекта и в git не попадает. Как его менять командой, описано в [отдельной заметке](config-command.md).
 
-## A complete example
+## Полный пример
 
 ```yaml
 search:
-  semantic: http                                     # off, local or http
+  semantic: http                                     # off, local или http
   http:
     url: https://openrouter.ai/api/v1/embeddings
     model: <model of the service>
-    key_secret: openrouter-api-key                   # name of the secret with the key
-  external: true                                     # allow sending texts to the service
+    key_secret: openrouter-api-key                   # имя секрета с ключом
+  external: true                                     # разрешить отправлять тексты сервису
 ```
 
-How to set up such a service step by step is described in [How do I search by meaning with an external service](../scenarios/search-with-external-service.md).
+Как настроить такой сервис по шагам, описано в сценарии [о внешнем сервисе](../scenarios/search-with-external-service.md).
 
-## The fields
+## Поля
 
-| Field | Value | Default | Meaning |
+| Поле | Значение | По умолчанию | Смысл |
 |---|---|---|---|
-| `search.semantic` | `off`, `local`, `http` | `local` | How to search by meaning: not at all, with a model on this machine, with an external service. Search by words always works |
-| `search.model` | name of a model | `embeddinggemma-2` | Which local model. Known are `embeddinggemma-2`, `embeddinggemma-2-full` and `multilingual-e5-small`, see [Which search models are there](search-models.md) |
-| `search.threads` | whole number from 1 to 256 | 4 | Threads of the processor for local models |
-| `search.http.url` | text | none | Address of the external service, with `http` or `https` |
-| `search.http.model` | text | none | Name of the model at the service |
-| `search.http.key_env` | text | none | Name of an environment variable that holds the key |
-| `search.http.key_secret` | text | none | Name of a [secret](secret-stores.md) that holds the key |
-| `search.http.key` | text | none | The key itself |
-| `search.external` | `true` or `false` | `false` | Whether texts of notes may be sent to the service |
+| `search.semantic` | `off`, `local`, `http` | `local` | как искать по смыслу: никак, моделью на этой машине или внешним сервисом. Поиск по словам работает всегда |
+| `search.model` | имя модели | `embeddinggemma-2` | какая локальная модель. Известны `embeddinggemma-2`, `embeddinggemma-2-full` и `multilingual-e5-small`, см. [модели поиска](search-models.md) |
+| `search.threads` | целое от 1 до 256 | 4 | сколько потоков процессора занимают локальные модели |
+| `search.http.url` | текст | нет | адрес внешнего сервиса, `http` или `https` |
+| `search.http.model` | текст | нет | имя модели у сервиса |
+| `search.http.key_env` | текст | нет | имя переменной окружения с ключом |
+| `search.http.key_secret` | текст | нет | имя [секрета](secret-stores.md) с ключом |
+| `search.http.key` | текст | нет | сам ключ |
+| `search.external` | `true` или `false` | `false` | можно ли отправлять тексты заметок сервису |
 
-There is no `format` field. A text must not be blank. `off` needs no quotes, because FlowKit reads it as text.
+Поля `format` здесь нет. Текст не может быть пустым. `off` не требует кавычек: FlowKit читает его как текст.
 
-`semantic: http` alone sends nothing. The service is used only when `external` is `true` as well, and `url` and `model` are set. The two are separate on purpose: one says which way you prefer, the other is your permission. What exactly leaves the machine then is described in [When may the text of a note leave the machine](note-texts-leaving.md).
+## Когда тексты действительно уходят
 
-## Which key is used
+Одного `semantic: http` мало: нужны ещё `external: true`, `url` и `model`. Две настройки разделены намеренно. Первая говорит, какой способ вы предпочитаете, вторая — ваше разрешение.
 
-The key for the service comes from the first of these that gives one:
+```mermaid
+flowchart TB
+    a{"semantic: http?"}
+    a -- "нет" --> l["Наружу ничего<br>не уходит"]
+    a -- "да" --> b{"external: true<br>и проект не запретил?"}
+    b -- "нет" --> n["external_not_allowed"]
+    b -- "да" --> c{"Есть url и model<br>и найден ключ, если назван?"}
+    c -- "нет" --> m["embedding_not_configured"]
+    c -- "да" --> s["Тексты уходят сервису"]
+```
 
-1. the environment variable named in `key_env`;
-2. the secret named in `key_secret`, looked for among your own secrets first and among those of the project after that;
+При отказе поиск по словам работает дальше. Что именно покидает машину, описано в заметке [о том, когда тексты уходят](note-texts-leaving.md).
+
+## Какой ключ используется
+
+Ключ сервиса берётся из первого из этих мест, которое его даёт:
+
+1. переменная окружения, названная в `key_env`;
+2. секрет, названный в `key_secret`: сначала среди ваших собственных, потом среди секретов проекта;
 3. `key`.
 
-If `key_secret` names a secret that is in neither store, or one that is not a single line of plain characters, search does not go on to `key`; it reports `embedding_not_configured`. If `key_env` names a variable that is not set, the next places count, and only when they give nothing either is it an error. Without any of the three fields the service is asked without a key, which suits a server of your own.
+Если `key_secret` называет секрет, которого нет ни в одном хранилище или который не является одной строкой обычных знаков, до `key` поиск не доходит, а сообщает `embedding_not_configured`. Если `key_env` называет незаданную переменную, в ход идут следующие места, и ошибка будет только тогда, когда и они ничего не дали. Без всех трёх полей сервис спрашивают без ключа: это подходит для своего сервера.
 
-Your own store comes before that of the project, so that a cloned project cannot put its key in the place of yours.
+Ваше хранилище стоит раньше проектного, чтобы клонированный проект не подменил ваш ключ своим.
 
-Prefer `key_secret`. `key` works, but then the key stands readable in this file. FlowKit shows it as `(hidden)` in its answers and in the question before a change; an editor and a backup show it as it is.
+Лучше `key_secret`. `key` тоже работает, но тогда ключ лежит в этом файле открытым. FlowKit показывает его как `(hidden)` в ответах и в вопросе перед изменением, а редактор и резервная копия видят его как есть.
 
-## What a project may change
+## Что может изменить проект
 
-`search` in [`flowkit.yaml`](flowkit-yaml.md) overrides a part of these settings for one project:
+`search` в [`flowkit.yaml`](flowkit-yaml.md#search) перекрывает часть этих настроек для одного проекта:
 
-| Setting | From the project | From the user |
+| Настройка | От проекта | От пользователя |
 |---|---|---|
-| `semantic`, `model` | wins if it is there | otherwise |
-| `external` | can only say `false` | has to say `true` |
-| `threads`, everything under `http` | not possible | always |
+| `semantic`, `model` | побеждает, если есть | иначе |
+| `external` | может только сказать `false` | должен сказать `true` |
+| `threads` и всё под `http` | нельзя | всегда |
 
-So `semantic: http` in a cloned project sends nothing unless you allowed external services for yourself. If you did, it does choose the service, namely yours: the address and the key are never taken from the project. A project with `external: false` is never sent, whatever you allow.
-
-## Changing the file
-
-[`flowkit config`](../reference/commands/settings.md#config) shows the settings and changes one of them. The key is written with dots.
-
-<!-- run -->
-```sh
-flowkit config search.threads 2
-flowkit config search.semantic off
-flowkit config
-```
-<!-- output -->
-```
-Change your settings:
-  setting: search.threads
-  now: not set
-  new: 2
-
-Type yes to go on: yes
-key: search.threads
-value: 2
-Change your settings:
-  setting: search.semantic
-  now: not set
-  new: off
-
-Type yes to go on: yes
-key: search.semantic
-value: 'off'
-...
-config:
-  search:
-    threads: 2
-    semantic: 'off'
-```
-
-`--unset` instead of a value removes a field, and its default counts again. It also removes a whole group, as in `flowkit config search.http --unset`.
-
-The command is [for a person](human-commands.md): it runs only in a terminal, shows the old and the new value, and changes nothing before the answer. When the change allows texts of notes to be sent, or changes where they go, the question says so and names the address. An agent cannot change these settings, because they decide what leaves the machine.
-
-The value is checked before the question. A wrong one is refused, and the file stays as it was:
-
-<!-- run: fails -->
-```sh
-flowkit config search.semantic fast
-```
-<!-- output -->
-```
-error:
-  code: schema_validation
-  message: 'config/search/semantic: ''fast'' is not one of [''off'', ''local'', ''http'']'
-  details:
-    label: config
-    pointer: /search/semantic
-    constraint: enum
-```
-
-You may also edit the file by hand; the next command reads it. `config` keeps your comments when it changes something, as described in [How does FlowKit read and write its YAML files](yaml-files.md). The file that `config` creates can be read and written by you alone.
-
-## What is refused
-
-| Mistake | Code |
-|---|---|
-| Unknown field, a value of another kind, `threads` outside 1 to 256, blank text | `schema_validation` |
-| No valid YAML, or an empty file; `{}` is allowed | `invalid_yaml` |
-
-Such an error names the place inside the file and not the file: `config/search/threads` is the field `search.threads` of `config.yaml`. `flowkit config` cannot repair a file that is already wrong, because it reads it first. Correct it in an editor:
-
-<!-- setup
-echo "serch: {semantic: local}" > "$FLOWKIT_HOME/config/config.yaml"
--->
-<!-- run: fails -->
-```sh
-flowkit config search.semantic local
-```
-<!-- output -->
-```
-error:
-  code: schema_validation
-  message: 'config: Additional properties are not allowed (''serch'' was unexpected)'
-  details:
-    label: config
-    pointer: ''
-    constraint: additionalProperties
-```
-
-Until then `config`, `search` and `index` fail. Opening instances and skills, notes and works go on.
-
-Some mistakes are not noticed when the setting is stored, but when search needs it. Search by words goes on, and the answer of `search` says under `unavailable` why there is no search by meaning:
-
-| Mistake | Code in the answer |
-|---|---|
-| `model` is a name FlowKit does not know | `unknown_model` |
-| `semantic: http` without `external: true` | `external_not_allowed` |
-| `url` or `model` of the service is missing, `url` begins with something else than `http://` or `https://`, or no key is found | `embedding_not_configured` |
-
-When `flowkit config` runs inside an approved project, it shows this at once after a change below `search`, in the same field `unavailable`. Whether the address and the key are right shows only when the service is asked: `embedding_failed`.
+Поэтому `semantic: http` в клонированном проекте ничего не отправит, пока вы сами не разрешили внешние сервисы. Если разрешили, проект действительно выбирает сервис — ваш: адрес и ключ из проекта не берутся никогда. Проект с `external: false` не отправляют никуда, что бы вы ни разрешили.

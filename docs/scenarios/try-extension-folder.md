@@ -1,15 +1,26 @@
-# How do I try an extension from a folder without installing it?
+# Как попробовать расширение из папки, не устанавливая его?
 
-Give `connect` the folder where you would give an id: `flowkit connect ./naming names`. This is working mode: FlowKit reads the folder as it is at that moment, so every edit counts at once, with no version to raise and no `install`. A folder that lies outside the project, and the code of a folder that lies anywhere, need `flowkit approve --path <folder>` from you first.
+Дайте `connect` папку там, где обычно пишут id: `flowkit connect ./naming names`. Это рабочий режим: FlowKit читает папку такой, какая она есть сейчас, поэтому каждая правка действует сразу, без новой версии и `install`. Папке вне проекта и коду папки, где бы она ни лежала, сначала нужно ваше разрешение: `flowkit approve --path <folder>`.
 
-You are the owner, and you are writing an extension or have just been given one. You want to see it work in your own project before you install it. The goal is reached when its instance works and your latest edit is in what the agent gets. The examples use two extensions of the repository cloned to `~/flowkit`: `minimal`, which has one skill and no code, and `signature`, which has an operation.
+```mermaid
+flowchart TB
+    start["connect папки"] --> out{"Папка вне проекта?"}
+    out -->|"да"| need["Без разрешения<br/>не читается"]
+    out -->|"нет"| code{"Есть код?"}
+    code -->|"нет"| works["Работает сразу"]
+    code -->|"да"| part["Тексты читаются,<br/>операции не запускаются"]
+    need -->|"approve --path"| full["Читается и запускается"]
+    part -->|"approve --path"| full
+```
+
+Пример: вы владелец проекта и пишете расширение или получили чужое. Хочется увидеть его в деле до установки. Цель достигнута, когда экземпляр работает и агент получает вашу последнюю правку. Берём два расширения из репозитория в `~/flowkit`: `minimal` с одним навыком без кода и `signature` с операцией.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
 flowkit init --description "Личная вики"
 -->
 
-## A folder without code, inside the project
+## Папка без кода внутри проекта
 
 <!-- run -->
 ```sh
@@ -46,9 +57,9 @@ instances:
   - names
 ```
 
-`validate` checks the folder and lists what it offers without connecting it. In `flowkit.yaml` the extension has a `path` instead of a `version` and a `source`; a `./` or a `/` in the argument of `connect` is what makes it a folder and not an id.
+`validate` проверяет папку и перечисляет, что в ней есть, ничего не подключая. В `flowkit.yaml` у такого расширения вместо `version` и `source` стоит `path`. Аргумент `connect` считается папкой, а не id, когда в нём есть `./` или `/`.
 
-## Edit and see it
+## Правьте и смотрите
 
 <!-- run -->
 ```sh
@@ -72,9 +83,9 @@ Folder: `/home/you/wiki/names`
 ...
 ```
 
-Nothing was reinstalled. An edit of a manifest, a text, a contract or a handler counts from the next command. The texts of a skill are given in full every time it is opened, so the next `open` of the skill has your edit.
+Ничего переустанавливать не пришлось. Правка `extension.yaml`, текста, контракта или обработчика действует со следующей команды. Тексты навыка выдаются целиком при каждом открытии, так что следующий `open` навыка получит вашу правку.
 
-An edit that breaks the extension switches off its instances and nothing else, and names the fault:
+Правка, которая ломает расширение, выключает только его экземпляры и называет ошибку:
 
 <!-- run -->
 ```sh
@@ -96,11 +107,11 @@ broken:
 ...
 ```
 
-Correct the file and the instance works again, with no other step.
+Исправьте файл, и экземпляр снова работает, без других действий.
 
-## A folder with code
+## Папка с кодом
 
-Code is another matter, because an operation is a program that runs with your rights. A folder inside the project connects, and its operations do not run:
+С кодом иначе: операция — это программа, которая работает с вашими правами. Папка внутри проекта подключается, а её операции не запускаются:
 
 <!-- run -->
 ```sh
@@ -129,7 +140,7 @@ error:
 ...
 ```
 
-Read the code, then approve the folder in your terminal:
+Прочитайте код и разрешите папку в своём терминале:
 
 <!-- run -->
 ```sh
@@ -150,11 +161,11 @@ Type yes to go on: yes
 ...
 ```
 
-The question means what it says. The approval of an installed extension is of exact files; the approval of a working folder is of the folder, so **after it, whoever can write into that folder chooses what runs on your computer**, an agent included. Approve only a folder whose future edits you are ready to run unread. An operation that needs a secret, as this one does, also needs [your permission for the secret](give-secret.md).
+Вопрос значит ровно то, что сказано. Разрешение для установленного расширения даётся на конкретные файлы, а для рабочей папки — на саму папку. Поэтому **после него тот, кто может писать в эту папку, выбирает, что запустится на вашем компьютере**, и агент тоже. Разрешайте только папку, чьи будущие правки вы готовы запускать не читая. Операции, которой нужен секрет (как этой), нужно ещё [разрешение на секрет](give-secret.md).
 
-## A folder outside the project
+## Папка вне проекта
 
-A folder outside the project is not read at all before you approve it, whether it has code or not:
+Папку вне проекта FlowKit вообще не читает до разрешения, есть в ней код или нет:
 
 <!-- run: fails -->
 ```sh
@@ -170,7 +181,7 @@ error:
 ...
 ```
 
-After `flowkit approve --path ~/signature` the same `connect` works. One approval covers both reading the texts and running the code. To take it back:
+После `flowkit approve --path ~/signature` тот же `connect` проходит. Одно разрешение покрывает и чтение текстов, и запуск кода. Отозвать его можно так:
 
 <!-- run -->
 ```sh
@@ -193,49 +204,6 @@ broken:
 ...
 ```
 
-The instance and its files stay; approve the folder again, or disconnect the instance.
+Экземпляр и его файлы остаются: разрешите папку снова или отключите экземпляр.
 
-## Between a folder and an installed version
-
-A project uses each extension in one way at a time: from one folder, or as one installed version. A second `connect` that would mix them is refused. The simplest way to switch is to disconnect every instance of the extension and connect again; the folders of the instances keep their notes and state.
-
-<!-- run -->
-```sh
-flowkit disconnect signed
-flowkit disconnect names
-flowkit install ./naming
-flowkit connect minimal names
-cat flowkit.yaml
-```
-
-<!-- output -->
-```
-...
-reconnected: true
-...
-format: 2
-description: Личная вики
-extensions:
-  minimal:
-    version: 1.0.0
-    source: naming
-instances:
-  - names
-```
-
-<!-- run: fails -->
-```sh
-flowkit connect ./naming other
-```
-
-<!-- output -->
-```
-error:
-  code: extension_mismatch
-  message: The project already uses minimal@1.0.0. All instances of an extension share one version.
-...
-```
-
-With many instances, edit the entry of the extension in [`flowkit.yaml`](../contracts/flowkit-yaml.md) instead: replace `version` and `source` by `path: naming`, or the other way round. `flowkit upgrade` does not do this: a working folder has no fixed version, and `upgrade` refuses it with `invalid_request`.
-
-A project that names a folder carries that line in git. On another machine the folder has to be there and, when it has code or lies outside the project, has to be approved again: [moving to another machine](open-project-elsewhere.md). When the extension is ready, [publish it](publish-extension.md). What working mode is and where it ends: [working mode](../concepts/working-mode.md). Arguments: [`validate`](../reference/commands/extensions.md#validate), [`approve`](../reference/commands/extensions.md#approve), [`unapprove`](../reference/commands/extensions.md#unapprove).
+Потом можно [перейти с папки на установленную версию](switch-folder-and-version.md) и [раздать расширение](publish-extension.md). Что такое рабочий режим и где он кончается: [рабочий режим](../concepts/working-mode.md). Аргументы: [`validate`](../reference/commands/extensions.md#validate), [`approve`](../reference/commands/extensions.md#approve), [`unapprove`](../reference/commands/extensions.md#unapprove).

@@ -1,38 +1,53 @@
-# Which folders and files does FlowKit use, and what goes into git?
+# Какими папками и файлами пользуется FlowKit и что идёт в git?
 
-FlowKit writes to two places: the folder of the project, and a few folders of the person who uses it. Everything that makes up the project, the configuration, the maps, the state and the notes, lies in the project as ordinary files and belongs into git. Two folders in the project stay out: `.flowkit/`, the memory of this machine, and `.secrets/`, unless you decide otherwise about the second. What a person approved, installed and set up lies outside every project and is not shared by cloning.
+FlowKit пишет в два места: в папку проекта и в несколько папок того, кто им пользуется. Всё, из чего состоит проект, то есть конфигурация, карты, состояние и заметки, лежит в нём обычными файлами и должно идти в git. Две папки проекта туда не идут: `.flowkit/`, память этой машины, и `.secrets/`, если вы не решили иначе. То, что человек разрешил, установил и настроил, лежит вне проектов и не передаётся с клонированием.
 
-## In the project
+```mermaid
+flowchart TB
+    subgraph project["Папка проекта"]
+        files["flowkit.yaml, instance.yaml,<br>map.yaml, заметки, state, archive"]
+        memory[".flowkit:<br>память машины"]
+        keys[".secrets:<br>ключи"]
+    end
+    subgraph user["Папки пользователя"]
+        own["настройки, разрешения, секреты,<br>расширения, модели"]
+    end
+    files --> git["git"]
+```
+
+В git идут только файлы из блока со стрелкой. Папки пользователя разобраны в [отдельной заметке](user-folders.md).
+
+## В проекте
 
 ```
 wiki/
-  flowkit.yaml            extensions with versions, connected instances
-  robotics/               an instance
-    instance.yaml         extension, description, settings, local rules
-    map.yaml              what FlowKit knows about folders and notes
-    обзоры/Обзор DDS.md   notes, in folders of your choice
-    state/works.yaml      live works
-    archive/              closed works and old editions that something names
-    arm/                  a nested instance, address robotics.arm
-  .secrets/               keys and login files for code, if there are any
-  .flowkit/               memory of this machine
-  .gitignore              has a line for .flowkit/, and one for .secrets/ once it exists
-  .gitattributes          lets git merge maps and state with FlowKit
+  flowkit.yaml            расширения с версиями, подключённые экземпляры
+  robotics/               экземпляр
+    instance.yaml         расширение, описание, настройки, местные правила
+    map.yaml              что FlowKit знает о папках и заметках
+    обзоры/Обзор DDS.md   заметки в папках на ваш выбор
+    state/works.yaml      живые работы
+    archive/              закрытые работы и старые редакции, на которые что-то ссылается
+    arm/                  вложенный экземпляр с адресом robotics.arm
+  .secrets/               ключи и файлы входа для кода, если есть
+  .flowkit/               память этой машины
+  .gitignore              строка для .flowkit/ и для .secrets/, когда та появится
+  .gitattributes          позволяет git сливать карты и состояние через FlowKit
 ```
 
-| File or folder | Appears with | In git |
+| Файл или папка | Когда появляется | В git |
 |---|---|---|
-| [`flowkit.yaml`](flowkit-yaml.md) | `init` | yes |
-| [`instance.yaml`](instance-yaml.md), [`map.yaml`](map-yaml.md) in the folder of each instance | `connect` | yes |
-| `state/` of an instance | `connect`, empty; [`works.yaml`](works-yaml.md) and the others with the first write | yes |
-| `archive/works.yaml` of an instance | the first closed work | yes |
-| `archive/editions/<id>/<edition>.<ending>` | the first link or closed work that names an edition, see [When is the text of an old edition kept](editions.md) | yes |
-| `.gitignore`, `.gitattributes` | `init` in a git repository; other lines in them stay | yes |
-| `.secrets/` | the first secret that is stored for the project | no |
-| `.flowkit/` | `init` | no |
-| `AGENTS.md`, `CLAUDE.md` | yours. `init --agents-file` adds one line to them, and makes `AGENTS.md` if there is none | yes |
+| [`flowkit.yaml`](flowkit-yaml.md) | `init` | да |
+| [`instance.yaml`](instance-yaml.md), [`map.yaml`](map-yaml.md) в папке каждого экземпляра | `connect` | да |
+| `state/` экземпляра | `connect`, пустая; [`works.yaml`](works-yaml.md) и прочее при первой записи | да |
+| `archive/works.yaml` экземпляра | первая закрытая работа | да |
+| `archive/editions/<id>/<edition>.<ending>` | первая ссылка или закрытая работа, которая называет редакцию, см. [старые редакции](editions.md) | да |
+| `.gitignore`, `.gitattributes` | `init` в репозитории git; `.gitignore` также при первом секрете проекта. Чужие строки остаются | да |
+| `.secrets/` | первый секрет, сохранённый для проекта | нет |
+| `.flowkit/` | `init` | нет |
+| `AGENTS.md`, `CLAUDE.md` | ваши. `init --agents-file` добавляет в них одну строку и создаёт `AGENTS.md`, если его нет | да |
 
-`state` and `archive` may lie elsewhere if `places` in `instance.yaml` says so. Notes may lie anywhere in the folder of their instance. FlowKit creates no folders for them, and it writes nothing into them.
+`state` и `archive` могут лежать в другом месте, если так сказано в `places` в [`instance.yaml`](instance-paths.md). Заметки могут лежать где угодно в папке своего экземпляра. FlowKit не создаёт для них папок и ничего туда не пишет.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -55,13 +70,13 @@ A  robotics/map.yaml
 A  robotics/state/works.yaml
 ```
 
-`git add --all` leaves out `.flowkit/`, because `init` has put it into `.gitignore`.
+`git add --all` пропускает `.flowkit/`, потому что `init` внёс её в `.gitignore`.
 
-### What `init` does to git
+## Что `init` делает с git
 
-Outside a git repository `init` creates `flowkit.yaml` and `.flowkit/`, and nothing else. If you make a repository later, add the line `.flowkit/` to `.gitignore` yourself and run [`flowkit setup-git`](../reference/commands/state.md#setup-git).
+Вне репозитория git `init` создаёт только `flowkit.yaml` и `.flowkit/`. Если репозиторий появится позже, добавьте строку `.flowkit/` в `.gitignore` сами и выполните [`flowkit setup-git`](../reference/commands/state.md#setup-git).
 
-In a repository it also does two things for merging. Into `.gitattributes` it writes one line for each map and each file of the state, between two comment lines:
+В репозитории он делает ещё две вещи для слияния. В `.gitattributes` он пишет по строке на каждую карту и файл состояния между двумя строками-комментариями:
 
 <!-- run -->
 ```sh
@@ -78,90 +93,34 @@ git config --local merge.flowkit.driver
 flowkit merge-file -- %O %A %B %P
 ```
 
-And in the configuration of this clone, `.git/config`, it names the program that merges these files. Git does not copy this part when somebody clones the repository, so there `status` and the project entry show a `git_hint` until `flowkit setup-git` is run. FlowKit keeps the list between the two comment lines up to date when instances are connected and disconnected. Write your own lines above or below them. What merging does is described in [How does FlowKit merge maps and state of two branches](merging.md).
+А в настройках этого клона, `.git/config`, называет программу, которая сливает эти файлы. Эту часть git при клонировании не копирует, поэтому в клоне `status` и вводный текст проекта показывают `git_hint`, пока не выполнен `flowkit setup-git`. Список между двумя комментариями FlowKit обновляет при подключении и отключении экземпляров. Свои строки пишите выше или ниже. Что делает слияние, описано в заметке [о слиянии веток](merging.md).
 
-### The line for agents without a plugin
+## Строка для агентов без плагина
 
-`init` returns under `agents_line` one line that tells an agent to begin with `flowkit open`, and the files it belongs into: `AGENTS.md`, and `CLAUDE.md` if there is one. With `--agents-file` it adds the line where it is missing and names the changed files in `agents_files_updated`. While neither file names FlowKit, `status` reminds of it in `agents_hint`.
+`init` возвращает в `agents_line` строку, которая велит агенту начинать с `flowkit open`, и файлы, где ей место: `AGENTS.md` и `CLAUDE.md`, если он есть и не подключает `AGENTS.md` строкой `@AGENTS.md`. С `--agents-file` он сам добавляет строку там, где её нет, и называет изменённые файлы в `agents_files_updated`. Пока ни в одном из этих файлов FlowKit не упомянут, `status` напоминает об этом в `agents_hint`.
 
-### Secrets and git
+## Секреты и git
 
-When FlowKit creates `.secrets/`, it adds it to `.gitignore`. It does not touch the entry of a folder that exists already, so if you removed the line on purpose, for example because the files are encrypted in git, it stays removed. Each file is one secret, and its path in the folder is the name. `.gitignore`, `.gitattributes` and `.gitkeep` in it do not count as secrets. More is in [Where are secrets kept](secret-stores.md).
+Создавая `.secrets/`, FlowKit добавляет её в `.gitignore`. Строку для уже существующей папки он не трогает: если вы убрали её намеренно, например потому что файлы в git зашифрованы, она не вернётся. Каждый файл там это один секрет, путь внутри папки это имя. `.gitignore`, `.gitattributes` и `.gitkeep` секретами не считаются. Подробнее в заметке [о хранилищах секретов](secret-stores.md).
 
-## `.flowkit/`: the memory of this machine
+## `.flowkit/`: память этой машины
 
-Do not read, edit or share this folder; its form may change with any version. It is named here so that you can recognize it:
+Не читайте, не правьте и не передавайте эту папку: её вид может меняться в любой версии. Здесь она названа, чтобы вы её узнали:
 
-| In `.flowkit/` | Content |
+| В `.flowkit/` | Что внутри |
 |---|---|
-| `store.sqlite3`, while in use also `store.sqlite3-wal` and `store.sqlite3-shm` | Sessions and what they were told and are bound to, assignments, notices, running programs, answers of operations that were called with a request id |
-| `shadow/<address>/<id>` | The registered text of each note. From it come the difference to a changed file and `revert` |
-| `digests.json`, `maps.json` | Checksums of files and maps read before, so that an unchanged file is not read again |
-| `index/` | The search index |
-| `signals/` | One small file for each session, which changes when there is news for it |
-| `tasks/` | One file for each operation that is running |
-| `lock`, `store.lock` | Empty files by which commands wait for each other |
+| `store.sqlite3`, при работе также `store.sqlite3-wal` и `store.sqlite3-shm` | сессии и что им сказано и к чему они привязаны, поручения, уведомления, запущенные программы, квитанции операций |
+| `shadow/<address>/<id>` | зарегистрированный текст каждой заметки: с ним сравнивают изменённый файл и его возвращает `revert` |
+| `digests.json`, `maps.json` | контрольные суммы уже прочитанных файлов и карты, чтобы не читать неизменённое заново |
+| `index/` | поисковый индекс |
+| `signals/` | по маленькому файлу на сессию, меняется, когда для неё есть новости |
+| `tasks/` | по файлу на каждую работающую операцию |
+| `lock`, `store.lock` | пустые файлы, на которых команды ждут друг друга |
 
-Without this folder nothing of the notes, maps and works is lost, and the next command makes a new one. What is lost: sessions have to be opened again, open assignments and notices are gone, and a note that was changed but not registered has no registered text to compare with. What can be made again, and how, is told in [Where is what stored, and what survives when it is lost](../architecture/stored-state.md).
+Без этой папки ни заметки, ни карты, ни работы не теряются, и следующая команда создаст новую. Теряется другое: сессии надо открывать заново, открытые поручения и уведомления исчезают, а у изменённой, но не зарегистрированной заметки не с чем сравнить. Что и как восстанавливается, сказано в заметке [о том, что где хранится](../architecture/stored-state.md).
 
-Do not put a project into a folder that is synchronized between machines while commands run on both: the store is a database, and the locks hold on one machine only. Use git to exchange a project.
+Не кладите проект в папку, которая синхронизируется между машинами, пока команды идут на обеих: хранилище это база данных, а замки действуют только на одной машине. Передавайте проект через git.
 
-## In the folders of the user
+## Чего FlowKit никогда не пишет
 
-| Folder | Usual place | Moved by |
-|---|---|---|
-| Configuration | `~/.config/flowkit/` | `XDG_CONFIG_HOME` |
-| Data | `~/.local/share/flowkit/` | `XDG_DATA_HOME` |
-| Cache | `~/.cache/flowkit/` | `XDG_CACHE_HOME` |
-
-| File or folder | Content |
-|---|---|
-| Configuration: [`config.yaml`](config-yaml.md) | Your settings for all projects |
-| Configuration: `secrets/` | Secrets for all your projects, one file each |
-| Configuration: `approvals/` | What you approved: projects, code of extensions, paths outside a project, uses of secrets, services. One file for each |
-| Data: `extensions/<id>/<version>/` | Installed extensions: a copy of each folder without hidden files, `__pycache__` and `node_modules` |
-| Data: `extensions/index.yaml` | For each installed version its source, checksum and time, and whether the source was given as a relative path |
-| Data: `sessions/` | Which project and folder each conversation works in. Dropped after 30 days without use |
-| Cache: `models/` | Models for search by meaning, about 140 to 350 megabytes each. `flowkit fetch-model` gets them again |
-
-FlowKit creates `secrets/` and `approvals/` as private: folders with the mode `0700`, files with `0600`. Do not edit approvals by hand. A file there that is a link or can be written by others, and a folder `approvals/` that others can read, are refused with `invalid_approvals`, because everything a program may do on this machine depends on it. Use the commands in [What must a person approve](approvals.md).
-
-One file lies outside these folders. [`service-enable`](services.md) writes `~/.config/systemd/user/flowkit-<program>-<12 hex digits>.service` for a program that systemd keeps running, and `service-disable` removes it. If `XDG_CONFIG_HOME` is set, `systemd/user/` lies there instead of in `~/.config`.
-
-Deleting the cache costs only a new download. Deleting the data folder removes installed extensions, which [`flowkit sync`](../reference/commands/project.md#sync) installs again for each project. Deleting the configuration folder takes back all approvals and deletes your secrets, which nothing brings back.
-
-### `FLOWKIT_HOME`
-
-If the variable `FLOWKIT_HOME` is set and not empty, all three folders are `config`, `data` and `cache` in it, and the XDG variables do not count. This gives a FlowKit that knows nothing of your usual one, for trials and tests:
-
-<!-- run -->
-```sh
-FLOWKIT_HOME=$(mktemp -d) flowkit status
-```
-<!-- output -->
-```
-root: /home/you/wiki
-approved: false
-hint: 'A person must review this project and run: flowkit allow'
-```
-
-The project is the same, but nobody has approved it there. The variable has to be set for every command that belongs to the trial, also for an agent and its server. Not moved by it are the project itself with its `.flowkit/`, and the files of systemd.
-
-The configuration has to lie outside the project (`invalid_approvals`), because otherwise a cloned project could bring its own approvals. And the places have to be absolute paths without `..`, also those of the XDG variables:
-
-<!-- run: fails -->
-```sh
-FLOWKIT_HOME=trial flowkit status
-```
-<!-- output -->
-```
-error:
-  code: invalid_path
-  message: User folders must be absolute and canonical.
-  details:
-    path: trial/config
-```
-
-## Which files FlowKit never writes
-
-FlowKit does not change the text of a note, except when you ask for it with `revert`. It does not write into the folder that `project.code` names, or into the configuration of the agent environment. A path outside the project is read or written only after a person has allowed it, see [Which paths may FlowKit read and write](paths.md). Handlers and programs of extensions are ordinary code and are not held to this: what they may do is decided when a person approves them.
+FlowKit не меняет текст заметки, кроме случая, когда вы сами просите об этом командой `revert`. Он не пишет в папку, названную в `project.code`, и в настройки среды агента. Путь вне проекта он читает и пишет только после разрешения человека, см. [пути](paths.md). Обработчики и программы расширений это обычный код, на них это не распространяется: что им можно, решается, когда человек их разрешает.

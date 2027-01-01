@@ -1,24 +1,42 @@
-# How do I connect another agent environment?
+# Как подключить другую среду агента?
 
-If the environment can start an MCP server, begin with `flowkit mcp` and the line in `AGENTS.md`; that needs no code. For more, that is an entry at the start, edits registered by themselves and a session key the agent never has to think of, you write one class derived from `Host` and name it in one table. This note does it for an invented environment, Pal, in a clone of FlowKit in `~/flowkit`. In the end a conversation in Pal opens a project, saves a note and calls a tool, all under one key.
+Если среда умеет запускать сервер MCP, начните с `flowkit mcp` и строки в `AGENTS.md`: кода для этого не нужно. Чтобы вводный текст приходил сам, правки регистрировались, а агент не думал о ключе сессии, напишите один класс, наследник `Host`, и внесите его в одну таблицу. Здесь это сделано для выдуманной среды Pal в копии репозитория FlowKit `~/flowkit`. В конце беседа в Pal открывает проект, сохраняет заметку и вызывает инструмент, и всё это под одним ключом.
 
-## First without code
+## Сначала без кода
 
-`flowkit mcp` serves any client that speaks MCP over standard input and output. The agent then has all tools. It passes its own key in `_session` and names the project in `project_root` if the server does not start inside it. In a shell every command works anyway: [How does an agent use FlowKit without a plugin?](work-without-plugin.md)
+`flowkit mcp` обслуживает любую программу, которая говорит по MCP через стандартный ввод и вывод. Агент получает все инструменты. Свой ключ он передаёт в `_session`, а проект называет в `project_root`, если сервер запущен не в нём. В оболочке и без того работает каждая команда: [работа без плагина](work-without-plugin.md).
 
-What is missing then is what only the environment can give: a moment before the first word, a sign that a file was saved, the identity of each agent. Look in its documentation for the answers to five questions, since they are the members of `Host`:
+Не хватает того, что может дать только сама среда: момента до первого слова, знака, что файл сохранён, и имени каждого агента. Найдите в её документации ответы на пять вопросов. Им соответствуют члены класса `Host`:
 
-| Question | Member | Default, if there is no answer |
+| Вопрос | Член класса | Если ответа нет |
 |---|---|---|
-| Does it run a program at certain events, and what does it send? | `hook(event, payload, services)` | Every event gets an empty answer |
-| Does a tool call carry the id of the conversation? | `call_key(meta)` | No. Then the key comes from `_session` or the process |
-| Can a hook change the arguments of a tool call? | `fills_session_key = True`, and `hook` does it | `False`: the entry tells the agent its key |
-| Do the variables of a started process name the conversation or the project? | `process_key(environ)`, `process_folder(environ)` | No key; the working folder of the server |
-| How long may a call last, and does it read extra data of tools? | `call_seconds`, `tool_meta` | No limit, nothing extra |
+| Запускает ли среда программу при своих событиях и что ей передаёт? | `hook(event, payload, services)` | на каждое событие пустой ответ |
+| Несёт ли вызов инструмента номер беседы? | `call_key(meta)` | нет; тогда ключ берётся из `_session` или из процесса |
+| Может ли хук менять аргументы вызова? | `fills_session_key = True`, а меняет их `hook` | `False`: вводный текст называет агенту его ключ |
+| Названы ли беседа или проект в переменных запущенного процесса? | `process_key(environ)`, `process_folder(environ)` | ключа нет; рабочая папка сервера |
+| Сколько может длиться вызов и читает ли среда дополнительные данные инструментов? | `call_seconds`, `tool_meta` | предела нет, дополнений нет |
 
-`name` is the last member. It stands on the command line and at the beginning of each key.
+Последний член, `name`, — имя среды. Оно стоит в командной строке и в начале каждого ключа.
 
-Pal has two events. `hello` comes when a conversation begins, `saved` after its editor wrote a file. Both send JSON with the number of the conversation and the folder. What Pal should tell the agent is expected as `{"tell": "…"}`. Every tool call carries the number in `_meta.talk`, and Pal waits 60 seconds for an answer.
+У Pal два события. `hello` приходит, когда начинается беседа, `saved` — когда его редактор записал файл. Оба передают JSON с номером беседы и папкой. То, что надо сказать агенту, Pal ждёт в виде `{"tell": "…"}`. Каждый вызов инструмента несёт номер беседы в `_meta.talk`, а ответа Pal ждёт 60 секунд.
+
+```mermaid
+sequenceDiagram
+    participant p as Pal
+    participant h as Хук
+    participant s as Сервер MCP
+    participant k as FlowKit
+    p->>h: hello, беседа 7, папка
+    h->>k: запомнить проект для pal:7, дать вводный текст
+    h-->>p: tell
+    p->>h: saved, беседа 7, файл
+    h->>k: зарегистрировать под ключом pal:7
+    p->>s: вызов инструмента, talk 7
+    s->>k: выполнить в проекте, записанном для pal:7
+    s-->>p: ответ
+```
+
+Хук и сервер встречаются только на ключе `pal:7`. Если они построят его по-разному, сервер не найдёт проект.
 
 <!-- setup
 shim="$(command -v flowkit)"
@@ -40,9 +58,10 @@ flowkit connect core robotics --name robotics --description "Wiki about robots"
 flowkit register robotics claims/grip.md --about "Why the gripper slips"
 cd ~/flowkit
 -->
-## 1. Write the module
 
-This is `flowkit/adapters/pal/host.py`:
+## 1. Напишите модуль
+
+Это `flowkit/adapters/pal/host.py`:
 
 <!-- file: flowkit/adapters/pal/host.py -->
 ```python
@@ -107,16 +126,16 @@ def _saved(payload: Mapping[str, Any], services: Services) -> Reply:
     return _tell(Message(fit_lines(text, _BUDGET, "The message was cut here.")))
 ```
 
-Nothing in it opens a project, compares files or writes a sentence about notes. `session_entry` and `register_edits` do this for every environment. The module picks fields out of the payload and puts a text into the form Pal expects.
+Модуль не открывает проект, не сравнивает файлы и не сочиняет фраз о заметках: для всех сред это делают `session_entry` и `register_edits`. Он выбирает поля из сообщения и придаёт тексту вид, которого ждёт Pal.
 
-Two rules matter more than the rest:
+Два правила важнее остальных:
 
-- **One agent, one key.** `hook` and `call_key` must build the same key for the same agent, with `agent_key`. If they differ, the tool call does not find the project that the hook remembered, and an agent's own edits look like somebody else's.
-- **Confirm after writing.** Pass `message.confirm` on in the `Reply`. The runner calls it when the text has left the process. If you drop it, the agent gets the same entry again and again; if you call it yourself before that, a lost text counts as told.
+- **Один агент — один ключ.** `hook` и `call_key` должны строить для одного агента одинаковый ключ, оба через `agent_key`. Иначе вызов инструмента не найдёт проект, который запомнил хук, а собственные правки агента будут выглядеть чужими.
+- **Подтверждать после отправки.** Передайте `message.confirm` дальше в `Reply`. Его вызовут, когда текст покинет процесс. Если его потерять, агент будет получать один и тот же вводный текст снова и снова. Если вызвать его самому раньше, пропавший текст будет считаться рассказанным.
 
-## 2. Name it in the table
+## 2. Внесите среду в таблицу
 
-`HOSTS` in `flowkit/adapters/hosts.py` holds one object of each class. The edit adds an import and the object:
+В `HOSTS` из `flowkit/adapters/hosts.py` лежит по одному объекту каждого класса. Правка добавляет импорт и объект:
 
 <!-- run -->
 ```sh
@@ -135,11 +154,11 @@ from .pal import PalHost
 HOSTS: Mapping[str, Host] = MappingProxyType({host.name: host for host in (ClaudeHost(), CodexHost(), PalHost())})
 ```
 
-`flowkit hook pal <event>` and `flowkit mcp pal` exist from now on. The parser takes the names from the table.
+С этого момента есть `flowkit hook pal <event>` и `flowkit mcp pal`: командная строка берёт имена из таблицы.
 
-## 3. Play the environment
+## 3. Сыграйте роль среды
 
-No environment is needed to try it: a hook is a program that reads JSON. In `~/trial` there is a project with the instance `robotics`. First the conversation number 7 begins:
+Сама среда для пробы не нужна: хук — это программа, которая читает JSON. В `~/trial` лежит проект с экземпляром `robotics`. Сначала начинается беседа номер 7:
 
 <!-- run -->
 ```sh
@@ -155,9 +174,9 @@ python -c 'import json; print(json.load(open("hello.json"))["tell"])' | tail -4
 FlowKit commands are available as tools named `flowkit_<command>`. The FlowKit session key of this agent is `pal:7`; every call takes it as `_session`, the command line as `--session`. Every subagent has its own key, `pal:<number>`; `flowkit_assignments_create` with `delegate` hands it work.
 ```
 
-Before these lines stands the entry of the project. The last paragraph names the key, because Pal cannot fill it in by itself. For an environment that sends the key with each call the agent may ignore it.
+Перед этими строками стоит вводный текст проекта. Последний абзац называет ключ, потому что вписать его сам Pal не может. Если среда передаёт ключ с каждым вызовом, агенту не нужно о нём думать.
 
-Now Pal's editor saves a new note that mentions the first one:
+Теперь редактор Pal сохраняет новую заметку, которая ссылается на первую:
 
 <!-- run -->
 ```sh
@@ -170,7 +189,7 @@ echo "{\"talk\": \"7\", \"folder\": \"$PWD\", \"file\": \"robotics/claims/sensor
 {"tell": "FlowKit registered the edit in `robotics`. The kernel reports:\n- `sensor` (claims/sensor.md, edition 1)\n  - the text links to `grip` (line 1) without a relation in the map; `link` adds one"}
 ```
 
-And the agent calls a tool. The server is started in another folder on purpose:
+И агент вызывает инструмент. Сервер намеренно запущен в другой папке:
 
 <!-- run -->
 ```sh
@@ -186,42 +205,8 @@ instances:
   unchanged: 2
 ```
 
-**You are done when** this works: the server found the project although nobody named it. It knows it by the key `pal:7`, for which the hook `hello` has left a note in the data folder of the user. And both notes are `unchanged`, so the hook has registered the saved one.
+**Всё готово, если это сработало.** Сервер нашёл проект, хотя его никто не назвал: по ключу `pal:7` он прочёл запись, которую оставил хук `hello`. Обе заметки `unchanged`, значит, хук зарегистрировал сохранённую.
 
-## 4. Make the plugin
+## Что дальше
 
-The rest is not Python. Put into `plugins/pal/` what Pal reads: its manifest, the list of its events with the command to run, the MCP server, and the start script, which you can take from `plugins/claude/scripts/launch.sh` as it is. Copy the skill `skills/flowkit/SKILL.md` too if Pal has something of this kind. Set the time limits of the hooks with care: registering an edit may run an operation of a change rule, so the plugins that exist allow 330 s after an edit and 10 to 30 s for the other events.
-
-Add tests in `tests/adapters`. `tests/adapters/fake_host.py` and `test_adapter_new_host.py` show a small one; `test_adapter_claude.py` shows how to check a wrapper against messages copied from the documentation of the environment. Say in the documents what was tried in the real program and what was only tested against its description.
-
-## When something is wrong with an event
-
-Pal sends a number instead of a text in `folder`, or the project map is damaged. What happens then does not depend on your module:
-
-<!-- run: fails -->
-```sh
-cd ~/trial
-echo '{"talk": "7", "folder": 12}' | flowkit hook pal hello
-```
-
-<!-- output -->
-```
-flowkit hook: The event has no folder.
-```
-
-The runner reports the failure on its error output and ends with 1. No text reached the agent, nothing was confirmed, and the session goes on without an entry; the agent can call `flowkit_open` itself. An exception in a handler never blocks the environment, so do not catch errors in your module to keep it alive. Raise `InvalidPayload` when the message is not what the documentation promises.
-
-An error of a command is something else. If `register` is refused, `register_edits` returns the reason as a text for the agent, and the hook ends normally.
-
-## Other events you may have
-
-| Event of the environment | Function in `adapters/common/` |
-|---|---|
-| A subagent starts | `worker_entry` in `entry.py`. Give the subagent a key of its own: `agent_key(name, talk, worker)` |
-| A file is about to be edited, and the edit can be stopped | `warn_before_edits` in `registration.py`. An empty text means: let it through |
-| A watched file changed | `watch_paths` and `news_after` in `watching.py`. Return the text as `Reply(wake=…, confirm=…, finish=…)` |
-| The history was shortened or cleared, or an old conversation is resumed | `session_entry` with the source `compact`, `clear` or `resume`: it forgets what was told and gives the entry anew |
-
-If the environment has no way to wake an idle agent, leave it out. The agent then uses `wait`, and `call_seconds` makes sure that a call ends 10 seconds before the environment gives up.
-
-A line that you would have to write for the next environment too belongs into `adapters/common`. A line that an agent in a bare shell needs belongs into the kernel: [What does a wrapper do, and what does the kernel not leave to it?](../architecture/wrappers.md) What each environment gives an agent today is listed in [What works by itself in Claude Code, in Codex and in a shell?](../contracts/environments.md)
+Пока роль Pal играли вы сами. Чтобы хуки запускала среда, нужен плагин, а другие её события дают агенту больше: [как довести обёртку до плагина](finish-wrapper.md). Чего обёртке делать нельзя, объяснено в [устройстве обёрток](../architecture/wrappers.md#чего-ядро-не-отдаёт).

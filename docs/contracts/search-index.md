@@ -1,22 +1,38 @@
-# When is the search index up to date?
+# Когда поисковый индекс актуален?
 
-For search by words it is up to date in every answer: before it searches, `flowkit search` compares the index with the maps and reads what has changed since, for example after `git pull`. For search by meaning a vector has to be computed for every part of a note, and that takes time. A search spends about two seconds on it, finds the remaining parts by words, and says under `waiting` how many there are. `flowkit index sync` computes all of them. Nobody has to call `index` for correct results by words.
+Для поиска по словам он актуален в каждом ответе: перед поиском `flowkit search` сравнивает индекс с картами и дочитывает изменившееся, например после `git pull`. Для смыслового поиска на каждый кусок заметки надо посчитать вектор, а это не быстро. Поиск тратит на это около двух секунд, остальное находит по словам и сообщает в `waiting`, сколько кусков осталось. Все векторы считает `flowkit index sync`. Ради правильной выдачи по словам вызывать `index` не нужно никому.
 
-The index lies in `.flowkit/index/`. It is made from the notes, belongs to this machine and [never goes into git](folders-and-files.md). Deleting it costs only the time to build it again.
+Индекс лежит в `.flowkit/index/`. Он строится из заметок, принадлежит этой машине и [никогда не попадает в git](folders-and-files.md). Если его удалить, потеряется только время на пересборку.
 
-## What brings it up to date
+## Что обновляет индекс
 
-| Event | Words | Meaning |
+| Событие | Слова | Смысл |
 |---|---|---|
-| A command that changes the map: `register`, `accept`, `describe`, `move`, `forget` | At once | Parts that are gone are removed; nothing is computed |
-| `flowkit search` | Everything that differs from the maps | About two seconds of work, at least one batch, on the instances that are searched |
-| `flowkit index sync` | Everything, in all instances | Everything that is missing |
-| `flowkit index rebuild` | Everything again | Everything again |
-| Changing the model | Nothing | All vectors are out of date |
+| Команда, меняющая карту: `register`, `accept`, `describe`, `move`, `forget` | Сразу | Исчезнувшие куски убираются; ничего не считается |
+| `flowkit search` | Всё, что расходится с картами | Около двух секунд работы, минимум одна пачка, по экземплярам, где ищут |
+| `flowkit index sync` | Всё, во всех экземплярах | Всё недостающее |
+| `flowkit index rebuild` | Всё заново | Всё заново |
+| Смена модели | Ничего | Все векторы устарели |
 
-A registration waits at most one second if another process is using the index, and a failure of the index never makes it fail. The next search repairs what was missed.
+```mermaid
+flowchart LR
+  reg["register, accept, move и другие"]
+  find["flowkit search"]
+  sync["flowkit index sync"]
+  words["Слова в индексе"]
+  vec["Векторы в индексе"]
+  reg -- "сразу" --> words
+  find -- "всё изменившееся" --> words
+  find -- "около двух секунд" --> vec
+  sync -- "всё" --> words
+  sync -- "всё недостающее" --> vec
+```
 
-What counts is the [registered text](registration.md). An edit is found after it was registered, not before:
+Слова догоняются полностью в каждом из трёх случаев, а векторы целиком считает только `sync` (и `rebuild`).
+
+Регистрация ждёт не больше секунды, если индекс занят другим процессом, и сбой индекса не делает её неудачной. Пропущенное исправит следующий поиск.
+
+Считается только [зарегистрированный текст](registration.md). Правка находится после регистрации, а не раньше:
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -44,9 +60,9 @@ results:
 - ref: grip
 ```
 
-If the text of the registered edition is not kept on this machine, for example in a fresh clone with an edited file, the file as it is now stands in for it until the note is registered.
+Если текста зарегистрированной редакции на этой машине нет, например в свежем клоне с изменённым файлом, вместо него до регистрации берётся файл как есть.
 
-An instance that was disconnected leaves the index. One whose map cannot be read keeps what the index has of it, and the search names it under `unreadable`.
+Отключённый командой экземпляр уходит из индекса. Экземпляр, чью карту не прочитать, сохраняет то, что уже есть в индексе, а поиск называет его в `unreadable`.
 
 ## `flowkit index`
 
@@ -71,57 +87,57 @@ methods:
     enable: flowkit config search.semantic local
 ```
 
-The one outdated document here is the work that was closed: registering a note updates its entry in the index at once, closing a work does not, and the next search or `sync` picks it up.
+Устаревший документ здесь — закрытая работа. Регистрация заметки обновляет её в индексе сразу, а закрытие работы нет: это сделает следующий поиск или `sync`.
 
-`status` is the default and changes nothing. The index always covers all instances and the closed works, whatever a search looks at.
+`status` выполняется по умолчанию и ничего не меняет. Индекс всегда охватывает все экземпляры и закрытые работы, где бы ни искали.
 
-| Field | `status` | `sync`, `rebuild` | Meaning |
+| Поле | `status` | `sync`, `rebuild` | Значение |
 |---|---|---|---|
-| `outdated` | yes | no | Documents that differ from the maps now |
-| `updated`, `removed` | no | yes | Documents that were read again, and that left the index |
-| `documents` | yes | yes | Notes and closed works in the index |
-| `skipped` | yes | yes | Files that are registered and cannot be searched |
-| `chunks` | yes | yes | The parts the documents are cut into |
-| `methods` | yes | yes | For each method `available`, or `code`, `message` and `enable`. With meaning also `embedder`, `embedded_chunks` and, after a run, `embedded_now` |
-| `waiting` | if any | if any | Parts without a vector: `chunks` and a `message` with the time they will take |
+| `outdated` | да | нет | Документы, расходящиеся с картами сейчас |
+| `updated`, `removed` | нет | да | Документы, прочитанные заново и убранные из индекса |
+| `documents` | да | да | Заметки и закрытые работы в индексе |
+| `skipped` | да | да | Зарегистрированные файлы, которые нельзя искать |
+| `chunks` | да | да | Куски, на которые разрезаны документы |
+| `methods` | да | да | По каждому способу `available` или `code`, `message` и `enable`. Для смысла ещё `embedder`, `embedded_chunks`, а после прогона `embedded_now` |
+| `waiting` | если есть | если есть | Куски без вектора: `chunks` и `message` с временем, которое они займут |
 
-A file is skipped if it is larger than 4 MiB, holds a zero byte or is not UTF-8. It stays a registered note, only search does not see it.
+Файл пропускается, если он больше 4 MiB, содержит нулевой байт или не в UTF-8. Он остаётся зарегистрированной заметкой, его не видит только поиск.
 
-## Computing vectors takes time
+## Подсчёт векторов долгий
 
-`sync` can run for minutes in a large project, so it is made to be interrupted:
+В большом проекте `sync` может идти минуты, поэтому его можно прерывать:
 
-- Every batch is stored as soon as it is ready. Ctrl+C, a cancelled call or a crash loses at most the batch being computed; the next run goes on from there.
-- `--seconds <n>` stops soon after that time. The limit is looked at between batches, and the words are always brought up to date completely, so a run can take somewhat longer.
-- In a terminal it shows how many parts are ready and about how many minutes are left. The estimate uses the pace of this machine once 16 parts were timed, before that the pace measured for the model.
-- Other commands work meanwhile. A note registered during a run is left for the next one.
+- Каждая пачка сохраняется, как только готова. Ctrl+C, отменённый вызов или падение теряют не больше текущей пачки; следующий прогон продолжит с этого места.
+- `--seconds <n>` останавливает вскоре после этого времени. Предел проверяется между пачками, а слова всегда обновляются полностью, так что прогон может чуть затянуться.
+- В терминале видно, сколько кусков готово и примерно сколько минут осталось. Оценка берёт темп этой машины после 16 замеренных кусков, до того — темп, измеренный для модели.
+- Остальные команды тем временем работают. Заметка, зарегистрированная во время прогона, достанется следующему.
 
-`waiting` appears in the answers of `search` and `index`, and also when `fetch-model` or a change of a search setting creates work. Its message names the command `flowkit index sync`.
+`waiting` есть в ответах `search` и `index`, а ещё когда `fetch-model` или смена настройки поиска создают работу. Его сообщение называет команду `flowkit index sync`.
 
-## What is computed again
+## Что считается заново
 
-A vector is kept for the text of a part together with the exact model that made it. So:
+Вектор хранится за текстом куска вместе с точной моделью, которая его посчитала. Поэтому:
 
-| Change | Computed again |
+| Изменение | Пересчитывается |
 |---|---|
-| A few words in a long note | The parts whose text changed |
-| Another path, id or type | Nothing |
-| Another `about` or title of the note | All parts of this note, because both stand in the text of every part |
-| Another model, another revision of it, or another remote service | Everything |
+| Несколько слов в длинной заметке | Куски, чей текст изменился |
+| Другой путь, имя или тип | Ничего |
+| Другие `about` или заголовок заметки | Все её куски, потому что оба входят в текст каждого |
+| Другая модель, другая её ревизия или другой внешний сервис | Всё |
 
-Going back to a former model computes everything again too; vectors of two models are not kept side by side.
+Возврат к прежней модели тоже пересчитывает всё: векторы двух моделей рядом не хранятся.
 
-## Repair
+## Починка
 
-A damaged index is noticed when it is opened and built anew. `flowkit index rebuild` does the same by hand; it deletes the vectors as well, so with a model it can take long. Use it when an answer names it under `enable`, not as a routine: `sync` finds everything that a rebuild would find.
+Повреждённый индекс замечают при открытии и строят заново. `flowkit index rebuild` делает то же вручную; он удаляет и векторы, поэтому с моделью может идти долго. Используйте его, когда ответ называет его в `enable`, а не на всякий случай: `sync` находит всё, что нашла бы пересборка.
 
-| Code | Meaning | What to do |
+| Код | Значение | Что делать |
 |---|---|---|
-| `store_busy` | Another process has held the index for 15 seconds | Repeat the call |
-| `index_error` | The index cannot be read or written | `flowkit index rebuild` |
-| `embedding_failed` | The model or the service failed, or gives vectors of another length than before | Read the message; in the last case `flowkit index rebuild` |
-| `unsafe_store` | A symbolic link stands where a file of the index should be | Remove it; FlowKit does not follow it |
-| `schema_validation` | `--seconds` is below 1 | Correct it |
+| `store_busy` | Другой процесс держит индекс уже 15 секунд | Повторить вызов |
+| `index_error` | Индекс нельзя прочитать или записать | `flowkit index rebuild` |
+| `embedding_failed` | Отказала модель или сервис, либо векторы другой длины, чем раньше | Прочитать сообщение; в последнем случае `flowkit index rebuild` |
+| `unsafe_store` | На месте файла индекса стоит символическая ссылка | Удалить её; FlowKit по ней не идёт |
+| `schema_validation` | `--seconds` меньше 1 | Исправить |
 
 <!-- run: fails -->
 ```sh
@@ -139,10 +155,10 @@ error:
     constraint: minimum
 ```
 
-A trouble with vectors never stops search by words. It stands in the answer under `methods` or `unavailable`.
+Беда с векторами никогда не останавливает поиск по словам. Она видна в ответе в `methods` или `unavailable`.
 
-## What is not guaranteed
+## Что не гарантируется
 
-Search by meaning is incomplete as long as `waiting` is there, and the answer does not say which notes are missing by meaning. Text that is in no registered note is never found, even if it stands in the instance. Two machines may give slightly different orders, because one of them has all vectors and the other has not.
+Пока есть `waiting`, смысловой поиск неполон, и ответ не говорит, каких именно заметок по смыслу не хватает. Текст, которого нет ни в одной зарегистрированной заметке, не находится никогда, даже если лежит в экземпляре. Две машины могут дать чуть разный порядок, если на одной посчитаны все векторы, а на другой нет.
 
-To check the index itself, compare `flowkit index status` after a `sync`: `outdated` must be 0, and with a working model `embedded_chunks` must equal `chunks` and `waiting` be absent. If a `rebuild` changes the results of a search by words, `sync` has missed something, and that is a defect.
+Чтобы проверить сам индекс, сравните `flowkit index status` после `sync`: `outdated` должен быть 0, а с работающей моделью `embedded_chunks` равен `chunks` и `waiting` нет. Если `rebuild` меняет выдачу поиска по словам, значит, `sync` что-то пропустил, и это дефект.

@@ -1,12 +1,21 @@
-# How do I publish a version whose state has another form?
+# Как выпустить версию, у которой состояние другой формы?
 
-Raise `version`, declare an operation under `migrate` that turns the old form into the new one, and test the upgrade on a copy of a project with real state. `flowkit upgrade` runs that operation for every instance with the inputs `from` and `to` and the state as the old version left it, checks what it returns against the new contracts, and switches all instances that can be loaded, or none ([what upgrade guarantees](../contracts/upgrading-extensions.md)).
+Поднимите `version`, объявите под `migrate` операцию, которая переводит старую форму в новую, и проверьте обновление на копии проекта с настоящим состоянием. `flowkit upgrade` запускает эту операцию для каждого экземпляра с входами `from` и `to` и состоянием, каким его оставила старая версия, проверяет ответ по новым контрактам и переключает все экземпляры, которые можно загрузить, или ни одного ([гарантии обновления](../contracts/upgrading-extensions.md)).
 
-In version 1.0.0 of `decisions` a question is `waiting`, `deciding` or `decided`. Version 2.0.0 keeps only `open` and `decided`.
+```mermaid
+flowchart TB
+    old["Состояние экземпляра<br/>в старой форме"] -->|"from, to, state"| op["Операция migrate"]
+    op -->|"изменённые части"| check["Проверка по<br/>новым контрактам"]
+    check -->|"прошли все экземпляры"| write["Запись и переключение"]
+```
 
-## Starting state
+Операция только предлагает новое состояние, а проверяет и записывает его FlowKit.
 
-Version 1.0.0 is installed and two instances use it. Each holds a question:
+Пример: в версии 1.0.0 расширения `decisions` вопрос бывает `waiting`, `deciding` или `decided`. В 2.0.0 остаются только `open` и `decided`.
+
+## С чего начинаем
+
+Версия 1.0.0 установлена, ею пользуются два экземпляра, и в каждом по вопросу:
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -62,11 +71,11 @@ state:
       status: deciding
 ```
 
-A project that uses the folder of the extension itself has no fixed version, so `flowkit upgrade` refuses it with `invalid_request`. To try an upgrade there, first [move the project to the installed old version](try-extension-folder.md), before you change the folder.
+Проект, который берёт расширение прямо из его папки, не имеет постоянной версии, и `flowkit upgrade` отказывает ему с `invalid_request`. Чтобы попробовать обновление там, сначала [переведите проект на установленную старую версию](try-extension-folder.md), пока папка не изменена.
 
-## A changed version needs a new number
+## Изменённой версии нужен новый номер
 
-Change the contract and try to install the folder as it is:
+Измените контракт и попробуйте установить папку как есть:
 
 <!-- run: fails -->
 ```sh
@@ -83,9 +92,9 @@ error:
 ...
 ```
 
-A version means one content. Raise `version` with every change that you hand out.
+Одна версия — одно содержимое.
 
-## The migration
+## Перенос состояния
 
 <!-- file: extensions/decisions/extension.yaml -->
 ```yaml
@@ -125,7 +134,7 @@ properties:
 properties: {}
 ```
 
-The first try renames only `waiting`:
+Первая попытка переименовывает только `waiting`:
 
 <!-- file: extensions/decisions/operations/migrate.py -->
 ```python
@@ -141,155 +150,17 @@ for item in questions.values():
 json.dump({"result": {}, "state": {"questions": questions}}, sys.stdout)
 ```
 
-The migration is an ordinary [operation](write-operation.md) with these rules:
-
-- It gets the state of one instance, all parts, also those that the instance has switched off. It returns under `state` every part that has to change, each one complete.
-- It may not use [secrets](use-secret-in-extension.md), and it may not return a part that the new version does not declare.
-- `from` can be any older version, and also a newer one when an owner goes back to this version. Accept every older one, and let state that is already in the new form come out unchanged.
-- To rename a part, return its content under the new name. The file of the old part stays in the folder, and FlowKit no longer reads it.
-- A part that does not change needs no mention. A new version whose contracts still accept the old state, for example with a new optional field, needs no migration at all.
-
-## Test it on a copy
-
-The person who upgrades cannot repair your handler, so try it first on a copy of a project that has real state. The copy is another folder, so it needs its own approval with `flowkit allow`. Installing a version changes no project; each project stays on its version until `upgrade`.
-
 <!-- run -->
 ```sh
 flowkit validate extensions/decisions
-cp -r ~/wiki ~/wiki-copy && cd ~/wiki-copy
-flowkit allow
-flowkit install ~/wiki/extensions/decisions
 ```
 
-<!-- output -->
-```
-valid: true
-extension: decisions@2.0.0
-...
-extension: decisions@2.0.0
-...
-status: installed
-...
-approved_operations:
-- name: migrate
-  description: Bring the list of questions into the form of this version
-  handler: operations/migrate.py
-```
+Перенос — обычная [операция](write-operation.md) с такими правилами:
 
-<!-- run: fails -->
-```sh
-flowkit upgrade decisions
-```
+- Она получает состояние одного экземпляра, все части, в том числе выключенные в нём. В `state` возвращает каждую часть, которую надо изменить, целиком.
+- Ей нельзя пользоваться [секретами](use-secret-in-extension.md) и нельзя возвращать часть, которой новая версия не объявляет.
+- `from` может быть любой старой версией и даже более новой, когда владелец возвращается на эту. Принимайте все старые, а состояние уже в новой форме отдавайте без изменений.
+- Чтобы переименовать часть, верните её содержимое под новым именем. Файл старой части остаётся в папке, и FlowKit его больше не читает.
+- Неизменную часть можно не упоминать. Если контракты новой версии принимают старое состояние (например, добавилось необязательное поле), перенос не нужен вовсе.
 
-<!-- output -->
-```
-...
-error:
-  code: upgrade_failed
-  message: 'Nothing was changed. software cannot move to decisions@2.0.0: questions.ci/status: ''deciding'' is not one of [''open'', ''decided'']'
-...
-```
-
-The migration forgot `deciding`. `details.instances` names every instance that cannot move, with the reason. Nothing was switched, `choices` included, although its state could move:
-
-<!-- run -->
-```sh
-flowkit state choices questions
-grep -A2 '^  decisions' flowkit.yaml
-```
-
-<!-- output -->
-```
-instance: choices
-state:
-  questions:
-    dds:
-      question: Какой DDS взять?
-      status: waiting
-  decisions:
-    version: 1.0.0
-    source: extensions/decisions
-```
-
-Fix the handler. The faulty 2.0.0 is installed, so the same number with other content is refused again. No project uses it yet, so remove it, install and upgrade the copy:
-
-<!-- run -->
-```sh
-sed -i 's/if item\["status"\] == "waiting":/if item["status"] in ("waiting", "deciding"):/' ~/wiki/extensions/decisions/operations/migrate.py
-flowkit uninstall decisions@2.0.0
-flowkit install ~/wiki/extensions/decisions
-flowkit upgrade decisions
-flowkit state software questions
-```
-
-<!-- output -->
-```
-...
-extension: decisions
-from: 1.0.0
-to: 2.0.0
-status: upgraded
-instances:
-- instance: choices
-  migrated: true
-- instance: software
-  migrated: true
-replacements_to_review: []
-code_approved: true
-instance: software
-state:
-  questions:
-    ci:
-      question: Где собирать?
-      status: open
-```
-
-Once a version has left your machine, do not reuse its number: publish 2.0.1.
-
-## Upgrade the real project
-
-<!-- run -->
-```sh
-cd ~/wiki && flowkit upgrade decisions
-flowkit state choices questions
-```
-
-<!-- output -->
-```
-Switch the instances of an extension in this project to another version; its operation migrate may change their state:
-...
-Type yes to go on: yes
-extension: decisions
-from: 1.0.0
-to: 2.0.0
-status: upgraded
-instances:
-- instance: choices
-  migrated: true
-- instance: software
-  migrated: true
-...
-      status: open
-```
-
-The goal is reached: every instance of the project uses 2.0.0 and its state has the new form. The changed `state/` files and `flowkit.yaml` are ordinary changes to review and commit.
-
-## There is no way back by default
-
-The owner can name an older version with `--to`. That runs the migration of the *target* version, and 1.0.0 has none, so its contracts must accept the state as it is now:
-
-<!-- run: fails -->
-```sh
-flowkit upgrade decisions --to 1.0.0
-```
-
-<!-- output -->
-```
-...
-error:
-  code: upgrade_failed
-  message: 'Nothing was changed. choices cannot move to decisions@1.0.0: questions.dds/status: ''open'' is not one of [''waiting'', ''deciding'', ''decided'']'
-...
-```
-
-So tell owners to commit before they upgrade. How they upgrade, compare replaced texts and go back is in [moving a project to a new version](upgrade-extension.md).
+Дальше — [проверка переноса на копии и само обновление](test-migration.md).

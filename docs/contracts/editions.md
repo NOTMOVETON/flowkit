@@ -1,8 +1,17 @@
-# When is the text of an old edition kept?
+# Когда сохраняется текст старой редакции?
 
-FlowKit keeps the text of an edition for as long as something names this edition: a link `id@N` in any map of the project, or the materials of a closed work. The copy is made at the moment when the edition is named, and only the current edition can be named for the first time. When the last such reference is removed, the copy is deleted. An edition that nobody named leaves nothing but its number; its text is the business of git.
+FlowKit хранит текст редакции, пока что-то называет эту редакцию: ссылка `id@N` в любой карте проекта или материалы закрытой работы. Копия делается в тот момент, когда редакцию называют, а впервые назвать можно только текущую. Когда убрана последняя такая ссылка, копия удаляется. От редакции, которую никто не назвал, остаётся один номер, а её текст — дело git.
 
-What an edition is and when to name one is in [What is an edition](../concepts/edition.md).
+Что такое редакция и когда её называть, сказано в [заметке о редакции](../concepts/edition.md).
+
+```mermaid
+stateDiagram-v2
+    state "Только номер" as number
+    state "Копия в архиве" as kept
+    [*] --> number
+    number --> kept: link или закрытие работы назвали текущую редакцию
+    kept --> number: убрана последняя ссылка на неё
+```
 
 <!-- run -->
 ```sh
@@ -28,19 +37,19 @@ archived_editions:
 - robotics:dds@1
 ```
 
-The copy lies in the archive of the instance that owns the note, not of the one that names it: `robotics/archive/editions/dds/1.md`. The path is `<archive>/editions/<id>/<N><ending of the file>`, and the archive is the folder `archive` unless `places` in `instance.yaml` names another one. The copy has the exact bytes of the file. It is an ordinary file of the project: commit it, so that the text is there on other machines too.
+Копия лежит в архиве экземпляра, которому принадлежит заметка, а не того, что её называет: `robotics/archive/editions/dds/1.md`. Путь — `<archive>/editions/<id>/<N><ending of the file>`, где архив — папка `archive`, если `places` в `instance.yaml` не называет другую. Копия содержит точные байты файла. Это обычный файл проекта: закоммитьте его, чтобы текст был и на других машинах.
 
-## Which edition can be named
+## Какую редакцию можно назвать
 
-| Reference in `link` or `read` | Condition | Result |
+| Ссылка в `link` или `read` | Условие | Результат |
 |---|---|---|
-| `dds@N`, N is kept in the archive | Nothing more | Accepted; the copy is used |
-| `dds@N`, N is the current edition | Its text is available: the file has the registered text, or this machine has its copy in `.flowkit/shadow` | Accepted; `link` copies the text to the archive |
-| `dds@N` in every other case | An older edition nobody has named, a number that was never reached, or a current text that is not available | `edition_unavailable`; `current` tells the current number |
+| `dds@N`, и N лежит в архиве | Других нет | Принимается, берётся копия |
+| `dds@N`, и N — текущая | Её текст доступен: в файле зарегистрированный текст или на машине есть копия в `.flowkit/shadow` | Принимается; `link` кладёт текст в архив |
+| `dds@N` во всех остальных случаях | Старая редакция, которую никто не называл, номер, которого ещё не было, или недоступный текущий текст | `edition_unavailable`, в `current` текущий номер |
 
-The second row also holds while the file has an edit that is not registered. The pin then gets the registered text, not what is in the file now. It fails if the machine has no copy of the registered text, as after a fresh clone in which the file was edited before the first check.
+Вторая строка действует и пока в файле есть незарегистрированная правка: ссылка получает зарегистрированный текст, а не то, что в файле сейчас. Не получится, если на машине нет копии, например после свежего клона, где файл поправили до первой проверки.
 
-**A file over 16 MiB can never be named with an edition**, not even unchanged, because FlowKit keeps no copies of such files. `link` and `read` give `edition_unavailable`, although the number is the current one. A work that has such a note among its materials cannot be closed for the same reason; take the material out with `materials-=<reference>` in the command that closes it.
+**Файл больше 16 МиБ нельзя назвать с редакцией никогда**, даже неизменённый: копий таких файлов FlowKit не держит. `link` и `read` отвечают `edition_unavailable`, хотя номер текущий. По той же причине нельзя закрыть работу, в материалах которой есть такая заметка: уберите материал аргументом `materials-=<reference>` в команде закрытия.
 
 <!-- run -->
 ```sh
@@ -65,7 +74,7 @@ archived: true
 file: /home/you/wiki/robotics/archive/editions/dds/1.md
 ```
 
-Edition 1 can be read, because a link names it. Edition 2 differs in one condition: nobody named it while it was current.
+Редакцию 1 можно прочитать: её называет ссылка. У редакции 2 одно отличие: пока она была текущей, её никто не назвал.
 
 <!-- run: fails -->
 ```sh
@@ -82,22 +91,22 @@ error:
     current: 3
 ```
 
-Nothing has changed: no link was added, no file was written. Retrying does not help. Pin the current edition, link without an edition, or look for the old text in the history of git.
+Ничего не изменилось, повторять бесполезно. Закрепите текущую редакцию, поставьте ссылку без номера или ищите старый текст в истории git.
 
-## What counts as naming an edition
+## Что считается ссылкой на редакцию
 
-| Reference | Keeps the text |
+| Где | Сохраняет текст |
 |---|---|
-| A map link `id@N` or `address:id@N`, from the same or another instance, also from a broken instance whose map can be read | yes |
-| `materials` of a closed work. Closing pins each material to its current edition, see [What rules does a work follow](works.md) | yes |
-| `materials` of an open work | no, they follow the current edition |
-| A map link without an edition | no |
-| `@1` written in a text, or a link in a text | no |
-| Reading `dds@1` | no |
+| Ссылка в карте `id@N` или `address:id@N` из того же или другого экземпляра, в том числе из сломанного, если его карта читается | да |
+| `materials` закрытой работы: при закрытии каждый материал закрепляется на текущей редакции, см. [закрытие работы](works.md) | да |
+| `materials` открытой работы | нет, они следуют за текущей редакцией |
+| Ссылка в карте без редакции | нет |
+| `@1` или ссылка в тексте | нет |
+| Чтение `dds@1` | нет |
 
-## When a copy is deleted
+## Когда копия удаляется
 
-`unlink` and `forget` remove links, and `reopen` of a closed work turns its materials back into references without editions. If one of them removes the last reference to an edition, its copy goes in the same step, together with the folder of the note when that becomes empty, and the answer lists it as `deleted_editions`:
+`unlink` и `forget` убирают ссылки, а `reopen` закрытой работы снова делает материалы ссылками без редакций. Если что-то из этого убрало последнюю ссылку на редакцию, копия удаляется тем же шагом, вместе с опустевшей папкой заметки, и ответ называет её в `deleted_editions`:
 
 <!-- run -->
 ```sh
@@ -113,20 +122,20 @@ deleted_editions:
 - robotics:dds@1
 ```
 
-- Every other reference in the project counts, not only those of the note at hand. While one is left, the copy stays and `deleted_editions` is absent.
-- **When in doubt, nothing is deleted.** While the map of any instance, or a file of works that could hold a reference, cannot be read, FlowKit does not know what they name. The reference is removed, the copy stays.
-- A copy that lost its last reference in another way stays too: after a map was edited or merged by hand, after an instance was disconnected. [`problems`](problems.md) lists such copies as `unpinned_editions` with their files. They harm nothing; delete the file by hand if you want to.
+- Считаются все ссылки проекта, а не только этой заметки. Пока хоть одна осталась, копия лежит, и `deleted_editions` нет.
+- **В сомнении ничего не удаляется.** Пока карту какого-нибудь экземпляра или файл работ, где могла быть ссылка, прочитать нельзя, FlowKit не знает, что они называют. Ссылка убирается, копия остаётся.
+- Копия, потерявшая последнюю ссылку иначе, тоже остаётся: после правки или слияния карты руками, после отключения экземпляра. [`problems`](problems.md) показывает их как `unpinned_editions` с файлами. Они никому не мешают; удалять ли их руками, решайте сами.
 
-Forgetting the note itself does not delete kept editions of it. As long as something names `dds@1`, the text stays, but no command finds it, because the id leads to no note: `unknown_note`. When a file is registered under the same id again, its editions go on after the highest kept one, so `dds@1` still means the old text and never the new one. For the same reason another note cannot be renamed to an id under which old editions are kept (`id_taken`).
+`forget` самой заметки сохранённые редакции не удаляет. Пока кто-то называет `dds@1`, текст лежит, но ни одна команда его не находит, потому что имя не ведёт ни к какой заметке: `unknown_note`. Когда под тем же именем регистрируют файл снова, редакции продолжаются после наибольшей сохранённой, так что `dds@1` по-прежнему означает старый текст. По той же причине другую заметку нельзя переименовать в имя, под которым лежат старые редакции (`id_taken`).
 
-## What moves along
+## Что переезжает вместе с заметкой
 
-When a note goes to another instance, its kept editions go to the archive of that instance, and the pinned links and materials are rewritten: [What does a note keep when it moves to another instance](notes-changing-instance.md). Correcting an address with `relink` changes the references and leaves the numbers as they are. Renaming or moving the file changes neither; an older copy keeps the ending that the file had when it was made.
+Когда заметка уходит в другой экземпляр, её сохранённые редакции уходят в архив того экземпляра, а закреплённые ссылки и материалы переписываются, см. [передачу заметок](notes-changing-instance.md). Исправление адреса через `relink` меняет ссылки, а номера не трогает. Переименование и перенос файла не меняют ни того, ни другого; у старой копии остаётся то окончание, что было у файла, когда её делали.
 
-## What is not guaranteed
+## Чего никто не гарантирует
 
-- FlowKit does not watch the copies. Somebody who edits `archive/editions/dds/1.md` changes what `dds@1` says, and no checksum tells. An agent asks the owner before it touches the archive.
-- A copy that was deleted by hand is not restored. The reference then fails with `edition_unavailable` and `problems` reports it, as a dangling link or as a dead material.
-- A new edition does not move a pin. The notes that rely on the note are told, see [Who is told when a note changes](dependents.md), and somebody decides whether to pin the new text.
+- За копиями никто не следит. Если кто-то поправит `archive/editions/dds/1.md`, изменится то, что говорит `dds@1`, и никакая сумма этого не покажет. Агент спрашивает владельца, прежде чем трогать архив.
+- Копия, удалённая руками, не восстанавливается: ссылка отказывает с `edition_unavailable`, а `problems` сообщает о висячей ссылке или мёртвом материале.
+- Новая редакция не двигает закреплённую ссылку. Тем, кто опирается на заметку, [приходит уведомление](dependents.md), и кто-то решает, закреплять ли новый текст.
 
-The guarantee is broken if a reference `id@N` that was accepted cannot be read later although nobody touched the archive, or if a copy that something names is deleted.
+Гарантия нарушена, если принятую ссылку `id@N` потом нельзя прочитать, хотя архив никто не трогал, или если удалена копия, на которую что-то ссылается.

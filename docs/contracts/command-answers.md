@@ -1,8 +1,8 @@
-# What does every command answer, and how is a refusal reported?
+# Что отвечает каждая команда и как выглядит отказ?
 
-Every command gives a mapping of named fields. A success has `ok: true` and the fields of the command; a refusal has `ok: false` and `error` with a stable `code`, a `message` that says what to do next, and `details` for programs. On the command line a success is printed to standard output with exit code 0 and a refusal to standard error with exit code 1. The commands and their schemas are the same in a shell, as [MCP tools](mcp-server.md) and through `flowkit.kernel.api.dispatch`; only the wrapping of the answer differs.
+Каждая команда отдаёт набор именованных полей. При успехе там `ok: true` и поля команды; при отказе `ok: false` и `error` с постоянным `code`, сообщением `message`, которое говорит, что делать дальше, и `details` для программ. В командной строке успех печатается в стандартный вывод с кодом выхода 0, отказ — в поток ошибок с кодом 1. Команды и их схемы одинаковы в оболочке, как [MCP-инструменты](mcp-server.md) и через `flowkit.kernel.api.dispatch`; различается только упаковка ответа. Как передавать аргументы и кто может запускать команду, описано в [аргументах команд](command-arguments.md).
 
-## A success and a refusal
+## Успех и отказ
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -51,7 +51,7 @@ error:
     - robotics
 ```
 
-With `--json` both are one line on standard output, so a program reads a single stream and looks at `ok`:
+С `--json` оба случая — одна строка в стандартном выводе, так что программа читает один поток и смотрит на `ok`:
 
 <!-- run: fails -->
 ```sh
@@ -63,27 +63,27 @@ flowkit map nowhere --json
 {"ok": false, "error": {"code": "unknown_instance", "message": "No instance has the address 'nowhere'.", "details": {"address": "nowhere", "known": ["robotics"]}}}
 ```
 
-| Form | Success | Refusal |
+| Форма | Успех | Отказ |
 |---|---|---|
-| Command line | The field `text` alone if the command gives a text (`open`, `brief`, `wait`, `changed`), else all fields as YAML; without `ok` | YAML under `error:` on standard error |
-| Command line with `--json` | One line of JSON with `ok: true` on standard output | One line of JSON with `ok: false` on standard output |
-| MCP tool | The same text or YAML as one text content | `isError: true`, first the line `code: message`, then the details as YAML |
-| `dispatch(…)` in Python | A dictionary with `ok: true` | A dictionary with `ok: false`; it does not raise for a refusal |
+| Командная строка | Только поле `text`, если команда отдаёт текст (`open`, `brief`, `wait`, `changed`), иначе все поля как YAML; без `ok` | YAML под `error:` в поток ошибок |
+| Командная строка с `--json` | Одна строка JSON с `ok: true` в стандартный вывод | Одна строка JSON с `ok: false` в стандартный вывод |
+| MCP-инструмент | Тот же текст или YAML одним текстовым блоком | `isError: true`, сначала строка `code: message`, потом подробности в YAML |
+| `dispatch(…)` в Python | Словарь с `ok: true` | Словарь с `ok: false`; на отказ исключения нет |
 
-Where a command gives a text, the other fields are visible only with `--json`, for example `omitted` of `open` or `timed_out` of `wait`.
+Когда команда отдаёт текст, остальные поля видны только с `--json`, например `omitted` у `open` или `timed_out` у `wait`.
 
-A refusal changes nothing that the command was asked to change. What a command does on the way, such as following a moved file during a check, may have happened; the contract of the command says so. A command for several notes or instances may succeed as a whole and report a trouble of one of them inside its answer, for example `check` under `problems`. So `ok: true` means that the command did its job, not that nothing needs attention.
+Отказ не меняет того, что команду просили изменить. Но сделанное по пути, например переход за перенесённым файлом во время проверки, могло случиться; об этом говорит контракт команды. Команда для нескольких заметок или экземпляров может успешно выполниться целиком и сообщить о беде одного из них внутри ответа, как `check` в `problems`. Поэтому `ok: true` значит, что команда сделала своё дело, а не что внимания ничего не требует.
 
-## Exit codes
+## Коды выхода
 
-| Code | Meaning |
+| Код | Значение |
 |---|---|
-| 0 | Done |
-| 1 | Refused, or the answer could not be printed because the reader of the pipe is gone |
-| 2 | The command line is wrong: unknown command or option, missing argument, a value that is not YAML. The usage stands on standard error, also with `--json`; there is no `code` |
-| 130 | Stopped with Ctrl+C |
+| 0 | Выполнено |
+| 1 | Отказ, или ответ не напечатать, потому что читатель канала исчез |
+| 2 | Неверная командная строка: неизвестная команда или ключ, нет аргумента, значение не YAML. В потоке ошибок стоит подсказка об использовании, и с `--json` тоже; `code` нет |
+| 130 | Остановлено через Ctrl+C |
 
-`flowkit run` is the exception: it ends with the exit code of the [program](programs.md) it started.
+Исключение — `flowkit run`: он заканчивается кодом выхода запущенной [программы](programs.md).
 
 <!-- run: fails -->
 ```sh
@@ -96,97 +96,36 @@ usage: flowkit map [options] INSTANCE [FOLDER]
 flowkit map: error: the following arguments are required: INSTANCE
 ```
 
-## Codes are stable, messages are not
+## Коды постоянны, сообщения нет
 
-A program and an instruction for agents may rely on `code` and on the names in `details`. The words of `message` may change with any version. All codes stand with their meaning in `flowkit/kernel/errors.py`, and a test compares this list with the codes that the kernel raises. The MCP server adds two of its own, `project_mismatch` and `project_required`.
+Программа и инструкция для агентов могут полагаться на `code` и на имена в `details`. Слова `message` могут измениться в любой версии. Все коды со значениями записаны в `flowkit/kernel/errors.py`, и тест сверяет этот список с кодами, которые выдаёт ядро. MCP-сервер добавляет два своих: `project_mismatch` и `project_required`.
 
-Codes that any command can give:
+Коды, которые может дать любая команда:
 
-| Code | Meaning | Repeat the same call? |
+| Код | Значение | Повторить тот же вызов? |
 |---|---|---|
-| `unknown_command` | No command has this name; only programs that call `dispatch` see it | No |
-| `human_required` | Only a person in a terminal may run the command. The message has the exact line for them, with secret values replaced by `<value>` | No, [ask the person](human-commands.md) |
-| `schema_validation` | An argument has the wrong type or range, or is unknown. `pointer` names it, `constraint` the broken rule | After correcting it |
-| `project_not_found` | No `flowkit.yaml` in this folder or above, or not directly in `--root` | From the right folder |
-| `project_not_approved` | A person has not approved the project on this machine | After `flowkit allow` |
-| `file_error` | The system refused access to a file; `path` names it | After repairing the access |
-| `store_busy` | Another process holds the local database or index for too long | Yes, as it is |
-| `store_error` | The local database cannot be used | After reading the message |
+| `unknown_command` | Команды с таким именем нет; видят только программы, вызывающие `dispatch` | Нет |
+| `human_required` | Команду может выполнить только человек в терминале. В сообщении точная строка для него, значения секретов заменены на `<value>` | Нет, [попросите человека](human-commands.md) |
+| `schema_validation` | У аргумента не тот тип или диапазон, или он неизвестен. `pointer` называет его, `constraint` — нарушенное правило | После исправления |
+| `project_not_found` | Нет `flowkit.yaml` в этой папке и выше или прямо в `--root` | Из нужной папки |
+| `project_not_approved` | Человек не разрешил проект на этой машине | После `flowkit allow` |
+| `file_error` | Система не дала доступ к файлу; `path` называет его | После починки доступа |
+| `store_busy` | Другой процесс слишком долго держит локальную базу или индекс | Да, как есть |
+| `store_error` | Локальной базой нельзя пользоваться | Сначала прочитать сообщение |
 
-They are examined in this order: the command, then whether a person is needed, the arguments, the project, its approval, and at last what the command itself requires. An agent that calls a command for people therefore gets `human_required` even if the arguments are wrong as well.
+Проверяются они в таком порядке: команда, нужен ли человек, аргументы, проект, его разрешение и, наконец, то, чего требует сама команда. Поэтому агент, вызвавший команду для людей, получает `human_required`, даже если аргументы тоже неверны.
 
-## Arguments on the command line
-
-Three options belong to every command and may stand anywhere on the line before `--`, also as `--root=<folder>`:
-
-| Option | Meaning |
-|---|---|
-| `--root <folder>` | The project. It must be the folder that holds `flowkit.yaml`. Without it FlowKit takes the nearest such folder from the current one upward |
-| `--session <key>` | The [session key](session-keys.md) |
-| `--json` | One JSON object instead of text |
-
-`init` takes the given or the current folder and looks no further up. Commands about the user or the installed extensions work outside a project as well: `config`, `set-secret`, `extensions`, `validate`, `install`, `uninstall`, `approve`, `unapprove` and `fetch-model`.
-
-Texts, switches and lists of texts are taken as they are. A list may be given as several words or by repeating the option. Every other argument is read as YAML: numbers, mappings such as `--inputs '{source: "Статья"}'`, and values such as those of `config` and `settings`. There `off` and `no` are texts, `true` is a switch and `5` a number; a text of digits needs quotes inside the argument, as in `'"5"'`. This gives two kinds of mistakes: text that is no YAML ends with exit code 2, and YAML of the wrong kind is refused by the kernel:
-
-<!-- run: fails -->
-```sh
-flowkit map robotics --limit много
+```mermaid
+flowchart TD
+  a["Есть такая команда?"] --> b["Нужен ли человек?"]
+  b --> c["Верны ли аргументы?"]
+  c --> d["Есть ли проект?"]
+  d --> e["Разрешён ли проект?"]
+  e --> f["Условия самой команды"]
 ```
 
-<!-- output -->
-```
-error:
-  code: schema_validation
-  message: 'map/limit: ''много'' is not of type ''integer'''
-  details:
-    label: map
-    pointer: /limit
-    constraint: type
-```
+Отказ называет первую проверку, которая не прошла. Команды, которым проект не нужен, шаги о проекте пропускают.
 
-`flowkit help <command>` prints the arguments of a command, `flowkit --version` the version. The same arguments stand in the [command reference](../reference/commands/index.md).
+## Как заметить нарушение
 
-## Long lists come in pages
-
-Commands that list things take `--limit` (1 to 1000) and `--offset` (from 0) and say when something is missing:
-
-<!-- run -->
-```sh
-flowkit map robotics --limit 1 --offset 1
-```
-
-<!-- output -->
-```
-instance: robotics
-folder: robotics
-folders: []
-files:
-- path: sensor.md
-  id: sensor
-  type: note
-  edition: 1
-total: 2
-```
-
-| Command | Shown without `--limit` |
-|---|---|
-| `map`, `links`, `state`, `notices`, `watchlist`, `assignments.resume` | 100 |
-| `secrets` | 50 of each list |
-| `check`, `problems` | 20 of each kind for one instance, 5 of each kind for all instances |
-| `register`, `accept`, `revert` | Up to 20 notes one by one. With more, `summary` counts them by status and `notes` holds only those that need attention |
-
-- `total` is the length of the one list, `counts` holds the length of each when there are several kinds. **Both appear only when something was left out.** An answer without them is complete.
-- A list inside an entry, for example the notes that rely on one changed note, ends after 20. `<name>_not_shown` has the number of the others.
-- With several kinds `--offset` counts in each of them separately.
-- A page is taken from the state at the time of the call. If notes are registered between two calls, an entry can appear twice or be missed.
-
-Not all numbers named `limit` are pages: [`search`](search.md) has its own `--limit` up to 100, no offset, and says `truncated`; in `assignments.attachment` limit and offset cut a text.
-
-## Who may run a command
-
-Each command has one audience. 49 are for agents, and people may use them too. 19 are for people only and refuse to run without an interactive terminal; [why, and which](human-commands.md). Two are run by programs, `merge-file` by git and `note-status` by the plugins; they work for anybody but are neither offered as tools nor mentioned to agents. `note-status <path> [--before-edit]` tells a plugin what one file is to the project: `instance`, `path`, `id`, `status`, `candidate` for an edit that may be registered without asking, and `outside` for one that was there before.
-
-## How to detect a violation
-
-Run the command with `--json`: the first line on standard output must be a JSON object with `ok`, the exit code 0 exactly when `ok` is true. A Python traceback, a refusal without a `code`, a code that is not in `errors.py`, or a shortened list without `total`, `counts` or `<name>_not_shown` is a defect.
+Выполните команду с `--json`: первая строка стандартного вывода должна быть объектом JSON с `ok`, а код выхода 0 ровно тогда, когда `ok` равно `true`. Трассировка Python, отказ без `code`, код, которого нет в `errors.py`, или [укороченный список](command-arguments.md) без `total`, `counts` или `<name>_not_shown` — это дефект.

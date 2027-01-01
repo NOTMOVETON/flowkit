@@ -1,8 +1,16 @@
-# How do I move a project to a new version of an extension?
+# Как перевести проект на новую версию расширения?
 
-Install the new version on your machine, which changes no project, then run `flowkit upgrade <id>` in the project, in your own terminal. All instances of the extension that FlowKit can read move together or none does; when the version has to convert the state of the instances, it does so in the same command, and nothing is written if any of them fails.
+Установите новую версию на машину (проекты от этого не меняются), а потом выполните `flowkit upgrade <id>` в проекте, в своём терминале. Все экземпляры расширения, которые FlowKit может прочитать, переходят вместе или не переходит ни один. Если новой версии нужно преобразовать состояние экземпляров, это делает та же команда, и при неудаче хотя бы в одном ничего не записывается.
 
-You are the owner. Your project has an instance `reading` of the extension `reading-list` 1.0.0, with two texts in its queue and a local rule that replaces one of its texts. You have got version 1.1.0 in the folder `~/reading-list-1.1`. It adds the field `kind` to the queue, converts the existing records, and gives up on a record that has no link.
+```mermaid
+flowchart TB
+    install["install: новая версия на машине"] --> upgrade["upgrade: показ кода и ваш yes"]
+    upgrade --> try["Проба для каждого экземпляра:<br/>перенос состояния и проверки"]
+    try -->|"всё прошло"| switch["Записаны состояние<br/>и версия в flowkit.yaml"]
+    try -->|"хоть один не прошёл"| stop["Ничего не записано,<br/>названы все причины"]
+```
+
+Пример: вы владелец проекта. В нём есть экземпляр `reading` расширения `reading-list` 1.0.0, в очереди два текста, а один текст метода заменён местным правилом. В папке `~/reading-list-1.1` лежит версия 1.1.0. Она добавляет в очередь поле `kind`, преобразует старые записи и отказывается от записи без ссылки.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -38,11 +46,11 @@ PY
 cd ~/wiki && git add -A && git commit -qm before
 -->
 
-## Repair broken instances first
+## Сначала почините сломанные экземпляры
 
-Run `flowkit status` and look at `broken`. An instance that is listed there with `extension: null`, because its `instance.yaml` has a fault or its folder is gone, is passed over by `upgrade`: the command succeeds and does not name it. The new version then holds for that instance too, but its state was not converted. [Repair](repair-project.md) or disconnect each of them before you go on: [which instances an upgrade covers](../contracts/upgrading-extensions.md).
+Выполните `flowkit status` и посмотрите на `broken`. Экземпляр, который стоит там с `extension: null` (в его `instance.yaml` ошибка или пропала папка), `upgrade` пропускает: команда проходит и не называет его. Новая версия действует потом и на него, а его состояние не преобразовано. [Почините](repair-project.md) или отключите каждый такой экземпляр: [какие экземпляры охватывает обновление](../contracts/upgrading-extensions.md).
 
-## Install the new version
+## Установите новую версию
 
 <!-- run -->
 ```sh
@@ -51,7 +59,7 @@ flowkit install ~/reading-list-1.1
 flowkit status
 ```
 
-The question and the answer of `install` are those of [a first installation](connect-extension.md). Both versions are now on the machine, and the project still uses the one that `flowkit.yaml` names:
+Вопрос и ответ `install` такие же, как при [первой установке](connect-extension.md). На машине теперь обе версии, а проект по-прежнему работает на той, что названа в `flowkit.yaml`:
 
 <!-- output -->
 ```
@@ -62,14 +70,14 @@ extensions:
 ...
 ```
 
-## Upgrade
+## Обновите
 
 <!-- run: fails -->
 ```sh
 flowkit upgrade reading-list
 ```
 
-`upgrade` shows the version you leave, the one you get and all code of the new one, and waits for your `yes`. Then it tries the conversion. The code was approved when you ran `install`; a version that reached the machine by `sync` needs `flowkit approve <id>@<version>` before it can convert anything. Here one record has no link:
+`upgrade` показывает старую версию, новую и весь код новой и ждёт вашего `yes`. Потом пробует преобразование. Код вы разрешили при `install`. Версии, которая попала на машину через `sync`, перед преобразованием нужен `flowkit approve <id>@<version>`. Здесь у одной записи нет ссылки:
 
 <!-- output -->
 ```
@@ -90,9 +98,9 @@ error:
 ...
 ```
 
-"Nothing was changed" covers `flowkit.yaml` and every file of state. `instances` lists each instance that cannot move, with its own reason, so you see them all at once. What the extension printed is under `stderr`.
+«Nothing was changed» относится и к `flowkit.yaml`, и ко всем файлам состояния. В `instances` перечислены все экземпляры, которые не могут перейти, каждый со своей причиной, так что вы видите их разом. То, что напечатало расширение, стоит в `stderr`.
 
-Give it what it asks for and run the command again:
+Дайте ему то, чего он просит, и запустите команду снова:
 
 <!-- run -->
 ```sh
@@ -132,7 +140,7 @@ replacements_to_review:
 code_approved: true
 ```
 
-## Check the result
+## Проверьте результат
 
 <!-- run -->
 ```sh
@@ -161,13 +169,13 @@ qos:
  M reading/state/queue.yaml
 ```
 
-The goal is reached: the project names 1.1.0, the queue has the new field, and in git you see exactly what the upgrade touched. Commit these files together, so that the project never names one version while its state has the shape of another. On another machine `flowkit sync` then installs 1.1.0 from the recorded source; a folder outside the project, as here, is [a source that only this machine has](open-project-elsewhere.md).
+Цель достигнута: проект называет 1.1.0, в очереди есть новое поле, а git показывает ровно то, что тронуло обновление. Закоммитьте эти файлы вместе, чтобы проект никогда не называл одну версию при состоянии в форме другой. На другой машине `flowkit sync` установит 1.1.0 из записанного источника. Папка вне проекта, как здесь, — это [источник, который есть только на этой машине](open-project-elsewhere.md).
 
-`migrated: true` means that the new version has an operation that converts state. A version without one only has to be able to read the state as it is. The version you leave does not have to be installed any more.
+`migrated: true` значит, что в новой версии есть операция, преобразующая состояние. Версии без неё достаточно уметь прочитать состояние как есть. Старая версия для этого на машине не нужна.
 
-## Compare what you replaced
+## Сверьте то, что вы заменяли
 
-Your replacement of `summary_form` stays in `instance.yaml` as you wrote it, and the new text of the extension does not appear in this instance. `replacements_to_review` names each replaced text that is different in the new version. See the replacement with `flowkit rules reading` and the new original in the skill opened without the instance:
+Ваша замена `summary_form` остаётся в `instance.yaml`, как вы её написали, и новый текст расширения в этом экземпляре не появляется. `replacements_to_review` называет каждый заменённый текст, который в новой версии стал другим. Замену покажет `flowkit rules reading`, а новый оригинал — навык, открытый без экземпляра:
 
 <!-- run -->
 ```sh
@@ -182,36 +190,8 @@ flowkit open ext:reading-list.read
 ...
 ```
 
-Carry over what you want into your text, or remove the replacement. When the initial folders of the extension differ, the answer also has `layout_changes`: your map is not changed, so decide whether to make or describe those folders.
+Перенесите нужное в свой текст или уберите замену. Если у расширения изменилась начальная раскладка папок, в ответе есть ещё `layout_changes`. Вашу карту никто не меняет: решите сами, создавать ли и описывать эти папки.
 
-An `instance.yaml` that the new version cannot accept, for example one that replaces a text which the skill no longer uses, stops the upgrade with `upgrade_failed` and the problem `invalid_replacement`. Remove or move the replacement, then upgrade.
+Если новая версия не может принять ваш `instance.yaml` (например, он заменяет текст, которого в навыке больше нет), обновление останавливается с `upgrade_failed` и проблемой `invalid_replacement`. Уберите или перенесите замену и обновите снова.
 
-## Going back
-
-`--to` names an installed version, older ones included:
-
-<!-- run: fails -->
-```sh
-flowkit upgrade reading-list --to 1.0.0
-```
-
-<!-- output -->
-```
-error:
-  code: upgrade_failed
-  message: 'Nothing was changed. reading cannot move to reading-list@1.0.0: queue.dds: Additional properties are not allowed (''kind'' was unexpected)'
-...
-```
-
-Going back is an upgrade like any other: the version you move to has to read the state, and it converts it only if it brings such an operation itself. 1.0.0 knows no `kind`. Right after an upgrade the simplest way back is git: restore `flowkit.yaml` and the folder of the state. Otherwise remove what the old version cannot read, here with `flowkit set reading queue.dds kind=` for each record, and repeat.
-
-Without `--to` the command takes the newest installed version and never goes back by itself. When the project is already there, it answers `status: unchanged`. Other refusals:
-
-| Error | Meaning | What to do |
-|---|---|---|
-| `extension_not_installed` | the version of `--to` is not on this machine | `flowkit install <source>` |
-| `extension_not_declared` | `flowkit.yaml` does not name the extension | check the id with `flowkit extensions` |
-| `invalid_request` | the project runs the extension [from a folder](try-extension-folder.md), which has no version | edit the folder; there is nothing to upgrade |
-| `upgrade_failed` with `code_not_approved` | the code that converts is not approved on this machine | `flowkit approve <id>@<version>`, then upgrade again |
-
-`upgrade` converts state only. Notes, maps and local rules are not changed by it. What it writes, in which order and with which checks: [upgrading extensions](../contracts/upgrading-extensions.md). How an extension declares the conversion: [migrating state](migrate-state.md). Arguments: [`upgrade`](../reference/commands/extensions.md#upgrade).
+`upgrade` преобразует только состояние, а заметки, карты и местные правила не меняет. Что он записывает, в каком порядке и с какими проверками: [гарантии обновления](../contracts/upgrading-extensions.md). Как расширение объявляет преобразование: [перенос состояния](migrate-state.md). Если новая версия не подошла — [возврат на старую](downgrade-extension.md). Аргументы: [`upgrade`](../reference/commands/extensions.md#upgrade).

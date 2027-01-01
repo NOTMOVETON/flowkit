@@ -1,22 +1,22 @@
-# How do I install the flowkit program?
+# Как поставить программу flowkit?
 
-Clone the repository and run its script: `git clone https://github.com/NOTMOVETON/flowkit.git ~/flowkit`, then `~/flowkit/scripts/install.sh`. It installs the command `flowkit` for your user with `uv` and prints the commands that add the plugin to Claude Code and to Codex, without running them. `flowkit --version` shows that it worked.
+Склонируйте репозиторий и запустите его скрипт: `git clone https://github.com/NOTMOVETON/flowkit.git ~/flowkit`, потом `~/flowkit/scripts/install.sh`. Скрипт через `uv` ставит команду `flowkit` для вашего пользователя и печатает команды, которые добавляют плагин в Claude Code и в Codex, но сам их не выполняет. Что всё получилось, покажет `flowkit --version`.
 
-You are the owner of the machine and want FlowKit on it. You need:
+Вы владелец машины и хотите поставить на неё FlowKit. Понадобятся:
 
-- Linux or another POSIX system;
-- Python 3.10 or later;
+- Linux или другая POSIX-система;
+- Python 3.10 или новее;
 - git;
 - [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
-## Install
+## Установка
 
 ```sh
 git clone https://github.com/NOTMOVETON/flowkit.git ~/flowkit
 ~/flowkit/scripts/install.sh
 ```
 
-The script installs the program from the checkout it lies in, with `uv tool install`. It needs the network to fetch the repository and the Python packages. It asks nothing, needs no root and writes nothing into your projects. After the line about where the program is, it prints what is left to do:
+Скрипт ставит программу из клона репозитория, в котором лежит сам, командой `uv tool install`. Ему нужна сеть, чтобы скачать репозиторий и пакеты Python. Он ни о чём не спрашивает, не требует root и ничего не пишет в ваши проекты. После строки о том, где лежит программа, он печатает, что осталось сделать:
 
 ```
 FlowKit is installed: /home/you/.local/bin/flowkit
@@ -34,20 +34,32 @@ Approve a project you trust, in its folder:
   flowkit init         to create one
 ```
 
-Keep the checkout: the plugin commands take the plugins from it, and [upgrading](upgrade-flowkit.md) pulls into it. The installed program is a copy, so a change in the checkout takes effect only when you run the script again.
+Клон не удаляйте: команды плагинов берут плагины из него, а при [обновлении](upgrade-flowkit.md) вы подтягиваете в него новую версию. Установленная программа — это копия, поэтому изменения в клоне начинают действовать, только когда вы снова запустите скрипт.
 
-## Options
+```mermaid
+flowchart LR
+    clone["Клон репозитория<br/>~/flowkit"]
+    program["Программа flowkit<br/>копия, ставит uv"]
+    plugin["Плагин в среде агента"]
+    clone -->|"install.sh"| program
+    clone -->|"команды плагина"| plugin
+    plugin -->|"запускает"| program
+```
 
-| Option | Effect |
+Из одного клона берутся две вещи: программа и плагин. Плагин своей логики почти не несёт и запускает установленную программу.
+
+## Параметры
+
+| Параметр | Что делает |
 |---|---|
-| `--git [REF]` | install from the git repository, at a branch or tag, instead of from the checkout. This is what happens anyway when the script does not lie in a checkout. The plugin commands it prints then name the repository |
-| `--semantic` | also install the packages for [search by meaning](search-by-meaning.md) on this machine, and print the command that downloads its model |
-| `--force` | replace a `flowkit` program that is already installed |
-| `-h`, `--help` | show the options |
+| `--git [REF]` | ставит из git-репозитория, с нужной ветки или тега, а не из клона. Так происходит и без параметра, если скрипт лежит не в клоне. Команды плагинов тогда называют адрес репозитория |
+| `--semantic` | заодно ставит на эту машину пакеты для [смыслового поиска](search-by-meaning.md) и печатает команду, которая скачает модель |
+| `--force` | заменяет уже установленную программу `flowkit` |
+| `-h`, `--help` | показывает параметры |
 
-An unknown option prints the usage and ends with exit code 2 before anything is installed.
+На незнакомый параметр скрипт печатает подсказку и выходит с кодом 2, ничего не поставив.
 
-## Check the result
+## Проверьте результат
 
 <!-- run -->
 ```sh
@@ -59,31 +71,31 @@ flowkit --version
 FlowKit 0.10.0
 ```
 
-`flowkit help` lists the commands, and `flowkit help <command>` the arguments of one. The goal is reached when both answer in a new terminal. Nothing else is created by the installation: the [folders for your settings, installed extensions and caches](../contracts/folders-and-files.md) appear when something is first written there.
+`flowkit help` перечисляет команды, `flowkit help <command>` — аргументы одной из них. Цель достигнута, когда обе команды отвечают в новом терминале. Больше установка ничего не создаёт: [папки настроек, расширений и кэшей](../contracts/folders-and-files.md) появляются, когда в них что-то впервые записывают.
 
-## When it does not go through
+## Если не получилось
 
-| What you see | What to do |
+| Что вы видите | Что делать |
 |---|---|
-| `install.sh: uv is required.` | install uv, then run the script again |
-| `install.sh: <path> is already installed. Repeat with --force to replace the installation made by uv.` | repeat with `--force`. It replaces what uv installed, not a `flowkit` that you put on `PATH` another way |
-| `<folder> is not on PATH, or another flowkit comes first.`, or later `flowkit: command not found` | run `uv tool update-shell` and open a new terminal; `command -v flowkit` shows which program answers |
-| a warning that the program the plugins would start is not this FlowKit | remove the other `flowkit` from `PATH`, or set `FLOWKIT_BIN` as below |
+| `install.sh: uv is required.` | поставьте uv и запустите скрипт ещё раз |
+| `install.sh: <path> is already installed. Repeat with --force to replace the installation made by uv.` | повторите с `--force`. Он заменяет то, что ставил uv, а не `flowkit`, попавший в `PATH` другим путём |
+| `<folder> is not on PATH, or another flowkit comes first.` или позже `flowkit: command not found` | выполните `uv tool update-shell` и откройте новый терминал; `command -v flowkit` покажет, какая программа отвечает |
+| `Warning: <program> does not have the commands the plugins need.` | поставилась программа прежнего поколения, например `--git` со старым тегом. Поставьте новую или укажите в `FLOWKIT_BIN` программу, у которой эти команды есть |
 
-A run without `--force` on a machine that has the program changes nothing:
+Запуск без `--force` на машине, где программа уже есть, ничего не меняет:
 
 ```
 install.sh: /home/you/.local/bin/flowkit is already installed. Repeat with --force to replace the installation made by uv.
 ```
 
-## Which program the plugins start
+## Какую программу запускают плагины
 
-The plugins start `flowkit` as found on the `PATH` of the agent environment. To make them start another one, set the variable `FLOWKIT_BIN` to its full path, in the environment from which you start Claude Code or Codex. When neither is found, the plugin reports:
+Плагины запускают тот `flowkit`, который находится в `PATH` среды агента. Если нужен другой, запишите полный путь к нему в переменную `FLOWKIT_BIN` там, откуда вы запускаете Claude Code или Codex. Когда программа не найдена ни так, ни так, плагин сообщает:
 
 ```
 The FlowKit program was not found: flowkit. Install it with scripts/install.sh or set FLOWKIT_BIN.
 ```
 
-An application started from a menu may have a shorter `PATH` than your terminal. In that case `FLOWKIT_BIN` or a change of that environment is the way out.
+У приложения, запущенного из меню, `PATH` бывает короче, чем в терминале. Тогда поможет `FLOWKIT_BIN` или изменение окружения.
 
-Next: connect [Claude Code](install-in-claude-code.md) or [Codex](install-in-codex.md), or let an agent [work without a plugin](work-without-plugin.md); then [start a project](start-project.md).
+Дальше подключите [Claude Code](install-in-claude-code.md) или [Codex](install-in-codex.md), или пусть агент [работает без плагина](work-without-plugin.md). Потом [создайте проект](start-project.md).

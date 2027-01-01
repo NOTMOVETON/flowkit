@@ -1,8 +1,17 @@
-# How do I take an instance out of a project without losing its data?
+# Как убрать экземпляр из проекта, не потеряв его данные?
 
-Run `flowkit disconnect <address>`, or ask an agent to. It removes the instance from `flowkit.yaml` and deletes no file: the folder keeps its notes, map, state, archive and rules, and connecting it again brings everything back. A program of the instance that systemd keeps running is not stopped: disable it first. When it lies inside another instance and you want the outer one to keep its notes, add `--merge-into-parent`.
+Выполните `flowkit disconnect <address>` или попросите агента. Команда убирает экземпляр из `flowkit.yaml` и не удаляет ни одного файла: в папке остаются заметки, карта, состояние, архив и местные правила, и повторное подключение возвращает всё. Программу экземпляра, которую держит systemd, команда не останавливает: сначала отключите её. Если экземпляр лежит внутри другого и его заметки должны остаться у внешнего, добавьте `--merge-into-parent`.
 
-You are the owner. Your wiki has the instance `robotics` and inside it `robotics.arm`, with a note on latency, a work and a link from the outer instance to that note. You no longer want the arm to be kept apart.
+```mermaid
+flowchart TB
+    on["robotics.arm подключён:<br/>заметки в своей карте"]
+    on -->|"disconnect"| off["Только файлы в папке,<br/>ссылки на них ведут в никуда"]
+    on -->|"disconnect --merge-into-parent"| merged["Заметки в карте robotics,<br/>ссылки переписаны"]
+    off -->|"connect"| on
+    merged -->|"connect"| on
+```
+
+Пример: вы владелец вики. В ней есть `robotics`, а внутри — `robotics.arm` с заметкой о задержке, одной работой и ссылкой на эту заметку из внешнего экземпляра. Держать манипулятор отдельно вы больше не хотите.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -19,7 +28,7 @@ flowkit link robotics bus based_on robotics.arm:latency
 flowkit set robotics.arm works.tune title="Настроить контур"
 -->
 
-## Disconnect
+## Отключите
 
 <!-- run -->
 ```sh
@@ -38,7 +47,7 @@ notes_left:
   hint: The notes keep their entries only in map.yaml of the folder. Connect it again to use them, or connect and then disconnect with merge_into_parent.
 ```
 
-The folder is as it was:
+Папка осталась прежней:
 
 <!-- run -->
 ```sh
@@ -53,7 +62,7 @@ robotics/arm/state/works.yaml
 robotics/arm/расчёты/latency.md
 ```
 
-What changes is what the project sees. `robotics` now has the file `arm/расчёты/latency.md` in its folder without a map entry, so it is not a note there, and search does not find it. A link that pointed into the disconnected instance leads nowhere:
+Изменилось то, что видит проект. Файл `arm/расчёты/latency.md` лежит теперь в папке `robotics` без записи в карте, то есть заметкой там не считается, и поиск его не находит. Ссылка, которая вела внутрь отключённого экземпляра, никуда не ведёт:
 
 <!-- run -->
 ```sh
@@ -75,25 +84,25 @@ instances:
     reason: unknown_instance
 ```
 
-Its works and other state cannot be read with commands until it is connected again; they wait in the folder `state/`. When nothing else in the project uses its extension, the answer says `extension_removed` and `flowkit.yaml` no longer names that extension. The extension stays installed on your machine.
+Работы и другое состояние нельзя прочитать командами, пока экземпляр не подключён: они ждут в папке `state/`. Если расширением больше никто в проекте не пользуется, в ответе стоит `extension_removed`, и `flowkit.yaml` его больше не называет. На машине расширение остаётся установленным.
 
-## A program that keeps running
+## Программа, которая продолжает работать
 
-`disconnect` does not stop a program of the instance that you handed to systemd with [`service-enable`](keep-program-running.md). The service stays enabled: a running program goes on, and each later start fails with `unknown_instance`. So look before you disconnect. If `flowkit programs <address>` shows `service: true`, run this in your terminal, here for the program `board` of an instance `robotics.reading`:
+`disconnect` не останавливает программу, которую вы отдали systemd командой [`service-enable`](keep-program-running.md). Служба остаётся включённой: запущенная программа работает дальше, а каждый следующий запуск падает с `unknown_instance`. Поэтому посмотрите заранее. Если `flowkit programs <address>` показывает `service: true`, выполните в своём терминале, здесь для программы `board` экземпляра `robotics.reading`:
 
 ```sh
 flowkit service-disable robotics.reading board
 ```
 
-After the instance is gone, name its folder instead, relative to the project:
+Когда экземпляр уже отключён, назовите вместо него папку относительно проекта:
 
 ```sh
 flowkit service-disable robotics/reading board
 ```
 
-The old address does not work any more: with it the command answers `changed: false` and leaves the service in place. `changed: true` tells that the service was removed.
+Старый адрес больше не действует: с ним команда отвечает `changed: false` и службу не трогает. `changed: true` значит, что служба удалена.
 
-## Connect it again
+## Подключите снова
 
 <!-- run -->
 ```sh
@@ -118,9 +127,9 @@ state:
 instances: []
 ```
 
-`reconnected: true` means that the existing `instance.yaml` was taken as it is: description, local rules and settings included. The goal of getting the instance back is reached when `problems` no longer names its address. To get the same address, connect the same folder; a name once given with `--name` was kept in `flowkit.yaml` and left with the entry, so give it again. If the address changed, `flowkit relink <old> <new>` corrects the references.
+`reconnected: true` значит, что имеющийся `instance.yaml` взят как есть: с описанием, местными правилами и настройками. Экземпляр вернулся, когда `problems` больше не называет его адрес. Чтобы адрес был прежним, подключайте ту же папку. Имя, заданное через `--name`, хранилось в `flowkit.yaml` и ушло вместе с записью, так что задайте его снова. Если адрес изменился, ссылки исправит `flowkit relink <old> <new>`.
 
-## Give the notes to the outer instance
+## Отдайте заметки внешнему экземпляру
 
 <!-- run -->
 ```sh
@@ -147,11 +156,11 @@ outgoing:
 incoming: []
 ```
 
-The note now has its entry in the map of `robotics`, with the path `arm/расчёты/latency.md`, the same id, editions and links, and the link from `bus` was rewritten from `robotics.arm:latency` to `latency`. Folder descriptions below `arm` move along. No file is moved on disk.
+Теперь запись заметки стоит в карте `robotics` с путём `arm/расчёты/latency.md`, с теми же именем, редакциями и ссылками, а ссылка из `bus` переписана с `robotics.arm:latency` на `latency`. Описания папок внутри `arm` переезжают вместе с заметками. На диске ни один файл не перемещён.
 
-Only notes move. Works, other state, local rules and settings of the disconnected instance stay in its folder, unused. Close or recreate the works that must go on in the outer instance.
+Переезжают только заметки. Работы, остальное состояние, местные правила и настройки остаются в папке отключённого экземпляра без дела. Работы, которые должны продолжаться снаружи, закройте или создайте заново.
 
-The way back is the same `connect`:
+Назад ведёт тот же `connect`:
 
 <!-- run -->
 ```sh
@@ -169,9 +178,9 @@ transferred:
   references: 1
 ```
 
-## When there is no outer instance
+## Когда внешнего экземпляра нет
 
-`--merge-into-parent` needs a working instance around the folder:
+`--merge-into-parent` нужен работающий экземпляр вокруг папки:
 
 <!-- run: fails -->
 ```sh
@@ -187,9 +196,9 @@ error:
     address: robotics
 ```
 
-Nothing was changed. Leave the option out. The notes then stay in the map of the folder and are used again when you connect it.
+Ничего не изменилось. Уберите ключ: заметки останутся в карте папки и пригодятся при следующем подключении.
 
-Disconnecting an outer instance has one more effect: the instances inside it stay connected, and their addresses get shorter.
+У отключения внешнего экземпляра есть ещё одно следствие: вложенные экземпляры остаются подключёнными, а их адреса становятся короче.
 
 <!-- run -->
 ```sh
@@ -207,6 +216,6 @@ stale_references:
   robotics.arm: 0
 ```
 
-`stale_references` counts the references of the remaining instances that still name the old address; correct them with `flowkit relink`. [When an address changes](../contracts/changed-addresses.md) tells how. A program that systemd keeps running for an instance with a new address needs `flowkit service-enable` once more, because the service names the old one.
+`stale_references` считает ссылки оставшихся экземпляров, которые ещё называют старый адрес. Их исправляет `flowkit relink`: [что происходит при смене адреса](../contracts/changed-addresses.md). Программе под systemd у экземпляра с новым адресом нужен ещё один `flowkit service-enable`, потому что служба называет старый.
 
-To delete the data, delete the folder yourself after disconnecting it. Arguments: [`disconnect`](../reference/commands/extensions.md#disconnect).
+Чтобы удалить данные, после отключения удалите папку сами. Аргументы: [`disconnect`](../reference/commands/extensions.md#disconnect).

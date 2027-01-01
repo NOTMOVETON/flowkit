@@ -1,12 +1,22 @@
-# How do I start a project?
+# Как создать проект?
 
-You run `flowkit init` in the folder of the project, in your own terminal, and then connect one instance for each thing you want to keep notes or works about. `init` creates `flowkit.yaml` and approves the project on this machine; `connect` creates or takes a folder and never moves or overwrites what is already in it. With Core, which is always there, two commands give you a working wiki.
+Выполните `flowkit init` в папке проекта, в своём терминале, а потом подключите по экземпляру на каждое дело, о котором хотите хранить заметки и работы. `init` создаёт `flowkit.yaml` и разрешает проект на этой машине; `connect` создаёт папку или берёт существующую и ничего в ней не переносит и не перезаписывает. Core есть всегда, поэтому с ним две команды дают вам работающую вики.
 
-You are the owner of the project. You want a wiki with a section on robotics that agents can read and write. The program is [installed](install-program.md), and `~/wiki` does not exist yet.
+Вы владелец проекта. Вам нужна вики с разделом о робототехнике, чтобы агенты читали и писали в неё. Программа [установлена](install-program.md), папки `~/wiki` ещё нет.
 
-## Create the project
+```mermaid
+flowchart TB
+    init["init"] --> file["flowkit.yaml<br/>описание, экземпляры,<br/>расширения"]
+    init --> allow["Разрешение проекта<br/>только на этой машине"]
+    connect["connect"] --> inst["Папка экземпляра<br/>instance.yaml, map.yaml, state/"]
+    connect --> file
+```
 
-In your terminal:
+`init` делает из папки проект и разрешает его, `connect` заводит в нём экземпляры.
+
+## Создайте проект
+
+В терминале:
 
 <!-- run -->
 ```sh
@@ -14,7 +24,7 @@ mkdir ~/wiki && cd ~/wiki && git init -q
 flowkit init --description "Личная вики" --agents-file
 ```
 
-The command shows what it is about to do and goes on only when you type `yes`:
+Команда показывает, что собирается сделать, и продолжает, только когда вы напечатаете `yes`:
 
 <!-- output -->
 ```
@@ -35,18 +45,18 @@ agents_files_updated:
 - AGENTS.md
 ```
 
-What has happened:
+Что произошло:
 
-- `flowkit.yaml` is the file that makes this folder a project. It holds the description now, and the instances and extensions later: [What may stand in flowkit.yaml](../contracts/flowkit-yaml.md).
-- The project is approved for you on this machine. The approval is not written into the project: [What must a person approve](../contracts/approvals.md).
-- In a git repository, `.flowkit/` (the local data of this machine) went into `.gitignore`, and git was told to merge the files of FlowKit by record and field: [merging](../contracts/merging.md).
-- `--agents-file` added to `AGENTS.md` the line that leads an agent without a plugin to FlowKit. Leave the option out when every agent you use has the plugin: [working without a plugin](work-without-plugin.md).
+- `flowkit.yaml` — файл, который делает папку проектом. Сейчас в нём описание, позже появятся экземпляры и расширения: [что можно писать в flowkit.yaml](../contracts/flowkit-yaml.md).
+- Проект разрешён для вас на этой машине. В сам проект разрешение не записывается: [что разрешает человек](../contracts/approvals.md).
+- В git-репозитории `.flowkit/` (локальные данные этой машины) попала в `.gitignore`, а git теперь сливает файлы FlowKit по записям и полям: [слияние](../contracts/merging.md).
+- `--agents-file` добавил в `AGENTS.md` строку, которая приводит к FlowKit агента без плагина. Если плагин есть у всех ваших агентов, параметр не нужен: [работа без плагина](work-without-plugin.md).
 
-`--description` is optional. It is one line that agents see when they open the project.
+`--description` необязателен. Это одна строка, которую агенты видят, открывая проект.
 
-## Connect the first instances
+## Подключите первые экземпляры
 
-An instance is a folder of the project to which one extension applies, with its own notes, map, state and local rules. Core is an extension too, and it is enough for notes and works.
+Экземпляр — это папка проекта, к которой применено одно расширение, со своими заметками, картой, состоянием и местными правилами. Core тоже расширение, и для заметок и работ его хватает.
 
 <!-- run -->
 ```sh
@@ -68,11 +78,11 @@ reconnected: false
 initialize: robotics.initialize
 ```
 
-The first command made the root folder an instance. It has no folder name of its own, so `--name` gives it one; without `--name` it would be called after its extension, `core`. The second created `robotics/` with `instance.yaml`, `map.yaml` and the folder `state/`. `initialize` names the skill with which an agent gets to know a new instance.
+Первая команда сделала экземпляром корневую папку. Своего имени папки у неё нет, поэтому имя даёт `--name`; без него экземпляр назывался бы по расширению, `core`. Вторая создала `robotics/` с `instance.yaml`, `map.yaml` и папкой `state/`. `initialize` называет навык, которым агент знакомится с новым экземпляром.
 
-You do not have to connect the root. A project may have instances only in folders, and a folder needs to be an instance only when it needs its own rules, state or method: [when a folder becomes an instance](../concepts/nested-instance.md). `connect` changes files that an agent may also change after you agreed, so you can ask an agent to run it.
+Корень подключать не обязательно. Экземпляры могут быть только в папках, а папке нужно быть экземпляром, лишь когда ей нужны свои правила, состояние или метод: [когда папка становится экземпляром](../concepts/nested-instance.md). `connect` меняет те файлы, которые после вашего согласия может менять и агент, поэтому выполнить его можно попросить агента. Если в папке уже лежат ваши файлы, прочтите, [как подключить такую папку](connect-existing-folder.md).
 
-## Check the result
+## Проверьте результат
 
 <!-- run -->
 ```sh
@@ -102,54 +112,13 @@ counts:
   notices: 0
 ```
 
-The goal is reached when `approved` is `true`, every folder you connected stands under `instances`, and `broken` is empty. `extensions` lists what you installed and use; Core is not listed there.
+Цель достигнута, когда `approved` равно `true`, каждая подключённая папка стоит в `instances`, а `broken` пуст. `extensions` перечисляет то, что вы установили и используете; Core там не указывается.
 
-Now start an agent in `~/wiki`. With a plugin the session begins with the entry of the project, which lists `wiki` and `robotics`; without one the agent runs `flowkit open` itself. From there on you ask for things in your own words: [How does a session go](work-session.md).
+Теперь запустите агента в `~/wiki`. С плагином сессия начнётся с вводного текста проекта, где названы `wiki` и `robotics`; без плагина агент сам выполнит `flowkit open`. Дальше просите своими словами: [как проходит сессия](work-session.md).
 
-## A folder that already has your files
+## Что может не получиться
 
-Often the notes exist before the instance does. Put FlowKit on top of them:
-
-<!-- run -->
-```sh
-mkdir old-notes && printf '# DDS\n\nDDS передаёт сообщения без брокера.\n' > old-notes/dds.md
-flowkit connect core old-notes --description "Старые заметки"
-```
-
-<!-- output -->
-```
-address: old-notes
-path: old-notes
-extension: core@1.0.0
-reconnected: false
-initialize: old-notes.initialize
-notices:
-- code: existing_content
-  message: The folder already had files. Nothing was moved; describe its folders and notes in the map.
-```
-
-The files stay where they are, byte for byte. None of them is a note yet, because a note is a file that the map knows:
-
-<!-- run -->
-```sh
-flowkit problems old-notes
-```
-
-<!-- output -->
-```
-instances:
-- instance: old-notes
-  unregistered:
-  - dds.md
-```
-
-To finish, tell the agent "get to know old-notes". It opens the skill named under `initialize`, describes the folders and registers the notes: [bringing existing notes into an instance](import-notes.md). Until then the files can be read and edited as before, but search does not find them.
-
-Two more notices can come with `connect`: `existing_place` when folders named `state` or `archive` were already there and now also hold FlowKit's files (set other `places` in [instance.yaml](../contracts/instance-yaml.md)), and `code_not_approved` when the code of the extension still [needs your approval](../contracts/approvals.md).
-
-## What can go wrong
-
-An agent cannot create a project for you. `init` run by an agent, or with its input or output piped, is refused and nothing is written:
+Агент не может создать проект за вас. `init`, который запустил агент или у которого ввод или вывод перенаправлены, отказывает и ничего не пишет:
 
 ```
 error:
@@ -159,9 +128,9 @@ error:
     command: init
 ```
 
-An answer other than `yes` to the question ends with `not_confirmed`, again without any change.
+На любой ответ, кроме `yes`, команда отвечает `not_confirmed`, и тоже ничего не меняется.
 
-In a folder that is a project already, `init` asks its question and then refuses:
+В папке, которая уже проект, `init` задаёт свой вопрос и после ответа отказывает:
 
 <!-- run: fails -->
 ```sh
@@ -176,9 +145,9 @@ error:
 ...
 ```
 
-`init` works on the current folder and does not look upwards, so in a subfolder of a project it creates a second project inside the first. The two do not see each other's notes: [what the border of a project decides](../concepts/project.md). Run it in the root.
+`init` работает с текущей папкой и не смотрит выше, поэтому в подпапке проекта он создаст второй проект внутри первого. Заметок друг друга они не видят: [что решает граница проекта](../concepts/project.md). Запускайте его в корне.
 
-A folder is connected once:
+Папка подключается один раз:
 
 <!-- run: fails -->
 ```sh
@@ -194,4 +163,6 @@ error:
     path: robotics
 ```
 
-The other refusals of `connect` leave everything unchanged as well; [what connect changes](../contracts/connecting.md) lists them. To use a method of your own or somebody else's in a folder, [install its extension first](connect-extension.md). Outside a git repository `init` skips the two git steps. If you run `git init` later, run `flowkit setup-git` once and add the line `.flowkit/` to `.gitignore` yourself, because `setup-git` does not. Arguments of the commands: [`init`](../reference/commands/project.md#init), [`connect`](../reference/commands/extensions.md#connect).
+Остальные отказы `connect` тоже ничего не меняют; они перечислены в заметке [о том, что меняет connect](../contracts/connecting.md). Чтобы применить к папке свой или чужой метод, [сначала установите его расширение](connect-extension.md).
+
+Вне git-репозитория `init` пропускает два шага про git. Если позже вы сделаете `git init`, один раз выполните `flowkit setup-git` и сами добавьте в `.gitignore` строку `.flowkit/`: `setup-git` этого не делает. Аргументы команд: [`init`](../reference/commands/project.md#init), [`connect`](../reference/commands/extensions.md#connect).

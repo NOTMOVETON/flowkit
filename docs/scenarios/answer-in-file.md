@@ -1,8 +1,26 @@
-# How do I answer an agent inside a file?
+# Как ответить агенту прямо в файле?
 
-The agent writes its questions into a note and gives the note a [change rule](../concepts/change-rule.md). You write your answer under them in any editor and save. A file with a rule is one you are expected to edit: the agent gets your difference, registered as a new edition, without asking whether to accept it. An open session in Claude Code is woken by the save; anywhere else the agent waits with `flowkit wait`.
+Агент пишет вопросы в заметку и даёт ей [правило на изменение](../concepts/change-rule.md). Вы пишете ответ под вопросом в любом редакторе и сохраняете. Файл с правилом — это файл, который вы и должны править: агент получает разницу, уже зарегистрированную новой редакцией, и не спрашивает, принять ли её. Открытую сессию в Claude Code сохранение будит, в остальных случаях агент ждёт командой `flowkit wait`.
 
-The participants are the owner and the agent. The goal: you answer at your own pace, in the file, and the agent goes on from your answer. The starting state: the instance `robotics.arm` with a described folder `решения` and no questions yet.
+Участвуют владелец и агент. Цель: вы отвечаете в своём темпе, в файле, а агент продолжает с вашим ответом. Начальное состояние: экземпляр `robotics.arm` с описанной папкой `решения`, вопросов ещё нет.
+
+```mermaid
+sequenceDiagram
+    participant a as Агент
+    participant f as FlowKit
+    participant u as Вы
+    a->>f: register заметку с вопросом
+    a->>f: describe --on-change
+    u->>u: пишете ответ в файле и сохраняете
+    alt Claude Code с плагином, сессия открыта
+        f-->>a: будит и даёт разницу с hint
+    else другая среда
+        a->>f: wait
+        f-->>a: разница с hint
+    end
+```
+
+Различаются только среды: где-то сессию будит сохранение, а где-то агент ждёт сам.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -13,9 +31,9 @@ mkdir -p robotics/arm/решения
 flowkit describe robotics.arm решения --about "Принятые решения и их причины"
 -->
 
-## The agent asks
+## Агент спрашивает
 
-The agent writes the note, registers it and sets the rule. The `hint` tells whoever gets your answer what to do with it.
+Агент пишет заметку, регистрирует её и ставит правило. `hint` говорит тому, кто получит ваш ответ, что с ним делать.
 
 <!-- run -->
 ```sh
@@ -37,13 +55,19 @@ bound:
   path: решения/Бюджет задержки.md
 ```
 
-`follow` without an instance lists what the session is [bound](../concepts/binding.md) to. It hears of this note because it wrote it and the note has a rule; no `follow robotics.arm` is needed.
+`follow` без экземпляра перечисляет, к чему сессия [привязана](../concepts/binding.md). Об этой заметке она узнаёт, потому что сама её написала и у заметки есть правило. `follow robotics.arm` не нужен.
 
-A rule can also be set on a folder, so that every question note in it has it. `notify` only reports the change, `{hint: <text>}` adds advice to it, `{operation: <name>}` runs an operation of the extension; `urgent: true` tells the agent to handle the change at once. With a hint, the difference itself comes only with `wait`, with the wake-up and with `flowkit changed <file>`; `check`, `register`, `accept` and `open` give the text of the hint alone. Which rule wins when several apply is [in the contract](../contracts/change-rules.md).
+Правило можно поставить и на папку, тогда оно будет у каждой заметки с вопросом. Правило бывает таким:
 
-## You answer
+- `notify` только сообщает об изменении;
+- `{hint: <text>}` добавляет к сообщению совет;
+- `{operation: <name>}` запускает операцию расширения.
 
-In Claude Code with the plugin, and while the session is open, you only save the file: the agent is woken and gets the difference with the hint. Where nothing wakes it, in Codex and on the command line, the agent waits for the file. Here the saving is imitated by a command that writes two seconds later.
+`urgent: true` велит агенту заняться изменением сразу. С `hint` саму разницу дают только `wait`, пробуждение и `flowkit changed <file>`. `check`, `register`, `accept` и `open` показывают один текст совета. Какое правило побеждает, когда подходят несколько, — [в контракте](../contracts/change-rules.md).
+
+## Вы отвечаете
+
+В Claude Code с плагином, пока сессия открыта, достаточно сохранить файл: агент проснётся и получит разницу с `hint`. Где будить некому (Codex, командная строка), агент ждёт файл. Здесь сохранение изображает команда, которая пишет через две секунды.
 
 <!-- run -->
 ```sh
@@ -65,18 +89,18 @@ flowkit wait robotics.arm бюджет-задержки --timeout 60
 +Запас 3 мс.
 ```
 
-After the difference comes the hint of the rule:
+После разницы идёт `hint` правила:
 
 <!-- output -->
 ```
 Ответ владельца: впиши решение и проверь расчёты, которые на него опираются.
 ```
 
-The goal is reached: the agent has your words, the map holds them as edition 2, and nobody was asked to accept anything.
+Цель достигнута: ваши слова у агента, в карте это редакция 2, и никого не просили ничего принимать.
 
-## The next question
+## Следующий вопрос
 
-The agent writes on, registers and waits again. Its own registration is not news to it:
+Агент пишет дальше, регистрирует и снова ждёт. Своя регистрация для него не новость:
 
 <!-- run -->
 ```sh
@@ -91,11 +115,11 @@ flowkit wait robotics.arm бюджет-задержки --timeout 2
 None of these files changed within 2 seconds.
 ```
 
-The registration itself answers with the rule under `effects`, so the agent that edits a note sees the hint too. `wait` lasts 600 seconds unless `--timeout` says otherwise, at most 3600, and through a plugin [less for one call](../contracts/environments.md). An answer that says the time ran out is not a failure, the agent calls it again. It also returns at once when a change was registered by somebody else between two calls, so nothing is lost between them ([what `wait` returns](../contracts/waiting.md)).
+Регистрация сама отвечает правилом в поле `effects`, поэтому агент, который правит заметку, тоже видит `hint`. `wait` длится 600 секунд, если `--timeout` не говорит иного, но не больше 3600. Через плагин один вызов может быть [короче](../contracts/environments.md). Ответ «время вышло» — не сбой, агент вызывает снова. `wait` возвращается сразу и тогда, когда между двумя вызовами изменение зарегистрировал кто-то другой, так что между ними ничего не теряется ([что возвращает `wait`](../contracts/waiting.md)).
 
-## If no session is open when you answer
+## Если в момент ответа нет открытой сессии
 
-The same start, but you answer in the evening, after the conversation was closed. FlowKit has no process in the background, so nothing happens then. Your text is in the file. The next session that enters the instance sees it:
+Всё то же самое, но вы отвечаете вечером, когда разговор уже закрыт. У FlowKit нет фонового процесса, поэтому тогда ничего не происходит. Ваш текст лежит в файле, и следующая сессия, вошедшая в экземпляр, его увидит:
 
 <!-- run -->
 ```sh
@@ -116,7 +140,7 @@ flowkit open robotics.arm --session tomorrow
 ...
 ```
 
-It is not marked as changed outside the session, because the note has a rule. Opening does not register the text. `flowkit check robotics.arm` lists the file with its hint and `flowkit register` takes the text in; `wait` on the note registers it and shows the difference at once:
+Как правку извне его не помечают, потому что у заметки есть правило. Открытие не регистрирует текст. `flowkit check robotics.arm` перечисляет файл вместе с советом, `flowkit register` принимает текст, а `wait` по этой заметке регистрирует и сразу показывает разницу:
 
 <!-- run -->
 ```sh
@@ -132,9 +156,9 @@ flowkit wait robotics.arm бюджет-задержки --session tomorrow --tim
 +Да, на стенде.
 ```
 
-## A note without a rule
+## Заметка без правила
 
-The line between a file you answer in and an ordinary note is the rule alone. Without one, `wait` still returns when you save, but the edit is not registered:
+Файл для ответов отличается от обычной заметки только правилом. Без правила `wait` всё равно вернётся, когда вы сохраните, но правку не зарегистрируют:
 
 <!-- run -->
 ```sh
@@ -151,4 +175,4 @@ flowkit wait robotics.arm черновик --session other --timeout 5
 ...
 ```
 
-Such an edit is yours to [decide about](decide-on-outside-edit.md). The agent removes a rule it no longer needs with `flowkit describe robotics.arm <note> --on-change null`; from then on an edit of the file is an ordinary outside edit again, and the note no longer wakes the session that wrote it.
+Что делать с такой правкой, [решают отдельно](decide-on-outside-edit.md). Ненужное правило агент убирает командой `flowkit describe robotics.arm <note> --on-change null`. С этого момента правка файла снова обычная правка извне, а заметка больше не будит сессию, которая её написала.

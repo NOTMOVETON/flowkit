@@ -1,115 +1,41 @@
-# How does FlowKit read and write its YAML files?
+# Как FlowKit читает и пишет свои YAML-файлы?
 
-FlowKit reads every YAML file through one strict dialect: UTF-8, one document that is a mapping, unique text keys, no tags of your own, no unknown fields. It writes in two ways. A file that a person edits keeps its comments, quotes, order and indentation; a file that only commands write is written anew in one canonical form each time. Every write replaces the whole file at once, so a reader sees either the old content or the new one and never half of it.
+Все свои YAML-файлы FlowKit читает по одним строгим правилам, они собраны в [отдельной заметке](yaml-dialect.md). Пишет он двумя способами. Файл, который правит человек, сохраняет комментарии, кавычки, порядок и отступы. Файл, который пишут только команды, каждый раз записывается заново в одном каноническом виде. Любая запись заменяет файл целиком, поэтому читатель видит либо старое содержимое, либо новое, но не половину.
 
-## Who writes which file
+## Кто пишет какой файл
 
-| File | Written by commands | By hand | How it is written |
+| Файл | Кто пишет из команд | Руками | Как пишется |
 |---|---|---|---|
-| [`flowkit.yaml`](flowkit-yaml.md) | [`init`](../reference/commands/project.md#init), [`connect`](../reference/commands/extensions.md#connect), [`disconnect`](../reference/commands/extensions.md#disconnect), [`upgrade`](../reference/commands/extensions.md#upgrade) | yes | edited, comments stay |
-| [`instance.yaml`](instance-yaml.md) | `connect`, [`settings`](../reference/commands/settings.md#settings), [`relink`](../reference/commands/notes.md#relink) | yes | edited, comments stay |
-| [`config.yaml`](config-yaml.md) | [`config`](../reference/commands/settings.md#config) | yes | edited, comments stay |
-| [`map.yaml`](map-yaml.md) | `connect` creates it; the [commands for notes](../reference/commands/notes.md) change it, and so does every command that notices a moved file, such as `check` and `open` | no | canonical |
-| [`works.yaml`](works-yaml.md) and the other files of the state and of the archive | [`set`](../reference/commands/state.md#set), [`move`](../reference/commands/state.md#move), [`reopen`](../reference/commands/state.md#reopen), [`open --work`](../reference/commands/context.md#open), [`call`](../reference/commands/work.md#call), `upgrade`, `relink`, and any command that hands a note over to [another instance](notes-changing-instance.md) and corrects the references to it | no | canonical |
-| [`extension.yaml`](extension-yaml.md) and [contracts](contract-files.md) | none | the author of the extension | never written by FlowKit |
+| [`flowkit.yaml`](flowkit-yaml.md) | [`init`](../reference/commands/project.md#init), [`connect`](../reference/commands/extensions.md#connect), [`disconnect`](../reference/commands/extensions.md#disconnect), [`upgrade`](../reference/commands/extensions.md#upgrade) | да | правится, комментарии остаются |
+| [`instance.yaml`](instance-yaml.md) | `connect`, [`settings`](../reference/commands/settings.md#settings), [`relink`](../reference/commands/notes.md#relink) | да | правится, комментарии остаются |
+| [`config.yaml`](config-yaml.md) | [`config`](../reference/commands/settings.md#config) | да | правится, комментарии остаются |
+| [`map.yaml`](map-yaml.md) | `connect` создаёт; меняют [команды для заметок](../reference/commands/notes.md) и любая команда, заметившая переезд файла, например `check` и `open` | нет | канонический вид |
+| [`works.yaml`](works-yaml.md) и прочие файлы состояния и архива | [`set`](../reference/commands/state.md#set), [`move`](../reference/commands/state.md#move), [`reopen`](../reference/commands/state.md#reopen), [`open --work`](../reference/commands/context.md#open), [`call`](../reference/commands/work.md#call), `upgrade`, `relink` и любая команда, которая передаёт заметку [другому экземпляру](notes-changing-instance.md) и исправляет ссылки на неё | нет | канонический вид |
+| [`extension.yaml`](extension-yaml.md) и [контракты](contract-files.md) | никто | автор расширения | FlowKit их не пишет |
 
-The last column decides what survives. A comment in `flowkit.yaml` stays as long as its entry does. A comment in `map.yaml` is lost with the next change of the map, because the file is rendered from its content. "By hand: no" is not enforced by a lock: you can repair a map or a state file in an editor, and the next command reads what you wrote and refuses it if it breaks the format. Use the commands, because they also check the rules that a file alone cannot show, such as whether the target of a link exists.
+Последний столбец решает, что переживёт запись. Комментарий в `flowkit.yaml` живёт, пока живёт его запись. Комментарий в `map.yaml` пропадает при следующем изменении карты: файл строится из содержимого. «Руками: нет» не защищено замком. Карту или файл состояния можно починить в редакторе, следующая команда прочитает написанное и откажет, если формат нарушен. Но пользуйтесь командами: они проверяют и то, чего один файл не покажет, например существует ли цель ссылки.
 
-`map.yaml` and the files of works are written by one more program: git, when it merges two branches. It does so through the driver that is described in [How does FlowKit merge maps and state of two branches](merging.md).
+`map.yaml` и файлы работ пишет ещё одна программа: git, когда сливает две ветки. Он делает это через драйвер, описанный в заметке [о слиянии](merging.md).
 
-## What is read
+## Правка сохраняет то, что написал человек
 
-A file has to be all of this, or the command ends with an error and changes nothing:
+Команда, которая меняет `flowkit.yaml`, `instance.yaml` или `config.yaml`, меняет только свои поля. Кавычки, порядок полей и комментарии остального остаются, новая строка получает тот отступ, который уже есть в файле. Если в файле смешаны разные отступы, все строки получают первый из них, а несколько пробелов внутри строки становятся одним.
 
-| Rule | Limit or value | Refused with |
-|---|---|---|
-| Regular file, reached through no symbolic link. `flowkit.yaml`, `instance.yaml` and the files that they name as text also must have a single hard link | | `invalid_path`; `invalid_project` for `flowkit.yaml` |
-| Size | up to 16 MiB (16,777,216 bytes) | `file_too_large` |
-| Encoding | UTF-8; a byte order mark at the start is accepted | `invalid_utf8` |
-| One document that is a mapping. An empty file is none | | `invalid_yaml` |
-| Nesting | up to 100 levels | `invalid_yaml` |
-| Values, counting every mapping, list and scalar without the keys | up to 100,000 | `invalid_yaml` |
-| Keys | texts, each once in its mapping. `1:` and `true:` are no texts | `invalid_yaml` |
-| Merge keys `<<` and tags outside plain YAML, such as `!!python/none` | not supported | `invalid_yaml` |
-| Aliases `*name` | read; one that contains itself is refused | `invalid_yaml` |
-| No marks of an unfinished git merge, `<<<<<<<` and `>>>>>>>` | | `unresolved_merge` |
-| Fields | exactly the known ones | `invalid_fields`; `schema_validation` in `config.yaml` and under `search` of `flowkit.yaml`, `invalid_contract` in a contract |
+```mermaid
+flowchart TB
+    a["Команда читает файл"] --> b["Меняет только свои поля"]
+    b --> c{"Новый текст значит ровно то,<br>что хотела команда?"}
+    c -- "нет" --> d["edit_failed:<br>файл не тронут"]
+    c -- "да" --> e["Пишет временный файл<br>рядом и сбрасывает на диск"]
+    e --> f["Одним шагом ставит его<br>на место старого"]
+```
 
-In a state file these mistakes are reported as `invalid_state`, and a wrong field of a map as `invalid_map`; the code of the table then stands under `reason`. A file in the state folder is the exception for emptiness: a missing or empty one is an empty part. The archive of works is not: it may be missing, but an empty file is refused. A missing `map.yaml` is an empty map, and a missing `config.yaml` means that nothing is set.
+Перед записью результат перечитывают, и записывается только точное изменение. Отказ `edit_failed` бывает, когда значение общее через алиас: при `a: &x {k: 1}` и `b: *x` изменение `a` поменяло бы и `b`. Напишите значение дважды или внесите изменение руками.
 
-An error of the dialect names the place: the file, the line and column where they are known, and `pointer`, the way of keys to the value.
-
-<!-- run -->
-```sh
+<!-- setup
 mkdir ~/wiki && cd ~/wiki && flowkit init
 flowkit connect core robotics
-```
-<!-- file: flowkit.yaml -->
-```yaml
-format: 2
-instances: [robotics]
-instances: [robotics, reading]
-```
-<!-- run: fails -->
-```sh
-flowkit status
-```
-<!-- output -->
-```
-error:
-  code: invalid_yaml
-  message: 'Invalid YAML: duplicate key ''instances'''
-  details:
-    source: flowkit.yaml
-    pointer: /instances
-    line: 3
-    column: 1
-```
-
-An unknown field is refused, not skipped, because a misspelled field that is silently ignored looks like a setting that does not work. The error lists what is unknown and what is missing.
-
-<!-- file: flowkit.yaml -->
-```yaml
-format: 2
-instance: [robotics]
-```
-<!-- run: fails -->
-```sh
-flowkit status
-```
-<!-- output -->
-```
-error:
-  code: invalid_fields
-  message: 'Invalid fields in flowkit.yaml: unknown instance.'
-  details:
-    field: flowkit.yaml
-    unknown:
-    - instance
-    missing: []
-```
-
-One place differs: the field `process` of `extension.yaml` is accepted and ignored. Fields that a newer FlowKit adds are unknown to an older one, so a project that uses them needs the newer program on every machine.
-
-## Which words are not text
-
-Only these unquoted words are something else than text:
-
-| Written | Read as |
-|---|---|
-| `true`, `false` | a truth value |
-| `null`, `~`, nothing at all | no value |
-| `12`, `-3`, `1.5`, `2e3` | a number, by the rules of JSON |
-| `.nan`, `.inf` | refused with `invalid_yaml` |
-
-All other words are texts: `yes`, `no`, `on`, `off`, `True`, `010`, `0x1F`, `1.0.0`, `2026-12-30`. So a version, a date and a status need no quotes, and `semantic: off` in `config.yaml` is the text `off`. The counter-case is a text that looks like a number: `description: 2026` is refused with `invalid_value` where a text is expected, and `description: "2026"` is right. The version `1.0` without quotes is the number one, `1.0.0` is a text.
-
-The values of [`set`](set-state.md) follow the same table, but need fewer quotes: a value there is plain text unless it is `true`, `false`, `null`, a number, or begins like a list, a mapping or a quoted text. `~` is a text there.
-
-## Editing keeps what a person wrote
-
-A command that changes `flowkit.yaml`, `instance.yaml` or `config.yaml` changes only the fields it is about. Quotes, the order of fields and the comments of everything else stay, and a new line gets the indentation that the file already uses. If the file mixes several indentations, all lines get the first one, and several spaces inside a line become one.
-
+-->
 <!-- file: flowkit.yaml -->
 ```yaml
 # Вики о роботах. Правит Дмитрий.
@@ -135,7 +61,7 @@ instances:
 description: "Личная вики"
 ```
 
-A comment on a line of its own, and an empty line, belong to the entry above them, whatever they are about. Two things follow. A new entry of a list lands below the comment that follows the list. And a command that removes an entry removes the comments directly below it too, also when they were meant for the next field:
+Комментарий на отдельной строке и пустая строка принадлежат записи над ними, о чём бы они ни были. Отсюда два следствия. Новый элемент списка встаёт ниже комментария, который идёт после списка. А команда, удаляющая запись, удаляет и комментарии прямо под ней, даже если они были про следующее поле:
 
 <!-- file: flowkit.yaml -->
 ```yaml
@@ -163,21 +89,19 @@ instances:
 search: {semantic: off}
 ```
 
-A comment at the end of a line stays with that line: `search: {semantic: off}   # заметок мало` would have survived. Put a comment that must not get lost there.
+Комментарий в конце строки остаётся со своей строкой: `search: {semantic: off}   # заметок мало` уцелел бы. Комментарий, который нельзя потерять, ставьте туда.
 
-The edited text is read again before it is written. It is written only when it means exactly what the command wanted. If it does not, the command ends with `edit_failed` and the file stays as it was. This happens when a value is shared through an alias: in `a: &x {k: 1}` and `b: *x` a change of `a` would change `b` too. Write the value twice, or make the change by hand.
+## Канонический вид
 
-## The canonical form
+`map.yaml`, состояние и архив всегда пишутся так:
 
-`map.yaml`, the state and the archive are always written like this:
+- UTF-8, буквы любого алфавита как есть, а не кодами, один перевод строки в конце файла;
+- одно значение на строке, два пробела на каждый уровень отображения, элементы списка на уровне своего ключа;
+- поля в фиксированном порядке, он указан в заметке о каждом файле;
+- пустые значения опущены, длинные строки не переносятся, комментариев нет;
+- тексты, которые прочитались бы как что-то другое, в кавычках: `'2026'`, `'true'`. Даты и слова вроде `off` тоже получают кавычки, хотя FlowKit прочитал бы их как текст и без них.
 
-- UTF-8, letters of any alphabet as they are and not as escapes, one line break at the end of the file;
-- one value on a line, two spaces for each level of mappings, the items of a list on the level of their key;
-- fields in a fixed order, which the note of each file gives;
-- empty values left out, long lines not wrapped, no comments;
-- texts that would be read as something else in quotes: `'2026'`, `'true'`. Dates and words such as `off` get quotes too, although FlowKit reads them as texts either way.
-
-Equal content therefore gives an equal file, on any machine, and a difference in git shows only what changed. The other side of this: an edit of such a file by hand that changes only its look disappears with the next command that writes the file.
+Поэтому одинаковое содержимое даёт одинаковый файл на любой машине, и diff в git показывает только то, что изменилось. Обратная сторона: правка руками, меняющая лишь вид файла, пропадает при следующей записи.
 
 <!-- run -->
 ```sh
@@ -204,59 +128,13 @@ files:
     digest: sha256:11234ffe5f4f3550e5d72cdabe5c13d4c35805189ead8b44e6dd61d553908b78
 ```
 
-## Writing replaces the whole file
+## Запись заменяет файл целиком
 
-A new version goes to a temporary file `.flowkit-write-<32 hex digits>` in the same folder, is flushed to the disk, and then takes the name of the old one in one step. From this follows:
+Новая версия пишется во временный файл `.flowkit-write-<32 hex digits>` в той же папке, сбрасывается на диск и одним шагом получает имя старой. Из этого следует:
 
-- A program that reads at the same time gets a complete old or a complete new file.
-- A command that is killed in the middle leaves the old file. A temporary file may stay behind; it begins with a dot, so it never counts as a note, and you can delete it.
-- The permissions of a file that is replaced stay. A new file can be read and written by you alone (`0600`), a new folder is open to you alone (`0700`).
-- An editor that has the file open keeps showing the old text until it loads the file again. Save an edit of `flowkit.yaml` before you run a command that changes it.
+- программа, читающая в это же время, получает целиком старый или целиком новый файл;
+- команда, убитая на середине, оставляет старый файл. Временный может остаться: он начинается с точки, поэтому заметкой не считается, его можно удалить;
+- права заменяемого файла сохраняются. Новый файл читаете и пишете только вы (`0600`), новая папка открыта только вам (`0700`);
+- открытый в редакторе файл показывает старый текст, пока редактор не перечитает его. Сохраните свою правку `flowkit.yaml` до того, как запускать команду, которая его меняет.
 
-Commands that change one project wait for each other by the lock `.flowkit/lock`. An editor does not know this lock: if you save a file while a command is between reading and writing it, the later of the two wins. `connect` writes several files one after the other and `flowkit.yaml` last, so after an interruption the folder may have an `instance.yaml` without being connected; the same command run again completes it. What is written together as one change is named in the notes about [upgrades](upgrading-extensions.md) and [changed addresses](changed-addresses.md).
-
-## Names in the files
-
-There are two rules for names, one for those that an extension declares and one for those that a project gives:
-
-| Name | Form | Refused |
-|---|---|---|
-| In an extension: its id, skills, operations, programs, types, relations, assemblies, routes under `use`, state parts, needs for secrets | a small Latin letter, then small Latin letters, digits, `_`, `-` | `Report`, `1st`, `отчёт` |
-| In a project: instances, notes, works, records | a letter of any alphabet or a digit, then letters, digits, `_`, `-` | `мои заметки`, `x.y`, `-a`, `_a` |
-
-Both give `invalid_name`. For the name of an instance, a work or a record the error offers one that would do in `suggestion`. The id of a note has at most 80 characters. A dot is in no name, because it separates the parts of an [address](addresses.md). The names of fields in a [contract](contract-files.md), and so of settings, follow no rule of their own; keep to letters, digits, `_` and `-`, because only such a field can be inserted into a text.
-
-## Text or file
-
-Where a field of `flowkit.yaml` or `instance.yaml` takes "text or file", write either the text itself or a mapping with the single field `file`:
-
-```yaml
-rules: Все величины в единицах СИ.
-```
-```yaml
-rules: {file: rules/common.md}
-```
-
-A blank text is refused with `invalid_value`, a mapping with another field with `invalid_fields`, a file that does not exist with `missing_file`. The file is read each time it is needed, so an edit of it takes effect at once and nothing has to be registered. Such a file is no note, unless it was registered as one [before the configuration named it](map-yaml.md). Extensions write the same idea a little differently, as a section: see [What may stand in extension.yaml](extension-yaml.md).
-
-## Paths
-
-A path is written with `/` on every system, relative to the folder of the file it stands in. A path in `flowkit.yaml` starts at the root of the project, one in `instance.yaml` in the folder of the instance, one in `extension.yaml` in the folder of the extension.
-
-Some paths have to stay inside: folders of instances, the keys of a map, all files of an extension. They cannot be absolute, contain `..`, a backslash or a control character, and are refused with `invalid_path`. Paths to rules, code, places and working folders may lead out of the project when a person has approved it, and give `path_not_approved` until then. What exactly may be reached is described in [Which paths may FlowKit read and write](paths.md).
-
-## What a refused file stops
-
-How far an error reaches depends on the file, not on its kind:
-
-| File | What stops |
-|---|---|
-| `flowkit.yaml` | every command that needs the project |
-| `instance.yaml` | this instance; the others work on, see [What happens to a project when one instance is broken](broken-instances.md) |
-| `map.yaml` | the commands for notes of this instance, with `invalid_map`, or with a code of the dialect such as `invalid_yaml`. Its entry opens and says that the map cannot be read |
-| `works.yaml` and other state | the commands for this state part, with `invalid_state`. The entry opens and says that the part is not available |
-| `map.yaml` or state with the marks of a git merge | the whole instance, with `unresolved_merge` |
-| `extension.yaml` or a contract | all instances of the extension |
-| `config.yaml` | `search`, `index` and `config` itself. Opening, notes and works go on |
-
-In no case does FlowKit repair or overwrite a file that it cannot read. Correct it by hand, or take the last good version from git.
+Команды, меняющие один проект, ждут друг друга на замке `.flowkit/lock`. Редактор этого замка не знает: если сохранить файл, пока команда между чтением и записью, выиграет тот, кто записал позже. `connect` пишет несколько файлов по очереди, и `flowkit.yaml` последним. Поэтому после обрыва в папке может оказаться `instance.yaml` без подключения: повторите ту же команду, и она доделает. Что записывается вместе как одно изменение, сказано в заметках [о переходе на версию](upgrading-extensions.md) и [о новых адресах](changed-addresses.md).

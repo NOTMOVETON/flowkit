@@ -1,6 +1,6 @@
-# What does flowkit problems report?
+# Что показывает flowkit problems?
 
-`flowkit problems <instance>` lists everything in the notes of an instance that needs somebody's decision: references that lead nowhere, files that do not match the map, notes and folders nobody described, kept texts nobody names, and secrets that are missing. `flowkit problems` or `problems --all` does it for the whole project and adds the broken instances. It changes nothing: it registers no edit, follows no move and counts as no check. Kinds without findings are left out, so an entry with only `instance` means that nothing was found.
+`flowkit problems <instance>` перечисляет всё в заметках экземпляра, о чём кто-то должен решить: ссылки в никуда, расхождения файлов и карты, заметки и папки без описаний, сохранённые тексты, на которые никто не ссылается, и недостающие секреты. Команда ничего не меняет: правок не регистрирует, за переносами не следует и проверкой не считается. Виды без находок опускаются, поэтому запись с одним `instance` значит, что ничего не найдено. Обход [всего проекта](problems-project.md) описан отдельно.
 
 <!-- run -->
 ```sh
@@ -54,103 +54,47 @@ instances:
   - черновики
 ```
 
-## Kinds of problems
+## Виды находок
 
-Paths are relative to the instance, ids belong to it. The third column names what settles an entry. Look at the notes before you run it: a command that is named here is no permission to decide for the owner.
+Пути даны относительно экземпляра, имена принадлежат ему. Третья колонка называет то, чем запись решается. Сначала посмотрите на заметки: названная команда не разрешает решать за владельца.
 
-| Kind | An entry means | What settles it |
+| Вид | Что значит запись | Чем решается |
 |---|---|---|
-| `lost_addresses` | Links, materials or routes of this instance name an address that no instance has: `{address, links, materials, routes, relink}` | The command in `relink` |
-| `dangling_links` | A map link leads to no usable note: `{note, relation, target, reason}` | `unlink`, or bring the note back |
-| `dead_materials` | A material of a work or closed work leads to no usable note: `{work, material, reason}` | `set <instance> works.<name> materials-=<ref>`; a closed work has to be reopened for that |
-| `broken_prose` | A link in a text leads nowhere or to several notes: `{note, link, line, reason}` | Edit the text, then `register` |
-| `unlinked_prose` | A link in a text leads to a note that the map does not link: `{note, target, link, line}` | `link` if a relation says it, else nothing |
-| `isolated` | A note that no map link leaves or reaches (ids) | `link`, or nothing |
-| `changed` | Notes whose file has another text (paths) | `register`, or `accept`/`revert` for an edit from outside; `check` tells which it is |
-| `missing` | Notes whose file is gone (paths) | `revert`, or `forget`, after asking the owner |
-| `moved` | Notes whose file was found elsewhere: `{id, previous_path, path}` | `check` |
-| `unregistered` | Files where notes are kept that are not in the map (paths) | `register`, or `ignore` |
-| `other_unregistered` | The number of the other unregistered files, such as source code | Nothing |
-| `undescribed_folders` | Folders that directly hold notes or new files and have no description | `describe <instance> <folder> --about ...` |
-| `unpinned_editions` | Kept texts of old editions that nothing names: `{edition, file}` | Delete the file, after asking the owner |
-| `claimed_twice` | A file that two maps have, or a map although it lies in another instance: `{path, belongs_to, claimed_by, resolve}` | The command in `resolve` |
-| `secrets` | A secret that the instance needs and cannot use: `{need, secret, problem, message, command}` | The command, run by a person; see [How long does the permission to use a secret hold](secret-grants.md) |
+| `lost_addresses` | Ссылки, материалы или маршруты экземпляра называют адрес, которого ни у кого нет: `{address, links, materials, routes, relink}` | Команда из [`relink`](problems-project.md) |
+| `dangling_links` | Ссылка в карте не ведёт к пригодной заметке: `{note, relation, target, reason}` | `unlink` или вернуть заметку |
+| `dead_materials` | Материал открытой или закрытой работы не ведёт к пригодной заметке: `{work, material, reason}` | `set <instance> works.<name> materials-=<ref>`; закрытую работу сначала надо открыть |
+| `broken_prose` | Ссылка в тексте ведёт в никуда или к нескольким заметкам: `{note, link, line, reason}` | Поправить текст, затем `register` |
+| `unlinked_prose` | Ссылка в тексте ведёт к заметке, которую карта не связывает: `{note, target, link, line}` | `link`, если связь это говорит, иначе ничего |
+| `isolated` | Заметка без единой ссылки в карте в обе стороны (имена) | `link` или ничего |
+| `changed` | Заметки с другим текстом в файле (пути) | `register` или, для [правки извне](outside-edits.md), `accept`/`revert`; что именно, покажет `check` |
+| `missing` | Заметки с пропавшим файлом (пути) | `revert` или `forget`, спросив владельца |
+| `moved` | Заметки, файл которых найден в другом месте: `{id, previous_path, path}` | `check` |
+| `unregistered` | Файлы там, где держат заметки, не записанные в карту (пути) | `register` или `ignore` |
+| `other_unregistered` | Число прочих незарегистрированных файлов, например исходного кода | Ничего |
+| `undescribed_folders` | Папки без описания, прямо в которых лежат заметки или новые файлы | `describe <instance> <folder> --about ...` |
+| `unpinned_editions` | [Сохранённые тексты](editions.md) старых редакций, на которые никто не ссылается: `{edition, file}` | Удалить файл, спросив владельца |
+| `claimed_twice` | [Файл, записанный в двух картах](claimed-twice.md): `{path, belongs_to, claimed_by, resolve}` | Команда из `resolve` |
+| `secrets` | Секрет, нужный экземпляру и недоступный: `{need, secret, problem, message, command}` | Команда, которую выполняет человек, см. [разрешение на секрет](secret-grants.md) |
 
-- `reason` in `dangling_links` and `dead_materials` is the error code that using the reference gives: `unknown_note`, `unknown_instance`, `broken_instance`, `not_visible` or `edition_unavailable`. A link to a note in a broken instance is therefore dangling only until that instance works again; do not remove it.
-- In `broken_prose` it is `missing` or `ambiguous`. How links in texts are read is in [What does FlowKit guarantee about links between notes](links.md).
-- `isolated` looks at map links only. A note that is linked in texts and by no relation is isolated. That is normal for a note nobody has used yet.
-- A folder inside a described folder needs a description of its own when it directly holds notes. The folder of the instance itself never does.
-- `unpinned_editions` stays empty while the map of any instance, or a file of works, cannot be read, because what it names is unknown.
-- `dead_materials` is missing for **all** instances while the file of works or closed works of any one of them cannot be read, and `lost_addresses` then counts no materials. Repair the file first, then ask again.
-- Whether a file is `unregistered` or only counted, and when a file counts as moved, is the same as in [a check](change-detection.md). A note that went to another instance is `missing` here and its file `unregistered` there until a check connects the two.
+- `reason` в `dangling_links` и `dead_materials` — код ошибки, который даст обращение по ссылке: `unknown_note`, `unknown_instance`, `broken_instance`, `not_visible` или `edition_unavailable`. Ссылка на заметку в сломанном экземпляре висячая лишь пока он не заработает; не убирайте её.
+- В `broken_prose` стоит `missing` или `ambiguous`, см. [ссылки в тексте](text-links.md).
+- `isolated` смотрит только на ссылки в карте. Заметка, связанная лишь текстом, изолирована. У ещё никем не использованной это нормально.
+- Папка внутри описанной тоже нуждается в своём описании, если в ней прямо лежат заметки. Папке самого экземпляра описание не нужно.
+- `unpinned_editions` пуст, пока карту какого-нибудь экземпляра или файл работ прочитать нельзя: неизвестно, что они называют.
+- Пока у **любого** экземпляра не читается файл работ или закрытых работ, `dead_materials` отсутствует у **всех**, а `lost_addresses` не считает материалы. Сначала почините файл.
+- Что попадает в `unregistered`, а что только считается, и когда файл перенесён, — как при [проверке](change-detection.md). Заметка, ушедшая в другой экземпляр, здесь `missing`, а её файл там `unregistered`, пока проверка не соединит их.
 
-At most 20 entries of each kind are shown for one instance and 5 for each when all are asked for. If something is left out, `counts` has the full number of every kind; `--limit` and `--offset` give the rest.
+Показывается не больше 20 записей каждого вида для одного экземпляра и 5, когда спрошены все. Если что-то не вошло, `counts` называет полное число каждого вида, а `--limit` и `--offset` дают остальное.
 
-## The whole project
+## Чего отчёт не показывает
 
-`problems` without an instance and `problems --all` are the same call; an instance together with `--all` is `invalid_request`. The answer names only the instances where something was found, and `instances: []` means none. An instance whose map cannot be read has `problem: {code, message}` in place of its lists; the others are reported completely. Asked for alone, the same instance gives the error itself, for example `invalid_map`; one that is switched off gives `broken_instance`.
+- Верно ли содержимое заметки и согласуется ли с тем, на что она опирается. Для этого есть [уведомления](dependents.md).
+- Чья правка у файла `changed`. Это знает только `check`, и `problems` перед первой проверкой сессии ей не мешает.
+- Повреждённый файл состояния. Ни отчёт, ни `status` не намекают. `open <instance>` пишет «Not available» с причиной в разделе работ, а `state <instance>` отказывает с `invalid_state`. Повреждённую **карту** отчёт показывает.
+- `parent` или элемент `after`, не ведущие ни к какой работе, и работы, ждущие друг друга по кругу. Команды такого не пишут, это только правка руками или слияние, см. [правила работ](works.md).
+- Тип, которого больше нет, например после [новой версии расширения](upgrading-extensions.md). Заметка хранит старое имя, а правила и шаблона от него не получает. Сравните `types <instance>` с `map <instance> --type <old name>` и поправьте заметки через `describe --type`.
+- Ссылки, чьи типы больше не подходят к связи.
+- Ошибки в местных правилах и настройках: их находит [`rules --check`](local-rules.md).
+- Незавершённое git-слияние карт и состояния: тогда экземпляр сломан с `unresolved_merge`, см. [слияние](merging.md).
 
-`broken` lists the instances that are switched off, with the reason, as `status` does: [What happens to a project when one instance is broken](broken-instances.md). Their notes are not looked at.
-
-## A lost address and its command
-
-When an instance gets another address, every reference to the old one dangles. `problems` lists each of them under `dangling_links` or `dead_materials` and also groups them by address, because one command corrects them all: `relink: relink <old> <new>`, to be run with `flowkit` before it.
-
-`relink` is there only when exactly one instance can be meant. An instance is a candidate if its map has a note with an id that one of the lost references names, or if it has the skill of a lost route. It must also have a plausible address: the same last name as the lost one, or, if no candidate has that, the same enclosing address with another last name. The instance that holds the references is never a candidate. With no candidate or several the field is absent; find out yourself where the instance went. What the command does is in [What happens to references when the address of an instance changes](changed-addresses.md).
-
-## A file that two maps have
-
-A file belongs to the innermost connected instance around it. Another map may still name it, for example after git merged a branch in which the folder was no instance yet. FlowKit does not choose between the two entries by itself:
-
-<!-- run -->
-```sh
-cp robotics/map.yaml ~/before.yaml
-flowkit connect core robotics/черновики --name drafts
-cp ~/before.yaml robotics/map.yaml
-flowkit problems robotics.drafts
-```
-
-<!-- output -->
-```
-  claimed_twice:
-  - path: robotics/черновики/план.md
-    belongs_to: robotics.drafts
-    claimed_by:
-    - robotics:план
-    - robotics.drafts:план
-    resolve:
-    - register robotics.drafts план.md --moved-from robotics:план
-```
-
-The entry is shown for every instance concerned, by `check` too. `path` is relative to the project. `resolve` has one command for each map that should not have the file. The command joins the two entries: the note keeps the id that the owner of the file gave it, the links of both and the later edition, and every reference to the other name follows. It registers the file as well, so an edit of it gets the next edition.
-
-<!-- run -->
-```sh
-flowkit register robotics.drafts план.md --moved-from robotics:план
-flowkit problems robotics.drafts
-```
-
-<!-- output -->
-```
-instance: robotics.drafts
-crossed:
-- from: robotics:план
-  to: robotics.drafts:план
-  path: robotics/черновики/план.md
-...
-```
-
-If both instances keep an old edition with the same number and different texts, the command fails with `version_conflict`, and nothing is changed. Remove the links that pin this edition in one of them, which deletes its copy, and repeat.
-
-## What is not reported
-
-- Whether the content of a note is right, or still fits what it relies on. For that there are [notices](dependents.md).
-- Whose edit a `changed` file has. Only `check` knows that, and `problems` before the first check of a session does not spoil it.
-- A damaged file of the state. Nothing in the answer hints at it, and neither does `status`. `open <instance>` says "Not available" with the reason in the section of the works, and `state <instance>` fails with `invalid_state`. A damaged *map* is reported, see above.
-- A `parent` or an entry of `after` of a work that leads to no work, or works that wait for each other in a circle. Commands refuse to write that, so it comes only from an edit by hand or a merge. What such a work does is in [What rules does a work follow](works.md).
-- A type that no longer exists, for example because a [new version of the extension](upgrading-extensions.md) renamed or dropped it. The note keeps the old name in the map and has no rule and no template from it. Compare `types <instance>` with `map <instance> --type <old name>`, and correct the notes with `describe --type`.
-- Links whose types no longer fit their relation.
-- Mistakes in local rules and settings. [`rules --check`](local-rules.md) finds them.
-- Interrupted git merges of maps and state: the instance is broken then with `unresolved_merge`, see [How does FlowKit merge maps and state of two branches](merging.md).
-
-The report is right for the moment of the call. The guarantee is broken if `problems` changes a map, if it is silent about a link that `read` refuses, or if a command given under `relink` or `resolve` changes references other than those to the name it lists. How to work through a long list is in [How do I find dead links and notes nobody describes](../scenarios/tidy-notes.md).
+Отчёт верен на момент вызова. Гарантия нарушена, если `problems` изменил карту, если он молчит о ссылке, в которой `read` отказывает, или если команда из `relink` или `resolve` меняет ссылки не только на названное имя. Как разбирать длинный список — в [сценарии](../scenarios/tidy-notes.md).

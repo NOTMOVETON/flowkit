@@ -1,8 +1,18 @@
-# How do I find a note when I do not remember its words?
+# Как найти заметку, если я не помню, какими словами она написана?
 
-Ask the question in several ways at once: the question as it came to you in `query`, and two or three other formulations in `--also`, one of them in the terms an expert would use, in Russian and in English where the terms differ. Notes that several formulations find rise. If the answer is still not there, look at the links of the good hits, widen where you search, then ask for `--careful`.
+Задайте вопрос сразу несколькими способами: тот, что пришёл, — в `query`, и ещё два-три в `--also`, один из них словами специалиста, на русском и на английском, если термины расходятся. Заметки, найденные несколькими формулировками, поднимаются выше. Если ответа всё нет, посмотрите ссылки хороших находок, расширьте область поиска и только потом просите `--careful`.
 
-The participant is the agent; you ask it something like "мы разбирались, почему дёргается рука, что там было?". The starting state: the survey `обзор-dds` in `robotics`; in `robotics.arm` the measurements `замеры-стенда`, a latency budget that links to the survey with `based_on`, and a closed work about jitter. Search by meaning is not installed here, which is the harder case: search by words only.
+```mermaid
+flowchart TB
+    ask["search: вопрос и<br>другие формулировки"] --> enough{"Нашлось?"}
+    enough -->|"да"| read["read: файл заметки"]
+    enough -->|"нет"| wide["Убрать фильтры,<br>искать по проекту"]
+    wide --> links["Читать links<br>близких находок"]
+    links --> careful["Внимательный поиск:<br>--careful"]
+    careful --> map["flowkit map:<br>папки и about заметок"]
+```
+
+Участник — агент; вы спрашиваете что-то вроде «мы разбирались, почему дёргается рука, что там было?». В `robotics` есть обзор `обзор-dds`, в `robotics.arm` — замеры `замеры-стенда`, бюджет задержки, связанный с обзором через `based_on`, и закрытая работа про джиттер. Смыслового поиска здесь нет — это трудный случай: только поиск по словам.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -20,7 +30,7 @@ flowkit set robotics.arm works.джиттер title="Убрать джиттер
 flowkit set robotics.arm works.джиттер status=done outcome="Помог отдельный сетевой интерфейс" materials+=замеры-стенда
 -->
 
-## One formulation is often not enough
+## Одной формулировки часто мало
 
 <!-- run -->
 ```sh
@@ -36,7 +46,7 @@ results: []
 ...
 ```
 
-No note says "дёргается". Search by words matches word forms, Russian and English, so "замеры" finds "замер", but it cannot know that twitching is jitter. Say it in other words:
+Ни в одной заметке нет «дёргается». Поиск по словам сопоставляет формы слов, русские и английские, так что «замеры» найдут «замер», но откуда ему знать, что дёрганье — это джиттер. Скажите другими словами:
 
 <!-- run -->
 ```sh
@@ -63,17 +73,17 @@ truncated: false
 ...
 ```
 
-`formulations` says which of your wordings found the note, counting from 1 for the query itself: here the third. This helps more than anything else when you do not remember the words of a note, so agents are told to search like this always. At most five formulations go into `--also`. A match in words counts for more the more words of your formulation it covers, and a rare name or identifier, such as `CycloneDDS`, always counts fully.
+`formulations` показывает, какие из ваших формулировок нашли заметку, считая с 1 для самого запроса: здесь третья. Это помогает больше всего остального, когда слов заметки вы не помните, поэтому агентам велят искать так всегда. В `--also` помещается не больше пяти формулировок. Совпадение по словам весит тем больше, чем больше слов формулировки оно покрывает, а редкое имя или идентификатор, например `CycloneDDS`, всегда считается полностью.
 
-## Where it looks
+## Где ищут
 
-With an instance, only its notes are searched. Without one, all notes of the project. Three arguments change that, and only one of them may be given:
+С названным экземпляром — только его заметки, без него — все заметки проекта. Три аргумента это меняют, и задать можно только один:
 
-| Argument | Searched |
+| Аргумент | Где ищут |
 |---|---|
-| `--project` | every instance [visible](../contracts/visibility.md) from yours |
-| `--tree <address>` | that instance and the instances inside its folder |
-| `--in <address>` | that instance instead of yours |
+| `--project` | во всех экземплярах, [видимых](../contracts/visibility.md) из вашего |
+| `--tree <address>` | в этом экземпляре и в экземплярах внутри его папки |
+| `--in <address>` | в этом экземпляре вместо вашего |
 
 <!-- run -->
 ```sh
@@ -96,9 +106,9 @@ results:
 ...
 ```
 
-`--type` and `--folder` narrow the search to notes of some types or folders; a folder is relative to the instance. A result has the `ref` to read it with, the file, a `fragment` of the text and its heading. The first five results also show their `links`, at most six each, with `more_links` counting the rest: what the note rests on or is used by, and what each of those is about. The answer is often in one of them, so read those before asking again.
+`--type` и `--folder` сужают поиск до заметок некоторых типов или папок; папка задаётся относительно экземпляра. В находке есть `ref`, по которому её читают, файл, `fragment` текста и его заголовок. Первые пять находок показывают ещё `links`, не больше шести у каждой (`more_links` считает остальные): на что заметка опирается, кто опирается на неё и о чём каждая из этих заметок. Ответ часто в одной из них, так что прочитайте их, прежде чем спрашивать снова.
 
-`--depth 1` adds to the results the notes one link away from the found ones, also in other visible instances:
+`--depth 1` добавляет к находкам заметки на расстоянии одной ссылки, в том числе из других видимых экземпляров:
 
 <!-- run -->
 ```sh
@@ -118,7 +128,7 @@ flowkit search robotics.arm "задержки сообщений" --depth 1
 ...
 ```
 
-`--archive` adds closed works, with their title, question, outcome and the rest of their text:
+`--archive` добавляет закрытые работы с названием, вопросом, итогом и остальным их текстом:
 
 <!-- run -->
 ```sh
@@ -135,28 +145,28 @@ flowkit search robotics.arm "джиттер манипулятора" --archive
 ...
 ```
 
-`flowkit state robotics.arm works.джиттер` shows the whole record, and its `materials` lead back to the measurements.
+`flowkit state robotics.arm works.джиттер` покажет всю запись, а её `materials` приведут обратно к замерам.
 
-## When nothing fits
+## Когда ничего не подходит
 
-Go in this order:
+Идите по порядку:
 
-1. Drop `--type` and `--folder`, and widen the scope to `--project`.
-2. Read the `links` of a hit that is close but does not answer.
-3. Add `--careful`: a second model reads the best 20 results together with the question and reorders them. It takes a few seconds. It needs the optional packages and a model of its own, but not search by meaning itself ([how to install both](search-by-meaning.md)); without them the answer says so under `unavailable` and keeps the order.
-4. Look at what there is: `flowkit map <instance>` lists folders and notes with their `about`.
+1. Уберите `--type` и `--folder` и расширьте область до `--project`.
+2. Прочитайте `links` находки, которая близка, но не отвечает.
+3. Добавьте `--careful`: вторая модель читает 20 лучших результатов вместе с вопросом и переставляет их. Это занимает несколько секунд. Нужны дополнительные пакеты и отдельная модель, но не сам смысловой поиск ([как поставить](search-by-meaning.md)). Без них ответ говорит об этом в `unavailable` и оставляет прежний порядок.
+4. Посмотрите, что есть: `flowkit map <instance>` перечисляет папки и заметки с их `about`.
 
 ```sh
 flowkit search robotics.arm "почему рука дёргается" --also "джиттер управления" --project --careful
 ```
 
-The answer always says which methods it used, under `methods`, and what it could not use, under `unavailable`, with the command that helps. A failing method never fails the search. `truncated: true` means there were more results than `--limit`, 20 by default and at most 100. Everything a search returns and how it ranks is [in the contract of search](../contracts/search.md).
+Ответ всегда говорит, какими способами искал (`methods`), и чего не смог (`unavailable`), с командой, которая поможет. Отказ одного способа не срывает поиск. `truncated: true` значит, что результатов больше, чем `--limit` (по умолчанию 20, не больше 100). Всё, что возвращает поиск, и как он ранжирует — [в контракте о поиске](../contracts/search.md).
 
-Installing search by meaning changes the first example: it finds notes that share no word with the question ([how to switch it on](search-by-meaning.md)). Several formulations still help then.
+Смысловой поиск меняет первый пример: он находит заметки без единого общего с вопросом слова ([как включить](search-by-meaning.md)). Несколько формулировок помогают и тогда.
 
-## If the note was never registered
+## Если заметку не зарегистрировали
 
-The same wiki, but the note with the answer was written with a shell command and not registered. Search looks only at registered notes, so no wording finds it.
+Та же вики, но заметку с ответом записали командой оболочки и не зарегистрировали. Поиск смотрит только зарегистрированные заметки, так что никакая формулировка её не найдёт.
 
 <!-- run -->
 ```sh
@@ -173,7 +183,7 @@ results: []
 ...
 ```
 
-[`flowkit problems`](tidy-notes.md) lists such files under `unregistered`. After registration the same search finds it:
+Такие файлы [`flowkit problems`](tidy-notes.md) перечисляет в `unregistered`. После регистрации тот же поиск находит заметку:
 
 <!-- run -->
 ```sh
@@ -189,4 +199,4 @@ results:
 ...
 ```
 
-The goal is reached when you have the `ref` of the note and have read its file; `flowkit read robotics.arm антидребезг` gives the path and tells whether the file changed since it was registered. An edit that is not registered is not searched either: as long as this machine has the registered text, that is what the index holds.
+Цель достигнута, когда у вас есть `ref` заметки и вы прочитали её файл: `flowkit read robotics.arm антидребезг` даёт путь и говорит, менялся ли файл после регистрации. Незарегистрированная правка тоже не ищется: пока на этой машине есть зарегистрированный текст, в индексе лежит он.

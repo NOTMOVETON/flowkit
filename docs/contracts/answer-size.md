@@ -1,20 +1,26 @@
-# What happens when an answer of `open` is too large?
+# Что происходит, когда ответ `open` слишком велик?
 
-Without an argument nothing happens: `open` gives the whole answer, however long it is. A caller that has a limit chooses one of two arguments. `--limit-bytes <n>` is all or nothing: a longer answer is refused with `context_overflow`. `--budget <n>` gives as many whole sections as fit, from the first one on, and ends with a line that names what was left out and the call that gives it. FlowKit never cuts a section in the middle, because half a rule or half an instruction would mislead the reader who does not see the cut.
+Сам по себе `open` ничего не урезает: ответ приходит целиком, какой бы длины он ни был. Тот, у кого есть предел, выбирает один из двух аргументов. `--limit-bytes <n>` — всё или ничего: более длинный ответ отклоняется с `context_overflow`. `--budget <n>` отдаёт столько целых разделов, сколько помещается, начиная с первого, и заканчивает строкой о том, что не вошло и каким вызовом это получить. Раздел FlowKit не режет никогда: половина правила или инструкции обманула бы читателя, который не видит разреза.
+
+```mermaid
+flowchart TB
+  size{"Ответ длиннее предела?"} -->|"нет"| whole["Весь ответ"]
+  size -->|"да, --limit-bytes"| refuse["Отказ context_overflow"]
+  size -->|"да, --budget"| cut["Целые разделы с начала и строка о пропущенном"]
+  cut -->|"даже строка не помещается"| refuse
+```
 
 | | `--limit-bytes` | `--budget` |
 |---|---|---|
-| Counts | UTF-8 bytes | Characters as UTF-16 units; UTF-8 bytes with `--budget-unit bytes` |
-| Smallest value | 1 | 1 |
-| Answer is too large | Refused with `context_overflow` | Sections from the end are left out |
-| Available for | `open` and `brief` | `open` |
-| Meant for | A caller that can only use the complete text | A caller that passes on what fits, such as the hook of a plugin |
+| Считает | Байты UTF-8 | Символы как единицы UTF-16; с `--budget-unit bytes` байты UTF-8 |
+| Наименьшее значение | 1 | 1 |
+| Ответ слишком велик | Отказ `context_overflow` | Разделы с конца пропускаются |
+| Есть у | `open` и `brief` | `open` |
+| Для кого | Тому, кому годится только весь текст | Тому, кто передаёт дальше, сколько поместилось, например хуку плагина |
 
-Both together are refused with `invalid_request`. `--budget-unit` without `--budget` has no effect.
+Оба вместе отклоняются с `invalid_request`. `--budget-unit` без `--budget` ничего не меняет. Символы считаются в единицах UTF-16, потому что так считают среды агентов, ограничивающие текст: кириллическая буква — одна единица, большинство эмодзи — две. В байтах кириллическая буква — две. Размер — это размер готового текста с пустыми строками между разделами и переводом строки в конце.
 
-Characters are UTF-16 units because the agent environments that limit a text count it so: a Cyrillic letter is one, most emoji are two. In bytes a Cyrillic letter counts two. The size is that of the finished text with the empty lines between the sections and the line break at its end.
-
-## A budget keeps the beginning
+## Бюджет сохраняет начало
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -37,15 +43,15 @@ Left out because of the size limit: What you decide, Project, Instances. `open` 
 "delivered": ["context:core:0"], "omitted": ["context:core:1", "context:description", "context:instances"]}
 ```
 
-The sections stand in the [order of their importance](entries.md), and the budget keeps an unbroken run from the first one. When a section does not fit, all that follow are left out too, even if a later one is short enough. So a reader knows that nothing is missing in front of what they see. The price: one very long section, for example long `instructions` in `flowkit.yaml`, also keeps out the list of instances behind it.
+Разделы стоят [по важности](entries.md), и бюджет оставляет непрерывный ряд с первого. Если раздел не помещается, все следующие тоже пропускаются, даже если какой-то из них короток. Так читатель знает, что перед увиденным ничего не потеряно. Цена: один очень длинный раздел, например длинные `instructions` в `flowkit.yaml`, выталкивает и список экземпляров за ним.
 
-The last line counts too. It names at most 12 sections by their headings, each cut at 60 characters, and the number of the others as `and N more`. The call it gives is `open`, `open <address>` or `open` with the id of the assignment. The complete list of names is in the field `omitted` of the result; `delivered` and `omitted` together are all sections of the answer in order. An answer that fits completely has no such line and an empty `omitted`.
+Последняя строка тоже входит в бюджет. Она называет не больше 12 разделов по заголовкам, каждый обрезан до 60 символов, а остальные числом: `and N more`. Вызов, который она называет, — `open`, `open <address>` или `open` с `id` поручения. Полный список имён есть в поле `omitted`; вместе `delivered` и `omitted` дают все разделы ответа по порядку. У ответа, вместившегося целиком, такой строки нет и `omitted` пуст.
 
-What was left out counts as not told. Only the sections in the text are [confirmed](delivery.md), so the others stand in the next `open` of this session that would hold them. Nothing that is told only once is used up by an answer that left it out.
+Пропущенное не считается сказанным. [Подтверждаются](delivery-confirmation.md) только разделы из текста, поэтому остальные стоят в следующем `open` этой сессии, где они были бы. То, что сообщается один раз, пропустивший это ответ не расходует.
 
-## A skill is one section
+## Навык — один раздел
 
-The parts of a [skill](skill-text.md) are not divided. A budget gives the skill whole or not at all, while the entries in front of it are sections of their own.
+Части [навыка](skill-text.md) не делятся: бюджет отдаёт навык целиком или не отдаёт. Вводные тексты перед ним — отдельные разделы.
 
 <!-- run -->
 ```sh
@@ -59,13 +65,13 @@ flowkit open robotics.reading.read --inputs '{source: "Статья об INA228"
 Left out because of the size limit: robotics.reading.read. `open robotics.reading.read` without a budget gives them.
 ```
 
-A skill that was left out was not opened. A work named with `--work` is not begun, and an assignment is not claimed, so another session can still take it. An assignment counts in the same way: the texts of entries that its executor gets first are sections of their own, the job itself is one.
+Пропущенный навык не открыт. Работа из `--work` не начата, а поручение никем не занято, и его может взять другая сессия. С поручением так же: то из вводных текстов, что исполнитель получает первым, идёт отдельными разделами, а само дело — одним.
 
-The next call has more room without any change, because the entries that were given are left out as known. The line tells how to get the rest: the same call without a budget. The line names only the address; `--inputs` and `--work` have to be given again.
+У следующего вызова места больше само по себе: уже выданные разделы пропускаются как известные. Строка говорит, как получить остальное: тем же вызовом без бюджета. Она называет только адрес, а `--inputs` и `--work` надо дать снова.
 
-## When not even that fits
+## Когда не помещается даже это
 
-A budget too small for the line about what was left out is refused. `required` is the size of the shortest answer there could be:
+Бюджет, слишком малый для строки о пропущенном, отклоняется. `required` — размер самого короткого возможного ответа:
 
 <!-- run: fails -->
 ```sh
@@ -83,7 +89,7 @@ error:
     required: 131
 ```
 
-## A limit refuses the whole
+## Лимит отклоняет всё
 
 <!-- run: fails -->
 ```sh
@@ -101,18 +107,16 @@ error:
     limit_bytes: 1000
 ```
 
-`source` names the section at which the answer passed the limit, and `required_bytes` is the size up to this section, not that of the whole answer: FlowKit stops there. So `required_bytes` is a lower bound. To learn the full size, measure an answer without a limit. An answer of exactly `limit_bytes` is given.
+`source` называет раздел, на котором ответ перешёл предел, а `required_bytes` — размер до этого раздела включительно, а не всего ответа: на нём FlowKit останавливается. Это нижняя граница; полный размер покажет только ответ без лимита. Ответ ровно в `limit_bytes` выдаётся. У `brief` есть только этот вид предела. С поручением `--limit-bytes` работает так же, как с адресом.
 
-`brief` knows only this kind of limit. With an assignment `--limit-bytes` works as with an address.
+## Что остаётся после отказа
 
-## What a refusal leaves unchanged
+После `context_overflow` ничего не считается сказанным, работа не начата, поручение не занято. Тот же вызов можно повторить с другим размером. Но то, что открытие делает [помимо выдачи текста](open-effects.md), произошло: файлы проверены, перемещённые отслежены в карте. Результат операции, запущенной правилом на изменение во время этой проверки, сохранён и стоит в следующем вводном тексте.
 
-After `context_overflow` nothing counts as told, no work was begun and no assignment claimed. The same call may be repeated with another size. What opening does [besides giving the text](entries.md) has happened, however: the files were checked and moved ones followed in the map. The result of an operation that a change rule started during this check is kept and stands in the next entry.
+## Кто этим пользуется
 
-## Who uses it
+Плагины дают вводный текст проекта с бюджетом при старте сессии, потому что среды пропускают только часть длинного текста ([пределы сред](environments.md)). Вызовы инструментов и командная строка сами бюджет не ставят. Если среда обрезает длинный результат инструмента, FlowKit об этом не знает, и агенту там стоит передавать `budget` самому.
 
-The plugins give the project entry with a budget when a session starts, because the environments pass on only a part of a longer text; [the limits of each environment](environments.md) are listed there. Tool calls and the command line set no budget by themselves. An environment that cuts a long tool result does this without FlowKit knowing it, so an agent there passes `budget` itself.
+## Как заметить нарушение
 
-## How to detect a violation
-
-For every budget from 1 up, one of two things is true: the call is refused with a `required` above the budget, or `text` is at most as large as the budget, begins with the complete sections named in `delivered`, and names or counts every section of `omitted` in its last line. It would be a violation if a section was given in part, if one was missing from both lists, or if a section of `omitted` did not come later in the same session.
+Для любого бюджета от 1 верно одно из двух: вызов отклонён с `required` больше бюджета, или `text` не длиннее бюджета, начинается с целых разделов из `delivered` и называет или считает в последней строке все разделы из `omitted`. Нарушение — раздел выдан частично, раздел пропал из обоих списков или раздел из `omitted` не пришёл позже в той же сессии.

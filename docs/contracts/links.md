@@ -1,8 +1,8 @@
-# What does FlowKit guarantee about links between notes?
+# Что гарантирует FlowKit о ссылках между заметками?
 
-`flowkit link <instance> <note> <relation> <target>...` writes a link into the map only if the relation is known to one of the two sides, joins notes of these types, and every target exists and may be used from the instance. All targets of a call are written or none. The link names the target by its permanent id, so it survives renaming and moving the file. `flowkit links` shows a note's links in both directions across the project. Links in the *text* of a note are compared with the map and reported; they never block anything, and FlowKit never turns one into a map link.
+`flowkit link <instance> <note> <relation> <target>...` записывает ссылку в карту, только если связь известна одной из двух сторон, соединяет заметки этих типов, а каждая цель существует и доступна из экземпляра. Записываются все цели вызова или ни одна. Цель названа постоянным именем, поэтому ссылка переживает переименование и перенос файла. [Ссылки в *тексте*](text-links.md) только сравниваются с картой: они ничего не блокируют, и FlowKit не превращает их в ссылки карты.
 
-Why there are two kinds of links is in [Why is a link between notes both in the text and in the map](../concepts/link.md).
+Почему ссылок два вида, объясняет [заметка о ссылке](../concepts/link.md).
 
 <!-- run -->
 ```sh
@@ -28,25 +28,25 @@ links:
   - robotics:dds
 ```
 
-## What a link is made of
+## Из чего состоит ссылка
 
-The **source** is a note of the instance named first, given by path or id. You can add and remove links only of notes of the instance you name; to link the other way, name the other instance. The **target** is a reference `[address:]id[@edition]`; how one is written is in [How are instances and notes named](addresses.md). A target in the same instance is stored without an address, however you wrote it: `robotics.arm:x` inside `robotics.arm` becomes `x`.
+**Источник** — заметка названного первым экземпляра, по пути или имени. Добавлять и снимать ссылки можно только у его заметок; чтобы поставить обратную, назовите другой экземпляр. **Цель** — ссылка вида `[address:]id[@edition]`, см. [адреса](addresses.md). Цель того же экземпляра хранится без адреса, как бы вы её ни написали: `robotics.arm:x` внутри `robotics.arm` становится `x`.
 
-A target without an edition follows the note as it changes. With `@N` the link is *pinned* to one text, which is then kept: [When is the text of an old edition kept](editions.md). A link to a note and a pinned link to the same note are two links, and both may stand side by side.
+Цель без редакции следует за изменениями заметки. С `@N` ссылка **закреплена** на одном тексте, и он [сохраняется](editions.md). Ссылка на заметку и закреплённая ссылка на неё же — две разные ссылки, они могут стоять рядом.
 
-The result has `note`, `path`, `links` with all links of the source, `added` with the references that are new, and `archived_editions` when a text was copied for a pin. Adding a link that is there already gives `added: []` and is no error, so a call may be repeated.
+В ответе: `note`, `path`, `links` со всеми ссылками источника, `added` с новыми и `archived_editions`, если ради закрепления скопирован текст. Уже существующая ссылка даёт `added: []` и не считается ошибкой, поэтому вызов можно повторять.
 
-## Which relations fit
+## Какие связи подходят
 
-A relation may be defined by Core, by the extension of the source's instance or by that of the target's. An instance cannot define its own. [`types`](looking-up-notes.md) lists those of Core and of one instance.
+Связь может объявить Core, расширение источника или расширение цели; экземпляр своих объявить не может. [`types`](looking-up-notes.md) показывает связи Core и расширения одного экземпляра.
 
-A definition may limit the types of the notes on each side with `from` and `to`; the relations of Core join any two notes. The check looks at the type of each note at this moment. If both extensions define a relation of the same name, one definition that fits is enough.
+Объявление может ограничить типы по сторонам через `from` и `to`; связи Core соединяют любые две заметки. Проверяется тип каждой заметки в этот момент. Если оба расширения объявляют связь с одним именем, достаточно, чтобы подошло одно объявление.
 
 <!-- setup
 flowkit approve --path ~/flowkit/examples/extensions/reading-list
 -->
 
-The example extension `reading-list` has the relation `summarises`, from a `summary` to a `source`:
+У расширения-примера `reading-list` есть связь `summarises`, от `summary` к `source`:
 
 <!-- run: fails -->
 ```sh
@@ -77,23 +77,23 @@ error:
       - reading-list.source
 ```
 
-The first `link` was accepted, the second has the same two notes in the other direction. The constraint is checked only when a link is added. If the type of a note changes later, its links stay as they are, and `problems` does not report them.
+Первый `link` принят, второй соединяет те же заметки в обратную сторону. Ограничение проверяется только при добавлении. Если тип заметки потом изменят, её ссылки остаются, и `problems` о них не сообщает.
 
-## What `link` refuses
+## Чему `link` отказывает
 
-| Error | Condition | What to do |
+| Ошибка | Когда | Что делать |
 |---|---|---|
-| `not_registered` | The source is not in the map of the instance | `register` it |
-| `invalid_note_reference` | The target is not of the form `[address:]id[@edition]`, for example a path | Use the id |
-| `unknown_instance`, `broken_instance` | The address names no connected instance, or a disabled one | Correct it, or repair the instance |
-| `not_visible` | The instance has excluded the extension of the target's instance | Change `extensions` in `instance.yaml`, see [Which other extensions and notes can an instance use](visibility.md) |
-| `unknown_note` | The target's instance has no note with this id | Look it up with `map` or `search` |
-| `edition_unavailable` | The text of the named edition is not kept | Pin the current edition, or link without one |
-| `invalid_request` | The note would link to itself | Name another note |
-| `unknown_relation` | Neither Core nor one of the two extensions defines it; `known` lists the names | Choose one of these |
-| `relation_mismatch` | The types do not fit; `allowed` says which would | Choose another relation, or correct a type with `describe` |
+| `not_registered` | Источника нет в карте экземпляра | `register` |
+| `invalid_note_reference` | Цель не вида `[address:]id[@edition]`, например путь | Взять имя |
+| `unknown_instance`, `broken_instance` | Адрес не называет подключённого экземпляра или называет выключенный | Исправить адрес или починить экземпляр |
+| `not_visible` | Экземпляр исключил расширение экземпляра цели | Изменить `extensions` в `instance.yaml`, см. [видимость](visibility.md) |
+| `unknown_note` | У экземпляра цели нет заметки с таким именем | Найти через `map` или `search` |
+| `edition_unavailable` | Текст названной редакции не хранится | Закрепить текущую или поставить без номера |
+| `invalid_request` | Заметка ссылалась бы на себя | Назвать другую |
+| `unknown_relation` | Её не объявляют ни Core, ни эти два расширения; `known` перечисляет известные | Выбрать из них |
+| `relation_mismatch` | Типы не подходят; `allowed` говорит, какие подошли бы | Другая связь или исправить тип через `describe` |
 
-After a refusal the map and the archive are as before, also when only one of several targets was wrong:
+После отказа карта и архив остаются как были, даже если неверной была одна из нескольких целей:
 
 <!-- run: fails -->
 ```sh
@@ -110,124 +110,20 @@ error:
     address: robotics
 ```
 
-There are no links to notes of another project: a reference has no way to name one. Links to web pages belong into the text.
+Ссылок на заметки другого проекта нет: назвать его в ссылке нечем. Ссылки на веб-страницы пишут в тексте.
 
-## Remove a link
+## Снять ссылку
 
-`flowkit unlink <instance> <note> <relation> <target>...` removes exactly the links named, all or none. The target need not exist any more, so a link that leads nowhere can always be removed. The reference must be the one that is stored, with the edition if it has one: `robotics:dds` does not remove `robotics:dds@1`. A link that is not there is `unknown_link`, and `details.links` shows those that are. The result has `removed` and, when a pin was the last one, `deleted_editions`.
+`flowkit unlink <instance> <note> <relation> <target>...` убирает ровно названные ссылки, все или ни одной. Цели не обязательно существовать, поэтому ведущую в никуда ссылку снять всегда можно. Писать надо ту ссылку, что хранится, с редакцией, если она есть: `robotics:dds` не снимает `robotics:dds@1`. Ссылка, которой нет, даёт `unknown_link`, а `details.links` показывает имеющиеся. В ответе `removed` и, когда закрепление было последним, `deleted_editions`.
 
-`link` and `unlink` change only the map. No edition grows, and nobody is told: a link says something about the source's reasoning, not about its text.
+`link` и `unlink` меняют только карту. Редакция не растёт и никому не сообщается: ссылка говорит о рассуждении источника, а не о его тексте.
 
-## See the links of a note
+## Чего никто не гарантирует
 
-<!-- run -->
-```sh
-flowkit links robotics dds
-flowkit links robotics.arm robotics:dds
-```
+- Что источник и цель согласны. Ссылка говорит то, что кто-то заявил. Когда цель меняется, ссылающимся [сообщают](dependents.md).
+- Что ссылка всегда куда-то ведёт. `forget --force`, `disconnect` и смена адреса оставляют ссылки без заметки. Они остаются в карте и попадают в отчёт.
+- Что родственные заметки связаны. `problems` называет заметки без единой ссылки в карте `isolated`, и это может быть правильно.
 
-<!-- output -->
-```
-instance: robotics
-note: dds
-outgoing: []
-incoming:
-- relation: based_on
-  note: robotics.arm:бюджет
-  type: note
-  path: robotics/arm/бюджет.md
-instance: robotics.arm
-note: robotics:dds
-outgoing: []
-incoming:
-- relation: based_on
-  note: бюджет
-  type: note
-  path: robotics/arm/бюджет.md
-```
+Карта, слитая git или поправленная человеком, может содержать любую правильно записанную ссылку: такая видна с полем `problem` в [`links`](links-command.md) и в `dangling_links` у [`problems`](problems.md), а карту не ломает.
 
-Both calls ask about the same note, from two instances; references in an answer are written as they look from the instance that asks. `outgoing` comes from the note's own entry. `incoming` is collected from all maps of the project, also those of broken instances, as long as the map itself can be read.
-
-| Field of a link | Value |
-|---|---|
-| `relation` | Its name |
-| `note` | The other note. An outgoing pinned link shows its `@N` here |
-| `pinned` | Only for incoming links: the edition that the other note has pinned |
-| `type`, `about`, `path` | Those of the other note; the path is relative to the project |
-| `problem` | Instead of these three, when the other note cannot be reached: `unknown_note`, `unknown_instance`, `broken_instance`, `not_visible` or `edition_unavailable` |
-
-A note in an instance that is not visible is named, but nothing of its description is given. Each direction shows at most 100 links; `--limit`, `--offset` and `counts` work as in [every answer that lists something](command-answers.md). Links always tell the present: they are read from the maps in each call, and `.flowkit/maps.json` only saves parsing maps that did not change.
-
-A map that git merged or a person edited may hold any well-formed reference. Such a link is shown with its `problem` and listed by [`problems`](problems.md) under `dangling_links`; it does not break the map.
-
-## Links in the text
-
-Reports about links in texts come with `register`, `accept` and moves found by `check`, and from `problems` for all notes of an instance. They read files ending in `.md` or `.markdown` that are UTF-8 and at most 16 MiB. In other files FlowKit looks for no links.
-
-| Written | Read as |
-|---|---|
-| `[text](path.md)`, `[text](<path with spaces.md>)`, `[text](my%20note.md)`, `![picture](p.png)` | A path relative to the folder of the note. A part after `#` and a title are ignored |
-| `[[name]]`, `[[name\|text]]`, `[[name#part]]`, `[[folder/name]]` | A name: the file name with or without its ending, or the id |
-| Addresses with a scheme such as `https:`, paths that begin with `/`, links to a heading only | No links between notes |
-| Anything in fenced code blocks and in `code spans` | No links |
-| `[text][label]` with the address in another line | Not recognized |
-
-**How a name finds its note.** Letter case does not matter. Notes of the same instance come first; only if none fits, those of the whole project. Several notes that fit equally make the link `ambiguous`; write a folder before the name, or use the id, which wins among files of the same name.
-
-<!-- run -->
-```sh
-mkdir -p robotics/обзоры robotics/черновики
-echo "Брокер" > robotics/обзоры/mqtt.md
-echo "Черновик" > robotics/черновики/mqtt.md
-echo "x = 1" > robotics/stand.py
-flowkit register robotics обзоры/mqtt.md
-flowkit register robotics черновики/mqtt.md --id заготовка
-echo "[[DDS]], [[mqtt]], [[черновики/mqtt]], [код](stand.py), [нет](old.md), [[нигде]]" > robotics/сравнение.md
-flowkit register robotics сравнение.md
-```
-
-<!-- output -->
-```
-  id: сравнение
-  type: note
-  edition: 1
-  unlinked_prose:
-  - target: dds
-    link: '[[DDS]]'
-    line: 1
-  - target: mqtt
-    link: '[[mqtt]]'
-    line: 1
-  - target: заготовка
-    link: '[[черновики/mqtt]]'
-    line: 1
-  broken_prose:
-  - link: old.md
-    line: 1
-    reason: missing
-  - link: '[[нигде]]'
-    line: 1
-    reason: missing
-```
-
-| What a text link leads to | Report |
-|---|---|
-| A note that this note links in the map, with any relation and any edition | None |
-| Another registered note | `unlinked_prose`, once for each target, with the reference to use in `link` |
-| A file or folder that exists and is no note, such as `stand.py` | None. A `[[name]]` finds only files inside instances that could be registered; for any other file it is `missing` |
-| Nothing | `broken_prose` with `reason: missing` |
-| Several notes | `broken_prose` with `reason: ambiguous` |
-| A path outside the project | None |
-| A note in an instance that is not visible | None, because the link could not be made |
-
-`unlinked_prose` is a question, not an error: does the text rely on the other note, or does it only mention it? If a relation says it, link; if none does, leave it. The report comes again with each registration of the note.
-
-**After a move** FlowKit finds the notes whose text still leads to the old path and names them as `stale_prose` in the result, throughout the project. It does not change them: map links need no correction, and texts are the author's. This report comes once, with the move; afterwards the same links are `broken_prose` of the notes they stand in. A note that went to another instance has no `stale_prose` in the answer, so look at `problems` after that.
-
-## What is not guaranteed
-
-- That the source and the target agree. A link says what somebody claimed. When the target changes, the notes that link to it are told, see [Who is told when a note changes](dependents.md).
-- That a link leads somewhere for ever. `forget --force`, `disconnect` and a changed address leave links without a note. They stay in the map and are reported.
-- That related notes are linked. `problems` lists notes without any map link as `isolated`, which may be right.
-
-The guarantee is broken if a refused `link` has changed a map or the archive, if a call added only some of its targets, or if renaming a file changed a map link.
+Гарантия нарушена, если отклонённый `link` изменил карту или архив, если вызов добавил только часть целей или переименование файла изменило ссылку в карте.

@@ -1,10 +1,10 @@
-# How do I upgrade FlowKit itself?
+# Как обновить сам FlowKit?
 
-Pull the checkout, run the install script again with `--force`, update the plugin of your agent environment and start a new session. In Codex review the hooks again when it asks. Your projects, installed extensions, approvals and secrets stay as they are; extensions are upgraded separately, [project by project](upgrade-extension.md).
+Подтяните новую версию в клон, снова запустите скрипт установки с `--force`, обновите плагин своей среды агента и начните новую сессию. В Codex, если он попросит, снова просмотрите хуки. Проекты, установленные расширения, разрешения и секреты не меняются; расширения обновляют отдельно, [в каждом проекте](upgrade-extension.md).
 
-You are the owner of a machine where FlowKit was installed from the checkout `~/flowkit`, and you want its newer version.
+Вы владелец машины, FlowKit установлен из клона `~/flowkit`, и вы хотите новую версию.
 
-## Upgrade the program and the plugin
+## Обновите программу и плагин
 
 ```sh
 git -C ~/flowkit pull
@@ -13,18 +13,25 @@ claude plugin update flowkit@flowkit                  # Claude Code
 codex plugin add flowkit-v2@flowkit-local             # Codex
 ```
 
-Take the plugin line of the environment you use. The pull and the script need the network. The plugin lines were tried with a local checkout in Claude Code 2.1.358 and codex-cli 0.180.0: both put the version of the checkout in the place of the former one.
+```mermaid
+flowchart LR
+    pull["git pull<br/>в клоне"] --> script["install.sh --force<br/>новая программа"]
+    script --> plugin["Обновить плагин<br/>своей среды"]
+    plugin --> session["Новая сессия"]
+```
 
-If you gave Codex the address of the repository instead of a checkout, run `codex plugin marketplace upgrade flowkit-local` before the Codex line, so that Codex fetches the new state. For a checkout that command fails with ``marketplace `flowkit-local` is not configured as a Git marketplace``, and you do not need it. The way through the address was not tried.
+Обновляются по отдельности три вещи: клон, программа и плагин. Идущая сессия сохраняет прежний список хуков и уже запущенный MCP-сервер, который работает на старом коде. Но каждый хук и команда в оболочке сразу запускают новую программу. Новая сессия всё выравнивает: [что происходит при обновлении](../architecture/plugins.md).
 
-Two points about the second line:
+Из двух строк про плагин возьмите строку своей среды. `git pull` и скрипту нужна сеть. Команды плагинов опробованы с локальным клоном в Claude Code 2.1.358 и codex-cli 0.180.0: обе заменили прежнюю версию версией из клона.
 
-- `--force` is needed, because the script otherwise leaves an installed program alone and ends with an error.
-- If you use search by meaning on this machine, add `--semantic`: `~/flowkit/scripts/install.sh --force --semantic`. The script installs what this command line names, and without the option the search packages are not part of it.
+Если вы дали Codex не клон, а адрес репозитория, перед строкой для Codex выполните `codex plugin marketplace upgrade flowkit-local`, чтобы Codex забрал новое состояние. Для клона эта команда отвечает ``marketplace `flowkit-local` is not configured as a Git marketplace``, и она вам не нужна. Путь через адрес репозитория не проверялся.
 
-Then start a new session. A running session keeps the hooks and the server it started with.
+Про строку со скриптом:
 
-## Check the result
+- `--force` обязателен: без него скрипт не трогает установленную программу и завершается ошибкой.
+- Если на этой машине вы пользуетесь смысловым поиском, добавьте `--semantic`: `~/flowkit/scripts/install.sh --force --semantic`. Скрипт ставит то, что названо в этой строке, и без параметра пакетов для поиска в установке не будет.
+
+## Проверьте результат
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -57,23 +64,23 @@ extensions: []
 ...
 ```
 
-The goal is reached when `--version` shows the new number, `broken` is empty and no extension is reported as unusable. An extension that asks for another version of Core than the new program has is switched off with `core_incompatible`; install a version of the extension that fits, and [upgrade the project to it](upgrade-extension.md).
+Цель достигнута, когда `--version` показывает новый номер, `broken` пуст и ни об одном расширении не сказано, что им нельзя пользоваться. Расширение, которому нужна другая версия Core, чем принесла новая программа, отключается с кодом `core_incompatible`. Поставьте подходящую версию расширения и [переведите проект на неё](upgrade-extension.md).
 
-## What a new version may ask of you
+## Что может спросить новая версия
 
-**Another default model for search.** The model you downloaded stays. When a new version prefers another one and you have not chosen a model yourself, `flowkit status` or a search says so once on this machine:
+**Другая модель поиска по умолчанию.** Скачанная модель остаётся. Бывает, что новая версия предпочитает другую, а вы сами модель не выбирали. Тогда `flowkit status` или поиск один раз на этой машине скажет:
 
 ```
 search_hint: 'The default model for search by meaning is now embeddinggemma-2, which finds clearly more. Until it is there, search goes by words only. A person can switch with two commands: flowkit fetch-model, then flowkit index sync. To stay with the former one: flowkit config search.model multilingual-e5-small'
 ```
 
-Decide then. Until you do one of the two, search finds by words only.
+Пока вы не сделаете одно из двух, поиск идёт только по словам.
 
-**A new index.** When a version changes how notes are indexed, the search index is rebuilt by itself; with search by meaning the vectors are computed again, which [takes time](search-by-meaning.md).
+**Новый индекс.** Когда версия меняет то, как заметки индексируются, поисковый индекс перестраивается сам. Со смысловым поиском заново считаются векторы, а это [занимает время](search-by-meaning.md).
 
-## There is no way back inside a project
+## Обратной дороги внутри проекта нет
 
-A newer FlowKit may change the local database of a project under `.flowkit/`. An older program then refuses it:
+Новый FlowKit может изменить локальную базу проекта в `.flowkit/`. Старая программа после этого от неё отказывается:
 
 <!-- run: fails -->
 ```sh
@@ -90,6 +97,6 @@ error:
     area: delivery
 ```
 
-(The first line of the example only imitates a database written by a newer version.) Install the newer program again. If you must stay on the older one, the database can be removed with the folder `.flowkit/`, at [the cost listed there](repair-project.md); notes, maps and state do not depend on it.
+(Первая строка примера только изображает базу, записанную новой версией.) Снова поставьте новую программу. Если вам нужно остаться на старой, базу можно убрать вместе с папкой `.flowkit/`; [что при этом пропадёт](repair-damaged-files.md#что-потеряется-если-удалить-flowkit), сказано отдельно. Заметки, карты и состояние от неё не зависят.
 
-Other programs that call `flowkit` for you, such as a [program kept running](keep-program-running.md), use the new version from their next start; restart a running one.
+Другие программы, которые вызывают `flowkit` за вас, например [постоянно запущенная программа](keep-program-running.md), возьмут новую версию при следующем запуске. Работающую перезапустите.

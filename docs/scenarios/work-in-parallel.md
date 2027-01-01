@@ -1,8 +1,23 @@
-# What happens when several sessions work in one project?
+# Что происходит, когда в одном проекте работают несколько сессий?
 
-Nothing is locked and nothing is queued: any number of agents, in different environments too, work at the same time. State is changed field by field, so writes to different works and different fields never collide. When a session is about to replace a value that it has not seen, the command is refused with `field_changed` and shows the current value, and the session decides again. A work that another session touched recently is marked "also open in another session".
+Ничего не блокируется и не выстраивается в очередь: любое число агентов, в том числе из разных сред, работает одновременно. Состояние меняют по полям, поэтому записи в разные работы и разные поля не сталкиваются. Когда сессия хочет заменить значение, которого не видела, команду отклоняют с `field_changed` и показывают текущее значение, а сессия решает заново. Работу, которую недавно трогала другая сессия, помечают `also open in another session`.
 
-The participants are you and two or three agents, here with the session keys `первая`, `вторая` and `третья`. The goal: both write one work and no text of either is lost by accident. The starting state: the instance `robotics.arm` without works.
+Участвуете вы и два-три агента, здесь с ключами сессий `первая`, `вторая` и `третья`. Цель: обе сессии пишут в одну работу, и ни один текст не пропадает по ошибке. Начальное состояние: экземпляр `robotics.arm` без работ.
+
+```mermaid
+sequenceDiagram
+    participant a as Первая сессия
+    participant f as FlowKit
+    participant b as Вторая сессия
+    b->>f: open (видит now)
+    a->>f: set now=новый текст
+    b->>f: set now=свой текст
+    f-->>b: field_changed и текущее значение
+    b->>f: set now=оба текста
+    f-->>b: записано
+```
+
+Вторая сессия получает отказ, потому что заменяет текст, которого не видела.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -11,13 +26,13 @@ flowkit connect core robotics --description "Робототехника"
 flowkit connect core robotics/arm --description "Манипулятор: прошивка и расчёты"
 -->
 
-## Each session has a key
+## У каждой сессии свой ключ
 
-FlowKit tells sessions apart by their keys, and remembers for each what it was told and what it has seen. The plugins pass the key themselves. On the command line an agent passes `--session <key>`, the same for its whole conversation; two agents under one key are one session, and the protection below does not work between them ([which key is used by default](../contracts/session-keys.md)).
+FlowKit различает сессии по ключам и помнит для каждой, что ей говорили и что она видела. Плагины передают ключ сами. В командной строке агент пишет `--session <key>`, один и тот же весь разговор. Два агента с одним ключом — это одна сессия, и защита между ними не действует ([какой ключ берётся по умолчанию](../contracts/session-keys.md)).
 
-## Two agents, one work
+## Два агента, одна работа
 
-The first starts a work, the second opens the instance:
+Первый заводит работы, второй открывает экземпляр:
 
 <!-- run -->
 ```sh
@@ -33,7 +48,7 @@ flowkit open robotics.arm --session вторая | sed -n '/^## Works/,$p'
 - `расчёт` [active] — Расчёт задержки — now: Считаю средний случай — also open in another session
 ```
 
-The mark says that somebody wrote the work, or opened a skill with it, within the last 12 hours. It is a reason to ask you or to take another work, not a lock. The second agent adds what the work did not have yet. Nothing collides, and `+=` adds to a list without replacing what others added:
+Пометка говорит, что за последние 12 часов кто-то писал в работу или открывал с ней навык. Это повод спросить вас или взять другую работу, а не блокировка. Второй агент добавляет то, чего в работе ещё не было. Ничего не сталкивается, а `+=` дописывает в список и не стирает чужое:
 
 <!-- run -->
 ```sh
@@ -52,9 +67,9 @@ open_in_another_session:
 - works.расчёт
 ```
 
-## A field that both write
+## Поле, которое пишут оба
 
-The first agent moves on. The second, which last saw the old text of `now`, writes its own:
+Первый агент идёт дальше. Второй, видевший `now` в последний раз со старым текстом, пишет свой:
 
 <!-- run -->
 ```sh
@@ -77,7 +92,7 @@ error:
 ...
 ```
 
-Nothing of the command is written, the new title neither: a `set` is all or nothing. The answer itself showed the current value, so now the agent decides. Repeating the command replaces the value; writing a text that keeps both is usually better:
+Из команды не записано ничего, новый `title` тоже: `set` выполняется целиком или никак. Ответ сам показал текущее значение, и теперь агент решает. Повтор команды заменит значение, но обычно лучше написать текст, который сохраняет оба:
 
 <!-- run -->
 ```sh
@@ -91,7 +106,7 @@ flowkit set robotics.arm works.расчёт now="Средний случай п�
 ...
 ```
 
-The goal is reached: `flowkit state robotics.arm works.расчёт` holds the text of both. The protection covers a session that never looked, too:
+Цель достигнута: `flowkit state robotics.arm works.расчёт` хранит оба текста. Защита действует и на сессию, которая вообще не смотрела:
 
 <!-- run: fails -->
 ```sh
@@ -105,11 +120,11 @@ error:
 ...
 ```
 
-What counts as seen is what FlowKit gave the session: an answer of `state` or `set`, the record shown when it opened a skill with the work, or the title, `now` and status in the lists of works that its entries show. It protects `set` with `=` on a field that already has a value. `+=` and `-=` are applied to whatever the list holds now.
+Увиденным считается то, что FlowKit сам выдал сессии: ответ `state` или `set`, запись, показанная при открытии навыка с работой, а также название, `now` и статус из списков работ во вводных текстах. Защита стоит на `set` с `=` для поля, в котором уже есть значение. `+=` и `-=` применяются к тому, что лежит в списке сейчас.
 
-## When the other session closes the work
+## Когда другая сессия закрывает работу
 
-The second agent finishes. The first still holds the work in mind and writes it:
+Второй агент заканчивает. Первый всё ещё держит работу в голове и пишет в неё:
 
 <!-- run -->
 ```sh
@@ -129,12 +144,12 @@ error:
 ...
 ```
 
-The first agent learns the outcome from the error and nothing is revived by accident ([carrying a work](carry-work.md)).
+Первый агент узнаёт исход из отказа, и ничего случайно не оживает ([вернуть или отменить работу](reopen-or-cancel-work.md)).
 
-## What FlowKit does not do here
+## Чего FlowKit здесь не делает
 
-- It does not tell a session what others did unless the session is bound to it: it carries the work, or it [follows the instance](follow-instance.md). Without that, the difference shows at its next `state`, `set` or entry.
-- It does not lock or merge note files. Two agents that edit one file at once write over each other as with any editor; give them different notes.
-- It does not divide the work between agents. That is what [an assignment](hand-work-to-subagent.md) or your own instruction does.
+- Не рассказывает сессии о чужих действиях, пока она ни к чему не привязана: не ведёт эту работу и не [следит за экземпляром](follow-instance.md). Без этого разница видна при следующем `state`, `set` или открытии.
+- Не блокирует и не объединяет файлы заметок. Два агента, правящие один файл разом, затрут друг друга, как в любом редакторе. Дайте им разные заметки.
+- Не делит работу между агентами. Для этого есть [поручение](hand-work-to-subagent.md) или ваше указание.
 
-Sessions in different git branches or worktrees do not see each other at all until the [branches are merged](merge-branches.md).
+Сессии в разных ветках git и worktree вообще не видят друг друга, пока [ветки не слиты](merge-branches.md).

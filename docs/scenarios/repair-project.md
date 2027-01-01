@@ -1,8 +1,8 @@
-# How do I find out what is broken and repair it?
+# Как найти и починить поломку в проекте?
 
-Run `flowkit status` in the project. It lists the instances that work, the ones that are switched off with the reason, and what else needs your hand. A fault in one instance switches off that instance alone. Most error messages name the command or the file to correct, and an agent can do most of the correcting after you agree. A damaged map or state file does not appear in `status`: for the map ask `flowkit problems`, for the state `flowkit state <address>`.
+Выполните в проекте `flowkit status`. Он перечисляет работающие экземпляры, отключённые с причиной и то, где ещё нужны ваши руки. Ошибка в одном экземпляре отключает только его. Большинство сообщений об ошибках называют команду или файл, который надо исправить, и после вашего согласия почти всё исправить может агент. Повреждённых карты и файла состояния `status` не показывает: это [отдельный случай](repair-damaged-files.md).
 
-You are the owner. An agent tells you that it cannot open `robotics.arm`. Somebody edited its `instance.yaml` by hand.
+Вы владелец. Агент говорит, что не может открыть `robotics.arm`: кто-то правил его `instance.yaml` руками.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -16,7 +16,18 @@ flowkit register robotics.arm latency.md
 printf 'skils: {frame: false}\nrules: {file: rules.md}\n' >> robotics/arm/instance.yaml
 -->
 
-## Look at the project
+```mermaid
+flowchart TB
+    status["flowkit status"] --> q{"Экземпляр в broken?"}
+    q -->|"да"| rules["rules с адресом и --check<br/>все ошибки настройки"]
+    rules --> fix["Исправить файл<br/>и проверить снова"]
+    q -->|"нет"| problems["flowkit problems<br/>карты и мелкие неполадки"]
+    problems --> state["flowkit state с адресом<br/>файлы состояния"]
+```
+
+Сначала смотрят `status`, а `problems` и `state` нужны, когда он молчит.
+
+## Посмотрите на проект
 
 <!-- run -->
 ```sh
@@ -42,7 +53,7 @@ broken:
 ...
 ```
 
-`robotics` works as before. `reason` names one fault. For the configuration of one instance ask for all of them:
+`robotics` работает как прежде. `reason` называет одну ошибку. Чтобы увидеть все ошибки настройки экземпляра:
 
 <!-- run -->
 ```sh
@@ -63,9 +74,9 @@ problems:
 ...
 ```
 
-## Correct it and check
+## Исправьте и проверьте
 
-Correct the file, or tell an agent to: here the misspelt key goes and the missing rules file is written.
+Исправьте файл сами или поручите агенту: здесь убираем ключ с опечаткой и пишем недостающий файл правил.
 
 <!-- run -->
 ```sh
@@ -86,134 +97,30 @@ broken: []
 ...
 ```
 
-The goal is reached: `valid: true`, `broken` is empty, and no `secrets`, `git_hint` or `source_hint` section asks for more. No restart is needed; every command reads the files anew.
+Цель достигнута: `valid: true`, `broken` пуст, и разделы `secrets`, `git_hint` и `source_hint` ничего не просят. Перезапускать ничего не нужно: каждая команда читает файлы заново.
 
-## When git left a conflict
+## Что вы видите и что делать
 
-A map or a state file with conflict markers switches its instance off:
-
-<!-- run -->
-```sh
-cp robotics/map.yaml ~/map.bak
-sed -i 's/^files:/<<<<<<< HEAD\nfiles:\n=======\nfiles:\n>>>>>>> other/' robotics/map.yaml
-flowkit status
-cp ~/map.bak robotics/map.yaml
-```
-
-<!-- output -->
-```
-...
-- address: robotics
-  path: robotics
-  extension: core
-  reason:
-    code: unresolved_merge
-    message: 'Unresolved git merge in robotics/map.yaml. Either run flowkit setup-git and then: git checkout --merge -- robotics/map.yaml. Or write the three versions (git show :1:./robotics/map.yaml, :2: and :3:) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/map.yaml and put the result in its place.'
-...
-```
-
-Follow one of the two ways of the message. `flowkit setup-git` once in each clone keeps most such conflicts from arising. For `flowkit.yaml` and `instance.yaml` the message says the same, but neither way works there: open the file, keep what is right, delete the marks. [How FlowKit merges](../contracts/merging.md).
-
-## When status shows nothing
-
-A map or a state file with another fault than conflict marks does not switch its instance off, and `status` lists the instance as working. The map is reported by `problems`:
-
-<!-- run -->
-```sh
-echo 'extra: [' >> robotics/map.yaml
-flowkit status | grep -A 1 '^broken'
-flowkit problems
-cp ~/map.bak robotics/map.yaml
-```
-
-<!-- output -->
-```
-broken: []
-extensions: []
-instances:
-- instance: robotics
-  problem:
-    code: invalid_yaml
-...
-```
-
-A damaged state file is not in `problems` either. `flowkit state <address>` answers `invalid_state` with the file and the line, and `flowkit open <address>` says "Not available" where the works would stand. Correct the line, or restore the file from git.
-
-## When the whole project stops
-
-A `flowkit.yaml` that cannot be read stops every command, because without it there is no project to speak of:
-
-<!-- run: fails -->
-```sh
-cp flowkit.yaml ~/flowkit.bak
-printf 'extensions: [\n' >> flowkit.yaml
-flowkit status
-```
-
-<!-- output -->
-```
-error:
-  code: invalid_yaml
-...
-  details:
-    source: flowkit.yaml
-```
-
-Correct the line the message names, or restore the file from git.
-
-## What you see and what to do
-
-| What you see | What to do |
+| Что вы видите | Что делать |
 |---|---|
-| `project_not_approved` | look at the project, then run `flowkit allow` in its folder |
-| `code_not_approved` | run the `flowkit approve` command of the message |
-| `human_required` | run the command of the message yourself, in a terminal |
-| `extension_not_installed` | `flowkit sync`, or `flowkit install <source>` when the project names no source |
-| `sync_failed`, or a `source_hint` | the project names a folder of one machine: [correct the source](open-project-elsewhere.md) |
-| `path_not_approved` | run the command of the message: `flowkit allow-path` for a path in `instance.yaml`, `flowkit approve --path` for an extension folder; or correct the path |
-| a broken instance with `invalid_…` or `missing_file` | `flowkit rules <address> --check`; for a moved folder, [the commands of the message](nest-instance.md) |
-| `unresolved_merge` | for a map or a state file finish the merge as the message says; in `flowkit.yaml` and `instance.yaml` settle it by hand |
-| `invalid_state`, or works that are "Not available" | correct the state file that the message names, or restore it from git |
-| `secret_missing`, `secret_not_granted` | run the command of the message: [giving a key](give-secret.md) |
-| `lost_addresses` or dangling links in `flowkit problems --all` | run the `relink` command it names |
-| `claimed_twice` in `flowkit problems --all` | two maps have the same file; run the command under `resolve` |
-| `changed`, `missing`, `changed_outside` | somebody worked on a file outside FlowKit: [decide what to keep](decide-on-outside-edit.md) |
-| a git hint under `git_hint` | `flowkit setup-git` |
-| a note is not found, or a search says that chunks are waiting | `flowkit index sync`; if that does not help, `flowkit index rebuild` |
-| an agent has forgotten what it was told | start a new session, or tell it to run `flowkit reset` and `flowkit open` |
-| `incompatible_store` | the project was used by a newer FlowKit: [upgrade the program](upgrade-flowkit.md) |
+| `project_not_approved` | посмотрите проект и выполните в его папке `flowkit allow` |
+| `code_not_approved` | выполните команду `flowkit approve` из сообщения |
+| `human_required` | выполните команду из сообщения сами, в терминале |
+| `extension_not_installed` | `flowkit sync` или `flowkit install <source>`, если проект не называет источник |
+| `sync_failed` или `source_hint` | проект называет папку одной машины: [исправьте источник](restore-project-extensions.md) |
+| `path_not_approved` | выполните команду из сообщения (`flowkit allow-path` для пути в `instance.yaml`, `flowkit approve --path` для папки расширения) или исправьте путь |
+| сломанный экземпляр с `invalid_…` или `missing_file` | `flowkit rules <address> --check`; для переехавшей папки — [команды из сообщения](nest-instance.md) |
+| `unresolved_merge` | [завершите слияние](repair-damaged-files.md) |
+| `invalid_state` или работы, которые «Not available» | [исправьте файл состояния](repair-damaged-files.md) |
+| `secret_missing`, `secret_not_granted` | выполните команду из сообщения: [как дать ключ](give-secret.md) |
+| `lost_addresses` или висячие ссылки в `flowkit problems --all` | выполните названную там команду `relink` |
+| `claimed_twice` в `flowkit problems --all` | один файл записан в двух картах: выполните команду из `resolve` |
+| `changed`, `missing`, `changed_outside` | над файлом работали мимо FlowKit: [решите, что оставить](decide-on-outside-edit.md) |
+| подсказка про git в `git_hint` | `flowkit setup-git` |
+| заметка не находится или поиск говорит, что фрагменты ждут | `flowkit index sync`; не помогло — `flowkit index rebuild` |
+| агент забыл, что ему говорили | начните новую сессию или велите ему выполнить `flowkit reset` и `flowkit open` |
+| `incompatible_store` | с проектом работал более новый FlowKit: [обновите программу](upgrade-flowkit.md) |
 
-`flowkit problems --all` is also the list of smaller things: files without a map entry, links that lead nowhere, folders without a description, needs for secrets that are not met. [What is checked](../contracts/problems.md).
+`flowkit problems --all` показывает и мелкие неполадки: файлы без записи в карте, ссылки в никуда, папки без описания, потребности в секретах, которые не закрыты. [Что проверяется](../contracts/problems.md).
 
-## The folder .flowkit
-
-`.flowkit/` of a project holds what only this machine remembers. You may delete it to get rid of a damaged database, and it costs this:
-
-| Kept | Lost with `.flowkit/` |
-|---|---|
-| notes, maps, state, rules | what each session has received: all texts are sent again, and the first overwrite of a filled field is refused once with `field_changed` |
-| approvals and secret permissions, which live in your user folder | assignments, notices and what sessions follow |
-| | copies for `revert`, until the next check makes new ones for unchanged notes |
-| | the search index, which is rebuilt |
-| | the record of running programs, so a second start is not refused |
-| | answers kept for `--request-id`, so a repeated call runs again |
-
-Do not delete it while a session is working. A note that was edited before the next `flowkit check` can then no longer be reverted:
-
-<!-- run: fails -->
-```sh
-cp ~/flowkit.bak flowkit.yaml
-printf '\nЕщё строка.\n' >> robotics/dds.md
-rm -r .flowkit
-flowkit revert robotics dds
-```
-
-<!-- output -->
-```
-error:
-  code: no_shadow
-  message: This machine has no copy of the registered text of dds.md. Look in git, or accept the current text.
-...
-```
-
-FlowKit repairs no text and guesses no intent: it reports, and it changes a file only by a command that says so. Arguments: [`status`](../reference/commands/project.md#status), [`rules`](../reference/commands/settings.md#rules), [`problems`](../reference/commands/notes.md#problems), [`index`](../reference/commands/search.md#index).
+FlowKit не чинит тексты и не угадывает намерения: он сообщает, а файл меняет только командой, которая об этом говорит. Аргументы: [`status`](../reference/commands/project.md#status), [`rules`](../reference/commands/settings.md#rules), [`problems`](../reference/commands/notes.md#problems), [`index`](../reference/commands/search.md#index).

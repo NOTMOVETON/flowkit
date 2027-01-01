@@ -1,8 +1,24 @@
-# How do I search by meaning with an external service?
+# Как искать по смыслу через внешний сервис?
 
-Point FlowKit at a service with an OpenAI-compatible `/embeddings` address with `flowkit config`, store its key, and allow sending with `flowkit config search.external true`. From then on the text of your notes and what is searched for are sent to that service. All of this is done by you in a terminal; no agent can switch it on, and no project can.
+Укажите FlowKit сервис с OpenAI-совместимым адресом `/embeddings` через `flowkit config`, сохраните его ключ и разрешите отправку: `flowkit config search.external true`. С этого момента текст ваших заметок и то, что вы ищете, уходят на этот сервис. Всё это делаете вы в терминале: ни агент, ни проект это не включат.
 
-You are the owner. You want search by meaning and prefer not to [run a model on your machine](search-by-meaning.md). You accept that your notes leave the machine: [when the text of a note may leave it](../contracts/note-texts-leaving.md).
+```mermaid
+sequenceDiagram
+    participant y as Вы
+    participant f as FlowKit
+    participant s as Внешний сервис
+    y->>f: config search.semantic http, url, model
+    y->>f: ключ и search.external true
+    y->>f: index sync
+    f->>s: фрагменты заметок порциями
+    s-->>f: векторы
+    y->>f: search
+    f->>s: текст вопроса
+    s-->>f: вектор вопроса
+    f-->>y: находки, сравнение векторов здесь
+```
+
+Вы владелец. Вы хотите смысловой поиск, но не хотите [запускать модель у себя](search-by-meaning.md), и согласны, что заметки покинут машину: [когда текст заметки может её покинуть](../contracts/note-texts-leaving.md).
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -13,17 +29,17 @@ printf '# Задержка контура\n\nЗадержка контура у�
 flowkit register robotics latency.md
 -->
 
-## Install the packages
+## Поставить пакеты
 
-The service computes the vectors, and FlowKit still keeps and compares them here, for which it needs NumPy. The basic installation does not have it, so install the program with the search packages:
+Векторы вычисляет сервис, но хранит и сравнивает их FlowKit здесь, и для этого нужен NumPy. В базовой установке его нет, поэтому поставьте программу с пакетами поиска:
 
 ```sh
 ~/flowkit/scripts/install.sh --force --semantic
 ```
 
-Without them the search reports `semantic_not_installed` for the service too. No model is downloaded.
+Без них поиск сообщает `semantic_not_installed` и для сервиса. Модель не скачивается.
 
-## Name the service
+## Назвать сервис
 
 <!-- run -->
 ```sh
@@ -51,7 +67,7 @@ unavailable:
   enable: flowkit config search.external true
 ```
 
-The address and the model are the service's own; OpenRouter, for example, writes the provider in front of the model. Settings are yours and apply to all your projects; they are not written into any project. Nothing has been sent yet: until you allow it, search goes by words only and says why.
+Адрес и имя модели — те, что у сервиса; OpenRouter, например, пишет перед моделью поставщика. Настройки ваши и действуют во всех ваших проектах, в сами проекты они не записываются. Пока ничего не отправлено: до разрешения поиск идёт только по словам и говорит почему.
 
 <!-- run -->
 ```sh
@@ -69,7 +85,7 @@ unavailable:
 ...
 ```
 
-## Store the key and allow sending
+## Сохранить ключ и разрешить отправку
 
 ```sh
 flowkit set-secret openrouter-api-key --user
@@ -78,9 +94,9 @@ flowkit config search.external true
 flowkit index sync
 ```
 
-`set-secret` asks for the key without showing it. `--user` keeps it in your own folder for all projects, and FlowKit looks there first, so that a project cannot put its own account in the place of yours. It needs no `allow-secret`. Instead of a stored secret, `search.http.key_env` can name an environment variable; a variable that is set wins over `key_secret`. A service that needs no key gets none: leave both settings out. A key that is named and not there is an error: [which key is used](../contracts/note-texts-leaving.md).
+`set-secret` спрашивает ключ, не показывая его. `--user` кладёт его в вашу личную папку для всех проектов, и FlowKit смотрит туда первым, чтобы проект не мог подставить свою учётную запись вместо вашей. `allow-secret` для него не нужен. Вместо сохранённого секрета `search.http.key_env` может называть переменную окружения; заданная переменная важнее `key_secret`. Сервису без ключа ключ не нужен: не задавайте ни одну из двух настроек. Названный, но отсутствующий ключ — ошибка: [какой ключ берётся](../contracts/note-texts-leaving.md).
 
-`flowkit config search.external true` asks in these words, naming the service:
+`flowkit config search.external true` спрашивает такими словами, называя сервис:
 
 ```
 Allow search to send the text of your notes, and what is searched for, to an external service:
@@ -89,11 +105,11 @@ Allow search to send the text of your notes, and what is searched for, to an ext
   setting: search.external
 ```
 
-After your `yes`, `flowkit index sync` sends the notes of the whole project, not only those of `robotics`. These commands were not run against a real service for this note.
+После вашего `yes` команда `flowkit index sync` отправляет заметки всего проекта, а не только `robotics`. Против настоящего сервиса эти команды для этой заметки не запускались.
 
-## Check the result
+## Проверить результат
 
-`flowkit index` shows `semantic` as `available: true` with an `embedder` that names your address and model, and `index sync` reports `embedded_chunks` equal to `chunks`. A run against a stand-in service on the same machine printed for two notes:
+`flowkit index` показывает `semantic` с `available: true` и `embedder` с вашим адресом и моделью, а `index sync` сообщает `embedded_chunks`, равное `chunks`. Прогон против сервиса-заглушки на той же машине напечатал для двух заметок:
 
 ```
 ...
@@ -104,27 +120,29 @@ After your `yes`, `flowkit index sync` sends the notes of the whole project, not
     embedded_now: 2
 ```
 
-and `search` then listed `semantic` under `found_by` of the hits and under `methods`. The goal is reached when a question in other words than the note finds it.
+а `search` после этого называл `semantic` в `found_by` находок и в `methods`. Цель достигнута, когда вопрос другими словами, чем в заметке, её находит.
 
-Parts are sent in batches of at most 64, and only new and changed parts are sent. When you change `search.http.url` or `search.http.model`, the vectors of every note are computed and paid for again; the answer of `config` shows them under `waiting`.
+Фрагменты уходят порциями не больше 64, и только новые и изменённые. Если сменить `search.http.url` или `search.http.model`, векторы всех заметок вычисляются и оплачиваются заново; ответ `config` показывает их в `waiting`.
 
-## A project that forbids it
+## Проект, который это запрещает
 
-Your permission holds for all your projects. A project whose notes must stay at home says so in its `flowkit.yaml`, whatever your settings are:
+Ваше разрешение действует на все ваши проекты. Проект, чьи заметки должны остаться дома, говорит это в своём `flowkit.yaml`, и ваши настройки тут не важны:
 
 ```yaml
 search: {external: false}
 ```
 
-In that project search answers `external_not_allowed` for the meaning and finds by words. A project can only forbid: `external: true` in `flowkit.yaml` is refused, and the project does not open until you correct it.
+В таком проекте на смысл поиск отвечает `external_not_allowed` и находит по словам. Проект может только запрещать: `external: true` в `flowkit.yaml` отвергается, и проект не открывается, пока это не исправят.
 
-## When the service does not answer
+## Когда сервис не отвечает
 
-| Code | Meaning | What to do |
+| Код | Что значит | Что делать |
 |---|---|---|
-| `external_not_allowed` | sending is not allowed by you, or the project forbids it | `flowkit config search.external true`, if the project allows it |
-| `embedding_not_configured` | the address or model is missing, or the named key is not there | set what the message names |
-| `embedding_failed` | the service could not be reached or refused | read the reason in the message |
-| `semantic_not_installed` | NumPy is missing | install with `--semantic` |
+| `external_not_allowed` | вы не разрешили отправку или проект её запрещает | `flowkit config search.external true`, если проект позволяет |
+| `embedding_not_configured` | нет адреса или модели, или названного ключа | задать то, что называет сообщение |
+| `embedding_failed` | сервис недоступен или отказал | прочитать причину в сообщении |
+| `semantic_not_installed` | нет NumPy | поставить с `--semantic` |
 
-A request waits at most 60 seconds, and a redirect is not followed. None of these stops the search by words. To stop sending: `flowkit config search.external false`, or `flowkit config search.semantic local` to compute on your machine again. What was already sent stays with the service. All settings: [config.yaml](../contracts/config-yaml.md).
+Запрос ждёт не больше 60 секунд, по перенаправлению FlowKit не идёт. Ни одна из этих ошибок не останавливает поиск по словам.
+
+Чтобы прекратить отправку: `flowkit config search.external false`, или `flowkit config search.semantic local`, чтобы снова считать у себя. Уже отправленное остаётся у сервиса. Все настройки: [config.yaml](../contracts/config-yaml.md).

@@ -1,19 +1,34 @@
-# Which other extensions and notes can an instance use?
+# Какие чужие расширения и заметки видит экземпляр?
 
-By default all of the project. The field `extensions` in `instance.yaml` narrows this: it names the extensions that the instance sees. What it does not see it cannot read, link, search or call. The rule goes by extension, not by instance, it works in one direction, and it limits what an instance uses, not what a person or an agent may open.
+По умолчанию все, что есть в проекте. Поле `extensions` в `instance.yaml` сужает это: оно называет расширения, которые экземпляр видит. Чего он не видит, то он не может ни читать, ни связывать, ни искать, ни вызывать. Правило идёт по расширению, а не по экземпляру, действует в одну сторону и ограничивает то, чем пользуется экземпляр, а не то, что может открыть человек или агент.
 
-## The setting
+## Настройка
 
-| Value of `extensions` | The instance sees |
+| Значение `extensions` | Экземпляр видит |
 |---|---|
-| `all`, or no field | every extension |
-| `none` | only its own extension and Core |
-| `{only: [reading-list, wiki]}` | its own extension, Core and those named |
-| `{except: [reading-list]}` | all but those named |
+| `all` или нет поля | все расширения |
+| `none` | только своё и Core |
+| `{only: [reading-list, wiki]}` | своё, Core и названные |
+| `{except: [reading-list]}` | всё, кроме названных |
 
-Its own extension and Core are always visible, also if `except` names them. So all instances of Core in a project see each other. Any other value disables the instance with `invalid_instance`. An extension that is named but not used in the project is no error.
+Своё расширение и Core видны всегда, даже если их называет `except`, поэтому все экземпляры Core в проекте видят друг друга. Другая форма значения отключает экземпляр с `invalid_instance`. Названное, но не используемое в проекте расширение — не ошибка.
 
-In this example `arm` holds notes about the arm of a robot, and its owner does not want the reading list to appear there:
+Правило применяется, только когда команда действует от имени экземпляра:
+
+```mermaid
+flowchart TB
+  q{"Команда действует от имени экземпляра?"}
+  q -->|нет| free["Правило не применяется"]
+  q -->|да| own{"Цель из своего расширения или Core?"}
+  own -->|да| yes["Доступна"]
+  own -->|нет| rule{"extensions это расширение пропускает?"}
+  rule -->|да| yes
+  rule -->|нет| no["Отказ not_visible или цель пропущена"]
+```
+
+## Пример
+
+В `arm` лежат заметки о манипуляторе робота, и владелец не хочет, чтобы там появлялся список чтения:
 
 <!-- setup
 mkdir wiki && cd wiki && flowkit init --description "Личная вики" >/dev/null
@@ -32,7 +47,7 @@ extension: core
 extensions: {except: [reading-list]}
 ```
 
-`flowkit rules` shows the rule and what it comes to. `visible` lists what is left, without Core, of the extensions that the project declares or that are installed for the user. So this list depends on the machine:
+`flowkit rules` показывает правило и что из него выходит. В `visible` перечислено оставшееся — без Core — из расширений, объявленных проектом или установленных у пользователя. Поэтому список зависит от машины:
 
 <!-- run -->
 ```sh
@@ -51,9 +66,9 @@ extensions:
 ...
 ```
 
-## Notes of other instances
+## Чужие заметки
 
-A command that acts for an instance refuses a note of an instance that it does not see:
+Команда, действующая от имени экземпляра, отказывает в заметке экземпляра, которого тот не видит:
 
 <!-- run: fails -->
 ```sh
@@ -71,17 +86,17 @@ error:
     acting: arm
 ```
 
-`acting` is the instance whose rule counts: the first argument of `read`, `link` and `links`. The commands behave as follows.
+`acting` — экземпляр, чьё правило действует: первый аргумент `read`, `link` и `links`.
 
-| Command | With a note of an instance that is not visible |
+| Команда | Что с заметкой невидимого экземпляра |
 |---|---|
-| `read`, `link` | `not_visible`; no link is recorded |
-| `links` for such a note | `not_visible` |
-| `links` for an own note | the link is listed with `problem: not_visible` instead of type and path |
-| `problems` | the link is listed under `dangling_links` with the reason `not_visible` |
-| `search` with this instance in `--in` | `not_visible` |
-| `search` with `--project` or `--tree` | the instance is left out without an error; `searched` names those that were looked at |
-| `search`, links beside a hit | links to it are not shown and not counted |
+| `read`, `link` | `not_visible`; ссылка не записывается |
+| `links` такой заметки | `not_visible` |
+| `links` своей заметки | ссылка показана с `problem: not_visible` вместо типа и пути |
+| `problems` | ссылка стоит в `dangling_links` с причиной `not_visible` |
+| `search` с этим экземпляром в `--in` | `not_visible` |
+| `search` с `--project` или `--tree` | экземпляр молча пропущен; в `searched` названы те, где искали |
+| `search`, ссылки рядом с находкой | ссылки на него не показываются и не считаются |
 
 <!-- run -->
 ```sh
@@ -98,19 +113,17 @@ results:
 ...
 ```
 
-A link that was recorded before the rule changed stays in the map. It is shown as a problem until it is removed or the extension is visible again.
+Ссылка, записанная до изменения правила, остаётся в карте и показывается как проблема, пока её не уберут или расширение снова не станет видно. Обычная ссылка Markdown в тексте на такую заметку не ошибка, её только не предлагают записать.
 
-An ordinary Markdown link in the prose to such a note is no error. It is only not proposed for recording.
+## Чужие навыки и операции
 
-## Skills and operations of other extensions
+Чужим методом пользуются тремя способами, и на каждый действует то же правило.
 
-An instance uses other methods in three ways. Each of them follows the same rule.
-
-| Way | If the extension is not visible |
+| Способ | Если расширение не видно |
 |---|---|
-| one call without an instance: `open`, `brief`, `call` or `assignments.create` with `ext:<extension>.<skill>` or another address and `--from <instance>` | `not_visible` |
-| a route of a skill, from the extension or attached with [`use`](local-rules.md) | the skill opens, and the route stands there as not available; opening the route itself answers `not_visible` |
-| the list "Other extensions" in the entry of the instance | the extension does not appear |
+| разовый вызов: `open`, `brief`, `call` или `assignments.create` с `ext:<extension>.<skill>` или другим адресом и `--from <instance>` | `not_visible` |
+| маршрут навыка, из расширения или добавленный через [`use`](local-rules.md) | навык открывается, а маршрут помечен как недоступный; открытие самого маршрута отвечает `not_visible` |
+| список «Other extensions» во вводном тексте экземпляра | расширения в нём нет |
 
 <!-- run: fails -->
 ```sh
@@ -128,22 +141,13 @@ error:
     extension: reading-list
 ```
 
-The same call without `--from` is about no instance, so no rule applies to it, and it succeeds.
+Тот же вызов без `--from` ни о каком экземпляре не говорит, поэтому правило не действует и вызов проходит.
 
-### What an extension without an instance can do
+У `ext:<extension>.<skill>` нет ни карты, ни состояния, ни секретов, а настройки стоят по умолчанию: берётся версия, объявленная проектом, иначе самая новая установленная. Работу такой вызов нести не может (`--work` даёт `invalid_request`), а значения о вызывающем, например его папка, есть только с `--from`. Поэтому указывайте `--from`, когда вызов касается экземпляра: он заполняет эти значения и соблюдает видимость. Примеры — в сценарии [«Как воспользоваться расширением без подключения»](../scenarios/use-method-once.md).
 
-`ext:<extension>.<skill>` opens a skill of an installed extension that has no folder for this call:
+## Одна сторона
 
-- It uses the version that the project declares, otherwise the newest one installed.
-- Its settings have their defaults, and there are no local rules.
-- It has no map, no state and no secrets. A call cannot carry a work: `--work` is refused with `invalid_request`.
-- Values about the caller, such as its folder, are there only with `--from`.
-
-`--from` is therefore worth giving whenever the call is about an instance: it fills these values, and the visibility of the instance is respected. [How do I use an extension without connecting it?](../scenarios/use-method-once.md) has examples.
-
-## One direction
-
-The rule belongs to the instance that has it. `arm` does not see `reading`, but `reading` still sees `arm`:
+Правило принадлежит тому экземпляру, у которого записано. `arm` не видит `reading`, а `reading` по-прежнему видит `arm`:
 
 <!-- run -->
 ```sh
@@ -170,15 +174,15 @@ incoming:
   problem: not_visible
 ```
 
-The incoming link is listed, because it leads to an own note. Only its other end stays closed. If neither side should use the other, both need the setting.
+Входящая ссылка показана, потому что ведёт к своей заметке; закрыт только её другой конец. Если ни одна сторона не должна пользоваться другой, настройка нужна обеим.
 
-## What visibility does not do
+## Чего видимость не делает
 
-- **It protects nothing.** It keeps the work of an instance free from foreign methods and notes. An agent can still open the other instance by its address, search the whole project without naming an instance, or read the files. For texts that an agent must not get, use another project without approval or the permissions of the agent environment.
-- **It does not go by instance.** Two instances of the same extension are both visible or both hidden.
-- **It ends at the project.** Notes of another project cannot be read or linked at all, whatever the setting says; see [What is a project, and what does its border decide?](../concepts/project.md)
-- **It installs nothing.** A visible extension that is not installed answers `extension_not_installed`, and an address without an instance `unknown_instance`.
+- **Ничего не защищает.** Она держит работу экземпляра свободной от чужих методов и заметок. Агент всё равно может открыть другой экземпляр по адресу, искать по всему проекту, не называя экземпляра, или читать файлы. Тексты, которые агент не должен получить, держите в другом проекте без разрешения или закройте средствами среды агента.
+- **Не различает экземпляры.** Два экземпляра одного расширения видны или скрыты вместе.
+- **Кончается на границе проекта.** Заметки другого проекта нельзя ни читать, ни связывать при любой настройке; см. [что такое проект](../concepts/project.md).
+- **Ничего не устанавливает.** Видимое, но не установленное расширение отвечает `extension_not_installed`, а адрес без экземпляра — `unknown_instance`.
 
-## Changing it
+## Изменить настройку
 
-The setting is a local rule, so an agent asks the owner before it changes it. The new value counts from the next command on; nothing in maps or state is rewritten. `flowkit rules <address> --check` finds a wrong value, and it names every attached route that leads to a hidden extension; such a route makes the file `valid: false`, although the instance itself keeps working. A list with `only` is safer than one with `except` if new extensions should stay out by themselves.
+Это местное правило, поэтому агент спрашивает владельца. Новое значение действует со следующей команды, в картах и состоянии ничего не переписывается. [`flowkit rules <address> --check`](local-rules-check.md) находит неверное значение и называет каждый добавленный маршрут, ведущий к скрытому расширению: с таким маршрутом файл `valid: false`, хотя экземпляр работает. Чтобы новые расширения сами оставались снаружи, надёжнее список `only`, чем `except`.

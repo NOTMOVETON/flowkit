@@ -1,8 +1,20 @@
-# How do I give a key to an extension?
+# Как дать расширению ключ?
 
-Two commands in your own terminal: `flowkit set-secret <name>` stores the value on your machine, and `flowkit allow-secret <instance> <need>` lets the code of that instance have it. `flowkit secrets` shows what each instance needs and prints the commands. FlowKit hands the value to the code you allowed and never to an agent, and no agent can run either of the two commands.
+Двумя командами в своём терминале: `flowkit set-secret <name>` сохраняет значение на вашей машине, а `flowkit allow-secret <instance> <need>` разрешает коду этого экземпляра его получать. `flowkit secrets` показывает, что нужно каждому экземпляру, и печатает эти команды. FlowKit отдаёт значение только разрешённому коду и никогда агенту, и ни одну из двух команд агент выполнить не может.
 
-You are the owner. You want an agent to sign messages for a service that gave you a key. The example extension `signature` declares a need `signing-key` and has one operation, `sign`, that receives it.
+Вы владелец и хотите, чтобы агент подписывал сообщения для сервиса, который выдал вам ключ. Расширение `signature` из примеров объявляет потребность `signing-key` и имеет одну операцию `sign`, которая его получает.
+
+```mermaid
+flowchart LR
+    none["Секрета нет<br/>secret_missing"]
+    stored["Сохранён<br/>secret_not_granted"]
+    granted["Разрешён:<br/>код получает ключ"]
+    none -->|"set-secret"| stored
+    stored -->|"allow-secret"| granted
+    granted -->|"revoke-secret"| stored
+```
+
+Сохранить и разрешить — два отдельных шага. Под каждым состоянием названо, чем кончается вызов операции.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -11,7 +23,7 @@ flowkit install ~/flowkit/examples/extensions/signature
 flowkit connect signature signature
 -->
 
-## See what is needed
+## Посмотрите, что нужно
 
 <!-- run -->
 ```sh
@@ -36,7 +48,7 @@ needs:
   command: flowkit set-secret signing-key && flowkit allow-secret signature signing-key
 ```
 
-A need is what the extension asks for, under its own name. A secret is what you store, under a name that is by default the name of the need: [needs, names and stores](../concepts/secret.md). An agent that calls the operation now gets `secret_missing` with the same command in the message, and passes it on to you:
+Потребность (`need`) — то, что просит расширение, под своим именем. Секрет — то, что храните вы; по умолчанию его имя совпадает с именем потребности: [потребности, имена и хранилища](../concepts/secret.md). Агент, который вызовет операцию сейчас, получит `secret_missing` с той же командой в сообщении и передаст её вам:
 
 <!-- run: fails -->
 ```sh
@@ -51,15 +63,15 @@ error:
 ...
 ```
 
-## Store the value
+## Сохраните значение
 
-In your terminal:
+В вашем терминале:
 
 ```sh
 flowkit set-secret signing-key
 ```
 
-After your `yes` it asks `Value of signing-key:` and does not show what you type. A key of several lines is copied from a file with `--from-file <path>`, which is also what this example does:
+После вашего `yes` команда спрашивает `Value of signing-key:` и не показывает набранное. Ключ из нескольких строк берут из файла, `--from-file <path>`; так сделано и в примере:
 
 <!-- run -->
 ```sh
@@ -82,11 +94,11 @@ path: /home/you/wiki/.secrets/signing-key
 replaced: false
 ```
 
-The secret now lies in `.secrets/` of the project, a folder and a file that only your user can read. When FlowKit creates the folder it also adds `.secrets/` to `.gitignore`; a folder that was there before is left as it is, so check yourself that git ignores it. With `--user` the secret is stored for all your projects instead. An empty value is refused with `invalid_value`, and a value passed to a program as text may be at most 64 KiB of UTF-8. [Where secrets lie](../contracts/secret-stores.md) has the rest.
+Теперь секрет лежит в `.secrets/` проекта: папку и файл читает только ваш пользователь. Создавая эту папку, FlowKit добавляет `.secrets/` в `.gitignore`. Если папка уже была, всё остаётся как есть, поэтому сами проверьте, что git её игнорирует. С `--user` секрет сохраняется для всех ваших проектов. Пустое значение отклоняется с `invalid_value`, а значение, которое передаётся программе текстом, может быть не больше 64 КиБ в UTF-8. Остальное: [где лежат секреты](../contracts/secret-stores.md).
 
-## Allow the code to have it
+## Разрешите коду его получить
 
-Stored is not allowed. Until you allow it the same call ends with `secret_not_granted`.
+Сохранить ещё не значит разрешить. Пока вы не разрешили, тот же вызов кончается `secret_not_granted`.
 
 <!-- run -->
 ```sh
@@ -118,7 +130,7 @@ operations:
 granted: true
 ```
 
-## Check the result
+## Проверьте
 
 <!-- run -->
 ```sh
@@ -142,118 +154,12 @@ needs:
   - sign
 ```
 
-The goal is reached: `granted: true`, no `problem`, and the operation answers. Only the program of the operations and programs listed in the question gets the key, at each start.
+Цель достигнута: `granted: true`, поля `problem` нет, операция отвечает. Ключ при каждом запуске получает только код операций и программ, перечисленных в вопросе.
 
-## Another name, or two accounts
+## От чего это не защищает
 
-When your secret has another name, or two instances use different accounts, write the name into `instance.yaml` of the instance. An agent may do that; it allows nothing by itself.
+FlowKit заменяет точный текст секрета в ответе операции на `[secret]`. Он не может помешать разрешённому коду записать секрет в файл или отправить куда-то. Кроме того, любая программа с вашими правами, в том числе оболочка агента, может прочитать файлы в `.secrets/`. Правило, что агенты их не открывают, — это указание агенту, а не замок. Разрешайте секрет только коду, которому доверяете.
 
-<!-- run -->
-```sh
-printf 'second-account-key\n' > ~/key2
-flowkit set-secret service/second-account --from-file ~/key2 --user
-flowkit connect signature signature-2
-printf 'secrets: {signing-key: service/second-account}\n' >> signature-2/instance.yaml
-flowkit allow-secret signature-2 signing-key
-flowkit secrets signature-2
-```
+## Дальше
 
-<!-- output -->
-```
-...
-needs:
-- instance: signature-2
-  need: signing-key
-  description: The key that the service gave for checking signatures
-  as: value
-  required: true
-  secret: service/second-account
-  store: user
-  granted: true
-  operations:
-  - sign
-```
-
-Each instance is allowed on its own. A permission for `signature` gives nothing to `signature-2`.
-
-## When you are asked again
-
-A new value under the same name needs no new permission, and neither does a new version of the extension that hands the secret to the same operations and programs. You are asked again when the name, the store it is found in, the extension, or that list changes.
-
-The store is part of it on purpose. Here a secret of the project appears under the name of your user secret, and a project is searched first:
-
-<!-- run: fails -->
-```sh
-printf 'project-copy\n' > ~/key3
-flowkit set-secret service/second-account --from-file ~/key3
-flowkit call signature-2 sign '{text: "Оплачено"}' --request-id second
-```
-
-<!-- output -->
-```
-...
-error:
-  code: secret_not_granted
-  message: 'A person has not allowed signature-2 to use the secret service/second-account for signing-key. What was allowed before had another name, store, extension or list of operations and programs. They can do it in a terminal with: flowkit allow-secret signature-2 signing-key'
-...
-```
-
-The code got neither value. Run `allow-secret` again if the project's secret is the one you mean, or delete the file under `.secrets/`; your earlier permission then applies again.
-
-## Take it back
-
-<!-- run -->
-```sh
-flowkit revoke-secret signature signing-key
-```
-
-<!-- output -->
-```
-Stop giving a secret to the code of an extension:
-  project: /home/you/wiki
-  instance: signature (signature)
-  need: signing-key
-
-Type yes to go on: yes
-instance: signature
-need: signing-key
-granted: false
-changed: true
-```
-
-The secret stays stored; delete its file to remove it.
-
-## A key for another program
-
-For a program that reads a key from a file, such as `ssh`, an agent asks for the path and never for the content:
-
-<!-- run -->
-```sh
-flowkit secrets --path signing-key
-```
-
-<!-- output -->
-```
-secret: signing-key
-store: project
-path: /home/you/wiki/.secrets/signing-key
-```
-
-It then runs `ssh -i <path> …`. This needs no `allow-secret`: that command is about code of extensions.
-
-## What this does not protect from
-
-FlowKit replaces the exact text of a secret in the answer of an operation by `[secret]`. It cannot stop code that you allowed from writing the secret into a file or sending it away, and every program that runs with your rights, the shell of an agent too, can read the files under `.secrets/`. The rule that agents do not open them is an instruction to the agent, not a lock. Allow a secret only to code you trust.
-
-What `flowkit secrets` reports under `problem`:
-
-| Problem | Meaning | What to do |
-|---|---|---|
-| `unbound` | no store has a secret with the name of the need | the two commands under `command`, or write the name of a stored secret under `secrets` in `instance.yaml` |
-| `missing` | `instance.yaml` names a secret that no store has | the two commands under `command` |
-| `invalid` | the secret is a link that leads out of its store, or the store is no real folder | put the file itself there |
-| `not_granted` | stored, and not allowed for these terms | `allow-secret <instance> <need>` |
-
-`flowkit secrets` does not look at the value. One that is empty, no text or larger than 64 KiB shows no `problem`; the call then fails with `invalid_secret` and names the command that stores it again.
-
-Which code gets a permission and how it is kept: [secret permissions](../contracts/secret-grants.md). How the value reaches the program: [secret delivery](../contracts/secret-delivery.md). Arguments: [`set-secret`](../reference/commands/secrets.md#set-secret), [`allow-secret`](../reference/commands/secrets.md#allow-secret), [`secrets`](../reference/commands/secrets.md#secrets).
+Другое имя секрета, повторный вопрос, отзыв разрешения и разбор `problem` — в заметке [«Как изменить или забрать выданный ключ?»](change-secret-grant.md). Какой код получает разрешение и как оно хранится: [разрешения на секреты](../contracts/secret-grants.md). Как значение попадает в программу: [передача секрета](../contracts/secret-delivery.md). Аргументы: [`set-secret`](../reference/commands/secrets.md#set-secret), [`allow-secret`](../reference/commands/secrets.md#allow-secret), [`secrets`](../reference/commands/secrets.md#secrets).

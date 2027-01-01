@@ -1,0 +1,145 @@
+# Как посмотреть и проверить местные правила экземпляра?
+
+`flowkit rules <address>` показывает всё, что можно настроить, с нынешним значением и тем, откуда оно: `instance.yaml`, `extension` или `default`. `flowkit rules <address> --check` говорит, верен ли файл. Сами правила и их границы описаны в [заметке о местных правилах](local-rules.md).
+
+<!-- setup
+mkdir wiki && cd wiki && flowkit init --description "Личная вики" >/dev/null
+flowkit install ~/flowkit/examples/extensions/reading-list >/dev/null
+flowkit connect core robotics >/dev/null
+flowkit connect reading-list robotics/reading >/dev/null
+cat > robotics/reading/instance.yaml <<'Y'
+format: 1
+extension: reading-list
+rules: Пиши конспекты по-русски.
+settings: {length: short}
+skills:
+  read:
+    add: Указывай страницу для каждой цифры.
+    replace:
+      summary_form: {text: "Три предложения: ответ, основание, чего не хватает."}
+  frame: false
+Y
+-->
+## Посмотреть
+
+<!-- run -->
+```sh
+flowkit rules robotics.reading
+```
+
+<!-- output -->
+```
+instance: robotics.reading
+file: /home/you/wiki/robotics/reading/instance.yaml
+extension: reading-list@1.0.0
+...
+settings:
+  length:
+    value: short
+    from: instance.yaml
+    defaults:
+      read: normal
+...
+skills:
+  frame:
+    enabled: false
+    from: instance.yaml
+...
+rules:
+  text: Пиши конспекты по-русски.
+  from: instance.yaml
+```
+
+## Изменить
+
+Агент правит `instance.yaml` как обычный файл, сначала спросив владельца. Команды для отдельных правил нет; своя есть только у настроек: `flowkit settings <address> <name> <value>` проверяет значение до записи. Изменение действует со следующей команды. Сессия, уже открывшая навык, получит новый текст, когда откроет его снова.
+
+## Проверить
+
+`--check` ничего не меняет, читает файл таким, какой он на диске, в том числе у сломанного экземпляра, и завершается с кодом 0, даже если нашёл ошибки: читайте `valid`.
+
+<!-- file: robotics/reading/instance.yaml -->
+```yaml
+format: 1
+extension: reading-list
+settings: {length: huge}
+skills:
+  read:
+    replace:
+      summary_shape: {text: "Три предложения."}
+```
+
+<!-- run -->
+```sh
+flowkit rules robotics.reading --check
+```
+
+<!-- output -->
+```
+instance: robotics.reading
+file: /home/you/wiki/robotics/reading/instance.yaml
+valid: false
+problems:
+- code: schema_validation
+  message: 'setting length: ''huge'' is not one of [''short'', ''normal'', ''long'']'
+  details:
+    label: setting length
+    pointer: ''
+    constraint: enum
+- code: invalid_replacement
+  message: Skill read does not use an assembly 'summary_shape'.
+  details:
+    field: skills read replace
+    assembly: summary_shape
+    used:
+    - core.framing
+    - core.write_note
+    - read
+    - summary_form
+```
+
+`problems` перечисляет сразу все ошибки, какие можно найти, каждую со своим полем. Некоторые видны только после исправления других, например неверная подстановка в заменённом тексте, поэтому после правки проверьте ещё раз.
+
+| Код | Ошибка |
+|---|---|
+| `invalid_fields` | несуществующее поле, например `inputs` у навыка |
+| `invalid_instance` | неверное значение, тип с именем, уже занятым расширением или Core, или навык, часть состояния или секрет, которых у расширения нет |
+| `invalid_replacement` | навык не использует эту часть; в деталях перечислены используемые |
+| `unknown_assembly` | список в замене называет несуществующую часть |
+| `invalid_use` | имя маршрута занято или его цель не имеет формы адреса навыка |
+| `unknown_skill`, `unknown_instance`, `not_visible`, `route_cycle` | маршрут ведёт в никуда, к скрытому или по кругу |
+| `unknown_setting`, `schema_validation` | у расширения нет такой настройки или значение не разрешено |
+| `invalid_template` | подстановка, которую контракт навыка не знает |
+| `missing_file`, `path_not_approved`, `invalid_path` | файл с правилами нельзя использовать |
+
+Две ошибки из таблицы не отключают экземпляр: маршрут в никуда делает недоступным только этот маршрут, а неверная подстановка в `add` или замене не даёт открыть только этот навык. Все прочие отключают. Для проверки и те и другие означают `valid: false`.
+
+## Предупреждения
+
+`warnings` перечисляет то, что ничего не останавливает, прежде всего сведение о проекте, которым нельзя воспользоваться:
+
+<!-- file: robotics/reading/instance.yaml -->
+```yaml
+format: 1
+extension: reading-list
+project: {code: firmware}
+```
+
+<!-- run -->
+```sh
+flowkit rules robotics.reading --check
+```
+
+<!-- output -->
+```
+instance: robotics.reading
+file: /home/you/wiki/robotics/reading/instance.yaml
+valid: true
+problems: []
+warnings:
+- code: missing_file
+  message: project code names firmware, which does not exist
+  details:
+    path: /home/you/wiki/robotics/reading/firmware
+    field: project code
+```

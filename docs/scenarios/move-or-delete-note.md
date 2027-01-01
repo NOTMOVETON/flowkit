@@ -1,8 +1,17 @@
-# How do I move, rename or delete a note?
+# Как перенести или переименовать заметку?
 
-Move and rename with any tool: a file that moved without other changes is followed by itself, within its instance or into another, and keeps its id, edition and links. A file that was moved and edited is registered with `--moved-from`. A deleted file is reported as missing and you choose: `revert` restores the last registered text, `forget` drops the note from the map.
+Переносите и переименовывайте любым инструментом. Файл, перенесённый без других изменений, FlowKit находит сам, внутри экземпляра и между экземплярами: имя заметки, редакция и ссылки остаются. Перенесённый и изменённый файл регистрируют с `--moved-from`. Удаление — отдельный разговор: [как удалить заметку](delete-note.md).
 
-The participants are the owner, who decides what goes away, and the agent. The starting state: the decision `бюджет-задержки` in `robotics.arm` links to the survey `обзор-dds` in `robotics` with `based_on`, and its text has a link to the survey's file.
+```mermaid
+flowchart TB
+    check["check: файла заметки<br>нет на старом месте"] --> same{"Пара по тексту<br>однозначна?"}
+    same -->|"да"| moved["moved или crossed:<br>карта исправлена сама"]
+    same -->|"нет"| missing["missing: назовите старый путь<br>через --moved-from"]
+```
+
+Пара однозначна, когда ровно один новый файл имеет текст ровно одной пропавшей заметки.
+
+Решение `бюджет-задержки` в `robotics.arm` ссылается на обзор `обзор-dds` в `robotics` связью `based_on`, а в тексте решения есть ссылка на файл обзора.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -17,9 +26,9 @@ flowkit register robotics.arm решения
 flowkit link robotics.arm бюджет-задержки based_on robotics:обзор-dds
 -->
 
-## Move or rename
+## Перенести без правок
 
-The agent, or you in a file manager, moves the survey and gives it a shorter name. Then the instance is checked, which also happens whenever a session enters it.
+Агент (или вы в файловом менеджере) переносит обзор и даёт ему имя покороче. Потом экземпляр проверяют; это же происходит при каждом входе сессии в него.
 
 <!-- run -->
 ```sh
@@ -46,9 +55,11 @@ instances:
       relation: based_on
 ```
 
-The map now has the new path. The id stays `обзор-dds`, although the file is called otherwise: an id is chosen at the first registration and renaming the file does not change it. `flowkit describe <instance> <note> --id <new>` changes the id, but only while nothing refers to the note; otherwise it is refused with `id_in_use`. Links in maps name ids, so they all still work. Links in the text name paths: `stale_prose` lists those that still lead to the old one. FlowKit does not edit your text; the agent corrects the line in the decision and registers it.
+В карте новый путь, а имя заметки осталось `обзор-dds`: имя выбирается при первой регистрации, и переименование файла его не меняет. Сменить его может `flowkit describe <instance> <note> --id <new>`, но только пока на заметку никто не ссылается, иначе отказ `id_in_use`.
 
-A move into the folder of another instance is followed in the same way. The next check of either instance reports it under `crossed`:
+Ссылки в картах называют имена, поэтому все работают. Ссылки в тексте называют пути: `stale_prose` перечисляет те, что ведут на старый. FlowKit ваш текст не правит: агент исправляет строку в решении и регистрирует его.
+
+Перенос в папку другого экземпляра замечается так же. Следующая проверка любого из двух сообщает о нём в `crossed`:
 
 <!-- run -->
 ```sh
@@ -67,15 +78,15 @@ instances:
     path: robotics/arm/решения/DDS.md
 ```
 
-The note is now `robotics.arm:обзор-dds`. Links that named it are rewritten in every map and in works, so the decision now links to plain `обзор-dds`. What else a note keeps and loses when it changes its instance is [in the contract](../contracts/notes-changing-instance.md).
+Теперь заметка называется `robotics.arm:обзор-dds`. Ссылки, называвшие её, переписаны во всех картах и в работах, поэтому решение ссылается просто на `обзор-dds`. Что ещё заметка сохраняет и теряет при смене экземпляра — [в контракте](../contracts/notes-changing-instance.md).
 
-The goal is reached when `check` lists nothing under `missing` or `new` for the moved file and `flowkit links` shows the same links as before.
+Цель достигнута, когда `check` не показывает перенесённый файл ни в `missing`, ни в `new`, а `flowkit links` показывает те же ссылки.
 
-A file is recognized as moved only when exactly one new file has the text of exactly one missing note. If two files with the same text moved or appeared, FlowKit does not guess; name the old path yourself, as below.
+Если перенесены или появились два файла с одинаковым текстом, FlowKit не гадает: назовите старый путь сами, как ниже.
 
-## If the file was also edited
+## Если файл заодно изменили
 
-The same start, but the file was moved and changed before anything checked it. The content no longer matches, so to FlowKit one note is missing and one unknown file has appeared:
+Начало то же, но файл перенесли и изменили раньше, чем что-то его проверило. Содержимое не совпадает, поэтому для FlowKit одна заметка пропала и появился один неизвестный файл:
 
 <!-- run -->
 ```sh
@@ -94,7 +105,7 @@ instances:
     id: обзор-dds
 ```
 
-The agent, which knows that it moved the file, registers it with its former name: a path in the same instance, or `<address>:<id>` from another one.
+Агент знает, что перенёс файл, и регистрирует его, называя прежнее место: путь в том же экземпляре или `<address>:<id>` из другого.
 
 <!-- run -->
 ```sh
@@ -119,82 +130,4 @@ notes:
     relation: based_on
 ```
 
-The note keeps its id and links and gets the next edition. Do not register such a file without `--moved-from`: it would become a new note, and the old one would stay missing with its links. If the edit was somebody else's and you have decided to keep it, the command is `flowkit accept robotics статьи/DDS.md --moved-from <old>` ([outside edits](decide-on-outside-edit.md)).
-
-## Delete
-
-Deleting a file says nothing yet about the note. It is reported as missing, and the agent asks you what you meant.
-
-<!-- run -->
-```sh
-rm robotics/статьи/DDS.md
-flowkit check robotics
-```
-
-<!-- output -->
-```
-instances:
-- instance: robotics
-  unchanged: 0
-  missing:
-  - path: статьи/DDS.md
-    id: обзор-dds
-```
-
-If it was a mistake, `revert` writes the registered text back from the copy FlowKit keeps on this machine:
-
-<!-- run -->
-```sh
-flowkit revert robotics обзор-dds
-cat robotics/статьи/DDS.md
-```
-
-<!-- output -->
-```
-instance: robotics
-notes:
-- path: статьи/DDS.md
-  status: reverted
-# Обзор DDS
-
-DDS без брокера.
-Проверено на CycloneDDS.
-```
-
-Without that copy, for example in a fresh clone, `revert` refuses with `no_shadow` and git has the text.
-
-If you meant it, the agent drops the note from the map with `forget`. It refuses while something refers to the note:
-
-<!-- run: fails -->
-```sh
-flowkit forget robotics обзор-dds
-```
-
-<!-- output -->
-```
-error:
-  code: note_in_use
-  message: обзор-dds is used by robotics.arm:бюджет-задержки (based_on). Remove these references first, with unlink or set <part>.<work> materials-=обзор-dds, or use force to leave them without a note.
-...
-```
-
-Nothing changed. Remove the references, then forget:
-
-<!-- run -->
-```sh
-flowkit unlink robotics.arm бюджет-задержки based_on robotics:обзор-dds
-rm robotics/статьи/DDS.md
-flowkit forget robotics обзор-dds
-```
-
-<!-- output -->
-```
-...
-instance: robotics
-path: статьи/DDS.md
-id: обзор-dds
-forgotten: true
-file_exists: false
-```
-
-The note is gone from the map, together with its copy and the editions that nothing else pins. `forget` never deletes the file: on a note whose file is there it answers `file_exists: true`, and the file is an unregistered file again. `--force` forgets a note that is still referred to; those references then lead nowhere, and [`problems`](tidy-notes.md) lists them. Deleting a note or anything in the archive is something the agent asks you about.
+Заметка сохраняет имя и ссылки и получает следующую редакцию. Не регистрируйте такой файл без `--moved-from`: он станет новой заметкой, а старая так и останется пропавшей со своими ссылками. Если правка чужая и вы решили её оставить, команда — `flowkit accept robotics статьи/DDS.md --moved-from <old>` ([правки извне](decide-on-outside-edit.md)).

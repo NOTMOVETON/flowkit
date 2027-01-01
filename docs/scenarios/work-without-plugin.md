@@ -1,8 +1,8 @@
-# How does an agent use FlowKit without a plugin?
+# Как агенту работать с FlowKit без плагина?
 
-Put one line into `AGENTS.md` of the project that tells the agent to begin with `flowkit open`, and have each agent pass a `--session` key of its own. Every command an agent may run exists on the command line, so a shell is enough. An environment that speaks MCP and has no shell can start `flowkit mcp` and get the same commands as tools.
+Добавьте в `AGENTS.md` проекта одну строку, чтобы агент начинал с `flowkit open`, и пусть каждый агент передаёт свой ключ в `--session`. Любая команда, доступная агенту, есть в командной строке, поэтому оболочки достаточно. Среда, которая говорит по MCP и не имеет оболочки, может запустить `flowkit mcp` и получить те же команды как инструменты.
 
-You are the owner. Your agent environment has no FlowKit plugin. [The program is installed](install-program.md).
+Вы владелец. В вашей среде агента нет плагина FlowKit. [Программа установлена](install-program.md).
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -12,15 +12,15 @@ rm -f AGENTS.md
 printf '# Правила\n\nОтвечай по-русски.\n' > AGENTS.md
 -->
 
-## Tell the agent where to begin
+## Скажите агенту, с чего начать
 
-The line is this:
+Вот эта строка:
 
 ```
 This project is managed with FlowKit: begin a session with `flowkit open` and work by what it prints. `flowkit help` lists the commands.
 ```
 
-`flowkit init --agents-file` adds it to `AGENTS.md`, and also to a `CLAUDE.md` that exists and does not include `AGENTS.md`. In a project that exists already, `status` reminds you while neither file names FlowKit, and gives you the line:
+`flowkit init --agents-file` добавляет её в `AGENTS.md`, а ещё в `CLAUDE.md`, если он есть и не подключает `AGENTS.md`. В уже существующем проекте `status` напоминает о строке, пока ни один из двух файлов не называет FlowKit, и показывает её:
 
 <!-- run -->
 ```sh
@@ -35,7 +35,7 @@ agents_hint: 'Neither AGENTS.md nor CLAUDE.md names FlowKit, so agents without i
 ...
 ```
 
-Add it, by hand or through your agent:
+Добавьте её сами или попросите агента:
 
 <!-- run -->
 ```sh
@@ -48,11 +48,11 @@ flowkit status | grep -c agents_hint || true
 0
 ```
 
-The hint is gone once one of the two files contains the word FlowKit. Without the plugin your approval is still needed: in a project that you have not allowed, `open` answers `project_not_approved`.
+Подсказка пропадает, как только в одном из двух файлов есть слово FlowKit. Без плагина ваше разрешение всё равно нужно: в проекте, который вы не разрешили, `open` отвечает `project_not_approved`.
 
-## What the agent does
+## Что делает агент
 
-The line leads the agent to the entry of the project, which holds the instructions for everything else. From there it works with shell commands:
+Строка приводит агента к вводному тексту проекта, а там инструкции для всего остального. Дальше он работает командами оболочки:
 
 <!-- run -->
 ```sh
@@ -75,13 +75,26 @@ notes:
   edition: 1
 ```
 
-Two things that a plugin does by itself are now the agent's own duty: it registers what it edits, and it asks to hear of changes with `flowkit wait`, because nothing wakes it. [What each environment does for an agent](../contracts/environments.md) lists the differences.
+```mermaid
+sequenceDiagram
+    participant a as Агент
+    participant f as flowkit
+    a->>f: open --session agent-a
+    f-->>a: вводный текст проекта
+    Note over a: пишет файл заметки
+    a->>f: register
+    f-->>a: имя и редакция
+    a->>f: wait
+    f-->>a: событие, когда оно случится
+```
 
-The goal is reached when a new session of your agent, asked about the project, runs `flowkit open` without being told and names its instances.
+Две вещи, которые плагин делает сам, здесь обязан делать агент: регистрировать то, что он отредактировал, и спрашивать об изменениях через `flowkit wait`, потому что его никто не будит. Все отличия — в заметке [что работает само](../contracts/environments.md).
 
-## A key for each agent
+Цель достигнута, когда новая сессия вашего агента на вопрос о проекте сама, без подсказки, выполняет `flowkit open` и называет экземпляры.
 
-FlowKit remembers what each session has received and seen. It does not repeat project texts that a session already has, and it refuses to overwrite a field that the session has not seen. A session is told apart by its key, so agents that work at the same time must not share one:
+## Каждому агенту свой ключ
+
+FlowKit помнит, что каждая сессия получила и видела. Он не повторяет тексты проекта, которые у сессии уже есть, и не даёт перезаписать поле, которого она не видела. Сессии различаются по ключу, поэтому у агентов, работающих одновременно, ключи должны быть разными:
 
 <!-- run -->
 ```sh
@@ -99,13 +112,15 @@ flowkit open robotics --session agent-b | grep '^# '
 # robotics
 ```
 
-`agent-a` opened the project before, so in front of the instance it is not told the same again; `agent-b` is new and gets everything. What a session asks for by its address it gets every time. After the agent lost earlier messages, `flowkit reset --session <key>` or `--full` gives the texts again: [what is left out](../contracts/delivery.md). Pass the key with `--session` in every call, or set `FLOWKIT_SESSION` in the environment of that agent. Without either, FlowKit derives a key from what runs the command; when it can only use one that all your processes share, `open` says so on standard error and names `--session`: [how the key is found](../contracts/session-keys.md).
+`agent-a` проект уже открывал, поэтому перед экземпляром ему не повторяют то же самое; `agent-b` новый и получает всё. То, что сессия просит по адресу, она получает каждый раз. Если агент потерял прежние сообщения, тексты вернёт `flowkit reset --session <key>` или `--full`: [что пропускается](../contracts/delivery.md).
 
-## Through MCP
+Передавайте ключ через `--session` в каждом вызове или задайте этому агенту переменную `FLOWKIT_SESSION`. Без того и другого FlowKit выводит ключ из того, что запускает команду. Когда остаётся только ключ, общий для всех ваших процессов, `open` говорит об этом в стандартном потоке ошибок и называет `--session`: [как выбирается ключ](../contracts/session-keys.md).
 
-`flowkit mcp` is a server on standard input and output. Configure your environment to start this command as a stdio MCP server, in the folder of the project. Its tools are the agent commands, named `flowkit_<command>`, with dots and dashes written as `_`; the commands that only you can run are not among them.
+## Через MCP
 
-You can see it answer by sending the messages by hand:
+`flowkit mcp` — это сервер на стандартном вводе и выводе. Настройте среду так, чтобы она запускала эту команду как stdio-сервер MCP в папке проекта. Его инструменты — это команды для агента с именами `flowkit_<command>`, где точки и дефисы заменены на `_`. Команд, которые можете выполнить только вы, среди них нет.
+
+Чтобы увидеть ответ, пошлите сообщение руками:
 
 <!-- run -->
 ```sh
@@ -127,4 +142,4 @@ instances:
 ...
 ```
 
-A server started outside the project cannot find it: a tool then answers `project_required`, and the agent passes the absolute path in `project_root`. Once a session has worked in a project it stays there, and another `project_root` is refused with `project_mismatch`. [The MCP server](../contracts/mcp-server.md) has the details.
+Сервер, запущенный вне проекта, сам его не найдёт: инструмент отвечает `project_required`, и агент передаёт абсолютный путь в `project_root`. Сессия, которая уже поработала в проекте, в нём и остаётся, а другой `project_root` получает отказ `project_mismatch`. Подробности — в заметке [о MCP-сервере](../contracts/mcp-server.md).

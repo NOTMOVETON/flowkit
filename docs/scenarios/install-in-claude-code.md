@@ -1,33 +1,51 @@
-# How do I connect FlowKit to Claude Code?
+# Как подключить FlowKit к Claude Code?
 
-With the program installed, run `claude plugin marketplace add ~/flowkit` and `claude plugin install flowkit@flowkit` in your terminal, then start a new session in the folder of a project that you approved. The session starts with the entry of the project, the agent has the commands of FlowKit as tools, and `/flowkit:flowkit` shows the instances.
+Когда программа установлена, выполните в терминале `claude plugin marketplace add ~/flowkit` и `claude plugin install flowkit@flowkit`, потом начните новую сессию в папке разрешённого проекта. Сессия начнётся с вводного текста проекта, команды FlowKit появятся у агента как инструменты, а `/flowkit:flowkit` покажет экземпляры.
 
-You are the owner. [The program is installed](install-program.md) from the checkout `~/flowkit`, and `~/wiki` is [a project of yours](start-project.md) with an instance `robotics`.
+Вы владелец. [Программа установлена](install-program.md) из клона `~/flowkit`, а `~/wiki` — [ваш проект](start-project.md) с экземпляром `robotics`.
 
-## Add the plugin
+## Добавьте плагин
 
 ```sh
 claude plugin marketplace add ~/flowkit
 claude plugin install flowkit@flowkit
 ```
 
-The first command tells Claude Code that the checkout offers plugins, the second installs the one named `flowkit`. `claude plugin list` then shows `flowkit@flowkit` as enabled. Claude Code goes on reading the plugin from the checkout, so do not delete it. Without a checkout, give the address of the repository to the first command: `claude plugin marketplace add https://github.com/NOTMOVETON/flowkit.git`. This is done once for all your projects.
+Первая команда сообщает Claude Code, что в клоне лежат плагины, вторая ставит плагин `flowkit`. После этого `claude plugin list` показывает `flowkit@flowkit` включённым. Claude Code и дальше читает плагин из клона, поэтому не удаляйте его. Без клона дайте первой команде адрес репозитория: `claude plugin marketplace add https://github.com/NOTMOVETON/flowkit.git`. Это делается один раз для всех ваших проектов.
 
-The plugin is thin: it brings hooks, the MCP server `flowkit` and one skill, and each of them starts the installed program. To use another program than the `flowkit` on `PATH`, set `FLOWKIT_BIN` before you start Claude Code.
+Плагин тонкий: в нём хуки, MCP-сервер `flowkit` и один навык. Хуки и сервер запускают установленную программу, а навык объясняет агенту, что делать по вашей просьбе. Чтобы вместо `flowkit` из `PATH` запускалась другая программа, задайте `FLOWKIT_BIN` до запуска Claude Code.
 
-## Start a session and check
+```mermaid
+flowchart LR
+    session["Сессия Claude Code"]
+    subgraph plugin["Плагин flowkit"]
+        hooks["Хуки"]
+        mcp["MCP-сервер:<br/>команды как инструменты"]
+        skill["Навык /flowkit:flowkit"]
+    end
+    program["Программа flowkit"]
+    session -->|"события сессии"| hooks
+    session -->|"вызовы инструментов"| mcp
+    session -->|"вы зовёте"| skill
+    hooks --> program
+    mcp --> program
+```
 
-Start a new session in the folder of the project. A session that was running before the installation does not have the plugin's hooks. You see that it works when:
+На схеме видно, что всё, что делает FlowKit, выполняет одна программа: плагин только передаёт ей события и вызовы.
 
-- the agent knows the instances of the project without having run a command: ask "which instances are there?";
-- it has tools of FlowKit, shown with names such as `mcp__plugin_flowkit_flowkit__flowkit_open`;
-- `/flowkit:flowkit` makes it open the project and list the instances. `/flowkit:flowkit robotics` opens one instance, and an address of a skill opens that skill.
+## Начните сессию и проверьте
 
-The two commands, the entry of the session, the tools and the automatic registration of edits were checked in Claude Code 2.1.358.
+Начните новую сессию в папке проекта. У сессии, которая шла до установки, хуков плагина нет. Всё работает, если:
 
-## What a new session is given
+- агент знает экземпляры проекта, не выполнив ни одной команды: спросите «какие тут экземпляры?»;
+- у него есть инструменты FlowKit с именами вроде `mcp__plugin_flowkit_flowkit__flowkit_open`;
+- по `/flowkit:flowkit` он открывает проект и перечисляет экземпляры. `/flowkit:flowkit robotics` открывает один экземпляр, а адрес навыка открывает этот навык.
 
-You can see it without Claude Code: the hook of the plugin passes the message of Claude Code to `flowkit hook claude`, which answers with the text for the agent. Here a session is imitated by hand:
+Две команды установки, вводный текст в начале сессии, инструменты и автоматическая регистрация правок проверены в Claude Code 2.1.358.
+
+## Что получает новая сессия
+
+Это видно и без Claude Code: хук плагина передаёт сообщение Claude Code команде `flowkit hook claude`, а она отвечает текстом для агента. Здесь сессию изображаем вручную:
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -55,11 +73,11 @@ echo '{"hook_event_name": "SessionStart", "session_id": "trial", "source": "star
 FlowKit commands are available as tools named `flowkit_<command>`. Use them instead of the command line: they carry the identity of this agent. `flowkit_assignments_create` with `delegate` hands work to a subagent.
 ```
 
-The lines left out explain to the agent how to work with FlowKit and when to ask you. So you do not have to tell an agent anything about commands: ask for what you want done.
+Пропущенные строки объясняют агенту, как работать с FlowKit и когда спрашивать вас. Поэтому рассказывать агенту про команды не нужно: просите то, что хотите получить.
 
-## A project that is not approved
+## Проект, который не разрешён
 
-In a clone or a copy that you have not allowed on this machine, the agent gets one sentence and nothing of the project:
+В клоне или копии, которую вы на этой машине не разрешали, агент получает одно предложение и ничего из проекта:
 
 <!-- run -->
 ```sh
@@ -72,17 +90,17 @@ echo '{"hook_event_name": "SessionStart", "session_id": "trial-2", "source": "st
 {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "This folder is a FlowKit project that has not been approved on this machine. Ask the person to review it and to run `flowkit allow` in /home/you/clone from their own terminal."}}
 ```
 
-Run `flowkit allow` there yourself and start a new session. The agent cannot do it: [moving a project to another machine](open-project-elsewhere.md).
+Выполните там `flowkit allow` сами и начните новую сессию. Агент этого сделать не может: [перенос проекта на другую машину](open-project-elsewhere.md).
 
-In a folder that belongs to no project the plugin says nothing at all. Only its tools are there.
+В папке, которая не принадлежит ни одному проекту, плагин молчит. Есть только инструменты.
 
-## When there is no sign of FlowKit
+## Если FlowKit не видно
 
-| What you see | Cause and remedy |
+| Что вы видите | Причина и что делать |
 |---|---|
-| no entry and no tools | the plugin is not installed, or the session is older than the installation; install it and start a new session |
-| `The FlowKit program was not found: flowkit.` | the program is not on the `PATH` of Claude Code; [install it](install-program.md) or set `FLOWKIT_BIN` |
-| tools, and no entry | the folder is not inside a project; `flowkit status` there answers `project_not_found` |
-| a tool answers `project_required` | the session does not start inside the project; give the agent the path of the project |
+| нет ни вводного текста, ни инструментов | плагин не установлен или сессия старше установки: поставьте его и начните новую сессию |
+| `The FlowKit program was not found: flowkit.` | программы нет в `PATH` у Claude Code: [поставьте её](install-program.md) или задайте `FLOWKIT_BIN` |
+| инструменты есть, вводного текста нет | папка не внутри проекта: `flowkit status` в ней отвечает `project_not_found` |
+| инструмент отвечает `project_required` | сессия начата не внутри проекта: назовите агенту путь к проекту |
 
-What the plugin does during a session, such as registering edits and waking a waiting agent, and how Claude Code differs from other environments: [environments](../contracts/environments.md). To update or remove the plugin: [upgrading](upgrade-flowkit.md), [removing](remove-flowkit.md).
+Что плагин делает по ходу сессии (регистрирует правки, будит ждущего агента) и чем Claude Code отличается от других сред — в заметке [что работает само](../contracts/environments.md). Как обновить или убрать плагин: [обновление](upgrade-flowkit.md), [удаление](remove-flowkit.md).

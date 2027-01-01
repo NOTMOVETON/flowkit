@@ -1,20 +1,31 @@
-# How do I add an embedder, a model or another search method?
+# Как добавить в поиск свой эмбеддер, модель или другой способ?
 
-Write a function that takes a `SearchContext` and returns an object with the methods of its protocol, and put it into `kernel.search_parts` under a name. Try it first from a script of your own through `dispatch(..., setup=…)`: nothing of FlowKit changes, and the real index of the trial project is used. When it works, name it in `flowkit/kernel/search/defaults.py`, so that every command has it.
+Напишите функцию, которая принимает `SearchContext` и возвращает объект с методами своего протокола, и положите её в `kernel.search_parts` под именем. Сначала попробуйте из своего скрипта через `dispatch(..., setup=…)`: в самом FlowKit ничего не меняется, а используется настоящий индекс пробного проекта. Когда заработает, назовите функцию в `flowkit/kernel/search/defaults.py`, чтобы она была у всех команд.
 
-Choose the smallest part that does what you want:
+Берите самую маленькую часть, которая решает задачу:
 
-| You want | You write | Registered in `kernel.search_parts` |
-|---|---|---|
-| Another downloadable model for search by meaning | a description of its files, no code | `models` |
-| Vectors from another program or service | an embedder | `embedders` |
-| Another way to find notes beside words and meaning | a retriever | `retrievers` |
-| Another model that reads the best hits again | a reranker | `reranker` |
-| Something that does not work with an index at all | a whole search service | `kernel.services.search` |
+| Что нужно | Что писать | Где регистрируется в `kernel.search_parts` | Заметка |
+|---|---|---|---|
+| другая скачиваемая модель смыслового поиска | описание файлов, без кода | `models` | [эмбеддер и модель](add-embedder.md) |
+| векторы от другой программы или сервиса | эмбеддер | `embedders` | [эмбеддер и модель](add-embedder.md) |
+| ещё один способ находить заметки рядом со словами и смыслом | способ поиска (retriever) | `retrievers` | эта |
+| другая модель, перечитывающая лучшие находки | переранжировщик (reranker) | `reranker` | [переранжировщик](add-reranker.md) |
+| то, что вообще не работает с индексом | весь сервис поиска | `kernel.services.search` | [весь поиск](replace-search-service.md) |
 
-How the parts work together is in [How does a question become a list of notes?](../architecture/search.md) To use a model or a service that FlowKit already knows, you need no code: [How do I switch on search by meaning on my machine?](search-by-meaning.md) and [How do I search by meaning with an external service?](search-with-external-service.md)
+```mermaid
+flowchart LR
+    cmd["search"] --> svc["Сервис поиска<br>kernel.services.search"]
+    svc --> ret["retrievers:<br>lexical, semantic, ваш"]
+    ret --> emb["embedders<br>и models"]
+    ret --> fuse["Объединение списков"]
+    fuse --> rer["reranker,<br>только с --careful"]
+```
 
-The examples run in a trial project with the instance `robotics` and three notes. Search by meaning is switched off there at first. `python` is the interpreter of the environment FlowKit is installed in, for example `uv run --project ~/flowkit python`.
+Как части работают вместе: [как вопрос превращается в список заметок](../architecture/search.md). Чтобы взять модель или сервис, которые FlowKit уже знает, код не нужен: [смысловой поиск на своей машине](search-by-meaning.md) и [через внешний сервис](search-with-external-service.md).
+
+## Пробный проект
+
+Примеры идут в пробном проекте с экземпляром `robotics` и тремя заметками. Смысловой поиск в нём сначала выключен. `python` — интерпретатор окружения, где установлен FlowKit, например `uv run --project ~/flowkit python`.
 
 <!-- setup
 flowkit init
@@ -29,9 +40,10 @@ bin="$(dirname "$(command -v flowkit)")"
 { echo '#!/bin/sh'; echo "PYTHONPATH='$(sed -n "3s/.*'\(.*\)'.*/\1/p" "$bin/flowkit")' exec '$(sed -n '1s/^#!//p' "$bin/flowkit")' \"\$@\""; } > "$bin/python"
 chmod +x "$bin/python"
 -->
-## A search method: finding words with a typo
 
-Search by words finds "захвата" for "захват", but not "захвта". A retriever that compares spellings can. Save this as `nearby.py`:
+## Способ поиска: находить слова с опечаткой
+
+Поиск по словам находит «захвата» по «захват», но не «захвта». Это может способ поиска, сравнивающий написание. Сохраните как `nearby.py`:
 
 <!-- file: nearby.py -->
 ```python
@@ -70,6 +82,8 @@ def setup(kernel):
     kernel.search_parts.retrievers["nearby"] = lambda catalogue, context: Nearby(catalogue)
 ```
 
+Файл `ask.py` задаёт вопрос с той частью, которую вы назвали, или с `-` без неё:
+
 <!-- file: ask.py -->
 ```python
 import importlib, sys
@@ -84,8 +98,6 @@ print("methods:", ", ".join(answer["methods"]))
 for item in answer.get("unavailable", []):
     print("unavailable:", item["method"], item["code"])
 ```
-
-The second file asks a question with the part you name, or with `-` without one:
 
 <!-- run -->
 ```sh
@@ -104,187 +116,26 @@ methods: lexical, nearby
 unavailable: semantic semantic_off
 ```
 
-**`coverage` is the number to think about.** The lists of all methods are joined by rank, and a hit counts by the share of the question that it covers. `Nearby` compares single words, so it reports how many of them it found. A method that reported 1 for a single common word would push its hits above better ones. A method that judges the question as a whole, as search by meaning does, leaves it at 1.
+**Думайте прежде всего о `coverage`.** Списки всех способов объединяются по местам в них, а вес находки зависит от того, какую долю вопроса она покрывает. `Nearby` сравнивает отдельные слова, поэтому сообщает, сколько из них нашлось. Способ, ставящий 1 за одно частое слово, вытолкнул бы свои находки выше лучших. Тот, что судит о вопросе целиком, как смысловой поиск, оставляет 1.
 
-**What belongs into which method.** `Nearby` reads the shared tables of the catalogue at every question and keeps nothing, so most of its methods are empty. A retriever with tables of its own fills them in `update` and empties them in `remove`. Both run inside the transaction of the index and have to be quick. Slow work goes to `catch_up`, which gets a number of seconds and stops soon after; `waiting` tells how much is left.
+**Что в какой метод.** `Nearby` при каждом вопросе читает общие таблицы каталога и ничего не хранит, поэтому большинство его методов пустые. Способ с собственными таблицами наполняет их в `update` и чистит в `remove`. Оба выполняются внутри транзакции индекса и должны быть быстрыми. Медленная работа идёт в `catch_up`: он получает число секунд и вскоре после них останавливается, а `waiting` говорит, сколько осталось.
 
-The names of the retrievers are part of the layout of the index. With a new one the index is built again at the next search, so your `update` sees every document once.
+Имена способов поиска входят в устройство индекса. С новым именем индекс строится заново при следующем поиске, так что ваш `update` увидит каждый документ по разу.
 
-## An embedder
+## Сделать постоянным
 
-An embedder turns texts into vectors. `numpy` has to be installed; the packages for local models are not needed. This one knows three subjects and counts their words, which is enough to see the path without a download. Save it as `subjects.py`:
+`setup=` действует только на ваш скрипт. Чтобы часть видели команда `flowkit`, сервер MCP и хуки:
 
-<!-- file: subjects.py -->
-```python
-SUBJECTS = ({"захват", "деталях", "выскальзывает", "пальцы"}, {"камера", "свете", "ослепла"}, {"датчика", "момента"})
+1. Перенесите класс в модуль в `flowkit/kernel/search/`.
+2. Назовите его фабрику в `default_parts()` в `defaults.py`, а сервис — в `default_services()` в `flowkit/kernel/api.py`.
+3. Напишите тесты в `tests/kernel/search/`. Тамошние фикстуры дают поддельные эмбеддер и переранжировщик, так что ни модели, ни сети не нужно.
+4. Оцените качество по вопросам из `tests/kernel/search/search_quality.yaml` до и после. Этот тест требует настоящих моделей в папке из `FLOWKIT_TEST_MODELS` и без неё пропускается.
 
-class Subjects:
-    id = "subjects-1"
-    dim = len(SUBJECTS)
-    max_tokens = 512
-    pace = None
+**Готово, когда** `flowkit index status` показывает ваш способ доступным, вопрос, который раньше не находил, находит свою заметку, а остальные находят то же, что и раньше.
 
-    def embed_query(self, text):
-        words = text.lower().replace("#", " ").split()
-        return [float(sum(word in subject for word in words)) for subject in SUBJECTS]
+## Когда часть не может работать
 
-    def embed_documents(self, texts):
-        return [self.embed_query(text) for text in texts]
-
-def setup(kernel):
-    kernel.search_parts.embedders["local"] = lambda context: Subjects()
-```
-
-<!-- run -->
-```sh
-flowkit config search.semantic local > /dev/null
-python ask.py subjects "пальцы выскальзывает"
-```
-
-<!-- output -->
-```
-robotics/claims/grip.md  semantic
-methods: lexical, semantic
-```
-
-No word of the question stands in the note. The vectors were computed during the search and lie in the index now.
-
-| Member | Meaning |
-|---|---|
-| `id` | Everything that influences the vectors: program, model, revision, prefixes. Vectors are stored under it. If you change the calculation and not the `id`, old and new vectors are compared with each other and nobody notices |
-| `dim` | Length of a vector, or `None` until it is known |
-| `max_tokens` | Longer texts are cut before they reach you |
-| `pace` | A guess in seconds for one chunk, used until this machine was timed, or `None` |
-| `embed_documents(texts)`, `embed_query(text)` | One vector for each text; a vector for the question. Many models want another prefix for each |
-
-The name in `embedders` is the value of the setting `search.semantic`. The example replaces `local`, so nothing else had to change. A new name also has to be allowed in `_SEMANTIC` in `flowkit/kernel/config.py`, otherwise `flowkit config` refuses it.
-
-**If your embedder sends texts away,** it has to check `context.config.external` first and raise `KernelError("external_not_allowed", …)` unless it is true. The kernel cannot see what your code does with a text, so this check is yours: [When may the text of a note leave the machine?](../contracts/note-texts-leaving.md) `HttpEmbedder` in `embedders.py` shows it, with the key taken from a secret.
-
-A model that is slow to load belongs into `context.kept.get(key, load)`, so that the MCP server loads it once: [What does a process keep between two commands?](../architecture/long-lived-processes.md)
-
-## A local model without code
-
-An ONNX model that turns a text into a vector needs only an entry in `PRESETS` in `flowkit/kernel/search/models.py`. Its key there is the value of `search.model`. The entry of the smallest model that FlowKit comes with looks like this:
-
-```python
-E5_SMALL = LocalModel(
-    name="intfloat/multilingual-e5-small", revision=_E5_REVISION,
-    url=_hub("Xenova/multilingual-e5-small", _E5_REVISION), licence="MIT", megabytes=136,
-    files={"tokenizer.json": "0b44…4c39", …},  # shortened here
-    weights="onnx/model_quantized.onnx", max_tokens=512, dim=384, pooling="mean", pace=0.024,
-    query_prefix="query: ", document_prefix="passage: ")
-```
-
-- `revision` is the full name of a commit, not a branch, and `url` contains it. What was checked today is then what others download later.
-- `files` lists every file with its SHA-256, `tokenizer.json` among them. A file with another content is refused.
-- `pooling` says how a vector is made of the output: `mean` of all tokens, the `first` token, or `ready` if the graph has an output `sentence_embedding`. It stands in the description of the model. A wrong value gives no error, only bad results.
-- `pace` is measured: seconds for one chunk.
-- Anybody must be able to download the files without an account, and the licence has to allow it.
-
-Two limits: the text goes through the model one at a time, and only the tokenizer format of `tokenizer.json` is read.
-
-## A reranker
-
-A reranker gets the question and up to 20 texts and returns one number for each, the larger the better. It is asked only with `--careful`. This one prefers short texts, to show the form; save it as `short.py`:
-
-<!-- file: short.py -->
-```python
-class Short:
-    id = "short-1"
-
-    def scores(self, query, texts):
-        return [-len(text) for text in texts]
-
-def setup(kernel):
-    kernel.search_parts.reranker = lambda context: Short()
-```
-
-<!-- run -->
-```sh
-flowkit config search.semantic off > /dev/null
-python ask.py short "захват деталь момента"
-echo "--- careful"
-python ask.py short "захват деталь момента" careful
-```
-
-<!-- output -->
-```
-robotics/claims/grip.md  lexical
-robotics/claims/torque.md  lexical
-robotics/claims/camera.md  lexical
-methods: lexical
-unavailable: semantic semantic_off
---- careful
-robotics/claims/grip.md  lexical
-robotics/claims/camera.md  lexical
-robotics/claims/torque.md  lexical
-methods: lexical
-unavailable: semantic semantic_off
-```
-
-The camera has the shortest title and moves up. The gripper stays first although the reranker likes it least, because the order before counts as much as the new one.
-
-Texts are cut to the `max_tokens` of `kernel.search_parts.reranker_model`; set this too if your model reads more or less. `flowkit fetch-model --reranker` downloads the files that it names.
-
-## The whole search
-
-If neither index nor chunks fit your idea, replace the service. It has four methods, `search`, `follow`, `status` and `update`, described in `SearchService` in `flowkit/kernel/search/api.py`. Save this as `plain.py`:
-
-<!-- file: plain.py -->
-```python
-class Plain:
-    """Looks for the exact text in every note, without an index."""
-
-    def __init__(self, root, context):
-        self._context = context
-
-    def search(self, storage, request):
-        found = []
-        for source in self._context().parts.sources.values():
-            if source.archive and not request.archive:
-                continue
-            for address, versions in source.listing(storage).items():
-                documents = filter(None, (source.load(storage, address, name) for name in versions))
-                found += [{"path": item.path, "found_by": ["plain"]} for item in documents
-                          if item.text and request.text in item.text]
-        return {"results": found[:request.limit], "methods": ["plain"]}
-
-    def follow(self, changes): pass
-    def status(self, storage): return {"outdated": 0}
-    def update(self, storage, *, rebuild=False, seconds=None): return {"updated": 0}
-
-def setup(kernel):
-    kernel.services.search = Plain
-```
-
-<!-- run -->
-```sh
-python ask.py plain "при ярком"
-```
-
-<!-- output -->
-```
-robotics/claims/camera.md  plain
-methods: plain
-```
-
-It still reads the registered documents of all sources, so closed works are found with `--archive` and an edit that nobody registered stays out. A real service also has to respect scope, types, folders and visibility from the `Request`. `scope_of` in `scope.py` does that for the default one, and a service outside the area has to do it itself: a note of an instance that is not visible must not appear in an answer.
-
-## Make it permanent
-
-`setup=` reaches only your script. For the command `flowkit`, the MCP server and the hooks:
-
-1. Move the class into a module in `flowkit/kernel/search/`.
-2. Name its factory in `default_parts()` in `defaults.py`, or the service in `default_services()` in `flowkit/kernel/api.py`.
-3. Write tests in `tests/kernel/search/`. The fixtures there have a fake embedder and a fake reranker, so no test needs a model or the network.
-4. Judge the quality by the questions in `tests/kernel/search/search_quality.yaml` before and after. That test needs real models, in the folder named by `FLOWKIT_TEST_MODELS`, and is skipped without it.
-
-**You are done when** `flowkit index status` lists your method as available and a question that failed before finds its note, while the other questions find what they found before.
-
-## When your part cannot work
-
-Your program is not installed, the service does not answer, the model is missing. Say so with a `KernelError` from the factory or from a method, and put the command that helps into `enable`:
+Программы нет, сервис не отвечает, модель не скачана. Скажите об этом через `KernelError` из фабрики или из метода и положите в `enable` команду, которая поможет:
 
 <!-- file: broken.py -->
 ```python
@@ -310,4 +161,4 @@ unavailable: semantic semantic_off
 unavailable: nearby semantic_not_installed
 ```
 
-The search is not lost. The other methods answer, and the answer says which one is missing and why. The code should be a listed one that fits, or a new one in `flowkit/kernel/errors.py`. Only a `KernelError` is caught this way. Any other exception is taken for a mistake in the program and ends the whole search, so turn the errors of libraries into a `KernelError` where you call them.
+Поиск не пропадает: остальные способы отвечают, а ответ говорит, какого нет и почему. Берите подходящий код из перечисленных или добавьте новый в `flowkit/kernel/errors.py`. Так ловится только `KernelError`. Любое другое исключение считается ошибкой в программе и срывает весь поиск, поэтому ошибки библиотек превращайте в `KernelError` там, где их вызываете.

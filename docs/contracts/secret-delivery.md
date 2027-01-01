@@ -1,23 +1,38 @@
-# How does code get a secret, and what does FlowKit hide?
+# Как код получает секрет и что FlowKit скрывает?
 
-FlowKit puts a secret into the environment of the one process that needs it: the operation or the program for which the extension declares the need and a person allowed it. The variable is `FLOWKIT_SECRET_<NEED>` with the text, or `FLOWKIT_SECRET_<NEED>_FILE` with the path of the file. In everything that an operation returns, FlowKit replaces the secret with `[secret]` before it checks, stores or shows the answer. It does not control what the code itself does with the secret.
+FlowKit кладёт секрет в окружение одного процесса, которому он нужен: операции или программы, для которой расширение объявило потребность и человек её разрешил. Переменная — `FLOWKIT_SECRET_<NEED>` с текстом или `FLOWKIT_SECRET_<NEED>_FILE` с путём файла. Во всём, что возвращает операция, FlowKit заменяет секрет на `[secret]`, прежде чем проверить, сохранить или показать ответ. Что с секретом делает сам код, FlowKit не контролирует.
 
-When code may have a secret is in [How long does the permission to use a secret hold?](secret-grants.md); how to use one in an extension in [How does an extension get a key?](../scenarios/use-secret-in-extension.md).
+Когда код может получить секрет — в [заметке о разрешении](secret-grants.md); как пользоваться им в расширении — в [сценарии](../scenarios/use-secret-in-extension.md).
 
-## What the process receives
+```mermaid
+sequenceDiagram
+    participant a as Агент
+    participant k as FlowKit
+    participant o as Операция
+    a->>k: flowkit call
+    k->>k: проверяет все потребности
+    k->>o: запуск с FLOWKIT_SECRET_...
+    o->>k: ответ
+    k->>k: заменяет секрет на [secret]
+    k->>a: проверенный ответ
+```
 
-The author chooses the form for each need in `extension.yaml`:
+Агент не видит значения: он получает только ответ после замены.
 
-| `as` | Variable for the need `signing-key` | Content |
+## Что получает процесс
+
+Форму каждой потребности автор выбирает в `extension.yaml`:
+
+| `as` | Переменная для потребности `signing-key` | Содержимое |
 |---|---|---|
-| `value`, the default | `FLOWKIT_SECRET_SIGNING_KEY` | The text of the file, without space around it |
-| `file` | `FLOWKIT_SECRET_SIGNING_KEY_FILE` | The absolute path of the file, with links followed |
+| `value`, по умолчанию | `FLOWKIT_SECRET_SIGNING_KEY` | Текст файла без пробелов вокруг |
+| `file` | `FLOWKIT_SECRET_SIGNING_KEY_FILE` | Абсолютный путь файла с раскрытыми ссылками |
 
-The name of the need is written in capitals, with `_` for `-`. It is the name of the **need**, not that of the secret, so the code is the same whatever the owner called the file. Two needs of one extension that would give the same variable are refused when the manifest is read.
+Имя потребности пишется заглавными, `-` заменяется на `_`. Это имя **потребности**, а не секрета, поэтому код один и тот же, как бы владелец ни назвал файл. Две потребности одного расширения, дающие одну переменную, отклоняются при чтении манифеста.
 
-- The process gets the needs that its own declaration lists under `secrets`, not all needs of the extension.
-- An operation gets nothing else in its environment ([What does an operation receive](operation-call.md)). A program gets the environment of the person, without any `FLOWKIT_SECRET_…` that was set there before ([What does flowkit run guarantee](programs.md)).
-- Nothing is written to a file, a command line, the state or a log of FlowKit.
+- Процесс получает потребности из `secrets` своего объявления, а не все потребности расширения.
+- Операция больше ничего в окружении не получает ([запрос операции](operation-input.md)). Программа получает окружение человека без всех `FLOWKIT_SECRET_…`, заданных там раньше ([окружение программы](program-environment.md)).
+- Ни в файл, ни в командную строку, ни в состояние, ни в журнал FlowKit секрет не пишется.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -30,7 +45,7 @@ flowkit set-secret signing-key --from-file ~/key.txt
 flowkit allow-secret robotics.bot signing-key
 -->
 
-The operation `sign` of the example extension `signature` reads its key from the environment and returns only the signature:
+Операция `sign` из расширения `signature` читает ключ из окружения и возвращает только подпись:
 
 ```python
 key = os.environ["FLOWKIT_SECRET_SIGNING_KEY"]
@@ -46,38 +61,38 @@ flowkit call robotics.bot sign '{text: "Оплачено"}' --request-id first
 signature: 88a65ab1ef9168761fe41184a7cceb643460bc19f8ab8036deea06734aa06432
 ```
 
-The agent that called it never had the key and has no way to ask FlowKit for it.
+У агента, который её вызвал, ключа не было, и попросить его у FlowKit ему нечем.
 
-## The limits of a value
+## Пределы значения
 
-A secret that is given as `value` has to be UTF-8 text of 1 byte to 64 KiB, not only spaces, and without a zero byte. Otherwise the call is refused with `invalid_secret`. A key in a binary format or a large file must be declared as `file`; its content is not checked then, and only the path is given.
+Секрет в виде `value` должен быть текстом UTF-8 от 1 байта до 64 КиБ, не из одних пробелов и без нулевого байта. Иначе вызов отклоняется с `invalid_secret`. Двоичный или большой ключ объявляют как `file`: содержимое тогда не проверяется и передаётся только путь.
 
-## When a secret is not available
+## Когда секрета нет
 
-FlowKit checks all needs **before** the process starts.
+Все потребности проверяются **до** запуска процесса.
 
-| Situation | Required need | Optional need |
+| Ситуация | Обязательная | Необязательная |
 |---|---|---|
-| No store has it | `secret_missing` | The variable is absent |
-| Nobody allowed it under these terms | `secret_not_granted` | The variable is absent |
-| The store or the content cannot be used | `invalid_secret` | The variable is absent |
+| Нет ни в одном хранилище | `secret_missing` | Переменной нет |
+| Не разрешён под этими условиями | `secret_not_granted` | Переменной нет |
+| Хранилище или содержимое непригодно | `invalid_secret` | Переменной нет |
 
-Each error names the instance or the secret and, where a command helps, the `command` for the person. It never contains a part of the content. When several required needs fail, the code is that of the first, and `problems` holds all of them, so that the owner can settle them at once.
+Ошибка называет экземпляр или секрет и, где поможет команда, `command` для человека. Содержимого в ней нет ни кусочка. Когда не хватает нескольких обязательных, код берётся от первой, а `problems` перечисляет все, чтобы владелец уладил всё разом.
 
-An optional need that is missing raises no error, even if its owner believed it to be set up. An operation that uses one should say in its result that it worked without, and `flowkit secrets` shows why.
+Отсутствие необязательной потребности ошибки не даёт, даже если владелец считал её настроенной. Операция, которая ею пользуется, пусть скажет в результате, что обошлась без неё, а `flowkit secrets` покажет причину.
 
-Nothing has run after such an error, and the request leaves no receipt: the same `--request-id` works once the secret is there. The other way round, a **repetition** of a request that succeeded returns the stored answer and needs no secret any more.
+После такой ошибки ничего не запускалось и квитанции нет: тот же `--request-id` сработает, когда секрет появится. Наоборот, **повтор** уже удавшегося вызова отдаёт сохранённый ответ и секрета не требует.
 
-The same holds for operations that a [change rule](change-rules.md) starts; the error stands in the effect of the change then, and the next check tries again. A call through `ext:<extension>` has no instance and thereby no grant: an operation with a required need gives `secret_not_granted`, an optional need is absent. The operation `migrate` of an upgrade cannot have needs at all.
+То же для операций, которые запускает [правило на изменение](change-rules.md): ошибка тогда остаётся в результате изменения, и следующая проверка пробует снова. Вызов через `ext:<extension>` не имеет экземпляра, а значит и разрешения: операция с обязательной потребностью даёт `secret_not_granted`, необязательной просто нет. Операция `migrate` при обновлении не может иметь потребностей вовсе.
 
-## What is hidden in an answer
+## Что скрывается в ответе
 
-The text of each delivered secret is replaced with `[secret]` in
+Текст каждого выданного секрета заменяется на `[secret]` в
 
-- `result`, `state` and `files` of the answer: in texts, in names of fields, and in numbers that are written like the secret;
-- the end of standard error that an error shows.
+- `result`, `state` и `files` ответа: в строках, в именах полей и в числах, записанных так же, как секрет;
+- конце стандартного потока ошибок, который показывает ошибка.
 
-This happens before the answer is checked against its contract, stored, or given to anybody. In the next example the author of an extension left a debugging line in an operation, which then failed:
+Это происходит до проверки по контракту, сохранения и выдачи кому-либо. В следующем примере автор расширения оставил в операции отладочную строку, а она упала:
 
 <!-- setup
 mkdir -p leaky/operations
@@ -133,18 +148,18 @@ error:
     stderr: 'POST https://chat.example.org/[secret]/send: 403'
 ```
 
-FlowKit looks for the **whole** text of the secret, in four forms: as it is, as it is written inside JSON with and without escaped letters, and as Python shows it in a trace. For a secret given as `file` it is the whole text of the file without space around it, if that is UTF-8 of at most 1 MiB. When several secrets overlap, the longest is replaced first. If the operation was stopped for its time or for too much output, its standard error may end in the middle of a secret; that beginning is replaced too.
+FlowKit ищет **весь** текст секрета в четырёх видах: как есть, как он записан внутри JSON с экранированными буквами и без, и как Python показывает его в трассировке. Для секрета в виде `file` это весь текст файла без пробелов вокруг, если это UTF-8 не больше 1 МиБ. Когда секреты пересекаются, длинный заменяется первым. Если операцию остановили по времени или из-за слишком большого вывода, поток ошибок может оборваться посреди секрета; и это начало заменяется.
 
-In the returned `state`, a text that stood in the state the operation was **given** stays as it is, even if it looks like the secret. In `result` it is replaced. Otherwise a short secret such as `1234` would damage data that was there before. It follows that a secret that somebody wrote into the state by hand is not hidden.
+В возвращённом `state` текст, уже стоявший в состоянии, которое операция **получила**, остаётся как есть, даже если похож на секрет; в `result` он заменяется. Иначе короткий секрет вроде `1234` испортил бы прежние данные. Отсюда: секрет, который кто-то вписал в состояние руками, не скрывается.
 
-## What this does not protect from
+## От чего это не защищает
 
-Masking catches the accident: a trace, a debugging line, an answer of a service that repeats the token. It does not stop code that wants to give a secret away. Not hidden are
+Замена ловит случайность: трассировку, отладочную строку, ответ сервиса с токеном. Код, который хочет выдать секрет, она не остановит. Не скрываются:
 
-- a part of the secret, or one line of a key file with several lines;
-- another encoding: Base64, percent encoding, a hash, upper case;
-- what the code writes into a file, sends over the network, or passes to another program on its command line;
-- **the output of a program** started with `flowkit run`: it goes straight to the terminal of the person;
-- anything outside FlowKit: every process of the same user can read the file of the secret, and on many systems the environment of a running process as well.
+- часть секрета или одна строка многострочного ключа;
+- другая кодировка: Base64, процентная, хеш, верхний регистр;
+- то, что код пишет в файл, шлёт по сети или передаёт другой программе в командной строке;
+- **вывод программы**, запущенной `flowkit run`: он идёт прямо в терминал человека;
+- всё вне FlowKit: любой процесс того же пользователя может прочитать файл секрета, а на многих системах и окружение работающего процесса.
 
-So the protection has three layers of different strength. That agents do not see a secret by accident is enforced by FlowKit. That code does not misuse it rests on the person who read the code before `approve` and `allow-secret`. That an agent does not open the file rests on a rule in the texts of Core. If the first has failed and a key appeared somewhere, replace the key at its service; deleting the text is not enough.
+Значит, защита из трёх слоёв разной силы. Что агенты не увидят секрет случайно, обеспечивает FlowKit. Что код им не злоупотребит, держится на человеке, прочитавшем код до `approve` и `allow-secret`. Что агент не откроет файл, держится на правиле в текстах Core. Если первый слой подвёл и ключ где-то появился, замените ключ у сервиса: удалить текст мало.

@@ -1,10 +1,10 @@
-# How do I keep a program running after a restart?
+# Как сделать, чтобы программа работала и после перезагрузки?
 
-Run `flowkit service-enable <instance> <program>` in your own terminal. FlowKit writes a unit of your user's systemd, starts the program now, and systemd starts it again with your sessions and after a crash. `flowkit service-disable <instance> <program>` stops it and removes the unit. Only systemd is supported; elsewhere you start the program with [`flowkit run`](run-program.md) yourself.
+Выполните `flowkit service-enable <instance> <program>` в своём терминале. FlowKit напишет юнит для systemd вашего пользователя и сразу запустит программу, а systemd будет запускать её снова при ваших сессиях и после падения. `flowkit service-disable <instance> <program>` останавливает её и удаляет юнит. Поддерживается только systemd; в других системах программу запускают сами через [`flowkit run`](run-program.md).
 
-You are the owner. The page `board` of your instance `robotics.reading` should be there every day without a terminal that holds it.
+Вы владелец. Страница `board` экземпляра `robotics.reading` должна быть доступна каждый день, без терминала, который её держит.
 
-The outputs below are of real runs in which a stand-in took the place of `systemctl`. That systemd then starts the program at a login and after a crash is its own work and was not exercised for this note.
+Вывод ниже получен в настоящих запусках, но вместо `systemctl` стояла заглушка. Что systemd действительно поднимет программу при входе и после падения, здесь не проверялось: это его работа.
 
 <!-- setup
 bin=$(dirname "$(command -v flowkit)")
@@ -19,7 +19,7 @@ flowkit install ~/flowkit/examples/extensions/reading-list
 flowkit connect reading-list robotics/reading --description "Что прочитать по робототехнике"
 -->
 
-## Enable it
+## Включите
 
 <!-- run -->
 ```sh
@@ -46,11 +46,11 @@ manager: systemd
 ...
 ```
 
-The question also shows the full command of the unit, and the answer names the unit (`service`, `unit`) and the command that shows its log (`log: journalctl --user -u <unit>`). Saying `yes` gives this program of this instance a standing permission to be started without a terminal.
+Вопрос показывает и полную команду юнита, а ответ называет юнит (`service`, `unit`) и команду для его журнала (`log: journalctl --user -u <unit>`). Ответив `yes`, вы даёте этой программе этого экземпляра постоянное разрешение запускаться без терминала.
 
-If `flowkit run` is holding the same program in a terminal, `service-enable` answers `program_running`: stop that one first.
+Если эту программу уже держит `flowkit run` в терминале, `service-enable` отвечает `program_running`: сначала остановите её.
 
-## What was written
+## Что записано
 
 <!-- run -->
 ```sh
@@ -83,25 +83,37 @@ programs:
   start: flowkit run robotics.reading board
 ```
 
-The goal is reached when `programs` shows `service: true`, the page answers and `running` lists its process.
+Цель достигнута, когда `programs` показывает `service: true`, страница отвечает, а в `running` стоит её процесс.
 
-The lines left out set two variables, `PATH` and `FLOWKIT_HOME` as they are in your shell now, and `ExecStart`, which is `flowkit run <instance> <program> --root <project>` with full paths. The unit holds no secret: `flowkit run` hands the program its [secrets](give-secret.md) at each start. The unit is named `flowkit-<program>-<12 characters>.service`, so two projects never share one.
+В пропущенных строках юнита заданы две переменные, `PATH` и `FLOWKIT_HOME`, какими они сейчас в вашей оболочке, и `ExecStart`: это `flowkit run <instance> <program> --root <project>` с полными путями. Секретов в юните нет: [секреты](give-secret.md) `flowkit run` отдаёт программе при каждом запуске. Имя юнита — `flowkit-<program>-<12 characters>.service`, поэтому два проекта никогда не делят один.
 
-How it behaves, as the unit says:
+```mermaid
+stateDiagram-v2
+    state "Не включена" as off
+    state "Работает" as on
+    state "Упала, ждёт 5 с" as failed
+    state "Остановилась сама" as done
+    [*] --> off
+    off --> on: service-enable
+    on --> failed: ошибка
+    failed --> on: до 5 раз за 300 с
+    on --> done: код 0
+    on --> off: service-disable
+    done --> off: service-disable
+    failed --> off: service-disable
+```
 
-- a program that ends with an error is started again after 5 seconds, at most 5 times in 300 seconds;
-- a program that ends with exit code 0 is not started again;
-- it runs under your user's service manager. Whether that manager runs while you are logged out is a setting of your system (`loginctl enable-linger`).
+Так ведёт себя юнит. После ошибки программа перезапускается, а после кода 0 — нет. Работает ли диспетчер служб, пока вы не в системе, решает настройка самой системы (`loginctl enable-linger`).
 
-## Afterwards
+## Потом
 
-- **You changed something the program reads at start** — installed and [upgraded](upgrade-extension.md) the extension, or stored another secret: restart the unit with `systemctl --user restart <unit>`. The running process keeps what it started with.
-- **The permission of the code is gone**, for example after `flowkit unapprove`: the next start fails with `code_not_approved`, and the log says so.
-- **The address of the instance changed**, because an instance around it was connected or disconnected: run `service-enable` again with the new address. The service still names the old one, and its next start fails with `unknown_instance`.
-- **You moved the folder of the instance**: disable the service under the old folder, as below, and enable it for the new address. FlowKit takes it for another service.
-- **An agent** may now run `flowkit run robotics.reading board` without arguments, because you enabled exactly that. With arguments it still needs you.
+- **Изменилось то, что программа читает при запуске** (вы [обновили](upgrade-extension.md) расширение или сохранили другой секрет): перезапустите юнит, `systemctl --user restart <unit>`. Работающий процесс держит то, с чем стартовал.
+- **Разрешения на код больше нет**, например после `flowkit unapprove`: следующий запуск кончится `code_not_approved`, это будет в журнале.
+- **Служба больше не совпадает с тем, что вы разрешили.** Разрешение дано папке экземпляра и расширению, а юнит называет экземпляр по адресу. Адрес сменился (подключили или отключили экземпляр вокруг него), экземпляр отключили или в нём теперь другое расширение: следующий запуск кончится `human_required`, потому что без терминала и без подходящего разрешения `flowkit run` запрещён. При новом адресе или расширении выполните `service-enable` снова.
+- **Вы переместили папку экземпляра**: отключите службу по старой папке, как ниже, и включите по новому адресу. FlowKit считает её другой службой.
+- **Агент** теперь может выполнить `flowkit run robotics.reading board` без аргументов: вы разрешили именно это. С аргументами по-прежнему нужны вы.
 
-## Stop it
+## Остановите
 
 <!-- run -->
 ```sh
@@ -126,13 +138,13 @@ changed: true
 changed: false
 ```
 
-The unit is stopped and removed, and the permission to start without a terminal is withdrawn. A second time answers `changed: false`.
+Юнит остановлен и удалён, разрешение на запуск без терминала отозвано. Повторный вызов отвечает `changed: false`.
 
-`flowkit disconnect` does not stop the service of an instance. Disable it before you disconnect. When the instance is gone already, name its folder instead of the address: `flowkit service-disable robotics/reading board`. With the old address the command answers `changed: false` and the service stays. The same holds before you [remove FlowKit](remove-flowkit.md).
+`flowkit disconnect` службу экземпляра не останавливает. Отключайте её до отключения экземпляра. Если экземпляра уже нет, назовите вместо адреса папку: `flowkit service-disable robotics/reading board`. Со старым адресом команда отвечает `changed: false`, и служба остаётся. То же самое сделайте перед тем, как [удалить FlowKit](remove-flowkit.md).
 
-## Where there is no systemd
+## Где нет systemd
 
-On a system without systemd, and in many containers, where `systemctl --user` does not answer:
+В системе без systemd и во многих контейнерах `systemctl --user` не отвечает:
 
 <!-- run: fails -->
 ```sh
@@ -149,6 +161,6 @@ error:
     command: flowkit run robotics.reading board
 ```
 
-Nothing was written and no permission was given. Start the program from a terminal. Another service manager cannot start it for you: without a terminal `flowkit run` needs the standing permission that only `service-enable` gives. When `systemctl` answers but refuses a step, the error is `service_failed` with its message, and the unit and the permission are taken back.
+Ничего не записано, разрешение не выдано. Запускайте программу из терминала. Другой диспетчер служб сделать это за вас не сможет: без терминала `flowkit run` требует постоянного разрешения, а его даёт только `service-enable`. Если `systemctl` отвечает, но отказывает на каком-то шаге, ошибка — `service_failed` с его сообщением, а юнит и разрешение отменяются.
 
-Details of units and of the permission: [services](../contracts/services.md). Arguments: [`service-enable`](../reference/commands/programs.md#service-enable), [`service-disable`](../reference/commands/programs.md#service-disable).
+Подробности о юнитах и разрешении — в [службах](../contracts/services.md). Аргументы: [`service-enable`](../reference/commands/programs.md#service-enable), [`service-disable`](../reference/commands/programs.md#service-disable).

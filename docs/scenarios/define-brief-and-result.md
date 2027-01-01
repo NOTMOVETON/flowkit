@@ -1,12 +1,12 @@
-# How do I say what a skill takes and returns?
+# Как описать, что навык принимает и что возвращает?
 
-A skill has one input, the brief, and one result. Describe each in a contract file, a short YAML that lists the fields, and name the two files under `inputs` and `outputs` of the skill. Require only the main field of the brief. A skill without contracts takes the brief of Core (`task`, `context`, `scope`, `criteria`) and returns `result`. What a brief is and who fills which field of it is in [what a brief is](../concepts/brief.md); every form a contract file may take is in [how a contract is written](../contracts/contract-files.md).
+У навыка один вход, постановка, и один результат. Опишите каждый в файле контракта — коротком YAML со списком полей — и назовите эти два файла в `inputs` и `outputs` навыка. Обязательным в постановке делайте только главное поле. Навык без контрактов берёт постановку Core (`task`, `context`, `scope`, `criteria`) и возвращает `result`. Что такое постановка и кто заполняет какое поле, сказано в [заметке о постановке](../concepts/brief.md), а все формы контракта — в [описании файлов контрактов](../contracts/contract-files.md).
 
-The example is the author of `decisions`, a method that compares options and recommends one. So far a caller sees only the general brief of Core, and nobody knows that the skill wants a question, or what comes back.
+Пример: метод `decisions` сравнивает варианты и советует один. Пока заказчик видит только общую постановку Core: никто не знает, что навыку нужен вопрос и что он вернёт.
 
-## Starting state
+## С чего начинаем
 
-The extension of [the smallest extension](write-smallest-extension.md) is connected in working mode: one skill `decide`, its text in `instructions/decide.md`, and an instance `choices`.
+Расширение из [самого маленького примера](write-smallest-extension.md) подключено папкой: один навык `decide` с текстом в `instructions/decide.md` и экземпляр `choices`.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -33,9 +33,9 @@ Y
 flowkit connect ./extensions/decisions choices --description "Решения по роботу"
 -->
 
-## The two contracts
+## Два контракта
 
-The brief:
+Постановка:
 
 <!-- file: extensions/decisions/contracts/question.yaml -->
 ```yaml
@@ -56,7 +56,7 @@ settings:
   depth: normal
 ```
 
-The result:
+Результат:
 
 <!-- file: extensions/decisions/contracts/recommendation.yaml -->
 ```yaml
@@ -68,18 +68,18 @@ properties:
   note: Address of the note, if one was written
 ```
 
-The agent sees a contract as you wrote it, with the comments, so write them for the agent. The choices you make in it:
+Агент видит контракт так, как вы его написали, вместе с комментариями. Поэтому пишите их для агента. Что вы в нём решаете:
 
-- **Which field is required.** Ask only for what nobody can find out: here `question`. What the skill can look up or assume stays optional.
-- **A description or a schema.** `question: What has to be decided` allows any value that is not empty. Write JSON Schema for a field where a wrong value would break the work, such as a choice (`enum`), a number or a list.
-- **`system`** fields are filled by FlowKit from the project and the call. A caller cannot pass them. `mode` is `human` in a conversation and `agent` in an assignment, where nobody can be asked. `code` stays out when the instance names no code folder.
-- **`settings`** give a field a default that the owner of an instance can change. The value comes from the brief, else from the instance, else from this default.
-- **`format: reference`** marks the name of a note. FlowKit refuses a name that it does not find.
-- **The result** is what the caller goes on working with, not a report about the work. Every result may also have `brief`, `assumptions` and `open_questions`; do not declare them.
+- **Какое поле обязательно.** Просите только то, что никто не может узнать сам: здесь `question`. Что навык может найти или предположить, оставьте необязательным.
+- **Описание или схема.** `question: What has to be decided` принимает любое непустое значение. JSON Schema пишите там, где неверное значение сломает работу: выбор из списка (`enum`), число, список.
+- **`system`.** Эти поля FlowKit заполняет из проекта и вызова, заказчик передать их не может. `mode` равен `human` в разговоре и `agent` в поручении, где спросить некого. `code` не появляется, если экземпляр не называет папку с кодом.
+- **`settings`.** Дают полю значение по умолчанию, которое может изменить владелец экземпляра. Берётся значение из постановки, иначе из экземпляра, иначе это значение по умолчанию.
+- **`format: reference`.** Помечает имя заметки. Имя, которого FlowKit не находит, он отвергает.
+- **Результат** — это то, с чем заказчик будет работать дальше, а не отчёт о работе. В любом результате могут быть `brief`, `assumptions` и `open_questions`, объявлять их не надо.
 
-## Name them in the manifest
+## Назвать контракты в манифесте
 
-A list of `instructions` holds names, so give the method text a name under `assemblies` and add `core.framing`, the text of Core that tells an agent what to do with a brief. A second skill, `frame`, turns a short request into a full brief: its `outputs` is the same file as the `inputs` of `decide`.
+В списке `instructions` стоят имена. Поэтому дайте тексту метода имя в `assemblies` и добавьте `core.framing` — текст Core о том, что агенту делать с постановкой. Второй навык, `frame`, превращает короткую просьбу в полную постановку: его `outputs` — тот же файл, что `inputs` навыка `decide`.
 
 <!-- file: extensions/decisions/extension.yaml -->
 ```yaml
@@ -103,7 +103,17 @@ skills:
     instructions: [core.framing, method]
 ```
 
-## See what the caller sees
+```mermaid
+flowchart LR
+    short["Короткая просьба<br/>постановка Core"] --> frame["Навык frame"]
+    frame --> question["question.yaml"]
+    question --> decide["Навык decide"]
+    decide --> rec["recommendation.yaml"]
+```
+
+Один файл контракта служит результатом первого навыка и входом второго, поэтому они не разойдутся.
+
+## Что видит заказчик
 
 <!-- run -->
 ```sh
@@ -126,20 +136,7 @@ settings:
   depth: normal
 ```
 
-Filled by FlowKit, do not pass: `code`, `mode`.
-
-## Outputs
-
-```yaml
-# What the caller goes on working with.
-required: [recommendation, reasons]
-...
-```
-
-A result may also have `brief` (the brief actually used), `assumptions` and `open_questions` (lists of texts).
-```
-
-Open the skill without `--inputs` to get a preview: nothing is refused, and the answer names what is still missing.
+Открытый без `--inputs` навык даёт предварительный вид: отказа нет, а в ответе названо, чего пока не хватает.
 
 <!-- run -->
 ```sh
@@ -157,199 +154,8 @@ Filled by FlowKit:
 mode: human
 ```
 
-Default settings of the extension:
+Цель достигнута: из `flowkit brief` заказчик узнаёт, что передать и что вернётся. Что получит агент по настоящему вызову и какие вызовы FlowKit отклонит, смотрите в [проверке постановки и результата](check-brief-and-result.md).
 
-```yaml
-depth: normal
-```
+## Как менять контракт потом
 
-Required and not supplied yet: `question`.
-...
-```
-
-## A caller passes a question
-
-Give the instance a code folder and another depth, then call with the question only:
-
-<!-- run -->
-```sh
-mkdir robot-code
-printf 'project:\n  code: ../robot-code\n' >> choices/instance.yaml
-flowkit settings choices depth quick
-flowkit open choices.decide --inputs '{question: "Какой DDS взять?"}'
-```
-
-<!-- output -->
-```
-...
-## Brief
-
-From the caller:
-
-```yaml
-question: Какой DDS взять?
-```
-
-Filled by FlowKit:
-
-```yaml
-code: /home/you/wiki/robot-code
-mode: human
-```
-
-Settings of the instance:
-
-```yaml
-depth: quick
-```
-...
-```
-
-The agent gets every value with its source. `code` appeared because the instance now names it, and `depth` comes from the instance instead of the default. A value in the brief wins over both:
-
-<!-- run -->
-```sh
-flowkit open choices.decide --inputs '{question: "Какой DDS взять?", depth: deep}'
-```
-
-<!-- output -->
-```
-...
-From the caller:
-
-```yaml
-question: Какой DDS взять?
-depth: deep
-```
-...
-```
-
-The goal is reached: a caller learns from `flowkit brief` what to pass and what comes back, and the agent that does the work gets the filled brief.
-
-## What FlowKit refuses
-
-A call with `--inputs` is checked before any text is given. The error names the field, nothing is recorded, and the caller repeats the call with a corrected brief.
-
-The main field is missing:
-
-<!-- run: fails -->
-```sh
-flowkit open choices.decide --inputs '{context: "Два дня спорим о DDS"}'
-```
-
-<!-- output -->
-```
-error:
-  code: schema_validation
-  message: 'choices.decide inputs: ''question'' is a required property'
-  details:
-    label: choices.decide inputs
-    pointer: ''
-    constraint: required
-```
-
-A value outside the schema:
-
-<!-- run: fails -->
-```sh
-flowkit open choices.decide --inputs '{question: "Какой DDS взять?", depth: thorough}'
-```
-
-<!-- output -->
-```
-error:
-  code: schema_validation
-  message: 'choices.decide inputs/depth: ''thorough'' is not one of [''quick'', ''normal'', ''deep'']'
-...
-```
-
-A field that FlowKit fills:
-
-<!-- run: fails -->
-```sh
-flowkit open choices.decide --inputs '{question: "Какой DDS взять?", mode: agent}'
-```
-
-<!-- output -->
-```
-error:
-  code: system_input
-  message: 'choices.decide inputs: FlowKit fills mode; do not pass them.'
-...
-```
-
-A note that the map of the instance does not have:
-
-<!-- run: fails -->
-```sh
-flowkit open choices.decide --inputs '{question: "Какой DDS взять?", based_on: [dds]}'
-```
-
-<!-- output -->
-```
-error:
-  code: unknown_note
-  message: 'based_on: choices has no note ''dds'' in its map.'
-...
-```
-
-A field that the contract does not declare is refused too, as `schema_validation`. A system field that is `required` but has no value, for example `code` in an instance without a code folder, gives `missing_system_value`. So require a system field only if the skill is useless without it: a [single call through `ext:`](use-method-once.md) has no instance and therefore none of the `instance.*` values.
-
-## A brief that is valid but thin
-
-FlowKit checks the form, not whether the brief says enough. `{question: "Что делать с роботом?"}` passes. What happens then is up to the agent, and `core.framing` in your instructions tells it how: with a person, say what is unclear and offer to frame first; with another agent (`mode: agent`), go on and state the assumptions in the result; if the brief cannot be carried out, return it and name the field.
-
-For a big job the `frame` skill does that work beforehand. It takes a short request (the brief of Core) and returns the brief of `decide`, without the fields under `system`:
-
-<!-- run -->
-```sh
-flowkit brief choices.frame
-```
-
-<!-- output -->
-```
-...
-## Outputs
-
-```yaml
-# A question that needs a decision.
-required: [question]
-...
-```
-
-Leave out the fields under `system`.
-...
-```
-
-## When the result is checked
-
-FlowKit checks the result of a skill against its contract only when the result comes back through an [assignment](../concepts/assignment.md). Here another session executes the skill and forgets the reasons:
-
-<!-- run: fails -->
-```sh
-id=$(flowkit assignments.create choices.decide --inputs '{question: "Какой DDS взять?"}' --request-id q1 --delegate --json | sed -E 's/.*"id": *"([0-9a-f]+)".*/\1/')
-flowkit open --assignment $id --session executor
-flowkit assignments.complete $id --outputs '{recommendation: "Cyclone DDS"}' --request-id r1 --session executor
-```
-
-<!-- output -->
-```
-...
-Filled by FlowKit:
-
-```yaml
-code: /home/you/wiki/robot-code
-mode: agent
-```
-...
-error:
-  code: schema_validation
-  message: 'choices.decide outputs: ''reasons'' is a required property'
-...
-```
-
-The executor got `mode: agent`, and its result was refused. The assignment stays open, and the executor completes it with both fields. In a conversation, where the agent just answers the person, nothing checks the result: there the contract is an instruction.
-
-## Changing a contract later
-
-The contracts are what callers rely on. An instance cannot change them ([local rules](../contracts/local-rules.md)). A new required field or a removed one breaks callers, so treat it like any change of an interface and [publish it as a new version](publish-extension.md).
+На контракты опирается заказчик. Экземпляр изменить их не может ([местные правила](../contracts/local-rules.md)). Новое обязательное поле или удалённое поле ломает вызовы, поэтому это изменение интерфейса: [опубликуйте его новой версией](publish-extension.md).

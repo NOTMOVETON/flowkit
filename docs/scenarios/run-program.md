@@ -1,8 +1,8 @@
-# How do I start the page of an extension?
+# Как запустить страницу расширения?
 
-Run `flowkit run <instance> <program>` in your own terminal. The program runs in the foreground until you press Ctrl-C, and a page it serves is at the address it prints. `flowkit programs` shows which programs your project has and which of them run. An agent can see them and cannot start one, except a program that you have [told the system to keep running](keep-program-running.md).
+Выполните `flowkit run <instance> <program>` в своём терминале. Программа работает на переднем плане, пока вы не нажмёте Ctrl-C, а страница, если она есть, доступна по напечатанному адресу. `flowkit programs` показывает, какие программы есть в проекте и какие из них работают. Агент их видит и запустить не может, кроме той, что вы [велели системе держать запущенной](keep-program-running.md).
 
-You are the owner. Your project has the instance `robotics.reading` of the extension `reading-list`, which brings one program, `board`: a page in the browser with the works and the queue of things to read.
+Вы владелец. В проекте есть экземпляр `robotics.reading` расширения `reading-list`, а в нём одна программа `board`: страница в браузере с работами и очередью чтения.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -13,7 +13,7 @@ flowkit connect reading-list robotics/reading --description "Что прочит
 flowkit set robotics.reading queue.dds title="Обзор DDS" status=waiting
 -->
 
-## See what there is
+## Посмотрите, что есть
 
 <!-- run -->
 ```sh
@@ -33,23 +33,23 @@ programs:
   start: flowkit run robotics.reading board
 ```
 
-`url` is the address that the extension declares, where the program is found when you start it without arguments. `start` is the command. The list covers all instances of the project; `flowkit programs <instance>` narrows it. A program that cannot start has a `problem`, for example `code_not_approved`.
+`url` — адрес, объявленный расширением: там программа окажется, если запустить её без аргументов. `start` — команда запуска. Список охватывает все экземпляры проекта; `flowkit programs <instance>` сужает его до одного. У программы, которую нельзя запустить, есть `problem`, например `code_not_approved`.
 
-## Start it
+## Запустите
 
-In your terminal:
+В вашем терминале:
 
 ```sh
 flowkit run robotics.reading board
 ```
 
-It prints `http://127.0.0.1:8321/` and stays. Open the address in a browser. No question is asked: you allowed the code of the extension when you installed it, and typing the command is your decision to start it now. The page is read anew from the state of the instance for every request.
+Она печатает `http://127.0.0.1:8321/` и остаётся работать. Откройте адрес в браузере. Вопросов не задаётся: код расширения вы разрешили при установке, а набранная команда и есть ваше решение запустить. Страница строится заново из состояния экземпляра при каждом запросе.
 
-What follows `--` goes to the program. The arguments are its own, so ask it: `flowkit run robotics.reading board -- --help` shows that `board` takes `--port`.
+Всё после `--` достаётся программе. Аргументы у неё свои, спросите у неё: `flowkit run robotics.reading board -- --help` покажет, что `board` принимает `--port`.
 
-## Check that it runs
+## Проверьте, что работает
 
-The example starts the page on a free port, in the background, and reads it as a browser would:
+Пример запускает страницу в фоне на свободном порту и читает её, как читал бы браузер:
 
 <!-- run -->
 ```sh
@@ -81,13 +81,13 @@ error:
 stopped
 ```
 
-The goal is reached when the page answers and `running` lists a process with the time it started. A second start of the same program for the same instance is refused with `program_running`, which names the process, unless the extension says that several may run. Ctrl-C, or `kill` of the process of `flowkit run`, stops the program, and the command ends with the exit code of the program.
+Цель достигнута, когда страница отвечает, а в `running` стоит процесс со временем запуска. Второй запуск той же программы для того же экземпляра получает отказ `program_running` с номером процесса, если расширение не разрешило несколько. Ctrl-C или `kill` процесса `flowkit run` останавливает программу, и команда завершается с её кодом.
 
-## What the program gets and does
+## Что программа получает и делает
 
-It starts in the folder of the instance, with your environment, variables that tell it the project, the instance and its settings, and the [secrets](give-secret.md) that you allowed to it. It works in the project through the same commands as an agent, under a session of its own, `program:robotics.reading.board`, so what it writes is registered and merged like anybody's change, and sessions that follow the instance hear of it. It is ordinary code with your rights, and `flowkit run` does not fence it in. The page of this example has no password: whoever can reach this computer's `127.0.0.1` can read it. [What a program may rely on](../contracts/programs.md).
+Она стартует в папке экземпляра с вашим окружением, переменными о проекте, экземпляре и настройках и с [секретами](give-secret.md), которые вы ей разрешили. С проектом она работает теми же командами, что и агент, но под своей сессией `program:robotics.reading.board`. Поэтому записанное ею регистрируется и сливается как любое изменение, а сессии, привязанные к экземпляру, об этом узнают. Это обычный код с вашими правами, `flowkit run` его ничем не ограничивает. У страницы из примера нет пароля: прочитать её может любой, кто достаёт до `127.0.0.1` этого компьютера. [На что программа может рассчитывать](../contracts/programs.md).
 
-## When it does not start
+## Когда не запускается
 
 <!-- run: fails -->
 ```sh
@@ -106,7 +106,7 @@ error:
     - board
 ```
 
-A wrong argument is refused by the program itself, in its own words:
+Неверный аргумент отклоняет сама программа, своими словами:
 
 <!-- run: fails -->
 ```sh
@@ -119,21 +119,21 @@ usage: board.py [-h] [--port PORT]
 board.py: error: argument --port: invalid int value: 'nine'
 ```
 
-The other refusals:
+Остальные отказы:
 
-| Error | What to do |
+| Код ошибки | Что делать |
 |---|---|
-| `code_not_approved` | `flowkit approve <id>@<version>`, or `--path` for a [working folder](try-extension-folder.md) |
-| `secret_missing`, `secret_not_granted` | run the command in the message: [giving a key](give-secret.md) |
-| `program_failed` | the program named in the manifest is not on this machine; install it |
-| `human_required` | the command came from an agent or a script without a terminal; run it yourself |
+| `code_not_approved` | `flowkit approve <id>@<version>`, а для [рабочего режима](try-extension-folder.md) — с `--path` |
+| `secret_missing`, `secret_not_granted` | выполнить команду из сообщения: [как дать ключ](give-secret.md) |
+| `program_failed` | программы, названной в `extension.yaml`, нет на этой машине; установите её |
+| `human_required` | команду вызвал агент или скрипт без терминала; запустите сами |
 
-A port that another process holds is an error of the program, which ends with its own message.
+Занятый другим процессом порт — ошибка самой программы: она завершается со своим сообщением.
 
-## When it should outlive the terminal
+## Когда она должна пережить терминал
 
-The program stops with the terminal. To have it start at every login and again after a crash, [hand it to the service manager](keep-program-running.md).
+Вместе с терминалом программа останавливается. Чтобы она стартовала при каждом входе и после падения, [отдайте её диспетчеру служб](keep-program-running.md).
 
-Schedules are not part of extensions. Code that you run on a schedule of your own, with cron or the like, calls the `flowkit` command as an agent without a plugin does, with a `--session` key of its own: [working without a plugin](work-without-plugin.md). It can use only what an agent can, so it cannot run `flowkit run`.
+Расписания в расширения не входят. Свой код по расписанию, через cron или что-то похожее, вызывает `flowkit` как агент без плагина, со своим ключом `--session`: [работа без плагина](work-without-plugin.md). Ему доступно только то, что доступно агенту, так что `flowkit run` он выполнить не может.
 
-Arguments: [`programs`](../reference/commands/programs.md#programs), [`run`](../reference/commands/programs.md#run).
+Аргументы: [`programs`](../reference/commands/programs.md#programs), [`run`](../reference/commands/programs.md#run).

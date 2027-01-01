@@ -1,10 +1,10 @@
-# How do I check an extension before others use it?
+# Как проверить расширение перед тем, как отдать его другим?
 
-Check the form with `flowkit validate`, connect the folder as a trial instance, and read what a caller and an agent get from it: `brief`, `open --full`, a single call through `ext:`, an executor in another session and an instance with local rules. Run each operation once with good and bad input. Then do the work once on a real case as the agent that has to follow your texts. `validate` checks the form only; it judges no text and runs no code.
+Проверьте форму командой `flowkit validate`, подключите папку пробным экземпляром и прочтите, что из него получают заказчик и агент: `brief`, `open --full`, разовый вызов через `ext:`, исполнитель в другой сессии, экземпляр с местными правилами. [Запустите каждую операцию](test-operations.md) с верным и неверным вводом. Потом один раз выполните работу на настоящем случае в роли агента, который должен следовать вашим текстам. `validate` смотрит только на форму: тексты он не оценивает и код не запускает.
 
-## Starting state
+## С чего начинаем
 
-The author has a folder `extensions/decisions` with one skill `decide`, whose brief has the fields `question` and `depth`, two named texts `method` and `criteria`, and an operation `count`. Its handler has a mistake that nobody has seen yet.
+Есть папка `extensions/decisions` с навыком `decide`: в постановке поля `question` и `depth`, есть два именованных текста `method` и `criteria` и операция `count`. В обработчике операции ошибка, которую пока никто не видел.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -51,7 +51,7 @@ operations:
 Y
 -->
 
-## 1. The form
+## 1. Форма
 
 <!-- run -->
 ```sh
@@ -65,11 +65,11 @@ extension: decisions@1.0.0
 ...
 ```
 
-`validate` checks fields, files, contracts, placeholders, assembly names, the routes into your own skills and that each handler file exists. It stops at the first error and names the place. What it does not see is what the next steps are for.
+`validate` проверяет поля, файлы, контракты, подстановки, имена текстов, маршруты в свои навыки и то, что файл каждого обработчика есть. Он останавливается на первой ошибке и называет место. Всё, чего он не видит, — это следующие шаги.
 
-## 2. A trial instance
+## 2. Пробный экземпляр
 
-Connect the folder as an instance that you will throw away. It is a [working folder](try-extension-folder.md), so edits count at once. A scratch project is best; in a project in use, agree with the owner first.
+Подключите папку экземпляром, который потом выбросите. Это [рабочая папка](try-extension-folder.md), поэтому правки действуют сразу. Лучше всего взять черновой проект; в проекте, где уже работают, сначала договоритесь с владельцем.
 
 <!-- run -->
 ```sh
@@ -90,7 +90,7 @@ Filled by FlowKit, do not pass: `folder`, `mode`.
 ...
 ```
 
-`brief` is everything a caller sees before calling. Ask: would somebody who sees only this know what to pass and what comes back? Then take a real question and open the skill:
+`brief` — это всё, что видит заказчик до вызова. Спросите себя: поймёт ли человек, который видит только это, что передать и что вернётся? Потом возьмите настоящий вопрос и откройте навык:
 
 <!-- run -->
 ```sh
@@ -108,20 +108,12 @@ From the caller:
 ```yaml
 question: Какой DDS взять?
 ```
-...
-# Decide
 
-Compare the options and recommend one.
+С `--full` видно всё, что получает агент; без него тексты, которые сессия уже видела, опущены. Читайте глазами этого агента: нет ли того, что знаете вы, а текст не говорит?
 
-Compare by effort, risk and how hard it is to go back.
-...
-```
+## 3. Без экземпляра и в другой сессии
 
-`--full` is all that the agent gets; without it, texts that the session already has are left out. Read it as that agent: is anything missing that you know and the text does not say?
-
-## 3. Without an instance, and in another session
-
-A skill can be used once through `ext:`, without an instance. It then has no state, default settings and no `instance.*` values; `--from <instance>` adds the `caller.*` values. The skill should still make sense, or say what it needs:
+Навык можно вызвать один раз через `ext:`, без экземпляра. Тогда нет состояния, настройки стоят по умолчанию и нет значений `instance.*`; `--from <instance>` добавляет значения `caller.*`. Навык должен и тогда иметь смысл или говорить, чего ему не хватает:
 
 <!-- run -->
 ```sh
@@ -139,7 +131,7 @@ mode: human
 ...
 ```
 
-`folder` is gone, because there is no instance. An executor that gets the skill as an [assignment](../concepts/assignment.md) has not entered your instance:
+`folder` пропал, потому что экземпляра нет. Исполнитель, получивший навык [поручением](../concepts/assignment.md), в ваш экземпляр не входил:
 
 <!-- run -->
 ```sh
@@ -155,11 +147,11 @@ Compare the options for one question and recommend one
 ...
 ```
 
-It starts with your skill and has no manual of FlowKit, because this skill has no `delegation.context` ([a route to another skill](call-another-skill.md) shows how to add it). Is everything there that the skill relies on?
+Ответ начинается сразу с вашего навыка, без руководства по FlowKit: у этого навыка нет `delegation.context` ([как его добавить](give-executor-context.md)). Всё ли там есть, на что навык рассчитывает?
 
-## 4. Local rules of an owner
+## 4. Местные правила владельца
 
-Put into the trial instance what an owner would put there, and check that it fits:
+Впишите в пробный экземпляр то, что вписал бы владелец, и проверьте, что это подходит:
 
 <!-- run -->
 ```sh
@@ -180,91 +172,16 @@ Settings of the instance:
 ```yaml
 depth: quick
 ```
-...
-Сравнивай по задержке.
 
-### Rules of the instance `trial`
+Если команда захочет изменить часть, а заменить её нельзя, [дайте ей имя](let-instances-replace-text.md).
 
-Назови цену ошибки.
-...
-```
+## 5. То, что надо запустить
 
-If there is a part that a team would want to change and you cannot replace it, [give it a name](let-instances-replace-text.md).
+Операции, состояние, заметки, программы и маршруты из текстов не проверить. Что с ними делать, описано в [проверке операций и остального](test-operations.md).
 
-## 5. Operations
+## Убрать и отчитаться
 
-A person approves the folder once; then call each operation:
-
-<!-- run -->
-```sh
-flowkit approve --path extensions/decisions
-```
-
-<!-- run: fails -->
-```sh
-flowkit call trial count '{}' --request-id try
-```
-
-<!-- output -->
-```
-error:
-  code: handler_failed
-  message: The operation ended with the exit code 1.
-...
-```
-
-`validate` had passed: the handler file exists, and it has a syntax error. Only a call finds that. Fix it and call again; a failed request is not recorded, so the same id can be used:
-
-<!-- run -->
-```sh
-printf 'import json, sys\njson.dump({"result": {"count": 0}}, sys.stdout)\n' > extensions/decisions/operations/count.py
-flowkit call trial count '{}' --request-id try
-```
-
-<!-- output -->
-```
-count: 0
-```
-
-Then try wrong input, the same request id twice, and the expected refusals. If the extension declares secrets, try the operation without the secret and with a made-up one; `flowkit secrets trial` lists every need. A change rule fires only on a real change, and [`validate` does not check its inputs](react-to-changed-note.md).
-
-## What else to try
-
-- State: create, change and remove a record with `flowkit set`, and try a value that must be refused.
-- Notes: write one note of every type from its template, register it and link it with every relation.
-- Programs: start each with `flowkit run`, end it with Ctrl-C, and look at what [`flowkit programs`](write-program.md) shows meanwhile.
-- Routes into other extensions: open each once, because `validate` does not check them.
-- The likely wrong turn: a brief without the optional fields, and a request that belongs to a neighbouring skill.
-
-## What the owner sees when an edit breaks the form
-
-An extension that has become invalid switches off its own instances, not the project:
-
-<!-- run -->
-```sh
-sed -i 's/instructions:/instuctions:/' extensions/decisions/extension.yaml
-flowkit status
-sed -i 's/instuctions:/instructions:/' extensions/decisions/extension.yaml
-```
-
-<!-- output -->
-```
-...
-broken:
-- address: trial
-  path: trial
-  extension: decisions
-  reason:
-    code: invalid_fields
-    message: 'Invalid fields in skill decide: unknown instuctions; missing instructions.'
-...
-```
-
-The codes of `validate` and what each means are in [what is refused in extension.yaml](../contracts/extension-yaml.md).
-
-## Clean up and report
-
-Remove the trial instance. Its extension leaves the project too, when nothing else uses it:
+Уберите пробный экземпляр. Если расширением больше никто не пользуется, из проекта уйдёт и оно:
 
 <!-- run -->
 ```sh
@@ -280,4 +197,4 @@ connected: false
 extension_removed: decisions
 ```
 
-Say what you ran, what you saw and what was not tried. The goal is reached when somebody who did not write the extension could use it from `brief` and `open` alone, every operation has run, and the local rules of an owner fit. A new version of an installed extension needs one more step: [test the upgrade on a copy](migrate-state.md) if the state changed.
+Скажите, что запускали, что увидели и что не пробовали. Цель достигнута, когда человек, не писавший расширение, справится с ним по одним `brief` и `open`, каждая операция отработала, а местные правила владельца подходят. Новой версии установленного расширения нужен ещё один шаг: если изменилось состояние, [проверьте переход на копии](migrate-state.md).

@@ -1,10 +1,25 @@
-# What may stand in flowkit.yaml?
+# Что можно написать в flowkit.yaml?
 
-`flowkit.yaml` makes its folder a project. It says what the project is, which extensions it uses and in which version, and which folders are its instances. Only `format: 2` is required, and six fields exist; every other field is refused. A mistake in this file stops every command that needs the project, because without it FlowKit does not know what the project consists of.
+`flowkit.yaml` делает свою папку проектом. Он говорит, что это за проект, какие расширения он использует и в какой версии и какие папки являются его экземплярами. Обязательно только `format: 2`, всего полей шесть, любое другое отклоняется. Ошибка в этом файле останавливает все команды, которым нужен проект: без него FlowKit не знает, из чего проект состоит.
 
-[`flowkit init`](../reference/commands/project.md#init) creates the file. [`connect`, `disconnect`](connecting.md) and [`upgrade`](upgrading-extensions.md) change it and keep your comments. You may also edit it by hand: the next command reads it as it is then. How FlowKit reads YAML, and what happens to comments, is described in [How does FlowKit read and write its YAML files](yaml-files.md).
+Файл создаёт [`flowkit init`](../reference/commands/project.md#init). [`connect`, `disconnect`](connecting.md) и [`upgrade`](upgrading-extensions.md) меняют его и сохраняют ваши комментарии. Можно править и руками: следующая команда читает файл таким, каким он стал. Как FlowKit читает YAML и что происходит с комментариями, описано в заметке [о YAML-файлах](yaml-files.md).
 
-## A complete example
+Как связаны файлы проекта:
+
+```mermaid
+flowchart LR
+    f["flowkit.yaml"]
+    f --> i["instructions:<br>правила для всех сессий"]
+    f --> e["extensions:<br>версия или рабочая папка"]
+    f --> l["instances:<br>список папок"]
+    f --> s["search:<br>как искать в проекте"]
+    l --> y["instance.yaml<br>в каждой папке"]
+    y -- "extension: id" --> e
+```
+
+Экземпляр называет только идентификатор расширения, а версию он получает из объявления в `flowkit.yaml`.
+
+## Полный пример
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && flowkit init
@@ -20,25 +35,25 @@ printf 'format: 1\nextension: minimal\n' > naming/instance.yaml
 <!-- file: flowkit.yaml -->
 ```yaml
 format: 2
-description: Личная вики о роботах             # shown in the project entry
-instructions: {file: rules/project.md}         # for every session of the project
+description: Личная вики о роботах             # показывается во вводном тексте проекта
+instructions: {file: rules/project.md}         # для всех сессий проекта
 
-extensions:                                    # every extension used here, except Core
+extensions:                                    # все расширения проекта, кроме Core
   reading-list:
-    version: 1.0.0                             # an installed version
+    version: 1.0.0                             # установленная версия
     source: ../flowkit/examples/extensions/reading-list
   minimal:
-    path: extensions/minimal                   # working mode: read from this folder
+    path: extensions/minimal                   # рабочий режим: читается из этой папки
 
-instances:                                     # folders, in the order of the lists
+instances:                                     # папки в том порядке, как в списках
   - robotics
-  - {path: robotics/arm, name: manipulator}    # another name than the folder has
+  - {path: robotics/arm, name: manipulator}    # имя не такое, как у папки
   - robotics/reading
   - naming
 
 search:
-  semantic: off                                # search by words only
-  external: false                              # never send texts of this project anywhere
+  semantic: off                                # искать только по словам
+  external: false                              # не отправлять тексты проекта никуда
 ```
 <!-- run -->
 ```sh
@@ -82,24 +97,24 @@ extensions:
 ...
 ```
 
-## The fields
+## Поля
 
-| Field | Value | Default | Meaning |
+| Поле | Значение | По умолчанию | Смысл |
 |---|---|---|---|
-| `format` | the number `2`, required | | Version of the format of this file. `"2"` in quotes is a text and is refused |
-| `description` | text that is not blank | none | What the project is. Stands in the project entry and in `status` |
-| `instructions` | [text or file](yaml-files.md) | none | Rules for every session of the project, given in the project entry after the general rules of FlowKit |
-| `extensions` | mapping: id of an extension to its declaration | empty | Which files the project uses for each extension |
-| `instances` | list of folders | empty | The connected instances |
-| `search` | mapping | empty | How this project may be searched |
+| `format` | число `2`, обязательно | | версия формата файла. `"2"` в кавычках это текст, он отклоняется |
+| `description` | непустой текст | нет | что за проект. Стоит во вводном тексте проекта и в `status` |
+| `instructions` | [текст или файл](yaml-dialect.md#текст-или-файл) | нет | правила для всех сессий проекта |
+| `extensions` | отображение: идентификатор расширения → объявление | пусто | какие файлы проект берёт для каждого расширения, см. [расширения](flowkit-yaml-extensions.md) |
+| `instances` | список папок | пусто | подключённые экземпляры |
+| `search` | отображение | пусто | как можно искать в этом проекте |
 
-`extensions`, `instances` and `search` may be there without a value, which means empty. `description:` and `instructions:` with nothing behind them are refused. The order of the fields does not matter.
+`extensions`, `instances` и `search` можно написать без значения, это значит «пусто». `description:` и `instructions:` без значения отклоняются. Порядок полей не важен. Что именно отклоняется и с каким кодом, перечислено в [заметке об отказах](flowkit-yaml-errors.md).
 
-## `description` and `instructions`
+## `description` и `instructions`
 
-`description` is one text; keep it to a line. `instructions` are the place for rules that hold in every instance, such as the language of the answers. What applies to one instance belongs into `rules` of its [`instance.yaml`](instance-yaml.md).
+`description` это один текст, держите его в одну строку. `instructions` нужны для правил, которые действуют в любом экземпляре, например для языка ответов. Агент получает их во вводном тексте проекта после общих правил FlowKit. То, что касается одного экземпляра, пишут в `rules` его [`instance.yaml`](instance-yaml.md).
 
-The path of a file starts at the root of the project. FlowKit checks it when the text is needed and not when `flowkit.yaml` is read. If the file is missing, `status` still works, but every `open` ends with an error, also that of an instance or a skill, because the project entry belongs to all of them:
+Путь к файлу отсчитывается от корня проекта. FlowKit проверяет его тогда, когда нужен текст, а не при чтении `flowkit.yaml`. Если файла нет, `status` работает, а любой `open` заканчивается ошибкой, в том числе для экземпляра или навыка: вводный текст проекта нужен всем.
 
 <!-- run: fails -->
 ```sh
@@ -119,153 +134,33 @@ error:
 mv rules/common.md rules/project.md
 -->
 
-A file outside the project gives `path_not_approved` until a person allows it with [`allow-path`](../reference/commands/project.md#allow-path).
-
-## `extensions`
-
-The key is the id of the extension. The value has one of two forms, and mixing them is refused with `invalid_fields`.
-
-**An installed version:**
-
-| Field | Value | Meaning |
-|---|---|---|
-| `version` | exactly `X.Y.Z`, required | The version from the store of this machine. Numbers without leading zeros; no ranges and no `latest` |
-| `source` | text | Where [`flowkit sync`](../reference/commands/project.md#sync) gets this version on a machine that does not have it |
-
-**A working folder**, which is [working mode](../concepts/working-mode.md):
-
-| Field | Value | Meaning |
-|---|---|---|
-| `path` | path, relative to the root of the project or absolute | The extension is read from this folder as it is at any moment. It has no fixed version |
-
-All instances of an extension in a project share this one declaration, so they always have the same version. `core` never stands here: the Core that comes with the program is always used, and an entry for it is refused with `invalid_project`. An extension may be declared without an instance; then the declaration fixes which version a [one-off call](../scenarios/use-method-once.md) uses.
-
-The declaration does not install anything and does not approve anything. An extension that is declared but not installed breaks only the instances that use it, with `extension_not_installed`. The id in the manifest of a working folder has to be the key, or the instances break with `extension_mismatch`.
-
-### `source`
-
-| Source | Example | On another machine |
-|---|---|---|
-| `git+<url>[@<ref>][#<folder>]` | `git+https://example.org/methods.git@v1.0.0#reading-list` | works where the address can be reached. Schemes: `https`, `http`, `ssh`, `git`, `file` |
-| `bundled` | `bundled` | works with a FlowKit that comes with this extension |
-| folder relative to the project | `../methods/reading-list` | works if the folder is there too, for example as a checkout beside the project |
-| absolute folder | `/home/you/methods/reading-list` | does not work |
-
-`connect` and `upgrade` write the source for you. They write a folder relative to the project when it lies inside the project, or when the person who installed the extension named it by a relative path; any other folder stays absolute. The text of a source is not checked when the file is read, only when it is used: a wrong one shows up as `source_failed` or `unsupported_source` in the answer of `sync`. What `sync` does with it is described in [What is guaranteed when an extension is installed](installing-extensions.md).
-
-A declaration without `source` is allowed. On a machine that has the version nothing changes. Elsewhere `sync` cannot get it and a person has to install it by hand.
-
-### An absolute path is reported
-
-An absolute `source` or `path` holds on one machine only. `status` marks such an extension with `portable: false` and explains it in `source_hint`:
-
-<!-- run -->
-```sh
-sed -i "s|source: \.\./|source: $HOME/|" flowkit.yaml
-flowkit status
-```
-<!-- output -->
-```
-...
-extensions:
-- id: reading-list
-  version: 1.0.0
-  source: /home/you/flowkit/examples/extensions/reading-list
-  code_approved: true
-  portable: false
-...
-source_hint: The project names a folder that exists only on one machine for reading-list (/home/you/flowkit/examples/extensions/reading-list), so sync cannot install it elsewhere. In flowkit.yaml write the folder relative to the project, or a git+<url>.
-...
-```
-
-This is a hint and no error: on this machine everything goes on. `sync` gives the same hint, and names the folder again in its error `sync_failed` when it cannot restore an extension.
+Файл вне проекта даёт `path_not_approved`, пока человек не разрешит его командой [`allow-path`](../reference/commands/project.md#allow-path).
 
 ## `instances`
 
-Each entry is the path of a folder, relative to the root of the project, or a mapping:
+Элемент списка это путь папки от корня проекта или отображение:
 
-| Field | Value | Meaning |
+| Поле | Значение | Смысл |
 |---|---|---|
-| `path` | path inside the project, required | Folder of the instance; `.` is the root of the project itself |
-| `name` | name | The name of the instance in its address. Without it the last part of the path counts, and for `.` the id of the extension |
+| `path` | путь внутри проекта, обязательно | папка экземпляра; `.` это сам корень проекта |
+| `name` | имя | имя экземпляра в адресе. Без него берётся последняя часть пути, а для `.` идентификатор расширения |
 
-The names of the connected folders around an instance and its own name make its address. The rules, with examples, are in [How are instances and notes named](addresses.md). The order of the list is the order in which the project entry and `status` show the instances; it has no other effect, so an inner instance may stand before the outer one.
+Адрес складывается из имён подключённых папок вокруг экземпляра и его собственного имени. Правила с примерами есть в заметке [об адресах](addresses.md). Порядок списка это порядок, в котором экземпляры показывают вводный текст проекта и `status`. Больше он ни на что не влияет, поэтому внутренний экземпляр может стоять раньше внешнего.
 
-A folder counts as an instance only because it is listed here. An `instance.yaml` in a folder that is not listed has no effect, and a listed folder without `instance.yaml` is a [broken instance](broken-instances.md). To connect a new folder use `connect`: it writes both files and checks them together.
+Папка считается экземпляром только потому, что она в этом списке. `instance.yaml` в папке вне списка ничего не делает. А папка из списка без `instance.yaml` это [сломанный экземпляр](broken-instances.md). Чтобы подключить новую папку, берите `connect`: он пишет оба файла и проверяет их вместе.
 
 ## `search`
 
-Three fields. They are a narrower version of the settings of the user, see [What may stand in config.yaml of a user](config-yaml.md):
+Три поля. Это урезанный вариант настроек пользователя из [`config.yaml`](config-yaml.md):
 
-| Field | Value | Meaning |
+| Поле | Значение | Смысл |
 |---|---|---|
-| `semantic` | `off`, `local`, `http` | How to search by meaning in this project, instead of the choice of the user |
-| `model` | name of a [local model](search-models.md) | Which model `local` uses here. An unknown name is not refused here; `search` then says `unknown_model` and goes on by words |
-| `external` | only `false` | Texts of this project never go to an external service, whatever the user allowed |
+| `semantic` | `off`, `local`, `http` | как искать по смыслу в этом проекте вместо выбора пользователя |
+| `model` | имя [локальной модели](search-models.md) | какую модель берёт здесь `local`. Неизвестное имя тут не отклоняется: `search` позже скажет `unknown_model` и продолжит поиск по словам |
+| `external` | только `false` | тексты проекта никогда не уходят во внешний сервис, что бы ни разрешил пользователь |
 
-A project may restrict and cannot permit. It may not say `external: true`, and it may not name the address of a service, a key or the number of threads, because all of these belong to the user whose machine it is. Otherwise a cloned repository could send your notes to an address of its choice.
+Проект может только запрещать, разрешать он не может. Нельзя написать `external: true`, нельзя назвать адрес сервиса, ключ или число потоков: всё это принадлежит пользователю, на чьей машине идёт поиск. Иначе клонированный репозиторий мог бы отправить ваши заметки на адрес по своему выбору.
 
-## What is refused
+## Чего в этом файле нет
 
-| Mistake | Code |
-|---|---|
-| `format` is missing or not the number 2 | `invalid_project` |
-| Unknown field, also inside a declaration, an entry of `instances` or `instructions`; `version` or `path` missing | `invalid_fields` |
-| `core` under `extensions`; the same folder twice (`a` and `a/` are the same); two instances with the same address | `invalid_project` |
-| `version` that is not `X.Y.Z` | `invalid_version` |
-| Id of an extension or name of an instance that breaks the rule for names, also a folder such as `my notes` without `name` | `invalid_name` |
-| Folder of an instance that is absolute, contains `..`, or has `.git`, `.flowkit` or `.secrets` in its path | `invalid_path` |
-| Blank `description`, `instructions`, `source` or `path`; a list or mapping of the wrong kind | `invalid_value` |
-| Anything not listed above under `search` | `schema_validation` |
-| `flowkit.yaml` is a symbolic link or has a second hard link | `invalid_project` |
-
-The first mistake that is found is reported, and the command changes nothing. A name that does not fit comes with one that does:
-
-<!-- file: flowkit.yaml -->
-```yaml
-format: 2
-instances:
-  - robotics
-  - мои заметки
-```
-<!-- run: fails -->
-```sh
-flowkit status
-```
-<!-- output -->
-```
-error:
-  code: invalid_name
-  message: Use letters, digits, '_' and '-' for name of instance мои заметки (choose one with name:), not 'мои заметки'; 'мои-заметки' would do.
-  details:
-    field: name of instance мои заметки (choose one with name:)
-    suggestion: мои-заметки
-```
-
-`- {path: мои заметки, name: заметки}` is right: the folder keeps its name, and the address gets another one.
-
-And a project that tries to permit what only the user may:
-
-<!-- file: flowkit.yaml -->
-```yaml
-format: 2
-search: {external: true}
-```
-<!-- run: fails -->
-```sh
-flowkit status
-```
-<!-- output -->
-```
-error:
-  code: schema_validation
-  message: 'search/external: False was expected'
-  details:
-    label: search
-    pointer: /external
-    constraint: const
-```
-
-## What this file does not hold
-
-The approval of the project and of code is kept [on each machine](approvals.md), not here: whoever clones the project has to approve it. Settings and local rules of an instance stand in its `instance.yaml`, descriptions of folders and notes in its [`map.yaml`](map-yaml.md). After an edit by hand, `flowkit status` shows whether the file can be read, and under `broken` which instances cannot be used.
+Разрешения на проект и на код хранятся [на каждой машине отдельно](approvals.md), а не здесь: тот, кто клонирует проект, должен разрешить его сам. Настройки и местные правила экземпляра стоят в его `instance.yaml`, описания папок и заметок в его [`map.yaml`](map-yaml.md). После правки руками `flowkit status` покажет, читается ли файл, а в `broken` — какими экземплярами пользоваться нельзя.

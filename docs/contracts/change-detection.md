@@ -1,209 +1,58 @@
-# How does FlowKit notice a changed file, and whose edit is it?
+# Как FlowKit замечает изменённый файл?
 
-FlowKit compares the checksum of a file with the one in the map whenever a command asks for it; nothing runs in the background. A file whose bytes differ from the registered text is `changed`. The first check of an instance in a session takes every such edit for somebody else's: the note gets a mark, and `register` refuses it with `changed_outside` until `accept` or `revert`. Edits that later checks of the same session find are taken for its own and are registered without a question.
+Сравнивает контрольную сумму файла с суммой в карте, когда об этом просит какая-нибудь команда. В фоне ничего не работает. Файл, чьи байты отличаются от зарегистрированного текста, получает статус `changed`, пропавший — `missing` или `moved`, а незнакомый там, где держат заметки, — `new`. Чья это правка, решается отдельно: [правки извне](outside-edits.md).
 
-A **check** compares all files of one instance with its map. The **mark** is what one session remembers about one note: "this text was changed by somebody else, and nobody has decided yet".
+Сравнение всех файлов одного экземпляра с его картой называется проверкой.
 
-<!-- run -->
-```sh
-mkdir ~/wiki && cd ~/wiki && git init -q
-flowkit init --description "Личная вики"
-flowkit connect core robotics --description "Робототехника"
-mkdir -p robotics/обзоры robotics/код
-echo "DDS передаёт сообщения без брокера." > robotics/обзоры/dds.md
-echo "Опрос датчиков раз в 5 мс." > robotics/датчики.md
-flowkit describe robotics обзоры --about "Обзоры технологий"
-flowkit register robotics обзоры/dds.md датчики.md
-echo "print('stand')" > robotics/код/stand.py
-echo "MQTT работает через брокера." > robotics/обзоры/mqtt.md
-echo "Проверено на CycloneDDS." >> robotics/обзоры/dds.md
-flowkit check robotics --session tomorrow
-```
+## Когда сравниваются файлы
 
-<!-- output -->
-```
-instances:
-- instance: robotics
-  unchanged: 1
-  other_unregistered: 1
-  changed:
-  - path: обзоры/dds.md
-    id: dds
-    outside: true
-  new:
-  - обзоры/mqtt.md
-```
-
-## When files are compared
-
-| What is called | What is compared | Moves followed | Outside edits marked |
+| Что вызвано | Что сравнивается | Следит за переносами | Отмечает правки извне |
 |---|---|---|---|
-| `check <instance>` | The instance | yes | yes |
-| `check` | Every working instance, each on its own | yes | yes |
-| `open <instance>`, `open <instance>.<skill>` | The instance | yes | yes |
-| `open` | Every working instance | yes | yes |
-| `register <instance> <folder>` | The whole instance, also outside the folder | only into the folder | yes |
-| `read <instance> <ref>` | The one note; the whole instance it belongs to when its file is gone | yes | no |
-| `note-status <path> --before-edit` | The one file | no | yes, for this note |
-| `problems` | The instance, only to report | no | no |
+| `check <instance>` | Экземпляр | да | да |
+| `check` | Каждый работающий экземпляр отдельно | да | да |
+| `open <instance>`, `open <instance>.<skill>` | Экземпляр | да | да |
+| `open` | Каждый работающий экземпляр | да | да |
+| `register <instance> <folder>` | Весь экземпляр, и вне папки тоже | только в папку | да |
+| `read <instance> <ref>` | Одна заметка; весь её экземпляр, если файл пропал | да | нет |
+| `note-status <path> --before-edit` | Один файл | нет | да, для этой заметки |
+| `problems` | Экземпляр, только чтобы сообщить | нет | нет |
 
-A plugin calls `note-status` before and after each edit that an agent makes with its editing tools, so an edit that arrives in the middle of a session is noticed too. `wait` and `changed` look at single files as well; what they do with an edit is in [What do wait and changed return](waiting.md).
+Плагин вызывает `note-status` перед и после каждой правки агента инструментами редактирования, поэтому замечается и правка, пришедшая посреди сессии. `wait` и `changed` тоже смотрят на отдельные файлы, см. [ожидание](waiting.md).
 
-An agent that opens an [assignment](assignments.md) in a session of its own gets no entries, so nothing is compared for it. `map`, `links` and `types` do not look at the files at all. They show what is registered.
+Агент, открывший [поручение](assignments.md) в своей сессии, не получает вводных текстов, и для него ничего не сравнивается. `map`, `links` и `types` на файлы не смотрят вовсе и показывают только записанное.
 
-## The statuses a file can have
+## Какие статусы бывают
 
-| Status | Condition | What an agent does |
+```mermaid
+flowchart TD
+    n["Заметка из карты"] --> e{"Файл на месте?"}
+    e -- "да" --> s{"Сумма та же?"}
+    s -- "да" --> u["unchanged"]
+    s -- "нет" --> c["changed"]
+    e -- "нет" --> t{"Ровно один новый файл<br/>с той же суммой?"}
+    t -- "да" --> mv["moved"]
+    t -- "нет" --> ms["missing"]
+```
+
+| Статус | Когда | Что делает агент |
 |---|---|---|
-| `unchanged` | The file has the registered checksum | Nothing |
-| `changed` | The checksum differs | Its own edit: `register`. With `outside: true`: ask the owner, then `accept`, `revert` or leave it |
-| `missing` | There is no regular file at the path, and no move was recognized | Ask the owner, then restore it with `revert`, or `forget` the note |
-| `moved` | The file is gone, and exactly one unregistered file has its checksum | Nothing: the map has the new path already, and the id, edition and links are kept |
-| `new` | An unregistered file where notes are kept | `register` |
+| `unchanged` | Сумма файла равна зарегистрированной | Ничего |
+| `changed` | Сумма отличается | Своя правка: `register`. С `outside: true`: спросить владельца, затем `accept`, `revert` или оставить |
+| `missing` | По пути нет обычного файла, и перенос не опознан | Спросить владельца, затем `revert` или `forget` |
+| `moved` | Файл пропал, и ровно один незарегистрированный файл имеет его сумму | Ничего: карта уже хранит новый путь, [имя и ссылки сохранены](moved-files.md) |
+| `new` | Незарегистрированный файл там, где держат заметки | `register` |
 
-What the three commands do is in [What does registering a note do](registration.md).
+Что делают эти команды, сказано про [регистрацию](registration.md) и про [accept и revert](accept-revert.md).
 
-**Bytes decide, not times.** Any file type can be a note, and the checksum is SHA-256 over the raw bytes. Saving a file without a change of its content is no edit. An edit that was undone by hand is `unchanged` again, and its mark goes away. A symbolic link or a folder in the place of a note counts as `missing`.
+**Решают байты, а не время.** Заметкой может быть файл любого вида, сумма считается как SHA-256 по байтам. Сохранить файл без изменения содержимого — не правка. Отменённая руками правка снова даёт `unchanged`. Символическая ссылка или папка на месте заметки считаются как `missing`.
 
-**A move needs one lost note and one new file.** Within an instance FlowKit pairs a missing note with an unregistered file when no other missing note and no other new file have the same checksum. If you copy a note twice and delete the original, it cannot know which copy is the note: the note stays `missing`, both copies are `new`, and registering one of them decides it. A file that was moved and edited is `missing` and `new` too; name its former path with `--moved-from`. A file that lies in another instance now is reported under `crossed`, see [What does a note keep when it moves to another instance](notes-changing-instance.md).
+## Какой незнакомый файл показывается как new
 
-**A new file is listed only where notes are.** That is: in a folder that the map describes, at any depth; in the same folder as a registered note; or directly in the folder of the instance, unless this is the project root. In the example `обзоры/mqtt.md` is `new`, because `обзоры` is described. `код/stand.py` is not: nothing says that `код` holds notes. Such files are only counted, as `other_unregistered`, and `register` takes them all the same. Files that never are notes, such as `map.yaml`, files that git ignores and nested instances, appear in neither place; the list is in [What stands in map.yaml](map-yaml.md).
+Тот, что лежит там, где держат заметки: в описанной в карте папке на любой глубине, в одной папке с зарегистрированной заметкой или прямо в папке экземпляра, если это не корень проекта. Остальные незнакомые файлы, например исходный код рядом с вики, только считаются в `other_unregistered`; `register` всё равно их возьмёт. [Файлы, не бывающие заметками](ignored-files.md), не попадают никуда.
 
-## What `check` returns
+## Пределы
 
-`instances` has one entry for each instance looked at:
+- Правка замечается, когда кто-то смотрит, а не когда сделана. Две правки между двумя проверками — одна разница.
+- Чтобы не перечитывать всё, FlowKit держит в `.flowkit/digests.json` размер, время изменения и время смены свойств каждого файла вместе с суммой и читает файл заново, только если что-то из этого другое. Файл, чьи времена моложе двух секунд, читается всегда. Удаление этого файла стоит только времени.
 
-| Field | Value |
-|---|---|
-| `instance` | Its address |
-| `unchanged` | Number of notes with their registered text |
-| `other_unregistered` | Number of unregistered files outside the places of notes; absent when there are none |
-| `changed` | `{path, id}`, with `outside: true` when the owner has to decide |
-| `missing` | `{path, id}` |
-| `moved` | `{path, id, previous_path}`, with what its text links to (`unlinked_prose`, `broken_prose`), the notes whose text leads to the old path (`stale_prose`) and the notes that rely on it (`dependents`), as in a result of `register` |
-| `new` | Paths |
-| `crossed` | `{from, to, path}` of notes that changed their instance |
-| `claimed_twice` | Files that two maps have, see [What does flowkit problems report](problems.md) |
-| `problem` | `{code, message}` instead of all this, when `check` without an instance meets a map that it cannot read |
-
-Lists without entries are left out. Each list has at most 20 entries when an instance is named and 5 when none is; `--limit` and `--offset` give other parts, and `counts` tells the full sizes as soon as something is left out. `check` without an instance leaves out broken instances, which `status` names; `check` of a broken one fails with `broken_instance`.
-
-`effects` beside `instances` holds what [change rules](change-rules.md) gave for changed files.
-
-A check itself writes maps only to follow a move, within the instance or across a border. It never raises an edition, never registers an edit and never touches the file of a note.
-
-## Whose edit it is
-
-FlowKit cannot see who saved a file. It uses the only thing it knows: what the session could have done itself. When a session looks at an instance for the first time, every difference was there before.
-
-1. The first check of an instance in a session marks each `changed` note, except those that the session has registered itself before.
-2. `note-status --before-edit` marks the note at any time of the session, because an edit that is there *before* the agent edits is not the one it is about to make.
-3. Every other difference is the session's own.
-
-Without a mark nobody is asked. A session that runs `register <file>` before it has looked at the instance takes the owner's edit as its own; only [a folder given to `register`](registration.md) counts as a check. A session therefore begins with `open`, which checks.
-
-The mark holds the checksum that was registered at that moment. It stands until one of these happens:
-
-| What happens | Why the mark ends |
-|---|---|
-| The session accepts the note | The owner has decided |
-| Anybody reverts the note | Its file has the registered text again. This clears the mark in all sessions |
-| Another text is registered, by any session | The registered checksum is another one, so the mark says nothing about it |
-| A later check finds the file unchanged | Somebody undid the edit |
-
-While it stands, `register` of this file fails with `changed_outside`, also after the session has edited the file itself, because the text on disk then holds both edits:
-
-<!-- run: fails -->
-```sh
-echo "Задержка зависит от QoS." >> robotics/обзоры/dds.md
-flowkit register robotics обзоры/dds.md --session tomorrow
-```
-
-<!-- output -->
-```
-error:
-  code: changed_outside
-  message: 'Not registered, because the text was already changed when you came to it: обзоры/dds.md. Show the owner the difference and ask: `accept robotics dds` keeps the text as it is now, `revert robotics dds` restores the registered text and drops every edit since, or leave it unregistered. If you made the change yourself, for example with a shell command, accept it.'
-  details:
-    notes:
-    - path: обзоры/dds.md
-      id: dds
-      added: 2
-      removed: 0
-...
-    count: 1
-```
-
-Nothing changed: the map has the old edition and the file its text. `details.notes` describes at most 5 notes with the numbers of added and removed lines and the first 40 lines of the difference; `diff_lines_not_shown` counts the rest. `added`, `removed` and `diff` are absent when the texts cannot be compared: this machine has no copy of the registered text, the file is over 16 MiB, or one side is not UTF-8. Repeating `register` gives the same refusal. `accept` takes the text as it is, both edits together:
-
-<!-- run -->
-```sh
-flowkit accept robotics dds --session tomorrow
-echo "Проверено на FastDDS." >> robotics/обзоры/dds.md
-flowkit register robotics обзоры/dds.md --session tomorrow
-```
-
-<!-- output -->
-```
-- status: accepted
-...
-  edition: 2
-...
-- status: changed
-  path: обзоры/dds.md
-  id: dds
-  type: note
-  edition: 3
-```
-
-The second edit differs from the first in one condition only: the session had looked at the instance before. So it needs nobody.
-
-**The mark belongs to the note, not to the path.** It follows the note when the file is moved, when the id changes and when the note goes to another instance. So `register --moved-from` of a marked note fails with `changed_outside` as well, before anything is handed over, and `accept <instance> <new path> --moved-from <former>` takes the text once the owner has agreed. A check that finds the file of a marked note missing keeps the mark, because the file may have been moved.
-
-**Moving the folder of the instance loses the marks.** Marks and first checks are kept by the folder of the instance. Another address does not matter to them, but a folder that was moved and connected at its new place is one the session has never looked at. A `register` before the next check then takes an owner's edit without a question, and that check marks everything that is not registered, the session's own edits too. Settle all edits before you move the folder.
-
-**Notes with a change rule are never marked.** When a rule applies to a note, by its own entry, its folder or its type, the owner is expected to edit it, and everybody may register the edit. The same edit of the same note without the rule would wait for the owner. Which rule applies is in [Which change rule applies to a file](change-rules.md).
-
-**Marks need a session key.** They are kept for each session apart, in the project database of this machine. A call without a key marks nothing and is refused nothing. A subagent with a key of its own begins with its own first check. First checks and marks older than 30 days are removed when any session next checks an instance for the first time; for a session that has lasted longer the next check is a first one again. Deleting `.flowkit/` forgets all of them.
-
-## What a wrapper learns about one file
-
-`note-status <path>` tells what a file is to the project. The path is absolute or relative to the project. It never fails for a file that is no note.
-
-<!-- run -->
-```sh
-flowkit note-status robotics/обзоры/mqtt.md
-flowkit note-status robotics/map.yaml
-```
-
-<!-- output -->
-```
-instance: robotics
-path: обзоры/mqtt.md
-status: new
-candidate: true
-instance: null
-path: robotics/map.yaml
-status: none
-candidate: false
-```
-
-| Field | Value |
-|---|---|
-| `instance`, `path` | The instance and the path in it; `instance: null` and the given path for a file that cannot be a note |
-| `status` | `none`, `new`, `unchanged`, `changed` or `missing` |
-| `id` | Only for a registered note |
-| `candidate` | Whether a wrapper may register an edit without asking: true for a registered note and for a file that `check` would list as `new` |
-| `outside` | Only with `--before-edit`, when the note has an edit already and no change rule: `path`, `id`, the difference as above, `choices` with the text of the three choices, and `first`, which is false when this session was told already |
-
-`--before-edit` also does two things for a note that is `unchanged`: it makes the copy that `revert` needs, if there is none, and removes a mark that no longer holds.
-
-## The limits of what is noticed
-
-- An edit is noticed when something looks, not when it is made. Two edits between two checks are one difference.
-- To avoid reading every file each time, FlowKit keeps size, modification time and change time of each file with its checksum in `.flowkit/digests.json` and reads a file again when one of them differs. A file whose times are less than two seconds old is always read again. Deleting this file costs time and nothing else.
-- FlowKit cannot tell a session's own edit from one that the owner made in the middle of the session, unless `note-status --before-edit` was called between them. Without a plugin nobody calls it. Then such an edit is registered as the session's own.
-- The reverse mistake is possible too: an edit that the agent made with a shell command shortly before it used its editing tool looks like somebody else's. The message says what to do: `accept` it.
-- FlowKit does not check that the owner was asked. `accept` and `revert` are open to agents; that they ask first is a rule of the standard texts, see [What does an agent decide itself](../concepts/who-decides.md).
-
-The guarantee is broken if a `register` succeeds for a note that the same session's first check listed with `outside: true` and that nobody has accepted, reverted or registered since, or if a check raises an edition or writes into a note. The walk through an owner's edit from both sides is [What happens when I edit a note myself](../scenarios/decide-on-outside-edit.md).
+Гарантия нарушена, если проверка подняла редакцию или записала что-то в заметку. Что отвечают сами команды, сказано в [ответах check и note-status](check-results.md).

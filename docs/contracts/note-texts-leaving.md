@@ -1,18 +1,35 @@
-# When may the text of a note leave the machine?
+# Когда текст заметки может уйти с этой машины?
 
-Search sends texts to an external service only if three things are true at once: `search.semantic` is `http`, a person on this machine has set `search.external` to `true`, and the project does not forbid it. By default search works on this machine and `search.external` is `false`. FlowKit never turns to the service by itself, for example because a local model is missing. Other commands of FlowKit do not send texts of notes anywhere.
+Поиск отправляет тексты внешнему сервису, только если сразу верны три вещи: `search.semantic` равно `http`, человек на этой машине поставил `search.external` в `true`, и проект этого не запрещает. По умолчанию поиск работает на этой машине, а `search.external` равно `false`. Сам FlowKit к сервису не обращается, например из-за того, что локальной модели нет. Другие команды FlowKit тексты заметок никуда не отправляют.
 
-This is about what FlowKit does. Whatever an agent reads through FlowKit goes to the provider of the agent, as with any file it opens; no setting here changes that.
+Это о том, что делает FlowKit. Всё, что агент читает через FlowKit, уходит поставщику агента, как любой открытый файл; настройки здесь этого не меняют.
 
-## The three conditions
+## Три условия
 
-| Condition | Who decides | Where |
+| Условие | Кто решает | Где |
 |---|---|---|
-| `search.semantic: http` | The user, or the project for itself | [`config.yaml`](config-yaml.md) of the user, or `search` in [`flowkit.yaml`](flowkit-yaml.md) |
-| `search.external: true` | Only a person, for all their projects | `config.yaml` of the user, with `flowkit config` in a terminal |
-| No `search: {external: false}` | The project | `flowkit.yaml` |
+| `search.semantic: http` | Пользователь или проект для себя | [`config.yaml`](config-yaml.md) пользователя или `search` в [`flowkit.yaml`](flowkit-yaml.md) |
+| `search.external: true` | Только человек, для всех своих проектов | `config.yaml` пользователя, через `flowkit config` в терминале |
+| Нет `search: {external: false}` | Проект | `flowkit.yaml` |
 
-The question that a person answers names the service:
+Схема показывает, как поиск решает, идти ли к сервису. Любое «нет» оставляет поиск по словам, а при `local` работает ещё и локальная модель.
+
+```mermaid
+flowchart TD
+  a{"search.semantic равно http?"}
+  b{"Человек поставил search.external: true?"}
+  c{"Проект запретил: external: false?"}
+  d["Тексты уходят сервису из search.http.url"]
+  e["Тексты никуда не отправляются"]
+  a -- "нет" --> e
+  a -- "да" --> b
+  b -- "нет" --> e
+  b -- "да" --> c
+  c -- "да" --> e
+  c -- "нет" --> d
+```
+
+Вопрос, на который отвечает человек, называет сервис:
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -42,11 +59,11 @@ key: search.external
 value: true
 ```
 
-As long as this is `true`, every later change of a search setting repeats the warning, so another address cannot be slipped in unseen.
+Пока значение `true`, каждое следующее изменение настройки поиска повторяет предупреждение, чтобы другой адрес не подсунули незаметно.
 
-**The permission is for the user, not for one project.** A project whose `flowkit.yaml` has `semantic: http` then sends its texts to the service without a new question. Whoever wants this for one project only sets `external: false` in the others.
+**Согласие даётся на пользователя, а не на один проект.** Проект, у которого в `flowkit.yaml` стоит `semantic: http`, потом отправляет тексты без нового вопроса. Кому нужно это только для одного проекта, ставит `external: false` в остальных.
 
-## A project can forbid, never permit
+## Проект может запретить, но не разрешить
 
 <!-- run -->
 ```sh
@@ -65,9 +82,9 @@ unavailable:
   enable: flowkit config search.external true
 ```
 
-The search was done by words, and nothing was sent. The command under `enable` does not help here, because it is the project that forbids.
+Поиск прошёл по словам, ничего не отправлено. Команда из `enable` здесь не поможет: запрещает проект.
 
-The opposite is refused as soon as the file is read. Otherwise a cloned project could send the notes of its reader away:
+Обратное отклоняется сразу при чтении файла. Иначе клонированный проект мог бы отправить куда-то заметки того, кто его читает:
 
 <!-- run: fails -->
 ```sh
@@ -86,46 +103,46 @@ error:
     constraint: const
 ```
 
-Under `search` a project can set `semantic`, `model` and `external: false`. The address, the key and the number of threads are only in the settings of the user, so a project can neither redirect the texts nor obtain the key.
+Под `search` проект может задать `semantic`, `model` и `external: false`. Адрес, ключ и число потоков есть только в настройках пользователя, поэтому проект не может ни перенаправить тексты, ни получить ключ.
 
-## What is sent, and to whom
+## Что и кому отправляется
 
-The receiver is the address in `search.http.url`, an endpoint compatible with `/embeddings` of OpenAI, over `http` or `https`. OpenRouter is one that has been tried. FlowKit does not insist on `https`, because the service may run on the same machine; for any other address `http` sends texts and key unencrypted.
+Получатель — адрес из `search.http.url`, конечная точка, совместимая с `/embeddings` от OpenAI, по `http` или `https`. Из проверенных — OpenRouter. FlowKit не требует `https`, потому что сервис может работать на этой же машине; для любого другого адреса `http` отправляет тексты и ключ без шифрования.
 
-| When | What |
+| Когда | Что |
 |---|---|
-| Every search by meaning | The query and all formulations from `--also` |
-| A search, for parts without a vector | Parts of notes in the searched instances, as many as [two seconds allow](search-index.md) |
-| `flowkit index sync` or `rebuild` | The parts without a vector of **all** instances and of closed works |
+| Каждый смысловой поиск | Запрос и все формулировки из `--also` |
+| Поиск, для кусков без вектора | Куски заметок в экземплярах, где ищут, сколько [успеет за две секунды](search-index.md) |
+| `flowkit index sync` или `rebuild` | Куски без вектора из **всех** экземпляров и закрытых работ |
 
-A part consists of the title of the note, the headings above it, the `about` and the text. One request has up to 64 of them, the name of the model, and the key in the header `Authorization`. The request names neither the project nor the path or id of a note, but a title or text may tell as much.
+Кусок состоит из заголовка заметки, заголовков над ним, `about` и текста. В одном запросе до 64 кусков, имя модели и ключ в заголовке `Authorization`. Проект, путь и имя заметки запрос не называет, но заголовок или текст могут сказать не меньше.
 
-Not sent are files that are not registered, edits nobody has registered, and files that [search skips](search-index.md). There is no way to leave out single notes or instances: what is registered in a project that uses the service is sent. A [secret](../concepts/secret.md) that somebody wrote into the text of a note is sent with it.
+Не отправляются незарегистрированные файлы, незарегистрированные правки и файлы, которые [поиск пропускает](search-index.md). Исключить отдельные заметки или экземпляры нельзя: в проекте, который пользуется сервисом, уходит всё зарегистрированное. [Секрет](../concepts/secret.md), записанный кем-то в текст заметки, уходит вместе с ней.
 
-A redirect by the service is not followed. It counts as a failure, so neither texts nor the key reach an address that nobody has entered.
+Перенаправлению от сервиса FlowKit не следует и считает его сбоем, так что ни тексты, ни ключ не попадут по адресу, который никто не вводил.
 
-## Which key is used
+## Какой ключ берётся
 
-The first of these that has a value:
+Первый из этих, у которого есть значение:
 
-1. The environment variable named in `search.http.key_env`.
-2. The secret named in `search.http.key_secret`, looked for in the store of the user first and then in that of the project. This way a project cannot replace the key of the user.
-3. `search.http.key`, the key itself in `config.yaml`. `flowkit config` shows it as `(hidden)`.
+1. Переменная окружения, названная в `search.http.key_env`.
+2. Секрет, названный в `search.http.key_secret`: сначала в хранилище пользователя, потом в хранилище проекта. Так проект не может подменить ключ пользователя.
+3. `search.http.key`, сам ключ в `config.yaml`. `flowkit config` показывает его как `(hidden)`.
 
-A service without a key needs none of them. If a variable is named and none of the three gives a key, or if a named secret is missing when its turn comes, nothing is sent and the code is `embedding_not_configured`. So a missing secret is an error even with a `search.http.key`; remove its name to use that key. The key never stands in an error or an answer.
+Сервису без ключа не нужно ничего из этого. Если переменная названа, а ни один из трёх способов не дал ключа, или названного секрета нет, когда до него доходит очередь, ничего не отправляется, код — `embedding_not_configured`. То есть отсутствующий секрет — ошибка даже при заданном `search.http.key`; чтобы взять тот ключ, уберите имя секрета. Ключ не появляется ни в ошибках, ни в ответах.
 
-## It is never a fallback
+## Запасным путём сервис не бывает
 
-| Situation | What happens |
+| Ситуация | Что происходит |
 |---|---|
-| The local model is missing or broken, and the service is set up and permitted | Search by words. The service is not asked while `search.semantic` is `local` |
-| The service does not answer, refuses the key or gives nonsense | Search by words, `embedding_failed` with the host and the model under `unavailable`. No local model is used instead |
-| The permission is missing | Search by words, `external_not_allowed` |
-| Address or model is missing | Search by words, `embedding_not_configured` |
+| Локальной модели нет или она сломана, а сервис настроен и разрешён | Поиск по словам. Пока `search.semantic` равно `local`, сервис не спрашивают |
+| Сервис молчит, не принимает ключ или отвечает ерундой | Поиск по словам, `embedding_failed` с хостом и моделью в `unavailable`. Локальная модель вместо него не берётся |
+| Нет согласия | Поиск по словам, `external_not_allowed` |
+| Нет адреса или модели | Поиск по словам, `embedding_not_configured` |
 
-One request may take up to 60 seconds before it counts as failed, and an answer may have up to 64 MiB. A failed search by meaning can be repeated as it is. Texts of a request that failed may have reached the service all the same.
+Запрос считается неудачным, если за 60 секунд сервис не ответил. Ответ может занимать до 64 MiB. Неудавшийся смысловой поиск можно повторить как есть. Тексты неудачного запроса всё же могли дойти до сервиса.
 
-## Withdrawing the permission
+## Как отозвать согласие
 
 <!-- run -->
 ```sh
@@ -143,18 +160,18 @@ key: search.external
 value: false
 ```
 
-From the next command on nothing is sent. What the service has received stays with it; FlowKit cannot call it back. A long `index sync` that is already running has read the settings at its start and must be stopped with Ctrl+C.
+Со следующей команды ничего не отправляется. Полученное сервисом остаётся у него, вернуть это FlowKit не может. Долгий `index sync`, который уже идёт, прочитал настройки при старте, и его нужно остановить через Ctrl+C.
 
-## When FlowKit uses the network at all
+## Когда FlowKit вообще пользуется сетью
 
-| Command | For what |
+| Команда | Зачем |
 |---|---|
-| `search`, `index` with `search.semantic: http` | As described above |
-| `fetch-model` | [Downloads a model](search-models.md); sends no text |
-| `install`, `sync`, `upgrade` with a source `git+…` | [Fetches an extension](installing-extensions.md) with the git of the system |
+| `search`, `index` при `search.semantic: http` | Как описано выше |
+| `fetch-model` | [Скачивает модель](search-models.md), текстов не отправляет |
+| `install`, `sync`, `upgrade` с источником `git+…` | [Получает расширение](installing-extensions.md) системным git |
 
-All other commands work without a network. This promise does not cover the code of extensions: an [operation](operation-call.md) or a [program](programs.md) may use the network and may send what it can read. That is why a person [approves this code](approvals.md) before it runs.
+Все остальные команды работают без сети. Это обещание не касается кода расширений: [операция](operation-call.md) или [программа](programs.md) может пользоваться сетью и отправить всё, что может прочитать. Поэтому человек [разрешает этот код](approvals.md), прежде чем он запустится.
 
-## How to detect a violation
+## Как заметить нарушение
 
-`flowkit config` shows the settings of the user, `flowkit index status` which embedder is in use: an `embedder` that begins with `http:` means the service. Without the three conditions a search must work the same with the network cable pulled out. It would be a violation if a connection to the service was opened while `search.semantic` is `local` or `off`, if a file of a project brought about a sending that no person on this machine had permitted, or if texts went to another address than `search.http.url`.
+`flowkit config` показывает настройки пользователя, `flowkit index status` — какая модель считает векторы: `embedder`, начинающийся с `http:`, значит сервис. Без трёх условий поиск должен работать так же с выдернутым сетевым кабелем. Нарушением были бы: соединение с сервисом при `search.semantic` равном `local` или `off`; файл проекта, из-за которого что-то отправилось без согласия человека на этой машине; тексты, ушедшие не по адресу из `search.http.url`.

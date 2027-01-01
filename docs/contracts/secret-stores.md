@@ -1,35 +1,42 @@
-# Where are secrets kept, and which files count as one?
+# Где лежат секреты и какие файлы ими считаются?
 
-A secret is an ordinary file, and its name is the path of that file inside a store. There are two stores: the folder `.secrets/` in the project, which is asked first, and the folder `secrets/` in the configuration of the user, which serves all projects. FlowKit gives the names and the paths of these files to agents, never their content, and nothing inside `.secrets/` can become a note, a text or an instance.
+Секрет — обычный файл, его имя — путь этого файла внутри хранилища. Хранилищ два: папка `.secrets/` в проекте, где ищут сначала, и папка `secrets/` в настройках пользователя, общая для всех проектов. Агентам FlowKit отдаёт имена и пути этих файлов, но никогда не содержимое, и ничто внутри `.secrets/` не может стать заметкой, текстом или экземпляром.
 
-Why secrets have names and grants is in [What is a secret, and who gets to see it?](../concepts/secret.md). How a key gets from its owner to an extension step by step is in [How do I give a key to an extension?](../scenarios/give-secret.md).
+Зачем у секретов имена и разрешения, объясняет [заметка о секрете](../concepts/secret.md). Как передать ключ расширению по шагам — [в сценарии](../scenarios/give-secret.md).
 
-## The two stores
+## Два хранилища
 
-| | Store of the project | Store of the user |
+| | Хранилище проекта | Хранилище пользователя |
 |---|---|---|
-| Folder | `.secrets/` in the root of the project | `~/.config/flowkit/secrets/`, or `$XDG_CONFIG_HOME/flowkit/secrets/`; with `FLOWKIT_HOME` set, `$FLOWKIT_HOME/config/secrets/` |
-| Serves | This project | All projects of this user |
-| Written by | `flowkit set-secret <name>` | `flowkit set-secret <name> --user` |
-| Name in answers | `project` | `user` |
+| Папка | `.secrets/` в корне проекта | `~/.config/flowkit/secrets/` или `$XDG_CONFIG_HOME/flowkit/secrets/`; с `FLOWKIT_HOME` — `$FLOWKIT_HOME/config/secrets/` |
+| Для кого | Этот проект | Все проекты пользователя |
+| Чем пишут | `flowkit set-secret <name>` | `flowkit set-secret <name> --user` |
+| Имя в ответах | `project` | `user` |
 
-A name is looked up in the project first, then with the user. The first store that has the file wins, and the other one is not asked. So a project can use a key of its own under the name that other projects take from the user. A secret that was allowed from the store of the user does not switch over silently when a file of the same name appears in the project: the [permission ends](secret-grants.md).
+```mermaid
+flowchart TD
+    name["Имя секрета"] --> p{"Есть в .secrets проекта?"}
+    p -->|да| use["Берётся из проекта"]
+    p -->|нет| u{"Есть у пользователя?"}
+    u -->|да| use2["Берётся у пользователя"]
+    u -->|нет| none["Секрета нет"]
+```
 
-One lookup goes the other way round. A key that the user names in the settings of an external search service is taken from the user first, so that a project cannot put another account in its place ([When may the text of a note leave the machine?](note-texts-leaving.md)).
+Первое хранилище с файлом выигрывает, второе не спрашивают. Так проект держит свой ключ под именем, которое другие берут у пользователя. Уже разрешённый пользовательский секрет молча не подменится, когда в проекте появится файл с тем же именем: [разрешение кончается](secret-grants.md).
 
-There is no encryption. A secret is protected by the rights of its file, like a key in `~/.ssh`.
+Один поиск идёт наоборот. Ключ, названный пользователем в настройках внешнего поиска, берётся сначала у пользователя, чтобы проект не подставил свою учётную запись ([когда текст уходит с машины](note-texts-leaving.md)).
 
-## Names
+Шифрования нет. Секрет защищён правами файла, как ключ в `~/.ssh`.
 
-A name is a plain relative path: `signing-key`, `ssh/robot`, `telegram/bot.json`. Folders in it are allowed and have no meaning for FlowKit. Everything that is not the simplest form of a path inside the store is refused with `invalid_path`: `../key`, `/etc/key`, `./key`, `a//b`, `a/`, a backslash, an empty name.
+## Имена
 
-The name of a secret has nothing to do with the name under which an extension asks for it; an instance connects the two ([How long does the permission to use a secret hold?](secret-grants.md)).
+Имя — простой относительный путь: `signing-key`, `ssh/robot`, `telegram/bot.json`. Папки в нём допустимы и для FlowKit ничего не значат. Всё, что не является простейшей записью пути внутри хранилища, отклоняется с `invalid_path`: `../key`, `/etc/key`, `./key`, `a//b`, `a/`, обратная косая, пустое имя. Имя секрета не связано с именем, под которым расширение его просит: связывает их экземпляр.
 
-`.gitignore`, `.gitattributes` and `.gitkeep` in a store describe the folder. The lists of `flowkit secrets` leave them out.
+`.gitignore`, `.gitattributes` и `.gitkeep` в хранилище описывают папку, в списках `flowkit secrets` их нет.
 
-## Storing one
+## Как сохранить
 
-Only a person can run `set-secret`, in a terminal. It shows what it is about to do, asks for a `yes`, and then for the value, which does not appear while it is typed. With `--from-file` it copies a file instead.
+Выполнить `set-secret` может только человек в терминале. Команда показывает, что сделает, просит `yes`, потом значение, которое не видно при вводе. С `--from-file` она копирует файл.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -63,30 +70,30 @@ drwx------ .secrets
 .secrets/
 ```
 
-What is guaranteed:
+Что гарантируется:
 
-- The file gets the mode 600 and a new folder the mode 700: only this user can read them. This holds also when the command replaces a file that was open to others.
-- The file is replaced as a whole. An interruption leaves the old secret or the new one.
-- A typed value is stored without space around it. A file is copied byte for byte, so a key with several lines, a JSON file or a binary file works, up to 16 MiB (`file_too_large`).
-- An empty value is refused with `invalid_value`, and nothing is stored.
-- A name under which a link or a folder lies is refused with `invalid_path`: the command replaces only ordinary files. Remove the link first.
-- When the command creates `.secrets/`, it adds the folder to `.gitignore` of the project. **A folder that exists already is left as it is**, whether git ignores it or not, and FlowKit does not warn. If you made the folder yourself, check `.gitignore` yourself.
-- The answer holds `secret`, `store`, `path` and `replaced`, never the value. The question names the file that is copied, not its content.
+- Файл получает права 600, новая папка — 700: читать может только этот пользователь. Так и при замене файла, открытого другим.
+- Файл заменяется целиком: прерывание оставляет старый секрет или новый.
+- Набранное значение сохраняется без пробелов вокруг. Файл копируется байт в байт, поэтому годится многострочный ключ, JSON и двоичный файл до 16 МиБ (`file_too_large`).
+- Пустое значение отклоняется с `invalid_value`, ничего не сохраняется.
+- Имя, под которым лежит ссылка или папка, отклоняется с `invalid_path`: команда заменяет только обычные файлы. Сначала удалите ссылку.
+- Создавая `.secrets/`, команда добавляет папку в `.gitignore` проекта. **Существующую папку она не трогает**, игнорирует ли её git или нет, и не предупреждает. Если вы создали папку сами, проверьте `.gitignore` сами.
+- В ответе `secret`, `store`, `path` и `replaced`, значения нет никогда. Вопрос называет копируемый файл, а не его содержимое.
 
-`--user` works outside a project too. Without it and without a project the error is `project_not_found`.
+`--user` работает и вне проекта. Без него и без проекта — `project_not_found`.
 
-You may also put a file into the folder by hand; the command adds only the checks and the rights. To rename or delete a secret, move or delete its file. There is no command for it, and FlowKit keeps no copy.
+Файл можно положить в папку и руками: команда добавляет только проверки и права. Чтобы переименовать или удалить секрет, переместите или удалите файл. Команды для этого нет, копий FlowKit не держит.
 
-## Links
+## Ссылки
 
-| What lies there | What FlowKit does |
+| Что там лежит | Что делает FlowKit |
 |---|---|
-| The store itself is a link or a file | `invalid_secret` for every name that is looked up in it, for `set-secret`, and for `flowkit secrets` as a whole: a store has to be a real folder. `flowkit status` still lists the needs that wait for it |
-| A link to another file of the same store | Used, so one key can have two names |
-| A link that leads out of the store | `invalid_secret`; the other store is not asked |
-| A folder where the name expects a file | As if there were no secret |
+| Само хранилище — ссылка или файл | `invalid_secret` для любого имени, которое в нём ищут, для `set-secret` и для всего `flowkit secrets`: хранилище должно быть настоящей папкой. `flowkit status` всё равно называет потребности, которые его ждут |
+| Ссылка на другой файл того же хранилища | Используется: у одного ключа может быть два имени |
+| Ссылка, ведущая наружу | `invalid_secret`; второе хранилище не спрашивают |
+| Папка там, где имя ждёт файл | Как будто секрета нет |
 
-The third case stops instead of going on to the next store, because the owner meant this name to be answered here. Put the file itself into the store.
+В третьем случае поиск останавливается, а не идёт дальше: владелец имел в виду, что на это имя отвечают здесь. Положите в хранилище сам файл.
 
 <!-- run: fails -->
 ```sh
@@ -104,9 +111,9 @@ error:
     store: project
 ```
 
-## The path for another program
+## Путь для другой программы
 
-Many programs take a key as a file. `flowkit secrets --path <name>` gives the absolute path, with links followed, so an agent can pass it on without reading it. Like every command that tells an agent something about a project, it needs an approved project, also for a secret of the user:
+Многие программы берут ключ файлом. `flowkit secrets --path <name>` даёт абсолютный путь с раскрытыми ссылками, и агент передаёт его дальше, не читая. Как и всякая команда, рассказывающая агенту о проекте, она требует разрешённого проекта, даже для пользовательского секрета:
 
 <!-- run -->
 ```sh
@@ -120,46 +127,21 @@ store: project
 path: /home/you/wiki/.secrets/signing-key
 ```
 
-An agent then runs, for example, `ssh -i <path> robot@…`. This needs no permission by `allow-secret`: that one concerns the code of extensions. A name that no store has gives `secret_missing` with the `command` for the person.
+Затем агент выполняет, например, `ssh -i <path> robot@…`. Разрешение `allow-secret` тут не нужно: оно касается кода расширений. Имя, которого нет ни в одном хранилище, даёт `secret_missing` с командой для человека в `command`.
 
-**Only a rule keeps the agent from reading that file.** The agent runs with the rights of the user, so the system would let it. The standard rules of Core tell it never to read, print or copy the content of a secret. Keep a key that must not depend on such a rule outside the reach of the user account in which the agent runs.
+**От чтения этого файла агента удерживает только правило.** Агент работает с правами пользователя, и система ему позволит. Стандартные правила Core велят никогда не читать, не печатать и не копировать содержимое секрета. Ключ, который не должен зависеть от такого правила, держите вне досягаемости учётной записи агента.
 
-## Which secrets are there
+## Что закрыто для папки .secrets
 
-`flowkit secrets` lists what the instances need and how each need is met; those fields are explained in [How long does the permission to use a secret hold?](secret-grants.md). Two further lists name the files that no need of an instance uses:
+Папка `.secrets`, как `.git` и `.flowkit`, закрыта для всех остальных механизмов FlowKit, куда бы ни указывала настройка. Эти запреты касаются пути.
 
-<!-- run -->
-```sh
-flowkit secrets
-```
-
-<!-- output -->
-```
-needs: []
-unbound_project:
-- signing-key
-```
-
-| Field | Meaning |
+| Механизм | Что происходит |
 |---|---|
-| `needs` | One entry for each need of the instances; empty here, since no instance needs a secret |
-| `unbound_project` | Names in the store of the project that no need uses |
-| `unbound_user` | The same for the store of the user |
-| `counts` | The sizes of the lists, when something was left out. Each list comes in pages of 50; `--limit` and `--offset` choose the page |
+| Поиск заметок, `check`, поиск, слежение | Папка пропускается, её файлы не появляются |
+| `register` и `describe` для файла в ней | Отказ `ignored_path`; `--force` не помогает |
+| `places`, правила, сведения о проекте и тексты в настройках экземпляра | Путь отклоняется, а экземпляр [отключается](broken-instances.md), пока это не исправят |
+| Экземпляр или рабочая папка расширения внутри неё | Отказ `invalid_path` |
+| Файлы, переданные с [поручением](assignments.md) | Отказ `invalid_attachment` |
+| Версии файла для [`merge-file`](merging.md) | Отказ `invalid_path` |
 
-An unused name is not an error: a key for `ssh` is used by its path only. A link that leads out of its store is not listed. FlowKit tells neither the size nor the age of a secret.
-
-## Off limits for everything else
-
-`.secrets` belongs, like `.git` and `.flowkit`, to the folders that no other mechanism of FlowKit touches, wherever a configuration may point:
-
-| Mechanism | What happens |
-|---|---|
-| Finding notes, `check`, search, watching | The folder is skipped, so its files never appear |
-| `register` and `describe` for a file in it | Refused with `ignored_path`; `--force` does not help |
-| `places`, rules, project facts and texts in the configuration of an instance | The path is refused, and the instance is [disabled](broken-instances.md) until it is corrected |
-| An instance or a working folder of an extension inside it | Refused with `invalid_path` |
-| Files handed over with an [assignment](assignments.md) | Refused with `invalid_attachment` |
-| Versions of a file for [`merge-file`](merging.md) | Refused with `invalid_path` |
-
-These limits concern the path. FlowKit does not search notes, briefs or the state for texts that look like a key. If somebody writes a key into a note, it is a text like any other, with editions and a place in the search index.
+FlowKit не ищет в заметках, постановках и состоянии текст, похожий на ключ. Если кто-то напишет ключ в заметку, это обычный текст, с редакциями и местом в поисковом индексе.

@@ -1,8 +1,21 @@
-# How do I add a command?
+# Как добавить команду?
 
-You write one function, name it in one entry `Command` in the module of its area, and the command exists: in the shell, as a tool for agents and, after one run of a script, in the reference. This note adds `outline`, which shows the headings of a note, to a clone of FlowKit in `~/flowkit`.
+Напишите одну функцию и назовите её в одной записи `Command` в модуле её области. Команда появится в оболочке и среди инструментов агента, а после запуска скрипта и в справочнике. Здесь в копию репозитория FlowKit в `~/flowkit` добавляется `outline`: она показывает заголовки заметки.
 
-Before you begin, decide where the command belongs. `outline` reads a note, so it goes to the commands about notes in `flowkit/kernel/commands/storage.py`. If a method needs something for its own work only, an operation of an extension is the better place: it needs no change of FlowKit.
+Сначала решите, где команде место. `outline` читает заметку, значит, ей место среди команд о заметках, в `flowkit/kernel/commands/storage.py`. Если что-то нужно только одному методу, лучше операция расширения: FlowKit менять не придётся.
+
+```mermaid
+flowchart LR
+    cmd["Запись Command<br/>и функция"]
+    shell["Командная строка:<br/>разбор и --help"]
+    tools["Инструменты агента<br/>(MCP)"]
+    ref["Справочник команд:<br/>после скрипта"]
+    cmd --> shell
+    cmd --> tools
+    cmd --> ref
+```
+
+Всё, что видно снаружи, берётся из одной записи: парсер и справку никто отдельно не пишет.
 
 <!-- setup
 shim="$(command -v flowkit)"
@@ -24,9 +37,10 @@ flowkit connect core robotics --name robotics --description "Wiki about robots"
 flowkit register robotics claims/grip.md --about "Why the gripper slips"
 cd ~/flowkit
 -->
-## 1. Write the function and the entry
 
-A command is a function `(kernel, session, args)` that returns a mapping. `args` has already been checked against the schema of the entry. This is the whole change, saved as `outline.patch` in the clone:
+## 1. Функция и запись
+
+Команда — это функция `(kernel, session, args)`, которая возвращает отображение. `args` к этому моменту уже проверены по схеме из записи. Вот всё изменение, сохранённое в копии как `outline.patch`:
 
 <!-- file: outline.patch -->
 ```diff
@@ -57,26 +71,26 @@ A command is a function `(kernel, session, args)` that returns a mapping. `args`
      Command("map", "List the folders and notes of an instance.",
 ```
 
-The function takes three steps that nearly every command has:
+Почти у каждой команды есть три шага:
 
-- `open_storage(kernel)` refuses a project that no person has approved, and opens the notes as they are on disk now.
-- `resolve` turns the reference into a note. It knows ids, notes of other instances and editions, and it raises the right errors by itself.
-- `read_content` reads a file inside the project without following links out of it.
+- `open_storage(kernel)` отклоняет проект, который не разрешил человек, и открывает заметки такими, какие они сейчас на диске;
+- `resolve` превращает ссылку в заметку: знает имена, заметки других экземпляров и редакции и сам поднимает нужные ошибки;
+- `read_content` читает файл внутри проекта и не выходит за него по ссылкам файловой системы.
 
-The headings are found in the simplest way: a line that starts with `#`. It also takes such a line inside a block of code. Search has a function that knows better, but the area `search` lets others import only its `api.py`, and the architecture test would refuse it here: [Which part of the kernel may use which?](../architecture/layers.md)
+Заголовки ищутся самым простым способом: строка начинается с `#`. Такая строка внутри блока кода тоже попадёт. У поиска есть функция точнее, но область `search` разрешает другим импортировать только свой `api.py`, и тест архитектуры такой импорт отклонит: [кто кем может пользоваться](../architecture/layers.md).
 
-The function only reads, so it takes no lock. A command that changes maps works inside `with changing(kernel, result) as storage:` in the same file; it holds the project lock and tells the observers afterwards.
+Функция только читает, поэтому блокировку не берёт. Команда, меняющая карты, работает внутри `with changing(kernel, result) as storage:` из того же файла: там берётся блокировка проекта, а потом оповещаются наблюдатели.
 
-The entry repeats the description and the schema of its neighbour `read`. `arguments(...)` closes the schema, so an argument that is not declared is refused before the function runs. `positional` lets a shell take both arguments without a flag. The description ends with a full stop and tells an agent when to use the command, because it is all that a tool list shows.
+Запись повторяет соседнюю `read`. `arguments(...)` закрывает схему, так что необъявленный аргумент отклоняется до запуска функции. `positional` позволяет передать в оболочке оба аргумента без флагов. Описание кончается точкой и говорит агенту, когда вызывать команду: больше в списке инструментов ничего нет.
 
 <!-- run -->
 ```sh
 git apply outline.patch
 ```
 
-## 2. Try it
+## 2. Попробуйте
 
-Use a project outside the repository and a home of its own, as [How do I test a change of FlowKit without touching my own data?](test-a-change.md) describes. In `~/trial` there is a project with the instance `robotics` and the note `grip`:
+Нужны проект вне репозитория и отдельный домашний каталог FlowKit: [как проверять изменения](test-a-change.md). В `~/trial` уже есть проект с экземпляром `robotics` и заметкой `grip`:
 
 <!-- run -->
 ```sh
@@ -102,11 +116,11 @@ Show the headings of a note, to choose what to read of a long one.
 positional arguments:
 ```
 
-`flowkit` stands here for the code of the clone: `uv run --project ~/flowkit python -m flowkit.adapters.cli outline robotics grip`. Nobody has written a parser or a help text. Both come from the entry.
+`flowkit` здесь — код из копии: `uv run --project ~/flowkit python -m flowkit.adapters.cli outline robotics grip`.
 
-## 3. Write the tests
+## 3. Тесты
 
-A test calls the command through `dispatch` in a temporary project. The fixtures in `tests/kernel/conftest.py` and in the folder of the area give you the project: `one` has a connected instance `a`, `note` writes and registers a file, `ok` and `fails` call a command and check how it ends. Save this as `tests/kernel/storage/test_kernel_outline.py`:
+Тест вызывает команду через `dispatch` во временном проекте. Проект дают фикстуры из `tests/kernel/conftest.py` и из папки области: в `one` подключён экземпляр `a`, `note` записывает и регистрирует файл, `ok` и `fails` вызывают команду и проверяют исход. Сохраните как `tests/kernel/storage/test_kernel_outline.py`:
 
 <!-- file: ../flowkit/tests/kernel/storage/test_kernel_outline.py -->
 ```python
@@ -140,11 +154,11 @@ python -m pytest -q tests/kernel/storage/test_kernel_outline.py | grep -o "[0-9]
 3 passed
 ```
 
-In the clone the usual call is `uv run --project . --locked pytest tests/kernel/storage/test_kernel_outline.py`. The tests in `tests/kernel/commands/test_kernel_dispatch.py` look at the new entry too, without a change: that the description ends with a full stop, that each positional argument is declared, that the schema can be written as JSON.
+В копии обычный вызов — `uv run --project . --locked pytest tests/kernel/storage/test_kernel_outline.py`. Тесты в `tests/kernel/commands/test_kernel_dispatch.py` проверят новую запись и без изменений: описание кончается точкой, каждый позиционный аргумент объявлен, схему можно записать в JSON.
 
-## 4. Tell the tool list that it only reads
+## 4. Скажите, что команда только читает
 
-A client asks the person less often about a tool that changes nothing, if it knows that. This cannot be seen from the entry, so it is said in `flowkit/adapters/mcp/tools.py`: put `"outline"` into the set `READ_ONLY`. A command that only adds belongs into `ADDITIVE`. One that can take something away stays out of both; then the tool has no hint, which is the careful side.
+Клиент реже переспрашивает человека об инструменте, который ничего не меняет, если знает это. Из записи этого не видно, поэтому это указывают в `flowkit/adapters/mcp/tools.py`: добавьте `"outline"` в множество `READ_ONLY`. Команда, которая только добавляет, идёт в `ADDITIVE`. Та, что может что-то отнять, не идёт никуда: тогда у инструмента нет подсказки, и это осторожный вариант.
 
 <!-- run -->
 ```sh
@@ -161,7 +175,7 @@ print(*(json.dumps([tool["name"], tool["annotations"]]) for tool in tools if "ou
 ["flowkit_outline", {"readOnlyHint": true, "destructiveHint": false, "openWorldHint": false}]
 ```
 
-## 5. Write the reference and the documents
+## 5. Справочник и документы
 
 <!-- run -->
 ```sh
@@ -176,42 +190,8 @@ grep -A2 '^## `outline`' docs/reference/commands/notes.md
 Show the headings of a note, to choose what to read of a long one.
 ```
 
-The script replaces what stands below the mark on each page and leaves the head to you. `tests/docs` fails as long as the pages are older than the table. Then describe the behaviour in the note that has this topic, here [What do read, map, types and links return?](../contracts/looking-up-notes.md), in the same commit.
+Скрипт заменяет всё ниже отметки на каждой странице, а начало оставляет вам. Пока страницы старее таблицы команд, `tests/docs` не проходят. Потом опишите поведение в заметке на эту тему, здесь это [что возвращают read, map, types и links](../contracts/looking-up-notes.md), в том же коммите.
 
-**You are done when** the command answers in a shell, stands in the tool list and in the reference, and all tests pass, including those of the wrappers and of the documents.
+**Готово, когда** команда отвечает в оболочке, стоит в списке инструментов и в справочнике, а все тесты проходят, включая тесты обёрток и документов.
 
-## When a code is not in the list
-
-Suppose a note without headings should be an error of its own, and you raise `no_headings`:
-
-<!-- run: fails -->
-```sh
-sed -i 's/^    lines = found.data.decode.*/&\n    if not any(line.startswith("#") for line in lines):\n        raise KernelError("no_headings", "The note has no headings. Read it as a whole.")/' flowkit/kernel/commands/storage.py
-python -m pytest -q tests/kernel/commands/test_kernel_dispatch.py > result.txt || { grep "Extra items" -A1 result.txt; exit 1; }
-```
-
-<!-- output -->
-```
-E         Extra items in the left set:
-E         'no_headings'
-```
-
-The command itself works. The test fails because error codes are promises: agents and programs act on them, so each one stands in `CODES` in `flowkit/kernel/errors.py` with one line that says what it means. Add the line, and the test passes. The opposite is found too, a code in the list that nothing raises.
-
-Ask first whether you need a new code. A reader has to do something different for each of them. `outline` can just as well answer with an empty list, and then nobody has to learn anything.
-
-## Other kinds of commands
-
-**For a person.** Give the entry `audience="human"` when it lets code run, gives a permission or changes something for all projects. `dispatch` then refuses everybody who is not at a terminal, and the command is in no tool list. Call `ask(kernel, …)` from `commands/consent.py` before anything is written, so that the person sees what they agree to. Add the name to the set `HUMAN` in `test_kernel_dispatch.py`; the test there compares both.
-
-**For a program such as git.** `audience="tool"` hides it from agents and lets it run without a person.
-
-**Outside a project.** `project="optional"` lets it run anywhere. Ask `kernel.has_project` before you use `kernel.root`.
-
-**A long one.** Call `kernel.stop_if_cancelled()` in the loop, and before you note something as told. `kernel.progress(done, total, seconds)` shows a person how far it is.
-
-**A list.** Use `paging()` and `cut()` from `commands/limits.py`, so that a thousand notes do not fill the memory of an agent.
-
-**A new group.** Make a module in `flowkit/kernel/commands/` with its own `COMMANDS`, import it in `flowkit/kernel/api.py` and name it in `AREAS`. A title and the name of its reference page go into `GROUPS` in `scripts/gen_command_reference.py`; without them the name of the module is used.
-
-What each field of the entry means, and what happens between the caller and your function, is in [How does one command go from its caller to its answer?](../architecture/command-path.md)
+Свой код ошибки, команды для человека, долгие команды и новые группы — в заметке [«Какие особые случаи бывают у новой команды?»](command-special-cases.md). Что значит каждое поле записи и что происходит между вызывающим и функцией, сказано в [пути команды](../architecture/command-path.md).

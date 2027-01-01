@@ -1,12 +1,12 @@
-# Which files does a wrapper have to watch for a session?
+# За какими файлами обёртка следит ради сессии?
 
-Exactly those that `flowkit watchlist` names for the session: the files and folders under `paths`, which tell of what the session is bound to, and the files under `declared_in`, whose change can change this list. For a session that is bound to nothing this is one file, its signal file. A wrapper asks with `--all`, watches the union of both lists, asks again when a file of `declared_in` changes, and runs [`changed <path>`](waiting.md) when any of the files does. It decides nothing else: which change matters to whom is the business of the kernel.
+Ровно за теми, что называет `flowkit watchlist` для этой сессии: файлы и папки из `paths`, по которым видно то, к чему сессия привязана, и файлы из `declared_in`, чьё изменение может изменить сам список. У непривязанной сессии это один файл — [сигнальный](signal-file.md). Обёртка спрашивает с `--all`, следит за всеми файлами из обоих списков, перечитывает список, когда меняется файл из `declared_in`, и запускает [`changed <path>`](waiting.md), когда меняется любой. Больше она ничего не решает: кому что важно, знает ядро.
 
-This contract is for those who connect an environment that can watch files and wake an agent. An environment that cannot does not need the list; its agents call [`wait`](waiting.md).
+Это нужно тем, кто подключает среду агента, умеющую следить за файлами и будить агента. Среде, которая этого не умеет, список не нужен: её агенты вызывают [`wait`](waiting.md).
 
-## The two lists
+## Два списка
 
-A session follows `robotics.arm`, where the folder `решения` has a rule, and carries a work in `robotics` with a material of `robotics.arm`:
+Сессия следит за `robotics.arm`, где у папки `решения` есть правило, и ведёт в `robotics` работу с материалом из `robotics.arm`:
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -58,102 +58,76 @@ declared_in:
 - /home/you/wiki/robotics/state/works.yaml
 ```
 
-All paths are absolute.
+Все пути абсолютные.
 
-| Field of an entry in `paths` | Value |
+| Поле записи в `paths` | Значение |
 |---|---|
-| `path` | A file, or a folder with `folder: true`. Each path is there once |
-| `instance` | The instance the file belongs to |
-| `why` | The [binding](bindings.md) that names it: `follow`, `work` or `wrote`. With several, one of them |
-| `id` | For a note |
-| `on_change` | The [change rule](change-rules.md) that applies to the note; absent for a material without one |
-| `folder` | `true` for a folder in which new files are news |
+| `path` | Файл или папка с `folder: true`. Каждый путь один раз |
+| `instance` | Экземпляр, которому принадлежит файл |
+| `why` | [Привязка](bindings.md), из-за которой он в списке: `follow`, `work` или `wrote`. Если их несколько, одна из них |
+| `id` | У заметки |
+| `on_change` | [Правило на изменение](change-rules.md) заметки; у материала без правила поля нет |
+| `folder` | `true` у папки, новые файлы в которой — новость |
 
-What a binding puts on the lists:
-
-| Binding | `paths` | `declared_in` |
+| Привязка | `paths` | `declared_in` |
 |---|---|---|
-| any session, bound or not | | Its signal file |
-| `follow` | Every note with a rule; every existing folder with a rule; the state files with works | `flowkit.yaml`, and `instance.yaml` and `map.yaml` of the instance |
-| `work` | The state file with the work; the notes among its materials | The same state file, because the materials stand in it |
-| `wrote` | The note, while a rule applies to it | |
+| любая сессия, даже непривязанная | | Её сигнальный файл |
+| `follow` | Все заметки с правилом; все существующие папки с правилом; файлы состояния с работами | `flowkit.yaml`, `instance.yaml` и `map.yaml` экземпляра |
+| `work` | Файл состояния с работой; заметки из её материалов | Тот же файл состояния: материалы записаны в нём |
+| `wrote` | Заметка, пока на неё действует правило | |
 
-A file is listed whether it exists or not: the state file before the first work, a note whose file is gone. A folder with a rule is listed only when it exists.
+Файл в списке, есть он или нет: файл состояния до первой работы, заметка с пропавшим файлом. Папка с правилом — только если существует.
 
-Without `--all` the command gives a page of 100 `paths` (`--limit`, `--offset`) and the number of all under `total`. `declared_in` is always complete. A wrapper that forgets `--all` watches only a part in a project with many covered notes.
+Без `--all` команда даёт страницу из 100 `paths` (`--limit`, `--offset`) и общее число в `total`. `declared_in` всегда полный. Обёртка, забывшая `--all`, в проекте с большим числом заметок с правилами следит только за частью.
 
-## The signal file changes with every news
+## Что обязана делать обёртка
 
-The signal file is `.flowkit/signals/<name>` in the project; the name is made of the session key: the first 32 hexadecimal digits of its SHA-256. `watchlist` creates it when it is missing, because many environments can only watch a file that is there. The content is a point in time and says nothing: what happened is told by `changed`. A wrapper takes the path from `declared_in` and never builds it.
+1. В начале сессии запустить `watchlist --all` с ключом этой сессии и следить за файлами из обоих списков.
+2. Когда изменился файл из `declared_in`, запустить `watchlist --all` снова и заменить список. После изменения другого файла спрашивать не нужно.
+3. Когда изменился любой из файлов, запустить `changed <path>` с ключом сессии. Если `changed` равно `true`, отдать `text` агенту и подтвердить `ack <token>` после записи.
+4. Если `changed` равно `false`, не делать ничего. Это обычный случай: карта меняется часто, и свои правки сессии тоже задевают её файлы.
+5. Не запускать две такие проверки одной сессии одновременно: обе получат одни события раньше, чем хоть одно подтвердят, и агенту скажут дважды.
 
-It changes
-
-- when [an event](events.md) is written down that the session has to hear;
-- when a binding of the session begins or ends: `follow`, `unfollow`, taking up a work or losing it, the first text of a note with a rule;
-- when `describe` changes a rule or a type in an instance the session has any binding to, because a note that it wrote may be covered now.
-
-It does not change when the session registers a further text of its note or changes its own work, and not by anything that concerns only other sessions.
-
-So the signal file does three things that the files under `paths` cannot. It brings news that touch none of them, such as a note that a program registers in a new folder. It tells a session that was bound to nothing that its list is another one now. And it keeps everybody else quiet: work in other parts of the project causes no event for this session at all.
-
-<!-- run -->
-```sh
-flowkit --json watchlist | python3 -c 'import json, sys; a = json.load(sys.stdin); print(a["paths"], len(a["declared_in"]))'
-SIGNAL=$(flowkit --json watchlist | python3 -c 'import json, sys; print(json.load(sys.stdin)["declared_in"][0])')
-cp "$SIGNAL" ~/before
-echo "Новое." >> robotics/arm/заметки.md
-flowkit --session planner register robotics.arm заметки.md > /dev/null
-cmp "$SIGNAL" ~/before && echo "no signal"
-flowkit follow robotics > /dev/null
-cmp -s "$SIGNAL" ~/before || echo "signal"
+```mermaid
+sequenceDiagram
+    participant w as Обёртка
+    participant k as FlowKit
+    participant a as Агент
+    w->>k: watchlist --all
+    k-->>w: paths и declared_in
+    Note over w: следит за обоими списками
+    Note over w: изменился файл из declared_in
+    w->>k: watchlist --all
+    Note over w: изменился любой файл
+    w->>k: changed путь
+    k-->>w: changed, text и метка ответа
+    w->>a: text
+    w->>k: ack с меткой
 ```
 
-<!-- output -->
-```
-[] 1
-no signal
-signal
-```
+Схема показывает весь цикл. Обёртка не заглядывает в файлы, не гадает по списку, что случилось, и не придерживает отчёт из-за того, что путь кажется неважным. Перед шагом 3 ей можно немного подождать, чтобы редактор закончил сохранять.
 
-The first line is the whole list of a session that is bound to nothing. The registration by `planner` does not concern it. Its own `follow` does, so the wrapper learns that it has to ask for a new list.
+Сбой на любом шаге ничего не теряет. Несообщённое событие ждёт, пока ему не исполнятся [сутки](events.md), и его принесёт следующий `changed` с любым путём. Устаревший список стоит времени, а не новостей, если за сигнальным файлом следят.
 
-### Rules that come without a command are noticed late
+## Плагин для Claude Code
 
-A session that is bound to a note only because it wrote it watches neither `map.yaml` nor `instance.yaml`. When somebody gives this note a rule by editing one of these files, or a new version of the extension brings a rule for its type, no file of `declared_in` changes. The note is on the list from the next time the wrapper asks. `describe --on-change` has no such delay, and neither has a session that follows the instance, for the two files.
+Вводный текст в начале сессии и каждый ответ хуку `FileChanged` могут дать Claude Code новый список — `watchPaths`. Плагин заполняет его по шагам 1 и 2. Второй обработчик `FileChanged` работает в фоне с `asyncRewake`: ждёт 1,5 секунды, дожидается очереди, чтобы обработчики одной сессии шли по одному, запускает `changed` и будит агента с текстом. Как части работают вместе — в [пути изменения до спящей сессии](../architecture/events.md).
 
-## What a wrapper has to do
+Не проверено одно. Документация Claude Code не говорит, следит ли она за папкой из `watchPaths`, и никто этого не пробовал. Если нет, файл, только сохранённый в папку с правилом, никого не разбудит. Его найдёт следующий `changed` по другому поводу или следующий `wait` следящей сессии. Новый файл, который кто-то зарегистрировал, от этого не зависит: меняется сигнальный файл.
 
-1. At the start of a session run `watchlist --all` with the key of this session and watch the files of both lists.
-2. When a file changes that is under `declared_in`, run `watchlist --all` again and replace what is watched. After a change of another file there is no need to ask.
-3. When any of the files changes, run `changed <path>` with the key of the session. If `changed` is `true`, give `text` to the agent and confirm with `ack <token>` after it was written.
-4. If `changed` is `false`, do nothing. This is the usual case: a map changes often, and the session's own edits touch its files too.
-5. Do not run two of these for one session at the same time. Both would get the same events before either of them is confirmed, and the agent would be told twice.
+У Codex нет хука на изменение файлов, поэтому его плагин список не спрашивает. Что где работает — в [сравнении сред](environments.md).
 
-A wrapper must not look into the files, compare them with the list to guess what happened, or keep back a report because the path seems unimportant. It may wait a moment before step 3, so that an editor has finished saving.
+## Отказы
 
-Nothing is lost when a step fails. An event that was not told waits until it is [a day old](events.md), and the next `changed` for any path brings it. A list that is out of date costs time, not news, as long as the signal file is watched.
-
-## What the plugin for Claude Code does
-
-The entry for the start of a session and every answer to the hook `FileChanged` can give Claude Code a new list, `watchPaths`. The plugin fills it as in steps 1 and 2. A second handler of `FileChanged` runs in the background with `asyncRewake`: it waits 1.5 seconds, takes a turn, so that several handlers of one session run one after the other, runs `changed`, and wakes the agent with the text. How the parts work together is described in [How does a change reach a session that is asleep](../architecture/events.md).
-
-One thing is open. The documentation of Claude Code does not say whether a folder in `watchPaths` is watched, and nobody has tried it. If it is not, a file that is only saved into a folder with a rule wakes nobody. It is found by the next `changed` for another reason or by the next `wait` of a session that follows the instance. A new file that somebody registers does not depend on this, because the signal file changes.
-
-Codex has no hook for changed files, so its plugin does not ask for the list. What works in which environment is compared in [What works by itself in Claude Code, in Codex and in a shell](environments.md).
-
-## What is refused
-
-| Code | When |
+| Код | Когда |
 |---|---|
-| `invalid_session` | No session key, or a malformed one |
-| `project_not_approved` | The project was not approved on this machine |
-| `schema_validation` | `--limit` outside 1 to 1000, or a negative `--offset` |
+| `invalid_session` | Нет ключа сессии или он составлен неверно |
+| `project_not_approved` | Проект не разрешён на этой машине |
+| `schema_validation` | `--limit` вне 1–1000 или отрицательный `--offset` |
 
-An instance that cannot be loaded, or whose map cannot be read, is no reason to refuse. What binds the session to it is missing from the lists until it is repaired. A wrapper that gets an error keeps watching what it watched.
+Экземпляр, который не загружается или чью карту не прочитать, не повод для отказа: того, что привязывает к нему сессию, нет в списках, пока его не починят. Получив ошибку, обёртка следит за прежним.
 
-## What would show that the contract is broken
+## Как увидеть нарушение
 
-- A session bound to nothing gets a list with more than its signal file.
-- An event for the session is written, and its signal file stays as it was.
-- `describe --on-change` covers a note that the session wrote, or somebody takes its work over, and its signal file stays as it was.
-- A note with a rule in a followed instance is edited, and neither its path nor its folder was on the list.
+- Непривязанная сессия получила в списке больше одного сигнального файла.
+- Заметку с правилом в отслеживаемом экземпляре изменили, а ни её пути, ни её папки в списке не было.

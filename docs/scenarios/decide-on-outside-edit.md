@@ -1,8 +1,17 @@
-# What happens when I edit a note myself?
+# Что происходит, когда я сам правлю заметку?
 
-Edit it with any editor; nothing is blocked and nothing is overwritten. The next session that looks at the instance sees that the text is not the registered one, and that it did not make the change itself. It does not take your text into the map on its own: it shows you the difference and you choose. **Accept** registers your text as the next edition, **revert** puts the registered text back, and you can also **leave** it as it is. When you accept, the instances whose notes rely on this one get a notice.
+Правьте в любом редакторе: ничего не блокируется и не перезаписывается. Следующая сессия, заглянувшая в экземпляр, увидит, что текст не тот, что зарегистрирован, и что меняла его не она. Сама она ваш текст в карту не берёт: показывает разницу, а выбираете вы. **Принять** (`accept`) — ваш текст станет следующей редакцией. **Отменить** (`revert`) — вернётся зарегистрированный текст. Можно и **оставить** всё как есть.
 
-The participants are the owner and the agent of a later session. The starting state: a decision in `robotics.arm` rests on edition 1 of a survey in `robotics`, the link is pinned as `robotics:обзор-dds@1`. It was made as in [writing and linking notes](write-and-link-notes.md).
+```mermaid
+flowchart TB
+    edit["Вы поправили файл"] --> found["Новая сессия видит<br>чужую правку"]
+    found --> ask{"Что вы решили?"}
+    ask -->|"accept"| next["Новая редакция,<br>зависимые получают уведомление"]
+    ask -->|"revert"| back["Файл снова как<br>в зарегистрированном тексте"]
+    ask -->|"ничего"| keep["Карта не меняется,<br>следующая сессия спросит снова"]
+```
+
+Участвуют владелец и агент более поздней сессии. Решение в `robotics.arm` опирается на редакцию 1 обзора в `robotics`, ссылка закреплена: `robotics:обзор-dds@1`. Как это сделано — в [записи и связывании заметок](write-and-link-notes.md).
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -17,9 +26,9 @@ flowkit register robotics.arm решения
 flowkit link robotics.arm бюджет-задержки based_on robotics:обзор-dds@1
 -->
 
-## You edit, the next session notices
+## Вы правите, следующая сессия замечает
 
-You add a line to the survey and close the editor. Later a new session starts. Here `tomorrow` is the key of that session.
+Вы дописали строку в обзор и закрыли редактор. Позже начинается новая сессия; `tomorrow` — это её ключ сессии.
 
 <!-- run -->
 ```sh
@@ -37,7 +46,7 @@ flowkit open --session tomorrow
 - `robotics` — 1 changed outside this session
 ```
 
-The agent finds out which file:
+Агент выясняет, какой это файл:
 
 <!-- run -->
 ```sh
@@ -55,7 +64,7 @@ instances:
     outside: true
 ```
 
-`outside: true` marks an edit that somebody else made. Trying to register it is refused, and the refusal carries the difference and the three answers, so the agent can put them in front of you:
+`outside: true` — правку сделал кто-то другой. Регистрация такого файла отказывает и несёт разницу и три варианта ответа, чтобы агент показал их вам:
 
 <!-- run: fails -->
 ```sh
@@ -76,11 +85,11 @@ error:
 ...
 ```
 
-Up to 40 lines of the difference are shown; `diff_lines_not_shown` counts the rest.
+Показываются до 40 строк разницы, остальные считает `diff_lines_not_shown`.
 
-## Accept
+## Принять
 
-You answer "оставь как есть у меня, это правда". The agent runs:
+Вы отвечаете «оставь как есть у меня, это правда». Агент выполняет:
 
 <!-- run -->
 ```sh
@@ -102,57 +111,11 @@ notes:
     pinned: 1
 ```
 
-The note has a new edition. Its id and its links stay. `dependents` names the notes that link to it, with the edition each pinned: the decision still relies on edition 1.
+У заметки новая редакция, имя и ссылки прежние. `dependents` называет заметки, ссылающиеся на неё, и редакцию, на которой закреплена каждая: решение всё ещё опирается на редакцию 1. Это надо проверить: [что делать с уведомлением](check-notice.md).
 
-## The notice for those who rely on it
+## Если нужен прежний текст
 
-`robotics.arm` now has a notice. It is shown to every session that enters the instance, and counted in the project entry, until somebody has checked the relying note and confirmed it.
-
-<!-- run -->
-```sh
-flowkit open robotics.arm --session tomorrow
-```
-
-<!-- output -->
-```
-...
-## Notices
-
-These notes got new texts. Check whether the notes that rely on them are still right, then run `notices robotics.arm --ack`.
-
-- `robotics:обзор-dds` changed, edition 1 → 2; `бюджет-задержки` relies on it
-...
-```
-
-The agent reads both texts. `flowkit read robotics.arm robotics:обзор-dds@1` gives the file of the edition that the decision relied on, `flowkit read robotics.arm robotics:обзор-dds` the current one. If the decision still holds, the pin is moved to the edition it was checked against; if it does not, the decision is revised. Then the notice is confirmed.
-
-<!-- run -->
-```sh
-flowkit unlink robotics.arm бюджет-задержки based_on robotics:обзор-dds@1
-flowkit link robotics.arm бюджет-задержки based_on robotics:обзор-dds@2
-flowkit notices robotics.arm --ack
-```
-
-<!-- output -->
-```
-...
-notices:
-- target: robotics:обзор-dds
-  from: 1
-  to: 2
-  notes:
-  - note: бюджет-задержки
-    relation: based_on
-    pinned: 1
-  text: '`robotics:обзор-dds` changed, edition 1 → 2; `бюджет-задержки` relies on it'
-acknowledged: true
-```
-
-The goal is reached: the map holds your text as edition 2, the decision was checked against it, and `flowkit notices robotics.arm` lists nothing. Several changes before the confirmation make one notice, from the first edition to the last. `--ack` confirms all notices of the instance at once, for every session. Who is told and how notices follow renamed notes is [in the contract](../contracts/dependents.md).
-
-## If you want it back instead
-
-The same start, but you say the line was a mistake. `revert` restores the registered text and drops every change since, so it is run only after you agreed. Here you add one more line, and a session that has not seen this instance yet reverts it:
+Начало то же, но вы говорите, что строка была ошибкой. `revert` восстанавливает зарегистрированный текст и выбрасывает всё, что изменено после, поэтому его запускают только с вашего согласия. Здесь вы дописываете ещё одну строку, а отменяет её сессия, которая этого экземпляра ещё не видела:
 
 <!-- run -->
 ```sh
@@ -181,18 +144,18 @@ DDS передаёт сообщения без брокера. Задержка 
 Проверено на CycloneDDS.
 ```
 
-The line accepted before stays: it is part of the registered text. No edition is made and no notice. `revert` also restores a file that was deleted. It needs the copy of the registered text that FlowKit keeps in `.flowkit/` on this machine; without one, for example after a clone, it refuses with `no_shadow` and changes nothing. Then take the text from git, or accept the current one.
+Строка, принятая раньше, остаётся: она часть зарегистрированного текста. Новой редакции и уведомления нет. `revert` восстанавливает и удалённый файл. Ему нужна копия зарегистрированного текста, которую FlowKit держит в `.flowkit/` на этой машине. Без неё, например после клонирования, он отвечает отказом `no_shadow` и ничего не меняет. Тогда возьмите текст из git или примите текущий.
 
-If you choose to leave the file as it is, nothing happens: the map stays at the registered text, search on this machine keeps finding that text, and the next session asks again.
+Если оставить файл как есть, ничего не происходит: карта хранит зарегистрированный текст, поиск на этой машине находит его же, а следующая сессия спросит снова.
 
-## Which edits count as yours
+## Какие правки считаются вашими
 
-A session takes a text for somebody else's when it already differs at the first time the session looks at the instance, for example when its project entry is given, or right before the agent edits the file. What the session finds changed later it takes for its own work, and so it does with notes that it registered before it first looked. So:
+Сессия считает текст чужим, если он отличался уже при первом её взгляде на экземпляр: когда выдаётся вводный текст проекта или прямо перед тем, как агент правит файл. То, что изменилось позже, она считает своей работой, как и заметки, зарегистрированные ею до первого взгляда. Отсюда:
 
-- An edit you made before the session got the project entry is asked about. The plugins give that entry at the start. Without a plugin, a session that registers a note by name before it has looked at anything takes your edit in without asking, so its first command has to be `flowkit open`.
-- An edit you make while the session is running is caught when the agent is about to edit that note: the plugin stops the edit once and shows the difference (seen live in Claude Code; Codex has not been checked live). Without a plugin, and for files the agent does not edit, a later `register` of that file by the running session takes your text without asking.
-- A file with a [change rule](../concepts/change-rule.md) is the exception: there your edit is expected, and FlowKit [takes it in](answer-in-file.md).
+- О правке, сделанной до того, как сессия получила вводный текст проекта, спросят. Плагины выдают его в начале. Без плагина сессия, которая регистрирует заметку по имени, ещё никуда не заглянув, заберёт вашу правку молча, поэтому её первая команда должна быть `flowkit open`.
+- Правка во время идущей сессии ловится, когда агент собирается править эту заметку: плагин один раз останавливает правку и показывает разницу (проверено вживую в Claude Code; в Codex вживую не проверялось). Без плагина и для файлов, которые агент не правит, более поздний `register` этой сессии возьмёт ваш текст без вопроса.
+- Файл с [правилом на изменение](../concepts/change-rule.md) — исключение: там вашу правку ждут, и FlowKit [берёт её сам](answer-in-file.md).
 
-The marks of outside edits are kept in `.flowkit/` of the project on this machine; they are not in git. When the plugin stops the first edit of a changed note, the agent asks you in the conversation and, after your answer, accepts or reverts and repeats the edit. An agent that repeats the edit without asking gets `changed_outside` at the registration that follows. The exact rules of statuses and marks are [in the contract of change detection](../contracts/change-detection.md), what `accept` and `revert` refuse [in the contract of registration](../contracts/registration.md).
+Пометки о чужих правках лежат в `.flowkit/` проекта на этой машине, в git их нет. Когда плагин останавливает первую правку изменённой заметки, агент спрашивает вас в разговоре и после ответа принимает или отменяет и повторяет правку. Агент, повторивший правку без вопроса, получит `changed_outside` на следующей регистрации.
 
-A note that you moved after editing it is accepted under its new path with `flowkit accept <instance> <new path> --moved-from <old path>` ([moving notes](move-or-delete-note.md)).
+Точные правила статусов и пометок — [в контракте об обнаружении изменений](../contracts/change-detection.md), отказы `accept` и `revert` — [в контракте о регистрации](../contracts/registration.md). Заметку, которую вы поправили и перенесли, принимают под новым путём: `flowkit accept <instance> <new path> --moved-from <old path>` ([перенос заметок](move-or-delete-note.md)).

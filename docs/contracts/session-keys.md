@@ -1,20 +1,20 @@
-# Which key does a session have?
+# Какой ключ у сессии?
 
-A session key is the name under which FlowKit remembers what one conversation has received, seen and claimed. In Claude Code and Codex the plugin supplies it. In a shell it is `--session`, else `FLOWKIT_SESSION`, else a key derived from the surrounding Claude Code session or terminal. If nothing of this is there, all commands of the user share one key, and `open` warns. Every conversation, and every subagent, needs a key of its own, the same one for all its commands.
+Ключ сессии — имя, под которым FlowKit помнит, что один разговор получил, видел и взял на себя. В Claude Code и Codex его даёт плагин. В оболочке это `--session`, иначе `FLOWKIT_SESSION`, иначе ключ из окружающей сессии Claude Code или из терминала. Если нет ничего из этого, все команды пользователя делят один ключ, и `open` предупреждает. Каждому разговору и каждому субагенту нужен свой ключ, один на все его команды.
 
-A key is a text of 1 to 256 printable characters without spaces. It is no secret and proves nothing: whoever gives a key acts as that session. [What a session is](../concepts/session.md) explains what is kept under it.
+Ключ — от 1 до 256 печатных знаков без пробелов. Он не секрет и ничего не доказывает: кто назвал ключ, тот и действует как эта сессия. Что под ним хранится, объясняет [понятие о сессии](../concepts/session.md).
 
-## In a shell
+## В оболочке
 
-The first source that gives something decides:
+Берётся первый источник, который что-то даёт:
 
-| Order | Source | Key |
+| Порядок | Источник | Ключ |
 |---|---|---|
-| 1 | `--session <key>` | The given text, also an empty one, which is refused |
-| 2 | Variable `FLOWKIT_SESSION`, if not empty | Its value |
-| 3 | Variable `CLAUDE_CODE_SESSION_ID`, which Claude Code sets in its shells | `claude:<session id>`, the same key as that of the tools of the main agent |
-| 4 | The terminal | `terminal:<process id>-<start time>` of the first process of the terminal session. All commands in one terminal window share it, also in pipes |
-| 5 | Nothing of this | `user:<user id>`, shared by all such commands of the user in the project |
+| 1 | `--session <key>` | Переданный текст, даже пустой (его отвергнут) |
+| 2 | Переменная `FLOWKIT_SESSION`, если не пуста | Её значение |
+| 3 | Переменная `CLAUDE_CODE_SESSION_ID`, которую Claude Code ставит в своих оболочках | `claude:<session id>`, тот же ключ, что у инструментов главного агента |
+| 4 | Терминал | `terminal:<process id>-<start time>` первого процесса терминальной сессии. Один на все команды окна, в том числе в конвейерах |
+| 5 | Ничего из этого | `user:<user id>`, общий для всех таких команд пользователя в проекте |
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -23,7 +23,7 @@ flowkit config search.semantic off
 flowkit connect core robotics --description "Робототехника"
 -->
 
-Two conversations with different keys do not disturb each other. Each gets the project entry before its first instance:
+Два разговора с разными ключами друг другу не мешают. Каждый получает вводный текст проекта перед своим первым экземпляром:
 
 <!-- run -->
 ```sh
@@ -43,7 +43,7 @@ flowkit open robotics --session review | grep '^# '
 # robotics
 ```
 
-A malformed key is refused before the command does anything:
+Неверный ключ отвергается раньше, чем команда что-то сделает:
 
 <!-- run: fails -->
 ```sh
@@ -58,73 +58,73 @@ error:
   details: {}
 ```
 
-The order also tells where a key comes from that nobody expected. `FLOWKIT_SESSION` in a profile of the shell gives all terminals one key. An agent whose tool calls have no terminal and no variable falls to the last line of the table: it shares its memory with every other agent of that kind. `open` then writes to standard error:
+Порядок объясняет и неожиданные ключи. `FLOWKIT_SESSION` в профиле оболочки даёт всем терминалам один ключ. Агент, у чьих вызовов нет ни терминала, ни переменной, попадает в последнюю строку таблицы и делит память со всеми такими же. Тогда `open` пишет в стандартный поток ошибок:
 
 ```
 flowkit: no --session was given, so texts that any conversation received under the shared key user:1000 are left out. Pass --session KEY, or --full to get everything.
 ```
 
-## As a tool
+## Для инструментов
 
-For a call to the [MCP server](mcp-server.md) the first of these counts:
+Для вызова [сервера MCP](mcp-server.md) берётся первое из:
 
-1. With `flowkit mcp codex`: the thread that Codex attaches to the call, as `codex:<thread>`.
-2. The argument `_session`.
-3. With `flowkit mcp claude`: `CLAUDE_CODE_SESSION_ID` of the process that runs the server, as `claude:<session id>`.
-4. `FLOWKIT_SESSION` of this process.
-5. A random key `mcp:<uuid>` for the connection.
+1. При `flowkit mcp codex`: тред, номер которого Codex прикладывает к вызову, как `codex:<thread>`.
+2. Аргумент `_session`.
+3. При `flowkit mcp claude`: `CLAUDE_CODE_SESSION_ID` процесса сервера, как `claude:<session id>`.
+4. `FLOWKIT_SESSION` этого процесса.
+5. Случайный ключ `mcp:<uuid>` на всё соединение.
 
-| Environment | Main agent | Subagent |
+| Среда агента | Главный агент | Субагент |
 |---|---|---|
-| Claude Code with the plugin | `claude:<session id>` | `claude:<session id>:<agent id>` |
-| Codex with the plugin | `codex:<thread>` | `codex:<agent id>` |
+| Claude Code с плагином | `claude:<session id>` | `claude:<session id>:<agent id>` |
+| Codex с плагином | `codex:<thread>` | `codex:<agent id>` |
 
-In Claude Code a hook writes `_session` into every call of a FlowKit tool. It also replaces a value that the agent put there, and the agent never sees a key. This is needed because the server outlives a conversation: after `/clear` its own variable still names the old one. In Codex the text at the start of a session or subagent names the key, and the agent passes it as `_session`. The behaviour in Codex follows its documented messages and has not been checked in a running Codex.
+В Claude Code хук вписывает `_session` в каждый вызов инструмента FlowKit. Значение, подставленное агентом, он заменяет, и агент ключа не видит. Так нужно, потому что сервер живёт дольше разговора: после `/clear` его переменная всё ещё называет старый. В Codex ключ называется в тексте при старте сессии или субагента, и агент сам передаёт его в `_session`. Поведение в Codex следует его описанным сообщениям и на работающем Codex не проверено. Номера треда в вызове в документации Codex нет: этот путь покрыт только тестами.
 
-An agent never invents `_session`. If it was told no key, it leaves the argument out.
+Агент никогда не выдумывает `_session`. Если ключа ему не дали, аргумент он не передаёт.
 
-## A subagent needs a key of its own
+## Субагенту нужен свой ключ
 
-With the key of its caller a subagent would miss every text the caller has already read, and the two would count as one in everything that is compared between sessions. As tools the plugins take care of this. In a shell they cannot: the shell of a Claude Code subagent carries the variable of the whole session, so FlowKit cannot tell the two apart. A subagent that uses the command line passes `--session` with a key of its own, the one its caller chose for the [assignment](assignments.md) if there is such a key.
+С ключом заказчика субагент не получил бы текстов, уже прочитанных заказчиком, и оба считались бы одним во всём, что сравнивается между сессиями. Для инструментов это делают плагины. В оболочке они не могут: оболочка субагента Claude Code несёт переменную всей сессии, и FlowKit их не различает. Субагент с командной строкой передаёт `--session` со своим ключом — тем, который заказчик выбрал для [поручения](assignments.md), если выбрал.
 
-A [program](programs.md) gets a key from FlowKit when it is started and uses it for its commands.
+[Программа](programs.md) получает ключ от FlowKit при запуске (`program:<address>.<program>`) и ходит с ним в свои команды.
 
-## Which commands use the key
+## Каким командам нужен ключ
 
-| Commands | For what |
+| Команды | Зачем |
 |---|---|
-| `open`, `reset`, `ack` | [Which texts were received](delivery.md) |
-| `state`, `set`, `reopen`, `move` | Which values the session has seen, so that it [does not overwrite](set-state.md) newer ones |
-| `follow`, `unfollow`, `watchlist`, `wait`, `changed` | [What the session is bound to](bindings.md) and has been told |
-| `check`, `register`, `accept`, `revert` | [Whose edit it is](change-detection.md) |
-| `assignments.*`, `call` | Who gave or claimed an [assignment](assignments.md) |
-| `brief` | Only checks that the key is well formed |
+| `open`, `reset`, `ack` | [Какие тексты получены](delivery.md) |
+| `state`, `set`, `reopen`, `move` | Какие значения сессия видела, чтобы [не затереть](set-state.md) более новые |
+| `follow`, `unfollow`, `watchlist`, `wait`, `changed` | [К чему сессия привязана](bindings.md) и что ей сказано |
+| `check`, `register`, `accept`, `revert` | [Чья это правка](change-detection.md) |
+| `assignments.*`, `call` | Кто дал или взял [поручение](assignments.md) |
+| `brief` | Только проверяет, что ключ составлен верно |
 
-Commands that only read the project, such as `map`, `search` and `status`, give the same answer to every session. Some of them do not even look whether the key is well formed.
+Команды, которые лишь читают проект, например `map`, `search` и `status`, отвечают всем одинаково. Некоторые даже не смотрят, верно ли составлен ключ.
 
-## A new conversation under an old key
+## Новый разговор под старым ключом
 
-A new conversation should have a new key. If the old one cannot be avoided, for example in the same terminal, `flowkit reset` makes `open` give all texts again. It does not make the session new. These things stay with the key:
+Новому разговору нужен новый ключ. Если без старого не обойтись, например в том же терминале, `flowkit reset` заставит `open` отдать все тексты заново. Новой сессией она от этого не станет. Под ключом остаются:
 
-- the values of works that it has seen, so `set` may accept a change on the basis of a value only the former conversation knew;
-- the notes and works it is bound to, and what it has been told of them;
-- the decision which edits were made outside the session;
-- assignments it has given or claimed.
+- виденные значения работ, так что `set` может принять изменение, опирающееся на значение, известное только прежнему разговору;
+- заметки и работы, к которым сессия привязана, и что ей о них сказано;
+- решение, какие правки сделаны извне;
+- данные или взятые поручения.
 
-They are kept for each project separately, in `.flowkit` on this machine. The same key in another project or on another machine is a new session.
+Всё это хранится отдельно для каждого проекта, в `.flowkit` на этой машине. Тот же ключ в другом проекте или на другой машине — новая сессия.
 
-## What goes wrong with a shared key
+## Если ключ общий
 
-| Sign | Cause |
+| Признак | Причина |
 |---|---|
-| `open <instance>` begins without `# Working with FlowKit`, and the agent does not know the rules of FlowKit | Another conversation received them under this key |
-| `check` does not call an edit `outside` although somebody else made it | It was first seen under this key |
-| A session hears of changes to notes it never opened | The other conversation is bound to them |
+| `open <instance>` начинается без `# Working with FlowKit`, и агент не знает правил FlowKit | Их под этим ключом получил другой разговор |
+| `check` не называет чужую правку `outside` | Под этим ключом её уже видели впервые |
+| Сессия слышит об изменениях заметок, которые не открывала | К ним привязан другой разговор |
 
-`flowkit open --full` gives the missing texts at once. After that both conversations should pass keys of their own.
+`flowkit open --full` сразу отдаст недостающее. Потом обоим разговорам стоит передавать свои ключи.
 
-## Refusals
+## Отказы и проверка
 
-`invalid_session` is the only code about the key itself. The command has done nothing, and the call may be repeated with a correct key. A key that is well formed but wrong is never noticed: FlowKit cannot know which conversation is speaking.
+`invalid_session` — единственный код о самом ключе. Команда ничего не сделала, вызов можно повторить с верным ключом. Верно составленный, но чужой ключ никто не заметит: FlowKit не может знать, какой разговор говорит.
 
-To see a mix-up, run `flowkit open <instance> --json` with a key that was never used. `delivered` must begin with `context:core:0`. If it does not, the command has received another key than you think.
+Чтобы увидеть путаницу, запустите `flowkit open <instance> --json` с ещё не использованным ключом. `delivered` должен начинаться с `context:core:0`. Если нет, команда получила не тот ключ, что вы думаете.

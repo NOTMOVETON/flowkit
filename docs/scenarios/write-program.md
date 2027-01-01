@@ -1,12 +1,12 @@
-# How do I write a program that keeps running?
+# Как написать программу, которая продолжает работать?
 
-Declare it under `programs` in `extension.yaml` with a description and the command line that starts it. A person starts it with `flowkit run <instance> <program>` or keeps it running as a service; agents see that it exists and cannot start it. The program runs in the folder of the instance with the environment of that person, finds the project in `FLOWKIT_*` variables, and reads and changes the project only through the `flowkit` command. An operation answers one call and ends; a program is for what keeps running, such as a page in the browser or something that fetches mail ([operation or program](../concepts/operation-and-program.md)). An extension has no schedules.
+Объявите её в `extension.yaml` под `programs`: описание и командная строка запуска. Запускает её человек командой `flowkit run <instance> <program>` или держит службой; агент видит, что программа есть, а запустить её не может. Она работает в папке экземпляра с окружением этого человека, узнаёт проект из переменных `FLOWKIT_*` и читает и меняет его только командой `flowkit`. Операция отвечает на один вызов и завершается; программа нужна тому, что продолжает работать: странице в браузере или приёму почты ([операция или программа](../concepts/operation-and-program.md)). Расписаний у расширений нет.
 
-The author of `decisions` wants a page that shows the open questions, and a way to put a question in from outside, so that an agent hears of it.
+Автору `decisions` нужна страница с открытыми вопросами и способ подать вопрос снаружи так, чтобы агент о нём узнал.
 
-## Starting state
+## С чего начинаем
 
-The extension has a skill `decide` and no programs.
+У расширения есть навык `decide`, программ нет.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -15,9 +15,9 @@ mkdir -p extensions/decisions/instructions extensions/decisions/programs
 printf '# Decide\n\nCompare the options and recommend one.\n' > extensions/decisions/instructions/decide.md
 -->
 
-## The program
+## Сама программа
 
-The program is an ordinary script. It may use any interpreter and packages that the person has. This one is written for the Python of the standard library:
+Это обычный скрипт. Интерпретатор и пакеты — любые из тех, что есть у человека. Здесь хватает стандартной библиотеки Python:
 
 <!-- file: extensions/decisions/programs/board.py -->
 ```python
@@ -108,13 +108,13 @@ state:
   works: core.works
 ```
 
-- **`description`** is what a person reads before they start or approve the program.
-- **`run`** is the command line as a list of words. No shell reads it. A word with a slash or ending in `.py` is a file of the extension; `python3` is looked up like any program.
-- **`url`** is optional and says where the program can be seen. `{{settings.<name>}}` in it inserts a [setting](define-brief-and-result.md), for example a port that the owner may change.
+- `description` человек читает перед тем, как запустить или разрешить программу.
+- `run` — командная строка списком слов. Оболочка её не читает. Слово со слешем или с `.py` на конце означает файл расширения; `python3` ищется как обычная программа.
+- `url` необязателен и говорит, где программу видно. `{{settings.<name>}}` в нём подставляет [настройку](define-brief-and-result.md), например порт, который может менять владелец.
 
-A program may also list [`secrets`](use-secret-in-extension.md), and `several: true` allows a second one beside the first; without it a second start is refused with `program_running`. The exact rules are in [what may stand in extension.yaml](../contracts/extension-yaml.md).
+Программа может перечислить и [`secrets`](use-secret-in-extension.md). `several: true` разрешает запустить вторую рядом с первой; без него второй запуск получает `program_running`. Точные правила — в [том, что бывает в extension.yaml](../contracts/extension-yaml.md).
 
-`validate` checks that the files of the command line exist. There is a typing mistake above:
+`validate` проверяет, что файлы из командной строки есть. Выше допущена опечатка:
 
 <!-- run: fails -->
 ```sh
@@ -129,7 +129,7 @@ error:
 ...
 ```
 
-## Connect and see it
+## Подключите и посмотрите
 
 <!-- run -->
 ```sh
@@ -152,11 +152,11 @@ programs:
   problem: code_not_approved
 ```
 
-`programs` is what an agent sees: what there is, whether it runs, where to look, and the command for a person. The entry of the instance names the programs too.
+`programs` — то, что видит агент: какие программы есть, работают ли они, где смотреть и какой командой их запускает человек. Вводный текст экземпляра тоже называет программы.
 
-## A person starts it
+## Запускает человек
 
-A program is code of the extension, so a person has to approve it first:
+Программа — код расширения, поэтому сначала человек должен его разрешить:
 
 <!-- run: fails -->
 ```sh
@@ -170,7 +170,7 @@ error:
 ...
 ```
 
-After `flowkit approve --path` for the working folder, or `flowkit install` for an installed version, the person starts it in a terminal. An agent gets `human_required` ([commands for a person](../contracts/human-commands.md)). Here a second session, `agent`, first follows the instance; then the person runs the program with `--add`. Words after `--` go to the program:
+После `flowkit approve --path` для расширения в рабочем режиме или `flowkit install` для установленной версии человек запускает программу в терминале. Агент получает `human_required` ([команды для человека](../contracts/human-commands.md)). Здесь вторая сессия, `agent`, сначала привязывается к экземпляру через `follow`, потом человек запускает программу с `--add`. Слова после `--` достаются самой программе:
 
 <!-- run -->
 ```sh
@@ -194,9 +194,9 @@ Work `works.dds` of `choices` (Какой DDS взять?) is new.
 If you were waiting for this, continue with it. Otherwise tell the person about it in one line and go on with your current task.
 ```
 
-The agent heard of the new work. That is how a program hands something to an agent: it creates a work with `set`, or saves a note into a folder with a [change rule](react-to-changed-note.md) and registers it. A change of a record of a records part does not reach anybody by itself. The sessions that hear are those bound to the instance, so say in your `entry` or in a skill when to run `flowkit follow` ([what a session hears](../contracts/bindings.md)). FlowKit itself adds to the entry of an instance with programs that `follow` exists, but not when your method needs it.
+Агент узнал о новой работе. Так программа и передаёт что-то агенту: создаёт работу через `set` или сохраняет заметку в папку с [правилом на изменение](react-to-changed-note.md) и регистрирует её. Изменение записи в обычной части состояния само ни до кого не доходит. Слышат сессии, привязанные к экземпляру, поэтому в `entry` или в навыке напишите, когда вызывать `flowkit follow` ([что слышит сессия](../contracts/bindings.md)). FlowKit сам добавляет во вводный текст экземпляра с программами, что `follow` существует, но не знает, когда он нужен вашему методу.
 
-The page can be checked without the server:
+Страницу можно проверить и без сервера:
 
 <!-- run -->
 ```sh
@@ -208,63 +208,6 @@ flowkit run choices board -- --print
 <!doctype html><meta charset=utf-8><h1>choices</h1><ul><li>Какой DDS взять?</ul>
 ```
 
-Without arguments the program serves the page on `127.0.0.1` until Ctrl-C. The goal is reached: the person opens `http://127.0.0.1:8322/` and sees the questions, read from the instance for every request.
+Без аргументов программа отдаёт страницу на `127.0.0.1` до Ctrl-C. Цель достигнута: человек открывает `http://127.0.0.1:8322/` и видит вопросы, которые читаются из экземпляра при каждом запросе.
 
-## What the program gets
-
-To see what FlowKit hands to a program, run one that prints it:
-
-<!-- run -->
-```sh
-cat > extensions/decisions/programs/env.py <<'P'
-import os
-for name in sorted(os.environ):
-    if name.startswith("FLOWKIT_") and name != "FLOWKIT_HOME":
-        print(name, "=", os.environ[name])
-print("folder", os.getcwd())
-P
-sed -i 's/programs\/board.py/programs\/env.py/' extensions/decisions/extension.yaml
-flowkit run choices board
-```
-
-<!-- output -->
-```
-...
-FLOWKIT_EXTENSION_FOLDER = /home/you/wiki/extensions/decisions
-FLOWKIT_INSTANCE = choices
-FLOWKIT_INSTANCE_FOLDER = /home/you/wiki/choices
-FLOWKIT_PROJECT_ROOT = /home/you/wiki
-FLOWKIT_SESSION = program:choices.board
-FLOWKIT_SETTINGS = {}
-folder /home/you/wiki/choices
-```
-
-`FLOWKIT_SETTINGS` holds the settings in effect as a JSON object; it is empty here because no skill declares one. `FLOWKIT_BIN`, left out above, is the full path of the `flowkit` program, and `FLOWKIT_SECRET_...` are the secrets the program lists. All other variables, the terminal and the packages are those of the person, and there is no time limit. The exact guarantees are in [what `run` gives a program](../contracts/programs.md).
-
-## Rules for the author
-
-- Work in the project only with `$FLOWKIT_BIN <command> --root "$FLOWKIT_PROJECT_ROOT" --json`, and never edit maps or state files yourself. The session key in the environment marks the work as that of the program, so it is merged with the work of agents like any other.
-- End on Ctrl-C and on SIGTERM; the service manager stops a program with a signal. The exit code reaches the shell.
-- A page that listens on `127.0.0.1` can be opened by every user and every program of the machine. Show nothing there that you would not show them, and take no changes from it that you would not take from them.
-- The output of a program is not filtered: print no secret.
-
-A misspelled program name is refused with the names there are:
-
-<!-- run: fails -->
-```sh
-flowkit run choices bord
-```
-
-<!-- output -->
-```
-error:
-  code: unknown_program
-  message: decisions has no program 'bord'.
-  details:
-    program: bord
-    instance: choices
-    known:
-    - board
-```
-
-How the owner runs it, keeps it running after a restart and stops it is in [starting the page of an extension](run-program.md) and [keeping a program running](keep-program-running.md). A larger page with works and a queue is `examples/extensions/reading-list/programs/board.py` of the FlowKit repository.
+Что достаётся программе при запуске и каких правил держаться автору, сказано в заметке [«Что получает программа?»](program-environment.md). Как владелец запускает программу и держит её после перезагрузки: [запуск страницы расширения](run-program.md), [постоянная работа](keep-program-running.md). Страница побольше, с работами и очередью, лежит в `examples/extensions/reading-list/programs/board.py` репозитория FlowKit.

@@ -1,10 +1,26 @@
-# What does an operation receive, and what may it return?
+# Что получает операция и что она может вернуть?
 
-An operation is a Python file of an extension that answers one request. FlowKit starts it as a process of its own, gives it one JSON object on standard input with `inputs`, `state` and `system`, and expects one JSON object on standard output with `result` and, if it wants to change something, `state` and `files`. FlowKit checks both sides against contracts, and stores a new state only when the whole answer is right. An operation is started by `flowkit call` or by a [change rule](change-rules.md), in both cases only after a person [approved the code](approvals.md).
+Операция — это файл на Python из расширения, который отвечает на один вызов. FlowKit запускает его отдельным процессом, подаёт на стандартный ввод один объект JSON с `inputs`, `state` и `system` и ждёт на стандартном выводе один объект JSON с `result`, а при изменениях — ещё `state` и `files`. Обе стороны проверяются по контрактам, и новое состояние сохраняется, только когда весь ответ верен.
 
-How to write one is in [How do I write an operation?](../scenarios/write-operation.md), when an operation is the right thing at all in [Is it an operation or a program?](../concepts/operation-and-program.md). What happens when a request is repeated or others change the state in the meantime has [a note of its own](operation-conflicts.md).
+Запускают операцию `flowkit call` или [правило на изменение](change-rules.md). В обоих случаях человек должен сначала [разрешить код](approvals.md).
 
-## The declaration
+```mermaid
+sequenceDiagram
+    participant a as Агент
+    participant k as FlowKit
+    participant o as Операция
+    a->>k: flowkit call
+    k->>k: проверяет разрешение, входные поля, секреты
+    k->>o: JSON с inputs, state, system
+    o->>k: JSON с result, state, files
+    k->>k: проверяет ответ по контрактам
+    k->>k: сохраняет изменённые части состояния
+    k->>a: result и saved
+```
+
+Что лежит в запросе и в каком окружении идёт процесс, описано в заметке [о запросе операции](operation-input.md). Что происходит при отказе и сбое — в заметке [об отказах операции](operation-failure.md). Повторы запроса и чужие изменения состояния разобраны [отдельно](operation-conflicts.md). Как написать операцию — в [сценарии](../scenarios/write-operation.md), когда нужна именно операция — в заметке [об операциях и программах](../concepts/operation-and-program.md).
+
+## Объявление
 
 ```yaml
 operations:
@@ -17,13 +33,13 @@ operations:
     secrets: [service-token]
 ```
 
-`description`, `inputs`, `outputs` and `handler` are required. `timeout` is a number of seconds from 1 to 300, by default 10. `secrets` names the needs of the extension whose values this operation gets ([How does code get a secret](secret-delivery.md)). All fields are described in [What may stand in extension.yaml?](extension-yaml.md).
+Обязательны `description`, `inputs`, `outputs` и `handler`. `timeout` — число секунд от 1 до 300, по умолчанию 10. `secrets` называет потребности расширения, значения которых получит эта операция ([как код получает секрет](secret-delivery.md)). Все поля описаны в заметке [про extension.yaml](extension-yaml.md).
 
-An agent finds the operations of a skill in the text of the skill, with their contracts, when the skill lists them under `operations`. `flowkit brief <instance>.<operation>` shows the contract of any operation.
+Агент видит операции в тексте навыка вместе с их контрактами, если навык перечисляет их в `operations`. Контракт любой операции показывает `flowkit brief <instance>.<operation>`.
 
-## An example
+## Пример
 
-The extension `lab` keeps the measurements of a stand as a document. Its operation `add` appends a value and refuses values above the limit of the stand.
+Расширение `lab` хранит измерения стенда как документ. Операция `add` добавляет значение и не принимает значения выше предела стенда.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -117,147 +133,28 @@ saved:
 - stand
 ```
 
-The answer of the command is the `result` of the operation, with `saved` added: the names of the state parts that changed.
+Команда отвечает тем, что операция положила в `result`, и добавляет `saved` — имена изменившихся частей состояния.
 
-## What the operation receives
+## Что операция возвращает
 
-Because the interface is plain JSON, a handler can be tried without FlowKit. This is a complete request:
-
-<!-- run -->
-```sh
-echo '{"inputs": {"value": 3.8},
-  "state": {"stand": {"limit": 5, "values": [2.4, 2.8]}},
-  "system": {"instance": "robotics.lab", "folder": "/home/you/wiki/robotics/lab", "root": "/home/you/wiki"}}' |
-  python3 lab/operations/add.py
-```
-
-<!-- output -->
-```
-{"result": {"accepted": true, "average": 3.0}, "state": {"stand": {"limit": 5, "values": [2.4, 2.8, 3.8]}}}
-```
-
-The object has always these three keys and no other:
-
-| Key | Type | Content |
-|---|---|---|
-| `inputs` | Object | The fields of the `inputs` contract, checked. Where each value comes from is in the next table |
-| `state` | Object: name of a part → its content | Every part of the instance that is switched on, whole. An empty part is `{}`. Works and records are objects by name, a document is the object itself |
-| `system.instance` | Text or `null` | The address of the instance |
-| `system.folder` | Text or `null` | The absolute path of the folder of the instance |
-| `system.root` | Text | The absolute path of the project |
-
-`system.instance` and `system.folder` are `null` only in a call [without an instance](#without-an-instance).
-
-| Field in `inputs` | Value |
-|---|---|
-| Passed by the caller | As passed. This wins over a setting |
-| Named under `settings` in the contract | That of the instance, else the default of the contract |
-| Named under `system` in the contract | Filled by FlowKit. `call.mode` is `human` for `flowkit call` and `agent` otherwise |
-| Neither passed nor filled | The key is missing |
-
-The caller is not always an agent with `call`. A [change rule](change-rules.md) passes `path`, `id`, `event` and `edition`. An operation that is `migrate` gets `from` and `to` during an [upgrade](upgrading-extensions.md), and `state` then holds the parts as the old version declared them, those that are switched off too.
-
-The inputs are checked like the brief of a skill ([How is the input or output of a skill described?](contract-files.md)): a missing or superfluous field gives `schema_validation`, a value for a system field `system_input`, a required system field that the project has no value for `missing_system_value`, a reference to a note that does not exist `unknown_note`. The operation is not started then.
-
-FlowKit sets no limit on the size of the request. Dates in the state are text, `"2027-01-05"`.
-
-**The process**
-
-| | |
-|---|---|
-| Interpreter | The Python that runs FlowKit, in isolated mode: `PYTHONPATH` and packages in the folder of the user are ignored, no bytecode is written, UTF-8 everywhere |
-| Working folder | The folder of the extension, not that of the instance |
-| Imports | The standard library, what is installed next to FlowKit, then files beside the handler and in the folder of the extension. A file named like a standard module does not replace it |
-| Environment | Only the secrets of this operation. No `PATH`, no `HOME`; the interpreter itself may add a variable about the locale |
-| Rights | Those of the user. **An operation is not locked in**: it can read and write files and use the network |
-
-A package that lies next to FlowKit today is no promise. An extension that needs a library should bring it in its own folder.
-
-Without `PATH`, Python finds another program only in `/bin` and `/usr/bin`. Start others by their absolute path, or set `PATH` yourself. FlowKit gives the operation no command to change notes or maps; an operation that writes files names them under `files` (below).
-
-## What it returns
-
-| Key | Type | Required | Meaning |
+| Ключ | Тип | Обязателен | Смысл |
 |---|---|---|---|
-| `result` | Object | Yes, `{}` if there is nothing to say | The answer, which has to fit the `outputs` contract. The names `ok`, `replayed` and `saved` belong to FlowKit |
-| `state` | Object: name of a part → object | No | New content of parts. Each part is the **complete** new content, not a difference: a record that is missing in it is deleted. Leave out parts that do not change |
-| `files` | List of texts | No | Paths of the files it wrote, relative to the folder of the instance |
+| `result` | Объект | Да, `{}`, если сказать нечего | Ответ по контракту `outputs`. Имена `ok`, `replayed` и `saved` заняты FlowKit |
+| `state` | Объект: имя части → объект | Нет | Новое содержимое частей. Каждая часть дана **целиком**, а не разницей: запись, которой в ней нет, удаляется. Части без изменений не указывайте |
+| `files` | Список строк | Нет | Пути записанных файлов относительно папки экземпляра |
 
-Any other key is refused. The output must be one strict JSON object: no text before or after it, no key twice, no `NaN` or `Infinity`. Use standard error for messages. If the text of a delivered secret stands in the answer, FlowKit [replaces it](secret-delivery.md) before the checks.
+Любой другой ключ — отказ. Вывод должен быть одним строгим объектом JSON: без текста до и после, без повторов ключей, без `NaN` и `Infinity`. Для сообщений есть стандартный поток ошибок. Если в ответе стоит текст выданного секрета, FlowKit [заменяет его](secret-delivery.md) до проверок.
 
-A returned part is checked as a whole: each record and the document against its contract, works against the [rules for their form](works-yaml.md). An operation **cannot close a work**: it may change `now` or `status: paused`, but `done` and `cancelled` are refused, because closing also writes the archive. Ask the agent to close it with `set`.
+Возвращённая часть проверяется целиком: каждая запись и документ — по своему контракту, работы — по [правилам их формы](works-yaml.md). Операция **не может закрыть работу**: менять `now` или `status: paused` можно, а `done` и `cancelled` не принимаются, потому что закрытие пишет ещё и архив. Попросите агента закрыть её командой `set`.
 
-FlowKit compares the parts with what it gave. An equal part is not written and does not appear in `saved`; when nothing changed, `saved` is missing. A changed order of works counts as a change, since it is their queue.
+FlowKit сравнивает части с теми, что отдал. Равная часть не записывается и в `saved` не попадает; если не изменилось ничего, `saved` нет вовсе. Новый порядок работ считается изменением: это их очередь работ.
 
-`files` matters after a change rule: FlowKit registers those files, so the change that the operation made itself is not taken for the edit of a person ([Which change rule applies to a file](change-rules.md)). After `flowkit call` FlowKit only checks that the paths are in order, and does nothing more with the list. Name written files in the `result`, so the agent can register them.
+`files` важен после правила на изменение: эти файлы FlowKit регистрирует, и правка самой операции не принимается за правку человека ([какое правило действует на файл](change-rules.md)). После `flowkit call` FlowKit только проверяет, что пути в порядке. Назовите записанные файлы в `result`, чтобы агент мог их зарегистрировать.
 
-## A refusal that is expected
+## Чего вызов не делает
 
-An operation that cannot do what was asked, but is not broken, says so in its `result`, with fields that its contract declares:
+- Не ставит операции в очередь: две операции одного проекта могут идти одновременно, и проект на это время не блокируется.
+- Не сообщает о ходе дела: ответ приходит в конце.
+- Не держит ничего запущенным, для этого есть [программы](programs.md).
 
-<!-- run -->
-```sh
-flowkit call robotics.lab add '{value: 7}' --request-id third
-```
-
-<!-- output -->
-```
-accepted: false
-reason: больше предела стенда
-```
-
-The command succeeds (exit code 0), the caller reads the reason, and nothing is stored, because the answer had no `state`. An exit code other than 0 is for failures of the program: the caller then gets a trace instead of a reason, and the result is lost.
-
-## When it fails
-
-Suppose the handler stops with an error when the stand has no limit yet:
-
-<!-- run: fails -->
-```sh
-sed -i 's/^stand = .*/&\nif "limit" not in stand:\n    sys.exit("У стенда нет предела: поле limit пусто")/' lab/operations/add.py
-flowkit set robotics.lab stand limit= > /dev/null
-flowkit call robotics.lab add '{value: 3}' --request-id fourth
-```
-
-<!-- output -->
-```
-error:
-  code: handler_failed
-  message: The operation ended with the exit code 1.
-  details:
-    exit_code: 1
-    stderr: 'У стенда нет предела: поле limit пусто'
-```
-
-`stderr` holds the last 4096 bytes of what the process wrote to standard error, where Python puts the cause of a trace. When there was more, `stderr_cut` says how much: `The last 4096 of … bytes.` Text on standard error of a successful operation is thrown away.
-
-| Code | Cause |
-|---|---|
-| `handler_failed` | The process could not be started, ended with an exit code other than 0 (`exit_code`), or wrote more than 1 MiB to standard error |
-| `handler_timeout` | It did not finish within its `timeout`. FlowKit ends the process and all processes of its group, also when only a child it started still holds the output open |
-| `invalid_proposal` | The output is larger than 1 MiB, is not one strict JSON object, has another key, a `result` with a reserved name, or a `state` or `files` of the wrong form |
-| `schema_validation` | The `result` or a returned part does not fit its contract; `label` and `pointer` name the place |
-| `unknown_part`, `part_disabled` | The answer has a part that the extension does not declare, or that the instance switched off |
-| `invalid_value`, `invalid_fields` | A returned list of works breaks the form of works |
-| `invalid_path` | A path in `files` that is not relative or leads out of the instance |
-
-After each of them **the state is as it was**, and the request leaves no receipt, so the same `--request-id` may be used again. What the process did outside the state remains: a file it wrote, a message it sent. FlowKit cannot undo that. An operation that does such things should do them last, or be able to recognize that they are done already.
-
-Before the start these can happen: `unknown_operation` (`known` lists them), `code_not_approved` with the command for the owner, and the errors of [secrets](secret-grants.md). Nothing has run then.
-
-## Without an instance
-
-`flowkit call ext:<extension> <operation>` runs an operation of an installed extension that is not connected here.
-
-- `state` is `{}`, and `system.instance` and `system.folder` are `null`. `system.root` is the project.
-- An answer with `state` is refused with `invalid_proposal`: there is nowhere to keep it.
-- Settings have the defaults of the contract, since no instance has changed them.
-- A required secret cannot be granted without an instance, so such an operation gives `secret_not_granted`.
-- `--from <instance>` says for which instance the call is made. The extension must then be [visible](visibility.md) from it, otherwise `not_visible`.
-- The address has no skill: `ext:lab.measure` gives `invalid_request`.
-
-Receipts work as with an instance.
-
-## What a call does not do
-
-It does not make the agent wait in a queue behind other operations: two operations of one project may run at the same time, and the project is not locked while they do. It does not tell the caller about progress; the answer comes at the end. And it is no way to keep something running; for that there are [programs](programs.md). A child process that keeps the output of the operation open makes FlowKit wait until the `timeout`, which ends them all. A child that has closed its output goes on after the answer, and nobody lists it or stops it: end what you start.
+Дочерний процесс, который держит открытым вывод операции, заставит FlowKit ждать до `timeout`, после чего все они будут завершены. Процесс, который закрыл вывод, живёт и после ответа: никто его не покажет и не остановит. Завершайте то, что запускаете.

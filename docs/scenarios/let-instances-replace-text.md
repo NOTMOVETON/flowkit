@@ -1,12 +1,12 @@
-# How do I let an owner replace a part of my instructions?
+# Как дать владельцу заменить часть моей инструкции?
 
-Give that part a name. Instead of one file, declare named texts under `assemblies` in `extension.yaml` and list the names in the `instructions` of the skill. The owner of an instance can then put another text in place of any of these names in `instance.yaml`, or add a text at the end, without touching the extension. What has no name of its own cannot be replaced alone.
+Дайте этой части имя. Вместо одного файла объявите именованные тексты в `assemblies` манифеста `extension.yaml` и перечислите их имена в `instructions` навыка. Тогда владелец экземпляра может поставить на место любого имени свой текст в `instance.yaml` или дописать текст в конец, не трогая расширение. Часть без своего имени отдельно заменить нельзя.
 
-The author of `decisions` expects teams to differ in the criteria of a decision: one weighs effort and risk, another latency. The method itself should stay the same.
+Пример: вы ждёте, что команды будут по-разному понимать критерии решения: одной важны трудозатраты и риск, другой задержка. Сам метод должен остаться тем же.
 
-## Starting state
+## С чего начинаем
 
-A folder `extensions/decisions` with the method in `instructions/decide.md` and a brief in `contracts/question.yaml`, whose main field is `question` and which has a setting `depth` ([briefs and results](define-brief-and-result.md)).
+Есть папка `extensions/decisions`: метод в `instructions/decide.md` и постановка в `contracts/question.yaml` с главным полем `question` и настройкой `depth` ([постановка и результат](define-brief-and-result.md)).
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -32,7 +32,7 @@ cat > extensions/decisions/instructions/decide.md <<'Y'
 Y
 -->
 
-## Name the parts
+## Назвать части
 
 <!-- file: extensions/decisions/extension.yaml -->
 ```yaml
@@ -55,16 +55,16 @@ skills:
     instructions: [core.framing, method, criteria, answer, core.write_note]
 ```
 
-The agent gets the texts in the order of the list. This is what the manifest above uses:
+Агент получает тексты в порядке списка. Что здесь использовано:
 
-- `{text: ...}` is the text itself, `{file: ...}` a Markdown file of the extension, `{assemble: [names]}` a list of other names. A string ending in `.md` is short for `file`, any other string or a list for `assemble`.
-- `core.<name>` includes a text of Core. There are `core.flowkit` (how to work with FlowKit), `core.behaviour` (what an agent decides by itself), `core.framing` (what to do with a brief; it consists of `core.brief_form` and `core.judge_brief`), `core.write_note` (how to write and register a note), `core.frame` and `core.initialize`. Include them instead of repeating them.
-- `entry` is the text that every session gets when it enters an instance. Keep it to the order of work.
-- `{{task.question}}` inserts a field of the brief. A field without a value shows as `[task.context not supplied]`; a value of several lines is inserted as JSON. The whole brief is shown above the instructions anyway, so use placeholders only where a sentence needs the value. An entry has no brief and takes no placeholders.
+- `{text: ...}` — сам текст, `{file: ...}` — файл Markdown из расширения, `{assemble: [names]}` — список других имён. Строка с окончанием `.md` — это короткая запись `file`, другая строка или список — короткая запись `assemble`.
+- `core.<name>` вставляет текст Core: `core.flowkit` (как работать с FlowKit), `core.behaviour` (что агент решает сам), `core.framing` (что делать с постановкой, состоит из `core.brief_form` и `core.judge_brief`), `core.write_note` (как написать и зарегистрировать заметку), `core.frame`, `core.initialize`. Включайте их, а не пересказывайте.
+- `entry` — текст, который получает каждая сессия при входе в экземпляр. Оставьте в нём только порядок работы.
+- `{{task.question}}` вставляет поле постановки. Поле без значения видно как `[task.context not supplied]`, значение из нескольких строк вставляется как JSON. Постановка целиком и так показана над инструкциями, поэтому подстановки нужны только там, где значение требуется в предложении. У `entry` постановки нет, и подстановок он не принимает.
 
-All forms, also the one that [shows state](remember-state.md), and the limits are in [what may stand in extension.yaml](../contracts/extension-yaml.md).
+Все формы, в том числе [показывающая состояние](remember-state.md), и пределы описаны в [`extension.yaml`](../contracts/extension-yaml.md).
 
-Name the parts by their purpose, such as `criteria`, `answer` or `delivery`, not by their position. These names are part of your interface, as the last section of this scenario shows.
+Называйте части по назначению (`criteria`, `answer`, `delivery`), а не по месту. Эти имена входят в интерфейс расширения: [их переименование ломает замены владельцев](replacement-limits.md).
 
 <!-- run -->
 ```sh
@@ -92,9 +92,9 @@ Collect questions first, then decide them one by one with the skill `decide`.
 - `choices.decide` — Compare the options for one question and recommend one
 ```
 
-## The owner changes their instance
+## Владелец меняет свой экземпляр
 
-The team of `choices` weighs latency and reliability, wants the price of an error named, and keeps notes its own way. The owner writes that into the instance file and a file next to it:
+Команде `choices` важны задержка и надёжность, цену ошибки она хочет видеть названной, а заметки хранит по-своему. Владелец пишет это в файл экземпляра и в файл рядом:
 
 <!-- file: choices/instance.yaml -->
 ```yaml
@@ -115,7 +115,22 @@ skills:
 Запиши решение в `decided/` и зарегистрируй его с типом `note`.
 ```
 
-`replace` puts a text in place of a name; `file` is a path from the instance folder. `add` is a text that follows the instructions of the extension. `settings` changes the default of `depth`. `flowkit rules <instance> --check` says whether these rules fit the extension:
+- `replace` ставит текст на место имени; `file` — путь от папки экземпляра.
+- `add` — текст, который идёт после инструкций расширения.
+- `settings` меняет значение `depth` по умолчанию.
+
+```mermaid
+flowchart TB
+    a["core.framing<br/>из расширения"] --> b["method<br/>из расширения"]
+    b --> c["вместо criteria<br/>текст владельца"]
+    c --> d["answer<br/>из расширения"]
+    d --> e["вместо core.write_note<br/>файл владельца"]
+    e --> f["add владельца<br/>в конце"]
+```
+
+Так складываются инструкции навыка в `choices`. Замена встаёт на место имени, поэтому порядок списка сохраняется, а добавка идёт последней.
+
+Подходят ли эти правила расширению, говорит `flowkit rules <instance> --check`:
 
 <!-- run -->
 ```sh
@@ -130,7 +145,7 @@ valid: true
 problems: []
 ```
 
-Without `--check`, `flowkit rules choices` shows every part of the configuration with its origin, the extension or `instance.yaml`. Now open the skill:
+Без `--check` команда `flowkit rules choices` показывает каждую часть настройки и откуда она: из расширения или из `instance.yaml`. Теперь откройте навык:
 
 <!-- run -->
 ```sh
@@ -165,108 +180,6 @@ Answer to "Какой DDS взять?": the recommendation first, then the reaso
 Для каждого варианта назови цену ошибки.
 ```
 
-The goal is reached: the criteria and the way of keeping the note come from the owner, the method and the form of the answer from you, and the extension folder is unchanged. Other instances of `decisions` still get your texts.
+Цель достигнута: критерии и способ хранить заметку задал владелец, метод и форму ответа — вы, а папка расширения не менялась. Другие экземпляры `decisions` получают ваши тексты.
 
-## What a replacement cannot reach
-
-A replacement applies to one skill of one instance and to the names that the instructions of that skill use. The skill above uses `core.framing`, which consists of `brief_form` and `judge_brief` inside Core. The owner can replace `core.framing` as a whole, but not a piece inside it:
-
-<!-- run -->
-```sh
-sed -i 's/core.write_note: .*/core.write_note: {file: rules\/notes.md}\n      brief_form: {text: "Коротко."}/' choices/instance.yaml
-flowkit rules choices --check
-```
-
-<!-- output -->
-```
-instance: choices
-file: /home/you/wiki/choices/instance.yaml
-valid: false
-problems:
-- code: invalid_replacement
-  message: Skill decide does not use an assembly 'brief_form'.
-  details:
-    field: skills decide replace
-    assembly: brief_form
-    used:
-    - answer
-    - core.framing
-    - core.write_note
-    - criteria
-    - method
-```
-
-While the file has such a line, the instance is switched off. Take it out again:
-
-<!-- run -->
-```sh
-sed -i '/brief_form/d' choices/instance.yaml
-```
-
-The same borders hold for more than names. A `replace` does not change the `entry`. An owner cannot change what a skill takes and returns, the meaning of your types and relations, or the code of operations ([which text wins](../contracts/local-rules.md)). If teams have to differ there, that is a setting in the contract or another skill.
-
-## Renaming a part breaks the owner
-
-Suppose you rename `criteria` to `measures`. Your extension is still well formed:
-
-<!-- run -->
-```sh
-sed -i 's/^  criteria:/  measures:/; s/method, criteria,/method, measures,/' extensions/decisions/extension.yaml
-flowkit validate extensions/decisions
-```
-
-<!-- output -->
-```
-valid: true
-...
-```
-
-But the instance that replaced `criteria` no longer fits it, and it is disabled until its file is changed:
-
-<!-- run: fails -->
-```sh
-flowkit open choices.decide --inputs '{question: "Какой DDS взять?"}'
-```
-
-<!-- output -->
-```
-error:
-  code: broken_instance
-  message: 'choices is disabled: Skill decide does not use an assembly ''criteria''.'
-...
-```
-
-`flowkit rules choices --check` shows the names that the skill uses now, and the owner writes `measures` instead. Nothing of the notes is lost:
-
-<!-- run -->
-```sh
-sed -i 's/^      criteria:/      measures:/' choices/instance.yaml
-flowkit rules choices --check
-```
-
-<!-- output -->
-```
-...
-valid: true
-problems: []
-```
-
-This happens at once because the project reads your folder. In a project with an installed version nothing breaks by itself: `flowkit upgrade` to the version with the new name is refused with `upgrade_failed`, and the instance goes on with the old one until its owner adapts the file.
-
-So treat a renamed or removed assembly like a removed field of a contract: a breaking change that goes into a [new version](publish-extension.md) with a word to the owners. A changed text under a kept name does not break anything; `flowkit upgrade` lists the replaced parts that changed between the two versions, so that the owner can compare them ([upgrading](../contracts/upgrading-extensions.md)).
-
-A misspelled placeholder, in contrast, is found before anybody uses the extension:
-
-<!-- run: fails -->
-```sh
-sed -i 's/{{task.question}}/{{task.qestion}}/' extensions/decisions/extension.yaml
-flowkit validate extensions/decisions
-```
-
-<!-- output -->
-```
-error:
-  code: invalid_template
-  message: 'skill decide instructions: answer uses ''task.qestion'', which the contract does not declare.'
-...
-```
+Что владелец заменить не может и что ломает его замены, описано в [границах замены](replacement-limits.md).

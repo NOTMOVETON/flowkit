@@ -1,12 +1,12 @@
-# How do I make a method remember something between sessions?
+# Как сделать, чтобы метод что-то помнил между сессиями?
 
-Declare state parts under `state` in `extension.yaml`. There are three kinds: works for anything started, interrupted and finished; records for a list of named entries of one form; a document for one YAML document. Each instance keeps its own values in files of its `state/` folder, any later session reads them, and agents change all three kinds with `flowkit set`, so state alone needs no code. Notes, decisions and long texts do not belong into state ([state or note](../concepts/state.md)).
+Объявите части состояния в `state` манифеста `extension.yaml`. Видов три: работы — для всего, что начали, прервали и закончили; список записей — для именованных записей одной формы; документ — для одного документа YAML. Каждый экземпляр хранит свои значения в файлах папки `state/`, их читает любая следующая сессия, а агенты меняют все три вида командой `flowkit set`, поэтому кода для состояния не нужно. Заметкам, решениям и длинным текстам в состоянии не место ([состояние или заметка](../concepts/state.md)).
 
-The method `decisions` should not lose questions that nobody has decided yet. A session collects them; a later session decides them one by one.
+Пример: метод `decisions` не должен терять вопросы, которые ещё не решены. Одна сессия их собирает, а следующая решает по одному.
 
-## Starting state
+## С чего начинаем
 
-The extension has one skill `decide` with its text in `instructions/decide.md`. It remembers nothing.
+В расширении один навык `decide` с текстом в `instructions/decide.md`. Он ничего не помнит.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -21,17 +21,17 @@ cat > extensions/decisions/instructions/decide.md <<'Y'
 Y
 -->
 
-## Choose the kinds
+## Выбрать виды
 
-| Kind | Use it for | Declared as |
+| Вид | Для чего | Как объявляют |
 |---|---|---|
-| works | Anything started, interrupted and finished | `core.works`, or `{include: core.works, fields: {<name>: <description>}}` for fields of your own |
-| records | A list of named entries of one form | `{kind: records, fields: <contract>}` |
-| document | One YAML document | `{kind: document, schema: <contract>}` |
+| работы | Всё, что начали, прервали и закончили | `core.works` или, со своими полями, `{include: core.works, fields: {<name>: <description>}}` |
+| список записей | Именованные записи одной формы | `{kind: records, fields: <contract>}` |
+| документ | Один документ YAML | `{kind: document, schema: <contract>}` |
 
-Use `core.works` for progress instead of a list of your own: it has the statuses, the order, `now` and `outcome`, and FlowKit shows the open works to every session ([what a work is](../concepts/work.md)). An extension can have one works part only: two would both need the file `works.yaml`, and `validate` refuses the second one with `invalid_manifest`. What each kind can do in detail is in [the kinds of state](../contracts/state-parts.md).
+Ход дела ведите через `core.works`, а не своим списком: там уже есть статусы, порядок, `now` и `outcome`, и открытые работы FlowKit показывает каждой сессии ([что такое работа](../concepts/work.md)). Часть с работами у расширения может быть только одна: двум понадобился бы один файл `works.yaml`, и вторую `validate` отклоняет с `invalid_manifest`. Что умеет каждый вид, описано в [видах состояния](../contracts/state-parts.md).
 
-The questions are a list of named entries, so they are records. Its contract describes one record:
+Вопросы — это именованные записи, то есть список записей. Его контракт описывает одну запись:
 
 <!-- file: extensions/decisions/contracts/question-record.yaml -->
 ```yaml
@@ -43,7 +43,7 @@ properties:
   urgent: {type: boolean, description: Before all others}
 ```
 
-The preferences of the owner are one small document. Its contract has no required field, because agents fill it step by step:
+Предпочтения владельца — один небольшой документ. Обязательных полей у него нет, потому что агенты заполняют его понемногу:
 
 <!-- file: extensions/decisions/contracts/habits.yaml -->
 ```yaml
@@ -53,7 +53,7 @@ properties:
   note: What to keep in mind when comparing
 ```
 
-## Declare them and show them
+## Объявить и показать
 
 <!-- file: extensions/decisions/extension.yaml -->
 ```yaml
@@ -82,7 +82,7 @@ state:
   habits: {kind: document, schema: contracts/habits.yaml}
 ```
 
-A section `{state_fields: [questions]}` shows the current content of a part where the section stands; `[habits.note]` shows one field. State is private to the extension, so such a section may not be in texts that go to another skill. The `entry` tells agents when to use the list; without such a sentence nobody knows that it should be filled.
+Раздел `{state_fields: [questions]}` показывает текущее содержимое части там, где стоит; `[habits.note]` показывает одно поле. Состояние принадлежит расширению, поэтому такого раздела не может быть в текстах, которые уходят другому навыку. `entry` говорит агентам, когда пользоваться списком: без этой фразы никто не узнает, что его надо заполнять.
 
 <!-- run -->
 ```sh
@@ -101,9 +101,9 @@ state:
 ...
 ```
 
-## A session writes
+## Сессия записывает
 
-The agent that collects the questions writes them with `set`: the target is `<part>.<name>` for a record or a work, and just `<part>` for a document.
+Агент, собирающий вопросы, пишет их командой `set`. Цель — `<part>.<name>` для записи и работы и просто `<part>` для документа.
 
 <!-- run -->
 ```sh
@@ -134,11 +134,11 @@ questions.yaml
 works.yaml
 ```
 
-Each part is one file, named after the part unless the declaration gives `file:`. The files are ordinary YAML and go into git with the project ([folders and files](../contracts/folders-and-files.md)). Agents do not edit them by hand: `set` checks every value and notices when another session changed it.
+Каждая часть — один файл с именем части, если в объявлении нет `file:`. Это обычный YAML, и он попадает в git вместе с проектом ([папки и файлы](../contracts/folders-and-files.md)). Агенты не правят эти файлы руками: `set` проверяет каждое значение и замечает, что его изменила другая сессия.
 
-## A later session reads
+## Следующая сессия читает
 
-A new session, here `tomorrow`, enters the instance. It sees the works without asking, with what was last done:
+Новая сессия, здесь `tomorrow`, входит в экземпляр и без вопросов видит работы с тем, что сделано последним:
 
 <!-- run -->
 ```sh
@@ -155,7 +155,7 @@ In the order of the queue; `state choices works.<name>` shows one completely.
 - `dds` [open] — Выбрать DDS — now: Собираю замеры задержки — also open in another session
 ```
 
-When it opens the skill, the section `waiting` shows the list:
+А открыв навык, она видит список в разделе `waiting`:
 
 <!-- run -->
 ```sh
@@ -178,89 +178,22 @@ state:
 ...
 ```
 
-`flowkit state choices questions` shows a part at any time. The goal is reached: what one session wrote guides the next one.
-
-## A value that does not fit
-
-`set` checks a change against the contract and writes nothing when it fails:
-
-<!-- run: fails -->
-```sh
-flowkit set choices questions.dds status=done
+```mermaid
+flowchart LR
+    first["Первая сессия"] -- "set" --> files[("choices/state/<br/>файлы YAML")]
+    files -- "работы при входе" --> next["Сессия tomorrow"]
+    files -- "вопросы в навыке" --> next
+    files -- "команда state" --> next
 ```
 
-<!-- output -->
-```
-error:
-  code: schema_validation
-  message: 'questions.dds/status: ''done'' is not one of [''waiting'', ''deciding'', ''decided'']'
-...
-```
+Сессии связаны только через файлы. Любую часть в любой момент показывает `flowkit state choices questions`. Цель достигнута: записанное одной сессией направляет следующую.
 
-A new record must have the required fields, and only declared ones:
+## Что не класть в состояние
 
-<!-- run: fails -->
-```sh
-flowkit set choices questions.mqtt status=waiting
-```
+- То, что человек должен читать или на что ссылаться. Решение с причинами — это заметка, а запись только говорит, где оно сейчас.
+- Секреты: файлы состояния уходят в git.
+- У разового вызова через `ext:` нет экземпляра, а значит, и состояния ([метод на один раз](use-method-once.md)).
 
-<!-- output -->
-```
-error:
-  code: schema_validation
-  message: 'questions.mqtt: ''question'' is a required property'
-...
-```
+Изменение формы части должно пережить старые значения: новой версии с таким изменением нужна [миграция](migrate-state.md). Когда шаг над состоянием должен каждый раз давать одно и то же, например «взять следующий ждущий вопрос, срочные первыми», [напишите операцию](write-operation.md).
 
-<!-- run: fails -->
-```sh
-flowkit set choices decisions.dds question="Какой DDS взять?"
-```
-
-<!-- output -->
-```
-error:
-  code: unknown_part
-  message: decisions has no state part 'decisions'.
-  details:
-    part: decisions
-    known:
-    - habits
-    - questions
-    - works
-```
-
-Another refusal protects what others did: if a second session changed a field after this one last saw it, `set` answers `field_changed` and the first session reads again before it writes ([what set guarantees](../contracts/set-state.md)). `flowkit set choices questions.dds --remove` takes a record away. A work is never removed: it is closed with `status=done` or `status=cancelled` and goes into the archive.
-
-## What the owner can switch off
-
-An instance may turn a part off. Here the owner does not want FlowKit to keep habits:
-
-<!-- run -->
-```sh
-printf 'state: {habits: false}\n' >> choices/instance.yaml
-```
-
-<!-- run: fails -->
-```sh
-flowkit set choices habits note="Только открытые решения"
-```
-
-<!-- output -->
-```
-error:
-  code: part_disabled
-  message: choices has switched the state part habits off.
-...
-```
-
-A section with `state_fields` of this part is then left out of the texts without an error. So a skill should not depend on a part that only improves it. Write its instructions so that they make sense without it.
-
-## The limits of state
-
-- A single call through `ext:` has no instance and therefore no state ([use a method once](use-method-once.md)).
-- Do not keep in state what a person should read or link to. A decision with its reasons is a note; the record only says where it stands.
-- State is not a place for secrets: it lies in files that git carries.
-- Changing the form of a part is a change that old values must survive. A new version that does so needs a [migration](migrate-state.md).
-
-When a step on the state has to come out the same every time, for example "take the next waiting question, urgent ones first", [write an operation](write-operation.md).
+Какие записи FlowKit не примет и что делать, если владелец выключил часть, описано в [отказах при записи состояния](state-refusals.md).

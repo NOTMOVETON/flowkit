@@ -1,8 +1,25 @@
-# How do I test a change of FlowKit without touching my own data?
+# Как проверить изменение FlowKit и не задеть свои данные?
 
-Set `FLOWKIT_HOME` to an empty temporary folder in every shell before any code of FlowKit runs, run the four test folders with `pytest`, and try the changed program by hand in a project outside the repository. With `FLOWKIT_HOME` set, approvals, installed extensions, secrets, settings and the cache of the program all lie in that folder, and your own stay as they are.
+В каждой оболочке до запуска любого кода FlowKit задайте `FLOWKIT_HOME` — пустую временную папку. Прогоните четыре папки тестов через `pytest`, а руками пробуйте изменённую программу в проекте вне репозитория. С `FLOWKIT_HOME` разрешения, установленные расширения, секреты, настройки и кэш программы лежат в этой папке, а ваши остаются нетронутыми.
 
-You need this as soon as you use FlowKit yourself on the computer where you change it. A test script without the variable would install its sample extensions for you, or approve a project that you have never seen.
+Это нужно, как только вы сами пользуетесь FlowKit на компьютере, где его меняете. Тестовый скрипт без переменной установил бы вам свои пробные расширения или разрешил проект, которого вы не видели.
+
+```mermaid
+flowchart TB
+    subgraph moved["FLOWKIT_HOME переносит"]
+        cfg["Настройки, разрешения,<br/>секреты"]
+        ext["Установленные<br/>расширения"]
+        cache["Кэш и модели"]
+    end
+    subgraph stays["Не переносит"]
+        proj["Проект: заметки,<br/>карты, состояние"]
+        unit["Юниты systemd"]
+        env["Настройки Claude Code<br/>и Codex"]
+    end
+    moved ~~~ stays
+```
+
+То, что переменная не переносит, приходится беречь отдельно.
 
 <!-- setup
 shim="$(command -v flowkit)"
@@ -24,9 +41,10 @@ flowkit connect core robotics --name robotics --description "Wiki about robots"
 flowkit register robotics claims/grip.md --about "Why the gripper slips"
 cd ~/flowkit
 -->
-## 1. Protect your own data
 
-You are in a clone of the repository, here `~/flowkit`.
+## 1. Защитите свои данные
+
+Вы находитесь в копии репозитория, здесь это `~/flowkit`.
 
 <!-- run -->
 ```sh
@@ -41,31 +59,31 @@ echo "home: ${FLOWKIT_HOME:+a temporary folder}"
 home: a temporary folder
 ```
 
-The variable holds for this shell only. A second terminal, a script started by cron or a call by an agent that opens a new shell for each command needs it again. Write it into the same line or script as the command, and not only once at the beginning of your work.
+Переменная действует только в этой оболочке. Второму терминалу, скрипту из cron или агенту, который открывает новую оболочку на каждую команду, она нужна заново. Пишите её в той же строке или том же скрипте, что и команду, а не один раз в начале работы.
 
-`FLOWKIT_HOME` moves three folders of the user at once: settings with approvals and secrets, installed extensions, and the cache with downloaded models. What it does not move:
+Чего `FLOWKIT_HOME` не переносит:
 
-- **The project.** Notes, maps and state are changed where the project lies. Hence a trial project and not a real one.
-- **Units of `systemd`.** `flowkit service-enable` writes them below the configuration folder of the user, whatever `FLOWKIT_HOME` says. Do not try this command by hand. The tests use a false `systemctl` and another `HOME`.
-- **Settings of the environments.** Installing a plugin in Claude Code or Codex changes their own files.
+- **Проект.** Заметки, карты и состояние меняются там, где лежит проект. Отсюда пробный проект вместо настоящего.
+- **Юниты `systemd`.** `flowkit service-enable` пишет их в папку настроек пользователя при любом `FLOWKIT_HOME`. Руками эту команду не пробуйте. Тесты используют поддельный `systemctl` и другой `HOME`.
+- **Настройки сред агента.** Установка плагина в Claude Code или Codex меняет их собственные файлы.
 
-## 2. Run the tests
+## 2. Прогоните тесты
 
 ```sh
 export FLOWKIT_HOME=$(mktemp -d)
 uv run --project . --locked pytest tests/kernel tests/adapters tests/extensions tests/docs
 ```
 
-Name the four folders. A plain `pytest` also collects the files directly in `tests/` and the folder `tests/engine`, which belong to another, older program in the same repository.
+Называйте все четыре папки. Голый `pytest` соберёт ещё файлы прямо в `tests/` и папку `tests/engine`, а они относятся к другой, старой программе в этом репозитории.
 
-| Folder | What fails there when something is wrong |
+| Папка | Что там падает, если что-то не так |
 |---|---|
-| `tests/kernel` | A command, a file format, a border between modules |
-| `tests/adapters` | An option of the command line, a tool of the MCP server, a hook, a file of a plugin |
-| `tests/extensions` | A text or an operation of Core, of `authoring` or of an example |
-| `tests/docs` | An example in a document that prints something else now, a broken link, an old command reference |
+| `tests/kernel` | команда, формат файла, граница между модулями |
+| `tests/adapters` | опция командной строки, инструмент MCP-сервера, хук, файл плагина |
+| `tests/extensions` | текст или операция Core, `authoring` или примера |
+| `tests/docs` | пример в документе печатает другое, битая ссылка, устаревший справочник команд |
 
-While you work, run only what is near. The folders of `tests/kernel` have the names of the areas of the code, and `result.txt` tells what failed:
+Во время работы запускайте только близкое. Папки в `tests/kernel` названы по областям кода, а что упало, видно в `result.txt`:
 
 <!-- run -->
 ```sh
@@ -81,13 +99,13 @@ sessions: all passed
 borders: all passed
 ```
 
-The second file checks the borders and takes a second or two. Run it after every new import: [Which part of the kernel may use which?](../architecture/layers.md)
+Второй файл проверяет границы и идёт секунду-две. Запускайте его после каждого нового импорта: [кто кем может пользоваться](../architecture/layers.md).
 
-Every test gets its own `FLOWKIT_HOME`, its own `HOME` and an empty working folder from `tests/kernel/conftest.py`. You set the variable all the same, because it protects you from code that runs before a fixture, and from a new test that forgets one. The tests need neither network nor Claude Code nor Codex. One file, `test_kernel_search_quality.py`, needs real search models and is skipped unless `FLOWKIT_TEST_MODELS` names the folder with them.
+Каждый тест получает от `tests/kernel/conftest.py` свои `FLOWKIT_HOME`, `HOME` и пустую рабочую папку. Переменную всё равно задавайте: она защищает от кода, который выполняется до фикстуры, и от нового теста, где о ней забыли. Тестам не нужны ни сеть, ни Claude Code, ни Codex. Один файл, `test_kernel_search_quality.py`, требует настоящих поисковых моделей и пропускается, если `FLOWKIT_TEST_MODELS` не называет папку с ними.
 
-## 3. Write a test for your change
+## 3. Напишите тест на своё изменение
 
-A command is tested through `dispatch`, as wrappers call it, and not through its inner function. The fixture `project` is an approved empty project, `sample` has a small extension installed. Their methods `ok` and `fails` call a command and check the outcome. This is `tests/kernel/storage/test_kernel_two_folders.py`:
+Команду проверяют через `dispatch`, как её зовут обёртки, а не через внутреннюю функцию. Фикстура `project` — разрешённый пустой проект, в `sample` установлено маленькое расширение. Их методы `ok` и `fails` вызывают команду и проверяют исход. Это `tests/kernel/storage/test_kernel_two_folders.py`:
 
 <!-- file: tests/kernel/storage/test_kernel_two_folders.py -->
 ```python
@@ -120,13 +138,13 @@ python -m pytest -q tests/kernel/storage/test_kernel_two_folders.py | grep -o "[
 2 passed
 ```
 
-The first test covers what shall work, the second what shall be refused and with which code. A change needs both. Logic without files, such as a merge or a parser, gets a test of the function itself.
+Первый тест проверяет то, что должно работать, второй — что должно быть отклонено и с каким кодом. Изменению нужны оба. Логика без файлов, например слияние или разбор, получает тест самой функции.
 
-The methods call `dispatch(..., human=True)`, which answers for the person. That is right in a folder that the test throws away. **Never use it to approve something in a real project:** the question exists so that a person sees what they allow.
+Эти методы вызывают `dispatch(..., human=True)`, то есть отвечают за человека. В папке, которую тест выбросит, это правильно. **Никогда не разрешайте так что-либо в настоящем проекте:** вопрос нужен, чтобы человек видел, что разрешает.
 
-## 4. Try the program by hand
+## 4. Попробуйте руками
 
-The command `flowkit` on your computer may be an installed version and not your clone. Name the clone:
+`flowkit` на вашем компьютере может быть установленной версией, а не вашей копией. Называйте копию явно:
 
 ```sh
 export FLOWKIT_HOME=$(mktemp -d)
@@ -135,7 +153,7 @@ uv run --project ~/flowkit python -m flowkit.adapters.cli init
 uv run --project ~/flowkit python -m flowkit.adapters.cli status
 ```
 
-`init` is a command for people and asks in the terminal, so it does not work in a script or for an agent. An agent that changes FlowKit writes a short Python script for the trial project:
+`init` — команда для человека и спрашивает в терминале, поэтому в скрипте и у агента не сработает. Агент, который меняет FlowKit, пишет для пробного проекта короткий скрипт на Python:
 
 <!-- file: ../trial/prepare.py -->
 ```python
@@ -164,22 +182,20 @@ True
 robotics
 ```
 
-Keep the trial project outside the repository. Inside it FlowKit could take another folder for the project, and your trial files could end up in a commit.
+Пробный проект держите вне репозитория. Внутри него FlowKit мог бы принять за проект другую папку, а пробные файлы могли бы попасть в коммит. Если пробуете обёртку, её хуки и MCP-сервер тоже должны запускать вашу копию. `FLOWKIT_BIN` называет программу, которую запускают плагины для Claude Code и Codex и которую получают программы расширений.
 
-If you try a wrapper, its hooks and its MCP server have to start your clone too. `FLOWKIT_BIN` names the program that the plugins for Claude Code and Codex start, and that programs of extensions are given.
+## 5. Что ещё приносит изменение
 
-## 5. What a change has to bring along
+- Аннотации типов и docstring у каждой публичной функции. Код работает на Python 3.10. Неиспользуемого кода нет.
+- Тест на каждую команду через `dispatch`, без сети и без настоящего домашнего каталога.
+- Новый код ошибки стоит в `flowkit/kernel/errors.py`. Потом коды не меняются: обёртки и расширения их сравнивают. Сообщение говорит, что делать дальше.
+- Документ, который обещает это поведение, — в том же коммите. После изменения команды ещё `uv run --project . python scripts/gen_command_reference.py`.
 
-- Type hints, and a docstring on every public function. The code runs with Python 3.10. No code that nothing uses.
-- A test for every command through `dispatch`, without network and without the real home folder.
-- A new error code stands in `flowkit/kernel/errors.py`. Codes do not change afterwards, since wrappers and extensions compare them. The message says what to do next.
-- The document that promises the behaviour, in the same commit. After a change of a command also `uv run --project . python scripts/gen_command_reference.py`.
+**Готово, когда** четыре папки проходят, а новый тест падает без вашего изменения. Проверьте и это: тест, который проходит в обоих случаях, ничего не доказывает.
 
-**You are done when** the four folders pass, and the new test fails without your change. Check the second as well. A test that passes both ways proves nothing.
+## Если забыли переменную
 
-## When you forgot the variable
-
-Suppose `python prepare.py` ran in a shell without it. The line with `assert` stops the script before it calls FlowKit:
+Пусть `python prepare.py` запустили в оболочке без неё. Строка с `assert` останавливает скрипт раньше, чем он дойдёт до FlowKit:
 
 <!-- run: fails -->
 ```sh
@@ -194,4 +210,4 @@ exit 1
 AssertionError: Set FLOWKIT_HOME to a temporary folder first.
 ```
 
-Without such a line the trial would have written into `~/.config/flowkit` and `~/.local/share/flowkit`. Nothing of yours is overwritten by that, but there is an approval of a folder that you will delete, and perhaps an extension that you did not want. Take them back with `flowkit revoke` in the trial project and `flowkit uninstall <id>@<version>`. Do not remove the two folders as a whole: your real approvals and secrets are in them.
+Без такой строки проба записала бы в `~/.config/flowkit` и `~/.local/share/flowkit`. Ничего вашего это не затрёт, но останутся разрешение на папку, которую вы удалите, и, возможно, ненужное расширение. Уберите их: `flowkit revoke` в пробном проекте и `flowkit uninstall <id>@<version>`. Не удаляйте эти две папки целиком: в них ваши настоящие разрешения и секреты.

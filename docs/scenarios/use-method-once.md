@@ -1,8 +1,8 @@
-# How do I use an extension without connecting it?
+# Как воспользоваться расширением, не подключая его?
 
-Every installed extension can be called once: open `ext:<extension>.<skill>` with `--from` naming the instance you work in. No folder, map or state is created, settings have the defaults of the extension, and the result stays where you work. Connect the extension only when you want it to keep things.
+Любое установленное расширение можно вызвать разово: открыть `ext:<extension>.<skill>` и в `--from` назвать экземпляр, в котором вы работаете. Папка, карта и состояние не создаются, настройки берутся из расширения по умолчанию, а результат остаётся там, где вы работаете. Подключайте расширение, только когда нужно, чтобы оно что-то хранило.
 
-The participant is the agent; you ask it, for example, to read one specification the way the reading list reads. The starting state: the example extension `reading-list` is installed, and only `core` is connected, to `robotics` and `robotics/arm`.
+Действует здесь агент. Вы просите его, например, разобрать одну спецификацию так, как это делает список чтения. Пример расширения `reading-list` установлен, а подключён только `core`: к `robotics` и `robotics/arm`.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -12,9 +12,9 @@ flowkit connect core robotics --description "Робототехника"
 flowkit connect core robotics/arm --description "Манипулятор: прошивка и расчёты"
 -->
 
-## Find what there is
+## Найдите, что есть
 
-The entry of an instance lists the installed extensions that can be called from it:
+Вводный текст экземпляра перечисляет установленные расширения, которые можно из него вызвать:
 
 <!-- run -->
 ```sh
@@ -30,7 +30,7 @@ Open `ext:<extension>.<skill>` for a single call without an instance, with from 
 - `ext:reading-list` — Keep a queue of things to read and turn each into a short summary — skills: frame, read, initialize
 ```
 
-## Call the skill
+## Вызовите навык
 
 <!-- run -->
 ```sh
@@ -56,21 +56,21 @@ length: normal
 ...
 ```
 
-After the brief come the contracts of the brief and the result, and the instructions of the extension. The agent does the job by them and keeps what comes out where it works. The skill speaks of notes of the types `source` and `summary`, which a `core` instance does not have: the answer goes to you, and if it is worth keeping, into an ordinary note of `robotics.arm`. `flowkit brief ext:reading-list.read` shows the contracts without the instructions.
+После постановки идут контракты постановки и результата и инструкции расширения. Агент делает по ним работу и держит результат там, где работает. Навык говорит о заметках типов `source` и `summary`, которых у экземпляра `core` нет: ответ достаётся вам, а если его стоит сохранить — обычной заметке в `robotics.arm`. `flowkit brief ext:reading-list.read` показывает контракты без инструкций.
 
-The goal is reached when the agent returns what the outputs of the skill ask for, here `summary` and `answer`, and `flowkit status` lists the same instances as before.
+Цель достигнута, когда агент вернул то, чего требуют выходы навыка (здесь `summary` и `answer`), а `flowkit status` перечисляет те же экземпляры, что и раньше.
 
-To change a setting for this one call, pass it in the brief: `--inputs '{source: ..., length: short}'`.
+Чтобы изменить настройку на один этот вызов, передайте её в постановке: `--inputs '{source: ..., length: short}'`.
 
-## What is missing without an instance
+## Чего нет без экземпляра
 
-| Missing | What happens |
+| Нет | Что происходит |
 |---|---|
-| State | The skill may mention a queue; there is none. The operation `call ext:reading-list next` answers `found: false` |
-| Works | `--work` is refused |
-| Folder, map | Nothing is created or registered for the extension |
-| Local rules | There is no instance of the extension to have them, and the rules of the instance in `--from` are not added |
-| Settings | The defaults of the extension, unless the brief sets them |
+| Состояния | Навык может упоминать очередь, но её нет. Операция `call ext:reading-list next` отвечает `found: false` |
+| Работ | `--work` отклоняется |
+| Папки и карты | Для расширения ничего не создаётся и не регистрируется |
+| Местных правил | Нет экземпляра этого расширения, а правила экземпляра из `--from` не добавляются |
+| Настроек | Действуют значения расширения по умолчанию, если постановка не задаёт другие |
 
 <!-- run -->
 ```sh
@@ -82,11 +82,11 @@ flowkit call ext:reading-list next --request-id first
 found: false
 ```
 
-So a job that takes several sessions, or items that wait their turn, need a [connected instance](connect-extension.md).
+Поэтому делу на несколько сессий или очереди из ждущих записей нужен [подключённый экземпляр](connect-extension.md).
 
-## If the job turns out to be long
+## Если дело оказалось долгим
 
-You ask to take the reading as a work, and the agent adds `--work` to the call. It is refused before the agent gets any text:
+Вы просите вести чтение как работу, и агент добавляет к вызову `--work`. Отказ приходит раньше, чем агент получит какой-либо текст:
 
 <!-- run: fails -->
 ```sh
@@ -101,11 +101,11 @@ error:
 ...
 ```
 
-The work of the job can still be kept by the instance you work in: create it there with [`set`](carry-work.md), and open the skill without `--work`. It can also be handed to [a subagent](hand-work-to-subagent.md): an assignment can be made for `ext:reading-list.read`.
+Работу всё равно может вести тот экземпляр, в котором вы находитесь: создайте её там командой [`set`](carry-work.md) и откройте навык без `--work`. Чтение можно и [отдать субагенту](hand-work-to-subagent.md): поручение на `ext:reading-list.read` создать можно.
 
-## When the call is not allowed
+## Когда вызов запрещён
 
-An instance says which other extensions it can use. If `robotics.arm` had `extensions: none` in its `instance.yaml`, the section above would be absent and the call with `--from robotics.arm` refused:
+Экземпляр сам говорит, какими другими расширениями он пользуется. Если в `instance.yaml` у `robotics.arm` стоит `extensions: none`, раздела выше во вводном тексте нет, а вызов с `--from robotics.arm` отклоняется:
 
 <!-- run: fails -->
 ```sh
@@ -121,6 +121,6 @@ error:
 ...
 ```
 
-Nothing is changed by the refusal. Changing the list is a decision of the owner ([how](adjust-instance.md), [what visibility covers](../contracts/visibility.md)). Without `--from` the same call works, because only an instance limits what is seen from it; an agent that works for `robotics.arm` keeps `--from`.
+Отказ ничего не меняет. Изменить список может решить только владелец ([как это сделать](adjust-instance.md), [что охватывает видимость](../contracts/visibility.md)). Без `--from` тот же вызов проходит, потому что обзор из себя ограничивает только экземпляр. Агент, который работает для `robotics.arm`, оставляет `--from`.
 
-A brief that lacks a required field is refused with `schema_validation`, which names the field. An extension with code asks for the approval of that code before its operations run, as in an instance.
+Постановка без обязательного поля отклоняется с `schema_validation`, где поле названо. Расширению с кодом нужно разрешение на этот код, прежде чем заработают операции, — так же, как в экземпляре.

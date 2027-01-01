@@ -1,23 +1,23 @@
-# How do the commands behave as MCP tools?
+# Как команды ведут себя как инструменты MCP?
 
-`flowkit mcp` offers every command for agents as one MCP tool with the same arguments, the same checks and the same refusals as in a shell. `flowkit mcp claude` and `flowkit mcp codex` add what these environments need; the plugins start them. The server runs every call in a thread of its own, confirms a text only after its answer was written, and stops a command that the client cancels. Commands that only a person may run are not among the tools and cannot be reached under any name.
+`flowkit mcp` отдаёт агентам каждую команду одним инструментом MCP с теми же аргументами, проверками и отказами, что в оболочке. `flowkit mcp claude` и `flowkit mcp codex` добавляют нужное этим средам; их запускают плагины. Команд, которые может запускать только человек, среди инструментов нет, и вызвать их нельзя ни под каким именем. Долгие и одновременные вызовы описаны [отдельно](mcp-long-calls.md).
 
-What this note says about `flowkit mcp codex` follows the documentation of Codex and is covered by tests. It was not checked in a running Codex.
+Сказанное о `flowkit mcp codex` следует документации Codex и покрыто тестами, но на работающем Codex не проверено. Исключение — номер треда, по которому берётся [ключ сессии](session-keys.md): в документации Codex его нет, он покрыт только тестами.
 
-## Names and arguments
+## Имена и аргументы
 
-A tool is named `flowkit_` and the command with `_` in place of dots and dashes: `assignments.create` is `flowkit_assignments_create`, `setup-git` is `flowkit_setup_git`. Texts of FlowKit name commands as in a shell; the tool is meant. There are 49 tools.
+Имя инструмента — `flowkit_` и команда, где `_` вместо точек и дефисов: `assignments.create` — это `flowkit_assignments_create`, `setup-git` — `flowkit_setup_git`. Тексты FlowKit называют команды как в оболочке, а имеется в виду инструмент. Инструментов 49.
 
-The input schema is that of the command with two more fields:
+Схема входа — схема команды плюс два поля:
 
-| Field | Meaning |
+| Поле | Значение |
 |---|---|
-| `project_root` | Absolute path of the project, or of a folder inside it. Needed when the session was not started in the project |
-| `_session` | The [session key](session-keys.md). The plugin fills it in; an agent passes it only if FlowKit gave it a key |
+| `project_root` | Абсолютный путь проекта или папки внутри него. Нужен, когда сессия начата не в проекте |
+| `_session` | [Ключ сессии](session-keys.md). Плагин вписывает его сам; агент передаёт его, только если FlowKit дал ему ключ |
 
-Values are JSON, so nothing is read as YAML. An unknown argument or a wrong type is refused with `schema_validation`.
+Значения — JSON, поэтому ничего не читается как YAML. Неизвестный аргумент или не тот тип отвергаются с `schema_validation`.
 
-## A call and its answer
+## Вызов и ответ
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -26,7 +26,7 @@ flowkit config search.semantic off
 flowkit connect core robotics --description "Робототехника"
 -->
 
-The server speaks JSON-RPC 2.0 over standard input and output, one message on each line:
+Сервер говорит по JSON-RPC 2.0 через стандартные ввод и вывод, по сообщению на строку:
 
 <!-- run -->
 ```sh
@@ -39,7 +39,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"flowkit_ma
 {"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "instance: robotics\nfolder: robotics\nfolders: []\nfiles: []"}], "isError": false}}
 ```
 
-An answer is one text: the field `text` where the command gives one, else its fields as YAML. A refusal by the kernel is an ordinary result with `isError: true`, so the agent reads the message and can act on it:
+Ответ — один текст: поле `text`, если команда его даёт, иначе её поля в YAML. Отказ ядра — обычный результат с `isError: true`, так что агент читает сообщение и может действовать:
 
 <!-- run -->
 ```sh
@@ -52,7 +52,7 @@ echo '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"flowkit_ma
 {"jsonrpc": "2.0", "id": 2, "result": {"content": [{"type": "text", "text": "unknown_instance: No instance has the address 'nowhere'.\naddress: nowhere\nknown:\n- robotics"}], "isError": true}}
 ```
 
-A command for people is not refused in this way. For the protocol the tool does not exist:
+Команда для человека так не отвергается: для протокола такого инструмента нет.
 
 <!-- run -->
 ```sh
@@ -64,67 +64,40 @@ echo '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"flowkit_al
 {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "Unknown tool: flowkit_allow"}}
 ```
 
-| Protocol error | When |
+| Ошибка протокола | Когда |
 |---|---|
-| -32700 | The line is no JSON, or an object in it has a key twice |
-| -32600 | The message is no valid request |
-| -32601 | Unknown method. Known are `initialize`, `ping`, `tools/list` and `tools/call` |
-| -32602 | Malformed parameters or an unknown tool |
-| -32603 | An unexpected failure inside a command. The connection goes on |
+| -32700 | Строка не JSON, или в объекте ключ дважды |
+| -32600 | Сообщение не является запросом |
+| -32601 | Неизвестный метод. Известны `initialize`, `ping`, `tools/list` и `tools/call` |
+| -32602 | Неверные параметры или неизвестный инструмент |
+| -32603 | Неожиданный сбой внутри команды. Соединение продолжается |
 
-The server supports the protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05. To a client that asks for another it offers the first. The list of tools does not change while the server runs. Whatever other code prints goes to standard error and cannot disturb the protocol.
+Сервер поддерживает версии протокола 2025-11-25, 2025-06-18, 2025-03-26 и 2024-11-05. Клиенту с другой версией предлагает первую. Список инструментов не меняется, пока сервер работает. Всё, что печатает посторонний код, уходит в поток ошибок и протокол не портит.
 
-## Which project
+## Какой проект
 
-| Server | Without `project_root` |
+| Сервер | Без `project_root` |
 |---|---|
-| `flowkit mcp` | The project the session is bound to, else that of the folder the process was started in |
-| `flowkit mcp claude` | The project the session is bound to, else that of the folder of the Claude Code project |
-| `flowkit mcp codex` | The project the session is bound to. The folder of the process does not count, because Codex may start the server in the folder of the plugin (not checked live) |
+| `flowkit mcp` | Проект, закреплённый за сессией, иначе проект папки, где запущен процесс |
+| `flowkit mcp claude` | Проект, закреплённый за сессией, иначе проект папки проекта Claude Code |
+| `flowkit mcp codex` | Проект, закреплённый за сессией. Папка процесса не считается: Codex может запустить сервер в папке плагина (вживую не проверено) |
 
-If none of these gives a project, the answer is `project_required`. A session is bound to the first approved project it uses, and stays there. A `project_root` in another project is refused with `project_mismatch`, so that a subagent or a wrong path does not mix two projects in one conversation. An unapproved project is not bound; the answer is `project_not_approved`. A relative path is refused with `invalid_path`, a folder without a project above it with `project_not_found`.
+Если проекта не нашлось, ответ — `project_required`. Сессия закрепляется за первым разрешённым проектом, которым пользуется. `project_root` в другом проекте отвергается с `project_mismatch`, чтобы субагент или неверный путь не смешали два проекта в одном разговоре. За неразрешённым проектом сессия не закрепляется, ответ — `project_not_approved`. Относительный путь отвергается с `invalid_path`, папка без проекта над ней — с `project_not_found`.
 
-`open` gets the working folder of the session as `cwd` if the agent does not pass one. So [repository rules](entries.md) that the environment has read by itself are not repeated.
+Если агент не передал `cwd`, `open` получает рабочую папку сессии. Поэтому [правила репозитория](entries.md), которые среда уже прочитала сама, не повторяются.
 
-## Several calls at once
+## Подсказки клиенту
 
-Each `tools/call` runs in its own thread. A `wait` that lasts half an hour holds up no other call. Two things follow:
+По пометкам инструмента клиент может решать, спрашивать ли человека:
 
-- **Answers come in the order in which they are ready.** A client matches them by `id`.
-- **Calls that belong together must wait for each other.** If a client sends `register` and a `search` for the new note at the same time, the search may be first. Commands that change the same project take turns, but their order is not promised.
-
-`open`, `wait` and `changed` are [confirmed](delivery.md) after the answer was written and flushed, together with the writing. The next call sees this confirmation: two `open` one after the other never repeat a text because the second was too quick. If the client is gone or has cancelled the call, there is no confirmation, and the text comes again. The token is not shown in the answer.
-
-## Cancelling
-
-After `notifications/cancelled` with the id of a call the command stops at the next point where it can do so, and its answer is dropped. What a cancelled `open` or `wait` would have told comes with the next one. A command that was already writing finishes the step it is in, so a cancelled call that changes something may have changed it: look before you repeat it. A cancelled `index` keeps [what it has computed](search-index.md).
-
-When the input ends, calls that are still running get up to 10 seconds to finish.
-
-## Time limits
-
-An environment that ends long calls would throw the answer away. The server knows the limit and ends two commands before it:
-
-| Server | Limit of the environment | `wait` and `index` end after at most |
-|---|---|---|
-| `flowkit mcp claude` | 1800 s | 1790 s |
-| `flowkit mcp codex` | 60 s, not checked live | 50 s |
-| `flowkit mcp` | not known | the server sets no limit; `wait` has [its own](waiting.md) |
-
-For `wait` this caps `timeout`, for `index` it caps `seconds`. A `wait` that ends like this says that nothing happened, and its description tells the agent to call it again; events in between are not lost, because [they are kept](waiting.md). `index` continues where it stopped at the next call. Other commands are not shortened. An operation of an extension that runs longer than the environment allows is therefore lost for the agent, although it goes on; [operations](operation-call.md) have a time limit of their own.
-
-## Hints for the client
-
-A client may use the annotations of a tool to decide whether to ask the person:
-
-| Annotation | Tools |
+| Пометка | Инструменты |
 |---|---|
 | `readOnlyHint: true` | `status`, `extensions`, `validate`, `brief`, `read`, `map`, `types`, `links`, `problems`, `state`, `rules`, `assignments.get`, `assignments.resume`, `assignments.attachment`, `search`, `secrets`, `programs` |
 | `readOnlyHint: false`, `destructiveHint: false`, `openWorldHint: false` | `open`, `reset`, `ack`, `check`, `register`, `link`, `assignments.create`, `assignments.complete`, `assignments.problem`, `watchlist`, `follow` |
-| none | All others, for example `call`, `set`, `revert`, `forget` |
+| нет | Все остальные, например `call`, `set`, `revert`, `forget` |
 
-These are hints about the project. "Read only" does not mean that no file in `.flowkit` is written: `search` brings its index up to date. For Claude Code `open` is also marked to be loaded from the beginning, and `open` and `brief` may give up to 400,000 characters without being moved to a file.
+Пометки говорят о проекте. «Только чтение» не значит, что в `.flowkit` ничего не пишется: `search` обновляет свой индекс. В Claude Code `open` ещё помечен как загружаемый с самого начала, а `open` и `brief` могут отдать до 400 000 знаков, не унося ответ в файл.
 
-## How to detect a violation
+## Как увидеть нарушение
 
-`tools/list` must give 49 tools and none for a command that `flowkit help <command>` marks as one for a person, nor for `note-status` and `merge-file`, which programs call. The text of a tool must equal what the shell prints for the same arguments and key. A broken line of output, an answer to a cancelled call, a token in an answer, or a second call that waits for a running `wait` is a defect.
+`tools/list` должен давать 49 инструментов и ни одного для команды, которую `flowkit help <command>` помечает как команду для человека, а также для `note-status` и `merge-file`, которые вызывают программы. Текст инструмента должен совпадать с тем, что оболочка печатает при тех же аргументах и ключе.

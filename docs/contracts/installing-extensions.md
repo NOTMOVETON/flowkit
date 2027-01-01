@@ -1,16 +1,29 @@
-# What is guaranteed when an extension is installed?
+# Что гарантировано при установке расширения?
 
-After `flowkit install` one version of an extension lies as a complete, checked copy in a store of the user, and this copy is what every project uses. It no longer depends on its source. The same version always means the same files: other content under the same version is refused. An installation that fails or is not confirmed leaves nothing behind.
+После `flowkit install` одна версия расширения лежит в хранилище пользователя полной проверенной копией, и все проекты пользуются именно ею. От источника она больше не зависит. Одна версия — всегда одни и те же файлы: другое содержимое под той же версией отклоняется. Установка, которая не удалась или не подтверждена, не оставляет ничего.
 
-## What install does
+## Что делает install
 
-`flowkit install <source>` is a [command for a person](human-commands.md). It works in this order:
+`flowkit install <source>` — это [команда для человека](human-commands.md). Порядок такой:
 
-1. It gets the source and copies its files into a folder of its own next to the store.
-2. It checks this copy as `flowkit validate` does.
-3. It shows the person what the copy contains and asks. What was shown is what will be stored.
-4. It puts the copy into its place in one step and records the source and the digest.
-5. It approves the code of this version for the user; see [What must a person approve, and how long does it hold?](approvals.md)
+```mermaid
+sequenceDiagram
+  participant h as Человек
+  participant f as FlowKit
+  participant s as Источник
+  participant st as Хранилище
+  h->>f: flowkit install
+  f->>s: получает файлы
+  f->>st: копирует во временную папку
+  f->>f: проверяет копию, как flowkit validate
+  f-->>h: показывает содержимое и спрашивает
+  h->>f: yes
+  f->>st: одним шагом ставит копию на место
+  f->>st: записывает источник и контрольную сумму
+  f->>f: разрешает код этой версии
+```
+
+Показывают человеку ту самую копию, которую и сохранят. [Разрешение](approvals.md) на код этой версии даётся вместе с установкой. Ту же проверку без установки делает [`flowkit validate`](extension-validation.md).
 
 <!-- setup
 mkdir wiki && cd wiki && flowkit init >/dev/null
@@ -40,29 +53,34 @@ digest: <digest>
 approved_operations: []
 ```
 
-| Field of the answer | Meaning |
+| Поле ответа | Смысл |
 |---|---|
-| `extension` | `<id>@<version>`, both from `extension.yaml` |
-| `description` | from `extension.yaml` |
-| `status` | `installed`: the version is new here. `unchanged`: the same content was there already. `restored`: the installed copy was damaged or edited and has been put back |
-| `source` | where the installed copy came from; for `unchanged` this is the source of the first installation |
-| `digest` | SHA-256 of the files |
-| `approved_operations` | name, description and file of each operation that agents may now run |
-| `approved_programs` | name, description and command line of each program; absent if there are none |
+| `extension` | `<id>@<version>`, оба из `extension.yaml` |
+| `description` | из `extension.yaml` |
+| `status` | `installed` — версии здесь не было; `unchanged` — то же содержимое уже стоит; `restored` — установленная копия была повреждена или изменена и возвращена |
+| `source` | откуда взята установленная копия; при `unchanged` и `restored` это источник первой установки |
+| `digest` | SHA-256 файлов |
+| `approved_operations` | имя, описание и файл каждой операции, которую теперь могут запускать агенты |
+| `approved_programs` | имя, описание и командная строка каждой программы; поля нет, если программ нет |
 
-Installing connects nothing. No project changes, and no instance appears until somebody calls [connect](connecting.md).
+Установка ничего не подключает: ни один проект не меняется, и экземпляра нет, пока кто-нибудь не вызовет [connect](connecting.md). Формы источников и то, как проект получает расширение на другой машине, — в [заметке об источниках](extension-sources.md).
 
-## The store
+## Хранилище
 
-An installed version lies in `extensions/<id>/<version>/` below FlowKit's data folder, `~/.local/share/flowkit` by default. The file `extensions/index.yaml` next to it records source, digest and time of each version. Versions of one extension lie side by side, and each project uses the one it declares.
+Установленная версия лежит в `extensions/<id>/<version>/` в папке данных FlowKit, по умолчанию `~/.local/share/flowkit`. Файл `extensions/index.yaml` рядом записывает для каждой версии источник, контрольную сумму и время. Версии одного расширения лежат бок о бок, каждый проект берёт объявленную им.
 
-The digest covers the relative path and the bytes of every file, in the order of the paths. Names that begin with a dot, `__pycache__` and `node_modules` are neither copied nor counted. So the `.git` folder of a source stays out, and an extension cannot rely on such a file. A symbolic link or a special file in the source is refused with `invalid_path`.
+Контрольная сумма покрывает относительный путь и байты каждого файла в порядке путей. Имена с точкой в начале, `__pycache__` и `node_modules` не копируются и не считаются. Поэтому папка `.git` источника остаётся снаружи, и расширение не может на такой файл опираться. Символическая ссылка или особый файл в источнике — отказ `invalid_path`.
 
-The copy is for reading. FlowKit compares it with the recorded digest: an edited copy is still used for its texts, but it is reported as `modified: true` by `flowkit extensions`, and its code does not run until a person approves it again. An entry that is never copied, such as `__pycache__`, makes the version unusable with the error `extension_integrity`, so do not run files from the store by hand. In both cases `install` with the original source restores it.
+Копия предназначена для чтения. FlowKit сравнивает её с записанной суммой:
 
-## One version, one content
+- изменённая копия всё ещё даёт свои тексты, но `flowkit extensions` показывает `modified: true`, а код не запускается, пока человек не разрешит его снова;
+- лишняя запись вроде `__pycache__` делает версию непригодной с ошибкой `extension_integrity`, поэтому не запускайте файлы из хранилища руками.
 
-Installing the same content again changes nothing and answers `unchanged`. Other content with the version of an installed extension is refused:
+В обоих случаях `install` с прежним источником восстанавливает копию.
+
+## Одна версия — одно содержимое
+
+Повторная установка того же содержимого ничего не меняет и отвечает `unchanged`. Другое содержимое с версией уже установленного расширения отклоняется:
 
 <!-- run: fails -->
 ```sh
@@ -82,7 +100,7 @@ error:
 ...
 ```
 
-The installed copy is untouched. With a new version number the same files are accepted, and the old version stays available for the projects that declare it:
+Установленная копия не тронута. С новым номером версии те же файлы принимаются, а старая версия остаётся для проектов, которые её объявляют:
 
 <!-- run -->
 ```sh
@@ -101,159 +119,33 @@ installed:
 ...
 ```
 
-A project does not move to the new version by this. That is the job of [upgrade](upgrading-extensions.md). While an extension is being written, use [its folder](../concepts/working-mode.md) instead of a new version for every edit.
+Сам проект от этого на новую версию не переходит: это делает [upgrade](upgrading-extensions.md). Пока расширение пишут, вместо новой версии на каждую правку берите [его папку](../concepts/working-mode.md).
 
-## Kinds of source
+## Удаление
 
-| Kind | Form | Notes |
-|---|---|---|
-| Git repository | `git+<url>[@<ref>][#<folder>]` | `https`, `http`, `ssh`, `git` and `file`. Without `@<ref>` the default branch is used. `#<folder>` names the folder with `extension.yaml` |
-| Bundled with FlowKit | `bundled:<id>` | `flowkit extensions` lists under `available` what is not installed yet |
-| Folder | a path without `://` | relative to the current folder; `extension.yaml` lies directly in it |
+`flowkit uninstall <extension>` удаляет одну версию из хранилища для всех проектов пользователя и отзывает разрешение на её код. Если версий несколько, назовите нужную как `<id>@<version>`; иначе ответ — `version_required` со списком.
 
-A repository is fetched with the `git` of the machine, with its access rights and only at the depth of one commit. Git may not ask for a password during this, and each of its commands is stopped after 600 seconds. If a repository needs a login, set it up in git first. Do not write a password or a token into the address: a git source is recorded as you gave it, and `flowkit.yaml`, which goes into git, would carry it.
+Ни один файл проекта не меняется: заметки, карты, состояние и объявленная версия остаются. Экземпляры расширения [отключены](broken-instances.md) с `extension_not_installed`, пока `sync` или `install` не вернут версию. FlowKit не ищет проекты, которые всё ещё пользуются версией, поэтому вопрос перед удалением только напоминает о них.
 
-A project records the source of an extension when it connects the first instance of it. Then the source has to work on other machines too. A folder that lies in the project or was installed by a relative path is recorded relative to the project; any other folder is recorded as an absolute path. For an absolute path `status` and `sync` add a `source_hint`, because it exists on one machine only. A tag in a `git+` source keeps the content the same for everybody; a branch may move on, and then `sync` finds another version.
+## Отказы install
 
-## Checking without installing
+После любого из них хранилище такое же, как до команды.
 
-`flowkit validate <folder>` makes the same check and installs nothing. Agents may call it, also outside a project. It checks the declaration, the contracts, that every named file exists, that every placeholder in a text has a value, and references to Core. It runs no code.
-
-<!-- run -->
-```sh
-flowkit validate ~/flowkit/examples/extensions/reading-list
-```
-
-<!-- output -->
-```
-valid: true
-extension: reading-list@1.0.0
-description: Keep a queue of things to read and turn each into a short summary
-skills:
-- frame
-- read
-- initialize
-operations:
-- next
-programs:
-- board
-secrets: []
-types:
-- source
-- summary
-relations:
-- summarises
-state:
-- works
-- queue
-```
-
-The first mistake ends the check, and its error names the place:
-
-<!-- run: fails -->
-```sh
-mkdir ../draft
-sed 's/instructions:/instuctions:/' ~/flowkit/examples/extensions/minimal/extension.yaml > ../draft/extension.yaml
-flowkit validate ../draft
-```
-
-<!-- output -->
-```
-error:
-  code: invalid_fields
-  message: 'Invalid fields in skill name: unknown instuctions; missing instructions.'
-  details:
-    field: skill name
-    unknown:
-    - instuctions
-    missing:
-    - instructions
-```
-
-`install` answers a wrong extension with the same error, before it asks the person. A valid extension can still do its job badly: the check looks at the form. [How do I check an extension before others use it?](../scenarios/test-extension.md) goes further.
-
-## Installing what a project declares
-
-`flowkit sync` installs every version that `flowkit.yaml` of the project names and that is missing here, each from its recorded source. It also restores damaged copies. It approves no code, because the person has not seen the extensions one by one.
-
-<!-- setup
-flowkit connect minimal names >/dev/null
-flowkit uninstall minimal@1.1.0 >/dev/null
--->
-<!-- run -->
-```sh
-flowkit sync
-```
-
-<!-- output -->
-```
-Install the extensions of this project where they are missing; their code stays unapproved:
-  project: /home/you/wiki
-  extensions:
-    minimal@1.1.0 from ../naming
-
-Type yes to go on: yes
-extensions:
-- id: minimal
-  status: installed
-  version: 1.1.0
-  code_approved: true
-```
-
-Here `code_approved` is `true` because the extension `minimal` has no code. The `status` of each extension is `present`, `installed`, `restored`, `working` for a working folder, or `failed` with a `problem`.
-
-The source must give exactly the declared version; otherwise this extension fails with `source_mismatch`. An extension that the project declares without a `source` cannot be fetched and fails with `extension_not_installed`; a person installs it with `install`. One that fails does not stop the others. The command then answers `sync_failed` and lists all results in its details. What could be installed stays installed, and `sync` may be repeated:
-
-<!-- run: fails -->
-```sh
-rm -r ../naming
-flowkit uninstall minimal@1.1.0 >/dev/null
-flowkit sync
-```
-
-<!-- output -->
-```
-error:
-  code: sync_failed
-  message: 'Could not restore: minimal.'
-  details:
-    extensions:
-    - id: minimal
-      status: failed
-      problem:
-        code: source_failed
-        message: No extension folder at /home/you/naming.
-        details:
-          source: ../naming
-...
-```
-
-## Uninstalling
-
-`flowkit uninstall <extension>` removes one version from the store for all projects of the user and withdraws the approval of its code. If several versions are installed, name one as `<id>@<version>`; otherwise the answer is `version_required` with the list.
-
-No file of a project changes: notes, maps, state and the declared version stay. Instances of the extension are [disabled](broken-instances.md) with `extension_not_installed` until `sync` or `install` brings the version back. FlowKit does not look for projects that still use the version, so the question before uninstalling only reminds of them.
-
-## Errors of install
-
-After each of them the store is as it was before.
-
-| Code | Condition |
+| Код | Условие |
 |---|---|
-| `source_failed` | the folder does not exist, git failed, or FlowKit bundles no extension with this id |
-| `unsupported_source` | no kind of source knows this form; the details list the kinds. Or the address or the ref of a git source is not allowed; the message has the form |
-| `missing_file` | there is no `extension.yaml`, or a file it names is missing |
-| `reserved_id` | the extension calls itself `core`; Core comes with FlowKit and is never installed |
-| `core_incompatible` | the extension needs another version of Core |
-| `version_conflict` | the version is installed with other content |
-| `invalid_path` | the source contains a symbolic link or a special file |
-| `not_confirmed` | the person did not type `yes` |
+| `source_failed` | папки нет, git не справился или у FlowKit нет встроенного расширения с таким `id` |
+| `unsupported_source` | такой формы источника никто не знает (виды перечислены в деталях), либо адрес или ссылка git-источника не допускаются (форма — в сообщении) |
+| `missing_file` | нет `extension.yaml` или названного в нём файла |
+| `reserved_id` | расширение называет себя `core`: Core поставляется с FlowKit и не устанавливается |
+| `core_incompatible` | расширению нужна другая версия Core |
+| `version_conflict` | эта версия установлена с другим содержимым |
+| `invalid_path` | в источнике символическая ссылка или особый файл |
+| `not_confirmed` | человек не набрал `yes` |
 
-An error in the declaration has the code of the rule that it breaks; [What may stand in extension.yaml?](extension-yaml.md) lists the rules.
+Ошибка в самом расширении несёт код нарушенного правила, см. [заметку о проверке](extension-validation.md).
 
-## What is not guaranteed
+## Что не гарантируется
 
-- **No comparison with other machines.** `flowkit.yaml` records the version and the source, not the digest. If somebody changes the files at a source without raising the version, `sync` on a new machine installs the changed files and says nothing. Only a machine that already has this version refuses other content, with `version_conflict`. A tag or a commit after `@` protects from this better than a branch.
-- **No check of trust.** There are no signatures and no central list of extensions. The digest shows that files are unchanged, not who wrote them. The person decides by the source and the files.
-- **No dependencies.** An extension does not bring other extensions, packages or programs along. An operation that needs a Python package fails when it runs, not when it is installed.
-- **No updates.** FlowKit does not look for newer versions.
+- **Нет проверки доверия.** Нет ни подписей, ни центрального списка расширений. Контрольная сумма показывает, что файлы не менялись, но не кто их написал. Решает человек, глядя на источник и файлы.
+- **Нет зависимостей.** Расширение не тянет за собой другие расширения, пакеты и программы. Операция, которой нужен пакет Python, упадёт при запуске, а не при установке.
+- **Нет обновлений.** FlowKit не ищет новые версии.

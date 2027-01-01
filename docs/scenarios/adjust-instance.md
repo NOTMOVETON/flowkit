@@ -1,8 +1,8 @@
-# How do I change how an extension behaves in one instance?
+# Как изменить поведение расширения в одном экземпляре?
 
-A value the author of the extension left open is a setting: `flowkit settings <instance> <name> <value>`. Everything else goes into the `instance.yaml` of the instance: your own rules, additions to a skill, another text for a named part of it, a skill switched off. Check the file with `flowkit rules <instance> --check`. The extension itself is not touched, and other instances of it behave as before.
+Значение, которое автор расширения оставил открытым, — это настройка: `flowkit settings <instance> <name> <value>`. Всё остальное пишут в `instance.yaml` экземпляра: свои правила, добавки к навыку, другой текст вместо его именованной части, выключенный навык. Файл проверяют командой `flowkit rules <instance> --check`. Само расширение не меняется, и другие его экземпляры работают по-прежнему.
 
-The participant is you, usually asking an agent; the agent changes these things only after you agreed. The goal: the reading list `robotics.reading`, connected from the example extension `reading-list`, writes short summaries in Russian with page numbers, and nobody frames briefs there. The starting state: the instance as `connect` created it.
+Обычно это вы вместе с агентом: такие вещи агент меняет только после вашего согласия. Пример: список чтения `robotics.reading`, подключённый из примера `reading-list`, должен писать короткие конспекты по-русски с номерами страниц, а постановки там никто не формулирует (навык `frame` не нужен). Начинаем с экземпляра, каким его создал `connect`.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -12,7 +12,7 @@ flowkit connect core robotics --description "Робототехника"
 flowkit connect reading-list robotics/reading --description "Что прочитать по робототехнике"
 -->
 
-## Set a setting
+## Задайте настройку
 
 <!-- run -->
 ```sh
@@ -35,9 +35,9 @@ settings:
       read: normal
 ```
 
-The first call lists the settings and the default each skill has; the second stores a value. It is written into `instance.yaml`, comments in that file stay, and every skill that declares the setting gets it.
+Первый вызов перечисляет настройки и значение по умолчанию у каждого навыка, второй сохраняет значение. Оно пишется в `instance.yaml` (комментарии в файле остаются), и его получает каждый навык, объявивший эту настройку.
 
-A name no skill declares is refused with `unknown_setting`, which lists the known ones, and a value the setting does not allow with `schema_validation`:
+Имя, которого не объявляет ни один навык, отклоняется с `unknown_setting` и списком известных, а недопустимое значение — с `schema_validation`:
 
 <!-- run: fails -->
 ```sh
@@ -52,9 +52,9 @@ error:
 ...
 ```
 
-## Write the rest into instance.yaml
+## Остальное напишите в instance.yaml
 
-You or the agent edit the file as any file:
+Вы или агент правите файл как обычный:
 
 <!-- file: robotics/reading/instance.yaml -->
 ```yaml
@@ -72,18 +72,28 @@ skills:
   frame: false
 ```
 
-| Line | Effect |
+На схеме — куда попадает каждая из этих строк:
+
+```mermaid
+flowchart LR
+    rules["rules"] --> entry["Вводный текст экземпляра"]
+    add["skills.read.add"] --> end_["Конец инструкций read"]
+    repl["skills.read.replace"] --> part["Именованная часть<br/>инструкций read"]
+    off["skills.frame: false"] --> closed["frame здесь не открывается"]
+```
+
+| Строка | Что делает |
 |---|---|
-| `rules` | A rule for every skill. It stands in the entry of the instance, which a session gets with the first skill it opens there |
-| `skills.read.add` | A rule only for the skill `read`. It stands at the end of its instructions |
-| `skills.read.replace` | Another text in place of a named part of the instructions of `read` |
-| `skills.frame: false` | The skill `frame` cannot be opened here |
+| `rules` | Правило для всех навыков. Стоит во вводном тексте экземпляра, который сессия получает вместе с первым открытым здесь навыком |
+| `skills.read.add` | Правило только для навыка `read`, в конце его инструкций |
+| `skills.read.replace` | Другой текст вместо именованной части инструкций `read` |
+| `skills.frame: false` | Навык `frame` здесь открыть нельзя |
 
-The file can also attach a skill of another extension, switch a part of the state off, add note types and choose which other extensions are visible: [all fields](../contracts/instance-yaml.md).
+Тем же файлом можно добавить навык из другого расширения, выключить часть состояния, добавить типы заметок и выбрать, какие другие расширения видны: [все поля](../contracts/instance-yaml.md).
 
-The names that `replace` accepts are the parts the skill is assembled from. A wrong name is reported with the list of them.
+`replace` принимает имена частей, из которых собран навык. На неверное имя приходит ошибка со списком имён.
 
-## Check and see the effect
+## Проверьте и посмотрите на результат
 
 <!-- run -->
 ```sh
@@ -115,9 +125,9 @@ rules:
   from: instance.yaml
 ```
 
-`--check` lists everything that is wrong in the file. Without it `rules` shows what is in effect and where each part comes from: `instance.yaml`, `extension`, or `default` when neither says anything.
+`--check` перечисляет всё, что в файле не так. Без него `rules` показывает, что сейчас действует и откуда взята каждая часть: `instance.yaml`, `extension` или `default`, когда ни тот ни другой ничего не говорят.
 
-The change holds from the next time a skill or the instance is opened. An agent that opened them before opens them again to get the new texts. An [assignment](hand-work-to-subagent.md) that was created before cannot be carried out any more (`assignment_changed`); create a new one.
+Изменение действует со следующего открытия навыка или экземпляра. Агент, открывший их раньше, открывает снова, чтобы получить новые тексты. Поручение, созданное до изменения, выполнить уже нельзя (`assignment_changed`): [создайте новое](hand-work-to-subagent.md).
 
 <!-- run -->
 ```sh
@@ -146,64 +156,9 @@ error:
 ...
 ```
 
-The goal is reached: `flowkit open robotics.reading.read` now gives instructions with the short length, with your sentence in place of the old form of a summary, and with your rule about page numbers at the end. The rule about the language stands in the entry above.
+Цель достигнута: `flowkit open robotics.reading.read` теперь даёт инструкции с короткой длиной, с вашим предложением вместо прежней формы конспекта и с правилом о страницах в конце. Правило о языке стоит выше, во вводном тексте. Ошибка в файле выключает весь экземпляр: [что тогда делать](broken-instance-file.md).
 
-## If the file is wrong
-
-The same file with the name of the replaced part misspelled. The whole instance is switched off until the file is valid, so that no agent works by half of your rules:
-
-<!-- run -->
-```sh
-sed -i 's/summary_form:/sumary_form:/' robotics/reading/instance.yaml
-flowkit rules robotics.reading --check
-```
-
-<!-- output -->
-```
-...
-valid: false
-problems:
-- code: invalid_replacement
-  message: Skill read does not use an assembly 'sumary_form'.
-  details:
-    field: skills read replace
-    assembly: sumary_form
-    used:
-    - core.framing
-    - core.write_note
-    - read
-    - summary_form
-```
-
-<!-- run: fails -->
-```sh
-flowkit open robotics.reading
-```
-
-<!-- output -->
-```
-error:
-  code: broken_instance
-  message: 'robotics.reading is disabled: Skill read does not use an assembly ''sumary_form''.'
-...
-```
-
-Nothing is lost: notes, map and state are not touched, the other instances work, and `flowkit status` lists this one under `broken` with the reason. Correct the file and it is back:
-
-<!-- run -->
-```sh
-sed -i 's/sumary_form:/summary_form:/' robotics/reading/instance.yaml
-flowkit rules robotics.reading --check
-```
-
-<!-- output -->
-```
-...
-valid: true
-problems: []
-```
-
-To take a setting back, remove it; the default of the extension applies again:
+Чтобы снять настройку, удалите её, и снова будет действовать значение расширения:
 
 <!-- run -->
 ```sh
@@ -219,8 +174,8 @@ settings:
       read: normal
 ```
 
-## What an instance cannot change
+## Чего экземпляр изменить не может
 
-What a skill takes and returns, the meaning of types and relations, and the code of operations stay as the extension has them. That is why a skill is the same for everyone who calls it. When texts disagree, the later one wins: the instructions of the extension, then the rules of the instance and of its repository, then the instructions of one assignment ([which text wins](../contracts/local-rules.md)).
+Что навык принимает и возвращает, смысл типов и связей и код операций остаются такими, как в расширении. Поэтому для всех, кто его вызывает, навык один и тот же. Когда тексты расходятся, побеждает поздний: инструкции расширения, затем правила экземпляра и его репозитория, затем указания конкретного поручения ([какой текст главнее](../contracts/local-rules.md)).
 
-Rules can also move the line between what an agent does by itself and what it asks, for example `rules: Закрывать работы только после моего согласия.` They cannot give away [what only a person may approve](../concepts/who-decides.md). Rules of an instance do not reach the instances [nested in its folder](../concepts/nested-instance.md).
+Правила могут и передвинуть границу между тем, что агент делает сам, и тем, о чём спрашивает, например `rules: Закрывать работы только после моего согласия.` Но отдать агенту то, [что разрешает только человек](../concepts/who-decides.md), они не могут. Правила экземпляра не доходят до [вложенных в него экземпляров](../concepts/nested-instance.md).

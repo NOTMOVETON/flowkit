@@ -1,12 +1,12 @@
-# How is the input or output of a skill described?
+# Как описываются вход и результат навыка?
 
-By a contract: a small YAML file in the extension that lists the fields which may go in or come out, which of them are required, and who fills them. The same form is used for operations, for the records and the document of the [state](state-parts.md). FlowKit checks every value against it before a skill or an operation begins and before a result is accepted. A field that is not declared is refused.
+Контрактом — небольшим YAML-файлом в расширении. В нём перечислены поля, которые могут войти или выйти, какие из них обязательны и кто их заполняет. Так же описываются операции и записи и документ [состояния](state-parts.md). FlowKit сверяет с контрактом каждое значение перед запуском навыка или операции и перед приёмом результата. Необъявленное поле отклоняется.
 
-There are two forms. The **short form** says it in a few lines and lets FlowKit fill fields. The **full form** is JSON Schema 2020-12 for everything that the short form cannot express. A file is read as the full form when `type` or `$schema` stands at its top.
+Форм две. **Короткая** занимает несколько строк и позволяет FlowKit [заполнять поля](contract-system-fields.md). **Полная** — это JSON Schema 2020-12 для всего, что короткой не выразить. Файл читается как полная форма, если на верхнем уровне есть `type` или `$schema`.
 
-## A complete example
+## Полный пример
 
-This is the brief of a skill `investigate`, named in the [manifest](extension-yaml.md) as `inputs: contracts/brief.yaml`:
+Это постановка навыка `investigate`, названная в [манифесте](extension-yaml.md) как `inputs: contracts/brief.yaml`:
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && flowkit init
@@ -25,7 +25,7 @@ Y
 -->
 <!-- file: extensions/research/contracts/brief.yaml -->
 ```yaml
-# The brief of an investigation.
+# Постановка исследования.
 required: [task]
 properties:
   task: What must be found out
@@ -43,7 +43,7 @@ flowkit connect ./extensions/research robotics
 printf 'format: 1\nextension: research\nproject: {code: arm/firmware}\nsettings: {depth: deep}\n' > robotics/instance.yaml
 -->
 
-A caller gives the task. FlowKit adds the folder of the code, the mode and the depth that this instance has set:
+Вызывающий передаёт задачу. FlowKit добавляет папку с кодом, режим и глубину, заданную в этом экземпляре:
 
 <!-- run -->
 ```sh
@@ -60,7 +60,7 @@ Settings of the instance:
 depth: deep
 ```
 
-A field that nobody declared is refused before the skill is given out:
+Необъявленное поле отклоняется ещё до выдачи навыка:
 
 <!-- run: fails -->
 ```sh
@@ -77,53 +77,26 @@ error:
     constraint: additionalProperties
 ```
 
-## The short form
+## Короткая форма
 
-| Field | Value | Meaning |
+| Поле | Значение | Смысл |
 |---|---|---|
-| `required` | list of fields | Fields that must be there |
-| `properties.<field>` | text, or a JSON Schema | What the field holds |
-| `system.<field>` | a source from the table below | FlowKit fills the field |
-| `settings.<field>` | value | Default of a field that an instance can set |
+| `required` | список полей | поля, которые должны быть |
+| `properties.<field>` | текст или JSON Schema | что лежит в поле |
+| `system.<field>` | [источник](contract-system-fields.md) | поле заполняет FlowKit |
+| `settings.<field>` | значение | значение по умолчанию у [настройки](contract-system-fields.md) |
 
-All four are optional; another key at the top is refused with `invalid_contract`. The names in `settings` have to be in `properties`, those in `required` in `properties` or `system`.
+Все четыре необязательны, другой ключ на верхнем уровне — `invalid_contract`. Имена из `settings` должны быть в `properties`, имена из `required` — в `properties` или `system`.
 
-**A text** as the value of a property is its description and allows any value that is not empty: a text that is not blank, a number, `true` or `false`, a list or mapping with something in it. `null` is refused. This is right for most fields, because a brief is read by an agent and not by a parser. **A JSON Schema** narrows the value: `{type: string, enum: [quick, deep]}`. Give it a `description`, because this line is all that a caller sees of the field besides its name.
+**Текст** в значении поля — это его описание. Такое поле принимает любое непустое значение: непустой текст, число, `true` или `false`, список или отображение, в которых что-то есть. `null` не принимается. Для большинства полей этого хватает: постановку читает агент, а не разборщик. **JSON Schema** сужает значение: `{type: string, enum: [quick, deep]}`. Дайте ей `description`: кроме имени, вызывающий видит о поле только эту строку.
 
-`properties: {}` declares that nothing may be passed. An empty file is no contract (`invalid_yaml`).
+`properties: {}` объявляет, что передать нельзя ничего. Пустой файл контрактом не является (`invalid_yaml`).
 
-The whole short form becomes one schema with `type: object` and `additionalProperties: false`, so unknown fields are always refused at the top. Inside a field with a schema of its own they are refused only if that schema says so.
+Вся короткая форма превращается в одну схему с `type: object` и `additionalProperties: false`, поэтому незнакомые поля на верхнем уровне всегда отклоняются. Внутри поля со своей схемой они отклоняются, только если так велит эта схема.
 
-### Fields that FlowKit fills: `system`
+## Полная форма
 
-| Source | Value |
-|---|---|
-| `instance.address`, `instance.folder`, `instance.description` | The instance whose skill or operation it is |
-| `instance.project.code`, `instance.project.docs` | Folders from `project` of its [`instance.yaml`](instance-yaml.md) |
-| `caller.address`, `caller.folder` | The instance that calls, named with `--from` |
-| `caller.project.code`, `caller.project.docs` | Folders from its `instance.yaml` |
-| `project.root` | Folder of the project |
-| `call.mode` | `agent` when the skill was opened through an [assignment](assignments.md) or the operation was run by a change rule; else `human`, a session in which a person can be asked |
-
-Folders are absolute paths. A caller cannot pass such a field: `system_input` names it. A source may have no value, for example `caller.address` when nobody called, or `instance.project.code` when the instance names no code. Then the field is left out. If it is in `required`, the call ends with `missing_system_value`, which names the source, so list a system field as required only when the skill makes no sense without it.
-
-A system field needs no entry in `properties`. Give it one to describe it in your own words. In the contract of a result, system fields are dropped: whoever returns a result does not see them.
-
-### Fields that an owner sets: `settings`
-
-A setting is an ordinary field with a default. The value comes from the first of these that has one:
-
-1. the caller, in the brief;
-2. `settings` in the `instance.yaml` of the instance;
-3. the default here.
-
-The default has to fit the schema of the field (`schema_validation`), and so has a value from any other place. A field cannot be a system field and a setting at the same time. Two skills may declare the same setting with different defaults; an instance then sets the value for both.
-
-`settings` in the contract of an operation work too, but an instance can only set a name that at least one *skill* declares. In the contract of a result, a record or a document they have no effect.
-
-## The full form
-
-A file with `type` or `$schema` at its top is taken as JSON Schema 2020-12 word for word:
+Файл с `type` или `$schema` на верхнем уровне читается как JSON Schema 2020-12 дословно:
 
 ```yaml
 type: object
@@ -140,88 +113,65 @@ $defs:
     properties: {value: {type: number}, unit: {enum: [ms, us]}}
 ```
 
-The contract of a skill or an operation has to have `type: object` and `additionalProperties: false` at the top (`invalid_contract`). The contract of a record or a document need not be closed; if it is not, fields that nobody declared are accepted. `system` and `settings` are not possible here. A `$ref` may lead only to places in the same file, and `$schema`, if given, only to version 2020-12 (`invalid_schema`). FlowKit loads nothing from the network to check a contract.
+У контракта навыка или операции на верхнем уровне обязательны `type: object` и `additionalProperties: false` (`invalid_contract`). Контракт записи или документа может быть открытым: тогда необъявленные поля принимаются. `system` и `settings` здесь невозможны. `$ref` может вести только внутрь того же файла, а `$schema`, если указана, — только на версию 2020-12 (`invalid_schema`). Из сети ради проверки FlowKit ничего не загружает.
 
-Use the short form as long as it is enough. Any single property in it may already be a schema of any depth; the full form is needed for rules between fields, such as "either `link` or `path`", and for `$defs`.
+Пока хватает короткой формы, пользуйтесь ею: любое её поле уже может быть схемой любой глубины. Полная нужна для правил между полями, вроде «или `link`, или `path`», и для `$defs`.
 
-## Values with a special meaning
+## Контракты Core
 
-### Notes: `format: reference`
+Навык может обойтись без `inputs` и `outputs`, операция обязана их назвать. Два контракта Core — значения по умолчанию для навыка, и называть их могут оба:
 
-`{type: string, format: reference}` on a field, or on the items of a list, says that the value is a [reference to a note](addresses.md). FlowKit checks it when the brief is given: an unknown note or an edition that does not exist yet gives `unknown_note`, a value of another form `invalid_note_reference`. A reference without an address means the instance that calls with `--from`, else the instance of the skill. The check covers fields at the top and lists at the top, not values deeper inside.
-
-<!-- run: fails -->
-```sh
-flowkit open robotics.investigate --inputs '{task: Измерь задержку DDS, based_on: [dds]}'
-```
-<!-- output -->
-```
-error:
-  code: unknown_note
-  message: 'based_on: robotics has no note ''dds'' in its map.'
-  details:
-    field: based_on
-    reference: dds
-```
-
-### Files: an object with only `file` or `path`
-
-An executor in another session may not be able to read a file of the caller. An input that is declared as an object with exactly one field, `file` or `path`, hands it over. The object has to be closed and the field required, as here:
-
-```yaml
-properties:
-  report:
-    type: object
-    additionalProperties: false
-    required: [file]
-    properties: {file: {type: string}}
-```
-
-With `file` the content is copied when the [assignment](assignments.md) is created, so later edits do not reach the executor. With `path` the file is read when the executor asks for it. The value is a path relative to the root of the project; the file holds at most 8 MiB of UTF-8 text. A missing one gives `missing_file`, one in `.git`, `.flowkit` or `.secrets` `invalid_attachment`. Such an object may also stand deeper in the brief or in a list. All of this happens for assignments only. A skill opened directly gets the path as a plain value, and nobody checks it.
-
-### Other formats
-
-The formats `date`, `time`, `email`, `idn-email`, `ipv4`, `ipv6`, `uuid` and `regex` of JSON Schema are checked too. A value that breaks one gives `schema_validation`. Any other format, such as `uri` or `date-time`, is only a remark for the reader: `uri` accepts `not a uri`.
-
-## The contracts of Core
-
-A skill may do without `inputs` and `outputs`; an operation has to name them. The two contracts of Core are the defaults of a skill and can be named by both:
-
-| Name | Required | Optional | Filled by FlowKit |
+| Имя | Обязательные | Необязательные | Заполняет FlowKit |
 |---|---|---|---|
 | `core.brief` | `task` | `context`, `scope`, `criteria` | `mode` |
 | `core.result` | `result` | | |
 
-Another `core.<name>` is refused with `invalid_contract`. `core.yaml` and `core.yml` are files of the extension. Core names the two in its own manifest under `contracts`, a field that no other extension may have, so extensions cannot share contracts with each other.
+Другое `core.<name>` отклоняется с `invalid_contract`. `core.yaml` и `core.yml` — это файлы расширения. Core называет эти два контракта в своём манифесте полем `contracts`; у других расширений его нет, поэтому делиться контрактами друг с другом они не могут.
 
-## What every result may hold
+## Что всегда можно вернуть
 
-The result of a *skill* may always have three fields more, without declaring them:
+У результата *навыка* всегда могут быть ещё три поля, объявлять их не нужно:
 
-| Field | Value |
+| Поле | Значение |
 |---|---|
-| `brief` | mapping: the brief that was actually used |
-| `assumptions` | list of texts: what was assumed because nobody could be asked |
-| `open_questions` | list of texts |
+| `brief` | отображение: постановка, которой на деле пользовались |
+| `assumptions` | список текстов: что предположено, потому что спросить было некого |
+| `open_questions` | список текстов |
 
-A contract that declares one of these names itself keeps its own schema for it. The result of an *operation* does not get them, and it cannot use the names `ok`, `replayed` and `saved`, which are part of the answer of `call` (`invalid_proposal`).
+Если контракт сам объявляет такое имя, действует его схема. Результат *операции* этих полей не получает и не может содержать `ok`, `replayed` и `saved`: это части ответа `call` (`invalid_proposal`).
 
-## When what is checked
+## Когда что проверяется
 
-| Moment | What |
+```mermaid
+sequenceDiagram
+  participant c as Заказчик
+  participant f as FlowKit
+  participant e as Исполнитель
+  c->>f: assignments.create с постановкой
+  f->>f: сверяет постановку с контрактом входа
+  f-->>c: отказ, если постановка не подходит
+  e->>f: берёт поручение
+  f-->>e: навык, постановка и контракты
+  e->>f: assignments.complete с результатом
+  f->>f: сверяет результат с контрактом результата
+```
+
+На схеме путь через [поручение](assignments.md): проверяются оба конца. Остальные случаи:
+
+| Момент | Что проверяется |
 |---|---|
-| An extension is loaded, also by `flowkit validate` | The contract itself: its form, its schema, its defaults |
-| `instance.yaml` is read | The values under `settings` |
-| A skill is opened with `--inputs`, an operation is called, an assignment is created | All values of the brief |
-| A skill is opened without `--inputs` | Nothing is refused. The answer shows which required fields are still missing |
-| An assignment is completed, an operation answers | The result |
-| A record or the document is changed | What was changed |
+| расширение загружается, в том числе `flowkit validate` | сам контракт: форма, схема, значения по умолчанию |
+| читается `instance.yaml` | значения в `settings` |
+| навык открыт с `--inputs`, вызвана операция, создано поручение | все значения постановки |
+| навык открыт без `--inputs` | ничего не отклоняется; в ответе видно, каких обязательных полей не хватает |
+| поручение завершено, операция ответила | результат |
+| изменена запись или документ | то, что изменили |
 
-A session that opens a skill itself and works on it returns its result to nobody, so no program checks that result. The contract is then a description for the agent.
+Сессия, которая сама открыла навык и сама по нему работает, никому результат не возвращает, поэтому ни одна программа его не проверяет. Тогда контракт — это описание для агента.
 
-What FlowKit cannot see is whether a value is true or sensible. A text field takes any text. Write into the description what a good value looks like, and into the instructions what to do with a bad one.
+Чего FlowKit не видит — правдиво ли и разумно ли значение. Текстовое поле примет любой текст. Напишите в описании, как выглядит хорошее значение, а в инструкции — что делать с плохим.
 
-A mistake in a contract makes the whole extension invalid. The error names the file:
+Ошибка в контракте делает неверным всё расширение. Ошибка называет файл:
 
 <!-- run: fails -->
 ```sh
@@ -239,3 +189,5 @@ error:
     extension: research@1.0.0
     path: contracts/brief.yaml
 ```
+
+Особые значения — ссылки на заметки и файлы — описаны в [заметке о том, как передать их в постановке](contract-values.md).

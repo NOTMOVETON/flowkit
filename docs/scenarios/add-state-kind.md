@@ -1,10 +1,23 @@
-# How do I add a kind of state?
+# Как добавить новый вид состояния?
 
-Derive a class from `Kind` in `flowkit/kernel/state/api.py`, write the two methods that every kind needs, `validate` and `commit`, and put an object into the table `KINDS`. Manifests may then say `kind: <name>`, and `set`, `state`, the entries, operations and git merges work with it, because the rest of the kernel asks only the members of `Kind`.
+Унаследуйте класс от `Kind` из `flowkit/kernel/state/api.py`, напишите два обязательных метода, `validate` и `commit`, и положите объект в таблицу `KINDS`. После этого расширения могут писать `kind: <name>`, а `set`, `state`, вводные тексты, операции и слияния git работают с ним: остальное ядро обращается только к членам `Kind`.
 
-You need this rarely. FlowKit has three kinds: works, records and one document, and a contract checks the form of records and documents. A new kind is worth it only when the rule is about a change and not about a form, such as "this number never gets smaller", or when two versions have to be merged in a special way. Look first at [Which kinds of state are there, and what can each do?](../contracts/state-parts.md)
+Нужно это редко. Видов три: работы, записи и один документ, а форму записей и документа проверяет контракт. Новый вид стоит заводить, только когда правило говорит об изменении, а не о форме («это число никогда не уменьшается»), или когда две версии надо сливать особым образом. Сначала прочтите [какие есть виды состояния](../contracts/state-parts.md).
 
-The example is wear. Each part of a robot arm has a number of cycles, which only grows, and a limit. The entry of the instance shall list the parts whose limit is reached. A contract can say that `cycles` is a whole number; it cannot say that 900 must not follow 1,200. You work in a clone of FlowKit in `~/flowkit` and try it in the project `~/trial`.
+Пример — износ. У каждой детали манипулятора есть число циклов, которое только растёт, и предел. Во вводном тексте экземпляра должны стоять детали, дошедшие до предела. Контракт может сказать, что `cycles` — целое число, но не может сказать, что после 1200 не должно идти 900. Вы работаете в копии FlowKit в `~/flowkit` и пробуете в проекте `~/trial`.
+
+```mermaid
+flowchart LR
+    set["set: одна запись,<br/>было и стало"]
+    op["Операция: часть<br/>целиком"]
+    commit["commit<br/>видит старое значение"]
+    validate["validate<br/>видит только новое"]
+    file["Файл части"]
+    set --> commit --> file
+    op --> validate --> file
+```
+
+Это главное различие: правило «не уменьшается» из `commit` на путь операции не распространяется.
 
 <!-- setup
 shim="$(command -v flowkit)"
@@ -26,9 +39,10 @@ flowkit connect core robotics --name robotics --description "Wiki about robots"
 flowkit register robotics claims/grip.md --about "Why the gripper slips"
 cd ~/flowkit
 -->
-## 1. Write the kind
 
-This is `flowkit/kernel/state/meters.py`:
+## 1. Напишите вид
+
+Это `flowkit/kernel/state/meters.py`:
 
 <!-- file: flowkit/kernel/state/meters.py -->
 ```python
@@ -89,11 +103,11 @@ class MetersKind(Kind):
             raise KernelError("invalid_value", f"cycles and limit of {name} are whole numbers.", field=name)
 ```
 
-`commit` gets one change that the command has already prepared: `update.before` are the fields as they were, or `None` for a new record, and `update.after` as they shall be. The project lock is held. The method checks, writes the whole part through `state.write` and returns what the answer should say besides the usual fields.
+`commit` получает одно изменение, уже подготовленное командой: `update.before` — поля, какими были (для новой записи `None`), `update.after` — какими должны стать. Блокировка проекта взята. Метод проверяет, записывает всю часть через `state.write` и возвращает то, что ответ должен сказать сверх обычных полей.
 
-`validate` gets the whole content. It is called when an operation returns the part, and it cannot see what was there before. **So an operation may lower the number and `set` may not.** If that matters, say it in the instructions of the extension or let no operation write this part.
+`validate` получает всё содержимое. Его вызывают, когда часть возвращает операция, и прежнего он не видит. **Поэтому операция может уменьшить число, а `set` не может.** Если это важно, напишите об этом в инструкциях расширения или не давайте операциям писать эту часть.
 
-## 2. Name it in the table
+## 2. Впишите в таблицу
 
 <!-- run -->
 ```sh
@@ -107,9 +121,9 @@ from .meters import MetersKind
     {"works": WorksKind(), "records": RecordsKind(), "document": DocumentKind(), "meters": MetersKind()})
 ```
 
-## 3. Use it from an extension
+## 3. Используйте из расширения
 
-An extension declares a part of this kind as of any other. This is `~/trial/wear/extension.yaml`:
+Расширение объявляет часть этого вида, как любую другую. Это `~/trial/wear/extension.yaml`:
 
 <!-- file: ../trial/wear/extension.yaml -->
 ```yaml
@@ -166,9 +180,9 @@ In the order of the queue; `state robotics.arm meters.<name>` shows one complete
 - `pads` — Gripper pads
 ```
 
-The file, the commands, the memory of what a session has seen, and the section in the entry came with the class. `belt` is not in the list, since `overview` left it out.
+Файл, команды, память о том, что сессия уже видела, и раздел во вводном тексте достались вместе с классом. `belt` в списке нет, потому что `overview` его не вернул.
 
-**You are done when** the rule holds:
+**Готово, когда** правило держится:
 
 <!-- run: fails -->
 ```sh
@@ -185,88 +199,8 @@ error:
     field: cycles
 ```
 
-## 4. Decide how two versions are merged
+## 4. Тесты и документация
 
-Two people count on their own branches. In one the pads have 1,350 cycles, in the other 1,280, and git calls FlowKit to merge `meters.yaml`. Without a rule this is a conflict, as both changed one field. For a number that only grows the larger one is right, and `merging = MergeForm(rules={"cycles": larger})` says so:
+Напишите в `tests/kernel/state/` тесты: разрешённое изменение, отклонённое, слияние, вводный текст. В `tests/kernel/test_kernel_replacement.py` есть три маленьких вида, на которых видно большинство членов. Опишите вид в [контракте частей состояния](../contracts/state-parts.md).
 
-<!-- run -->
-```sh
-cd ~/trial
-for version in "base 1200" "ours 1350" "theirs 1280"; do
-  set -- $version
-  printf 'pads:\n  cycles: %s\n  limit: 1000\n' "$2" > "$1.yaml"
-done
-flowkit merge-file base.yaml ours.yaml theirs.yaml robotics/arm/state/meters.yaml > /dev/null
-cat ours.yaml
-```
-
-<!-- output -->
-```
-pads:
-  cycles: 1350
-  limit: 1000
-```
-
-The same rule is used when an operation returns the part while somebody else has changed it. A rule gets the name of the field and both records, and not the common ancestor. "Add what both have added" can therefore not be written this way. `MergeForm` has more: `whole` for mappings that are one value, `depths` for content with groups, `load` and `render` for files with a form of their own.
-
-## What a kind can say about itself
-
-Everything has a default that fits a part with one document. Set only what differs.
-
-| Member | Meaning | Default |
-|---|---|---|
-| `form` | What a manifest says about the part: `contract` is the name of the field with the contract file, `described` allows a list of additional `fields`, `include` a name such as `core.works` by which others include it, `file` the usual file name | only `kind` and `file` |
-| `record` | What one record is called. Set it when the part has named records | `None`, one document |
-| `nested` | A dot in a field name leads into inner mappings | `False` |
-| `removable` | `set --remove` may delete a record; `commit` then gets no fields | `False` |
-| `references` | Names of fields with lists of references to notes. Such a note is not forgotten without a question, and the references are corrected when it moves | none |
-| `closes` | The records are works: a skill is opened for one, `move` and `reopen` take it, closed ones go to the archive | `False` |
-| `merging` | The rules above | every double change is a conflict |
-| `listed` | Entries list what `overview` returns | `False` |
-
-| Method | When it is called |
-|---|---|
-| `load`, `dump` | Between the YAML of the file and the content. Use them for a stable order of keys |
-| `record_path` | To find a record in the content, if it does not lie at the top |
-| `prepare` | For each change by itself, before the old value is looked at |
-| `validate`, `commit` | As above; both are required |
-| `overview` | When an entry is built |
-
-A kind that is nearly works should derive from `WorksKind` and change what differs. A part with `closes = True` needs all of their fields and rules.
-
-## 5. Finish it
-
-Write tests in `tests/kernel/state/`: the change that is allowed, the one that is refused, the merge, the entry. `tests/kernel/test_kernel_replacement.py` has three small kinds that show most members. Document the kind in [the contract of state parts](../contracts/state-parts.md).
-
-## When a machine does not know the kind
-
-A project with the extension `wear` comes to a computer with an ordinary FlowKit. The script takes the kind out of its kernel to show what happens there:
-
-<!-- file: ../trial/without.py -->
-```python
-from flowkit.kernel.api import dispatch, dump
-
-answer = dispatch("status", {}, session="s-1", setup=lambda kernel: kernel.state_kinds.pop("meters"))
-print(dump({"working": [item["address"] for item in answer["instances"]], "broken": answer["broken"]}))
-```
-
-<!-- run -->
-```sh
-cd ~/trial
-python without.py
-```
-
-<!-- output -->
-```
-working:
-- robotics
-broken:
-- address: robotics.arm
-  path: robotics/arm
-  extension: wear
-  reason:
-    code: invalid_manifest
-    message: 'state part meters needs a kind: works, records, document.'
-```
-
-The instance `robotics.arm` is disabled with the reason, and `robotics` works on. Nothing is lost: the file `meters.yaml` stays as it is and is used again as soon as the kind is there. But nobody can work with the instance until then. An extension with a kind of its own can therefore be used only where the same FlowKit is installed. For an extension that others shall install, keep to the three kinds and put the rule into an operation: [How do I make a method remember something between sessions?](remember-state.md)
+Слияние двух версий, остальные свойства вида и что будет на машине, где такого вида нет, — в заметке [«Что ещё решает вид состояния?»](state-kind-options.md).

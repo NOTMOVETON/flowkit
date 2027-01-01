@@ -1,8 +1,19 @@
-# How do I merge git branches with notes and state?
+# Как слить ветки git, в которых менялись заметки и состояние?
 
-Merge them with git as usual. Maps and state are merged by FlowKit, work by work and field by field, so branches that changed different things merge without a conflict. `flowkit init` sets this up in a git repository; a clone, or a project that became a repository later, needs `flowkit setup-git` once. When both sides changed the same field, you get a conflict that names the field and both values: set the field and `git add` the file.
+Сливайте их обычными средствами git. Карты и состояние FlowKit сливает сам, по работам и по полям, поэтому ветки, менявшие разное, сходятся без конфликта. `flowkit init` настраивает это в репозитории git. Клону или проекту, ставшему репозиторием позже, нужен один раз `flowkit setup-git`. Если обе стороны изменили одно поле, вы получите конфликт с именем поля и обоими значениями: запишите нужное и сделайте `git add`.
 
-The participants are you or an agent, with git. The goal: one branch that holds the works and notes of both. The starting state: the project is a git repository, `robotics.arm` has the work `расчёт`, and everything is committed.
+Участвуете вы или агент с git. Цель: одна ветка, где есть работы и заметки обеих. Начальное состояние: проект — репозиторий git, в `robotics.arm` есть работа `расчёт`, всё закоммичено.
+
+```mermaid
+flowchart TD
+    merge["git merge"] --> driver{"Драйвер настроен?"}
+    driver -->|"нет"| lines["git сливает YAML по строкам"]
+    driver -->|"да"| fields{"Одно поле изменено с обеих сторон?"}
+    fields -->|"нет"| done["Слито без конфликта"]
+    fields -->|"да"| conflict["Конфликт: в файле наше значение, решаете вы"]
+```
+
+Конфликт достаётся вам только тогда, когда обе стороны изменили одно поле.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -13,9 +24,9 @@ flowkit set robotics.arm works.расчёт title="Расчёт задержки
 git add -A && git commit -qm "Start"
 -->
 
-## What makes git use FlowKit
+## Что заставляет git звать FlowKit
 
-Two things do it. `.gitattributes` names the files, and is committed like any file:
+Две вещи. `.gitattributes` называет файлы и коммитится как обычный файл:
 
 <!-- run -->
 ```sh
@@ -32,11 +43,13 @@ git config --get merge.flowkit.driver
 flowkit merge-file -- %O %A %B %P
 ```
 
-The second line of output is the merge driver in the git configuration of this clone, which git does not copy to other clones. The driver runs `flowkit`, so the program must be on `PATH` where you merge. Without it git reports a conflict, and the file holds only your side, without marks: make `flowkit` available and repeat the merge of that file with `git checkout --merge -- <file>`. `connect` and `disconnect` keep the list in `.gitattributes` right; after an upgrade that brings a new state part run `flowkit setup-git` again.
+Вторая строка вывода — это драйвер слияния в настройках git этого клона; git не переносит его в другие клоны. Драйвер запускает `flowkit`, поэтому программа должна быть в `PATH` там, где вы сливаете. Без неё git объявит конфликт, а в файле окажется только ваша сторона, без пометок. Сделайте `flowkit` доступным и повторите слияние этого файла: `git checkout --merge -- <file>`. `connect` и `disconnect` сами поддерживают список в `.gitattributes`. После обновления, которое принесло новую часть состояния, выполните `flowkit setup-git` снова.
 
-## Branches that changed different things
+Что делать, если настройки в клоне нет, — в [«слить ветки без настройки»](merge-without-setup.md).
 
-On a branch `idea` an agent writes what it is doing and adds a work; on the main branch another one writes the question:
+## Ветки меняли разное
+
+В ветке `idea` агент пишет, чем занят, и добавляет работу. В основной ветке другой пишет вопрос:
 
 <!-- run -->
 ```sh
@@ -66,9 +79,9 @@ flowkit state robotics.arm
 ...
 ```
 
-Both fields of `расчёт` and the new work are there. Git alone would have had to merge these lines of YAML as text.
+Оба поля `расчёт` и новая работа на месте. Один git сливал бы эти строки YAML как текст.
 
-## Both changed the same field
+## Обе изменили одно поле
 
 <!-- run -->
 ```sh
@@ -98,7 +111,7 @@ error:
 ...
 ```
 
-Git reports a conflict in the file. The file has no conflict marks: it is complete, valid and has our value, so FlowKit goes on working with it. Decide what is right, write it, and finish the merge:
+Git объявляет конфликт в файле. Пометок конфликта в файле нет: он полный, правильный и держит наше значение, поэтому FlowKit продолжает с ним работать. Решите, что верно, запишите и завершите слияние:
 
 <!-- run -->
 ```sh
@@ -116,9 +129,9 @@ fields:
   now: Жду замеров, потом отчёт
 ```
 
-`git status` prints nothing: the goal is reached. A `set` right after switching a branch or merging may answer `field_changed`, because the file differs from what the session last saw; read the answer and repeat.
+`git status` ничего не печатает: цель достигнута. `set` сразу после смены ветки или слияния может ответить `field_changed`, потому что файл отличается от того, что сессия видела в последний раз. Прочитайте ответ и повторите.
 
-To take one side for all conflicting fields at once, or for a conflict in a map, which `set` does not write, run the merge again on the three versions git keeps:
+Чтобы взять одну сторону для всех спорных полей разом, или при конфликте в карте, которую `set` не пишет, прогоните слияние заново на трёх версиях, которые хранит git:
 
 ```sh
 f=robotics/arm/state/works.yaml
@@ -128,72 +141,14 @@ cp ours.yaml $f && rm base.yaml ours.yaml theirs.yaml
 git add $f
 ```
 
-The versions must lie inside the project. `merge-file` writes the result into the second one.
+Версии должны лежать внутри проекта. `merge-file` пишет результат во вторую.
 
-## Note files and configuration
+## Файлы заметок и настройки
 
-Git merges notes as the texts they are, and you resolve their conflicts as in any file. The map follows the newer edition of a note; when git had to combine two texts, the next `flowkit check` finds the note changed and `register` records the result. `flowkit.yaml` and `instance.yaml` are merged by git line by line too. If both branches connected an instance, git may leave its marks in `flowkit.yaml`, and until they are gone FlowKit refuses the whole project with `unresolved_merge`. Open the file, keep what is right, usually both lines, and delete the marks; `setup-git` and `merge-file` do not help with these two files.
+Заметки git сливает как обычные тексты, и конфликты в них вы разрешаете как в любом файле. Карта берёт более новую редакцию заметки. Если git пришлось соединить два текста, следующий `flowkit check` увидит, что заметка изменена, и `register` запишет результат.
 
-What FlowKit keeps about this machine in `.flowkit/`, such as what sessions have seen, stays on it.
+`flowkit.yaml` и `instance.yaml` git тоже сливает по строкам. Если обе ветки подключили по экземпляру, git может оставить в `flowkit.yaml` пометки, и пока они там, FlowKit отказывает во всём проекте с `unresolved_merge`. Откройте файл, оставьте нужное (обычно обе строки) и удалите пометки. `setup-git` и `merge-file` с этими двумя файлами не помогут.
 
-## In a clone without the setup
+То, что FlowKit хранит об этой машине в `.flowkit/`, например что видели сессии, остаётся на ней.
 
-The same merge in a fresh clone, where the driver is not configured. The project entry and `flowkit status` say so. The first command imitates that clone:
-
-<!-- run -->
-```sh
-git config --remove-section merge.flowkit
-flowkit open | grep -A3 "^## Git needs a setup"
-```
-
-<!-- output -->
-```
-## Git needs a setup
-
-.gitattributes asks for the merge driver of FlowKit, but git does not know it on this machine, so maps and state would be merged line by line. Run: flowkit setup-git
-```
-
-If you merge anyway and both sides changed neighbouring lines, git leaves its marks in the YAML file, and the instance is switched off:
-
-<!-- run -->
-```sh
-git switch -qc third
-flowkit state robotics.arm works.расчёт > /dev/null
-flowkit set robotics.arm works.расчёт now="Проверяю"
-git commit -qam "Check"
-git switch -q -
-flowkit state robotics.arm works.расчёт > /dev/null
-flowkit set robotics.arm works.расчёт now="Отчёт готов"
-git commit -qam "Ready"
-git merge third -m "Merge third" 2>&1 || true
-flowkit state robotics.arm 2>&1 || true
-```
-
-<!-- output -->
-```
-...
-error:
-  code: broken_instance
-  message: 'robotics.arm is disabled: Unresolved git merge in robotics/arm/state/works.yaml. Either run flowkit setup-git and then: git checkout --merge -- robotics/arm/state/works.yaml. Or write the three versions (git show :1:./robotics/arm/state/works.yaml, :2: and :3:) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/arm/state/works.yaml and put the result in its place.'
-...
-```
-
-Nothing is lost: git still has all three versions. Set the driver up and let git merge the file again:
-
-<!-- run -->
-```sh
-flowkit setup-git
-git checkout --merge -- robotics/arm/state/works.yaml 2>&1 || true
-grep now robotics/arm/state/works.yaml
-```
-
-<!-- output -->
-```
-...
-      ours: Отчёт готов
-      theirs: Проверяю
-...
-    now: Отчёт готов
-```
-
-The file is merged by fields now. Only `now` was changed on both sides, so finish as above: `set`, `git add`, commit. `setup-git` can rewrite `.gitattributes`; commit that file too. All merge rules, including what happens when two branches register one file each, are [in the contract of merging](../contracts/merging.md).
+Все правила слияния, включая случай, когда две ветки зарегистрировали по своему файлу, — [в контракте о слиянии](../contracts/merging.md).

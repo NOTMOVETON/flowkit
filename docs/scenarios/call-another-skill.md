@@ -1,12 +1,12 @@
-# How does one skill call another?
+# Как из одного навыка вызвать другой?
 
-Declare a route under `use` of the calling skill: a name and a `target`, which is a skill of your extension or `ext:<extension>.<skill>`. The agent that carries out the caller then sees the contracts of the target under that name and opens it as `<instance>.<skill>.<name>`. A route is an offer. FlowKit does not call anything: your instructions say when to take it.
+Объявите маршрут в `use` вызывающего навыка: имя и `target` — навык вашего расширения или `ext:<extension>.<skill>`. Агент, выполняющий вызывающий навык, увидит под этим именем контракты цели и откроет её по адресу `<instance>.<skill>.<name>`. Маршрут — это предложение. Сам FlowKit ничего не вызывает: когда идти по маршруту, говорят ваши инструкции.
 
-The method `decisions` should not read long sources itself. The example extension `reading-list` has a skill `read` that reads one source for a question, so `decide` offers it.
+Пример: метод `decisions` не должен сам читать длинные источники. В расширении-примере `reading-list` есть навык `read`, который читает один источник ради вопроса, и `decide` его предлагает.
 
-## Starting state
+## С чего начинаем
 
-The extension has a skill `decide`. The project has no instance of `reading-list`, and it is not installed.
+В расширении есть навык `decide`. Расширение `reading-list` не установлено, экземпляра его в проекте нет.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -15,7 +15,7 @@ mkdir -p extensions/decisions/instructions
 printf '# Decide\n\n1. Name the options.\n2. Compare them with evidence.\n3. Recommend one.\n' > extensions/decisions/instructions/decide.md
 -->
 
-## Declare the route
+## Объявить маршрут
 
 <!-- file: extensions/decisions/extension.yaml -->
 ```yaml
@@ -44,16 +44,16 @@ skills:
     delegation: {context: [core.flowkit, core.behaviour, order]}
 ```
 
-| Field of a route | Goes to |
+| Поле маршрута | Кому достаётся |
 |---|---|
-| `target` | The skill that is called. A route written as a plain string is its target; a list of names offers own skills under their own names |
-| `instructions` | The called skill, as a layer of instructions from the calling skill |
-| `assemble` | The caller: named texts shown beside the route |
-| `required_inputs` | The caller: fields that must be filled on this route, in addition to the contract of the target |
+| `target` | Вызываемый навык. Маршрут, записанный одной строкой, — это его `target`; список имён предлагает свои навыки под их именами |
+| `instructions` | Вызываемому навыку: слой инструкций от вызывающего |
+| `assemble` | Вызывающему: именованные тексты рядом с маршрутом |
+| `required_inputs` | Вызывающему: поля, обязательные на этом маршруте сверх контракта цели |
 
-Neither kind of text may show state, and placeholders in them follow the contract they are filled from ([replaceable texts](let-instances-replace-text.md)).
+Ни один из этих текстов не может показывать состояние. Подстановки в них следуют контракту, из которого заполняются ([заменяемые тексты](let-instances-replace-text.md)).
 
-Connect the extension and open `decide`. The route leads to an extension that is not installed yet:
+Подключите расширение и откройте `decide`. Маршрут ведёт в расширение, которое ещё не установлено:
 
 <!-- run -->
 ```sh
@@ -69,7 +69,7 @@ flowkit open choices.decide --inputs '{task: "Какой DDS взять?"}'
 Not available: reading-list is not installed. A person can run: flowkit install <source>, where the source is its folder or git+<url>.
 ```
 
-The skill still opens: a route that cannot be followed is marked, and the rest of the instructions stays. So write the instructions so that the method does not break without the helper. A person installs it:
+Навык всё равно открывается: недоступный маршрут помечен, остальные инструкции на месте. Поэтому пишите их так, чтобы метод не ломался без помощника. Человек устанавливает расширение:
 
 <!-- run -->
 ```sh
@@ -92,21 +92,11 @@ required: [source]
 ...
 ```
 
-Filled by FlowKit, do not pass: `folder`, `mode`.
+Вызывающий получает контракты и ваш текст из `assemble`, но не метод навыка `read`: метод остаётся у того, кто его выполняет.
 
-Required on this route: `question`.
+## Пойти по маршруту
 
-### Outputs
-...
-Write down the exact question before you hand over the reading.
-...
-```
-
-The caller gets the contracts and your `assemble` text, and not the method of `read`: that stays with whoever carries it out.
-
-## Take the route
-
-The agent opens the address of the route with the brief of the target:
+Агент открывает адрес маршрута с постановкой цели:
 
 <!-- run -->
 ```sh
@@ -130,9 +120,19 @@ Read only what bears on the decision.
 ...
 ```
 
-The target is used here without an instance of `reading-list`, as a single call: it has no state, default settings and no `instance.*` values, which is why `folder` was not filled ([use an extension once](use-method-once.md)). It is the version that the project declares for `reading-list`, otherwise the newest one installed, so do not rely on details of one version. A route may also lead to a connected instance, if the owner attaches one in `instance.yaml` ([change an instance](adjust-instance.md)).
+```mermaid
+sequenceDiagram
+    participant a as Агент
+    participant f as FlowKit
+    a->>f: open choices.decide
+    f-->>a: метод decide и контракты use.check
+    a->>f: open choices.decide.check с постановкой
+    f-->>a: метод read и добавка от decide
+```
 
-The goal is reached: `decide` offers reading with its contract, and the reading follows the method of `reading-list` with your restriction added. A required input that is missing is refused before anything is given:
+Метод `read` приходит только вторым ответом. Цель здесь взята без экземпляра `reading-list`, разовым вызовом: без состояния, с настройками по умолчанию и без значений `instance.*`, поэтому `folder` не заполнен ([метод на один раз](use-method-once.md)). Берётся версия `reading-list`, объявленная в проекте, а если такой нет — самая новая из установленных, поэтому не полагайтесь на мелочи одной версии. Маршрут может вести и в подключённый экземпляр, если владелец привяжет его в `instance.yaml` ([настроить экземпляр](adjust-instance.md)).
+
+Цель достигнута: `decide` предлагает чтение с его контрактом, а читают по методу `reading-list` с вашим ограничением. Без обязательного на маршруте поля ничего не выдаётся:
 
 <!-- run: fails -->
 ```sh
@@ -147,37 +147,11 @@ error:
 ...
 ```
 
-## An executor in another session
+Если `decide` отдают другой сессии, ей может не хватить порядка работы: смотрите, [как передать его исполнителю](give-executor-context.md).
 
-An agent that hands `decide` to a subagent creates an [assignment](../concepts/assignment.md). The executor has not entered your instance, so it gets the skill and the texts of `delegation.context`, not the `entry`:
+## Когда маршрут недоступен
 
-<!-- run -->
-```sh
-id=$(flowkit assignments.create choices.decide --inputs '{task: "Какой DDS взять?"}' --request-id a1 --delegate --json | sed -E 's/.*"id": *"([0-9a-f]+)".*/\1/')
-flowkit open --assignment $id --session subagent
-```
-
-<!-- output -->
-```
-# Working with FlowKit
-...
-## What you decide
-...
-Collect questions first, then decide them one by one with the skill `decide`.
-
-# choices.decide
-...
-mode: agent
-...
-## use.check · `choices.decide.check`
-...
-```
-
-`order` arrived because `delegation.context` lists it. Without the field the executor gets the skill and the rules of the instance, and may not know how to work with FlowKit. For a skill that is usually handed out, write `delegation: {context: [core.flowkit, core.behaviour, <your order of work>]}` ([which texts an executor gets](../contracts/delegated-context.md)).
-
-## When the route cannot be used
-
-An instance may limit which other extensions it uses. The route then shows as not available, and opening it is refused:
+Экземпляр может ограничить, какими чужими расширениями он пользуется. Тогда маршрут помечен как недоступный, а открыть его нельзя:
 
 <!-- run -->
 ```sh
@@ -197,7 +171,9 @@ error:
 ...
 ```
 
-`validate` checks routes to your own skills: an unknown target or a required input that the target does not declare.
+## Что проверяет `validate`
+
+Для маршрутов в свои навыки `validate` находит неизвестную цель и обязательное поле, которого цель не объявляет:
 
 <!-- run: fails -->
 ```sh
@@ -213,4 +189,4 @@ error:
 ...
 ```
 
-A route into another extension, `ext:...`, is checked only when it is opened, because the extension may be installed later. So open every such route once before you publish. Routes that lead back to where they started give `route_cycle` ([what an agent gets when it opens a skill](../contracts/skill-text.md)).
+Маршрут в чужое расширение (`ext:...`) проверяется только при открытии, потому что расширение могут установить позже. Поэтому перед публикацией откройте каждый такой маршрут хотя бы раз. Маршруты, которые замыкаются в круг, дают `route_cycle` ([что получает агент, открыв навык](../contracts/skill-text.md)).

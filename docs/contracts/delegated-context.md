@@ -1,12 +1,23 @@
-# Which texts does an executor in another session get?
+# Какие тексты получает исполнитель в другой сессии?
 
-A session that opens an assignment made for it has seen nothing of what its caller has seen. So `flowkit open --assignment <id>` gives it everything the skill needs in one answer: the texts that the skill names for this case, the project of the caller, the skill with its brief and all rules that apply, the instructions of the assignment, and what to do with the result. It does not give the overview of the project or the conversation of the caller.
+Сессия, открывающая поручение, сделанное для неё, не видела ничего из того, что видел заказчик. Поэтому `flowkit open --assignment <id>` даёт одним ответом всё, что нужно навыку: тексты, которые навык называет для этого случая, проект заказчика, навык с постановкой и всеми действующими правилами, инструкции поручения и что делать с результатом. Обзора проекта и разговора заказчика там нет.
 
-Who may open an assignment and what happens to the result is in [What does an assignment guarantee to its owner and its executor?](assignments.md). The texts of a skill that a session opens for itself are in [What does an agent get when it opens a skill?](skill-text.md).
+Кто может открыть поручение, описано в [заметке об исполнителе](assignment-executor.md), а что получает сессия, открывающая навык для себя, — в [заметке о тексте навыка](skill-text.md).
 
-## An example
+```mermaid
+flowchart TB
+  context["Тексты delegation.context навыка"] --> facts["Проект заказчика"]
+  facts --> skill["Навык: описание, постановка, контракты"]
+  skill --> rules["Инструкции по слоям"]
+  rules --> extra["Другие навыки, операции, работа"]
+  extra --> assignment["Раздел Assignment: что делать с результатом"]
+```
 
-The instance `robotics` works on a repository in `code` and hands the reading of a chapter to a subagent. The instance `robotics.reading` has a rule for all its skills and one for `read`:
+Части идут сверху вниз. Слои инструкций идут от общего к частному, и побеждает поздний.
+
+## Пример
+
+Экземпляр `robotics` работает над репозиторием в `code` и отдаёт чтение главы субагенту. У `robotics.reading` есть правило для всех навыков и правило для `read`:
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -59,7 +70,7 @@ grep '^##* ' opened.md
 ## Assignment
 ```
 
-`grep` left only the headings; `# What to read and what for.` and the like are the first lines of contract files. The end of the answer, from the rules on, reads:
+`grep` оставил только заголовки; `# What to read and what for.` и подобные — это первые строки файлов контрактов. Конец ответа начиная с правил:
 
 <!-- run -->
 ```sh
@@ -81,75 +92,47 @@ sed -n '/^### Rules of/,/^## operation/p' opened.md
 ## operation.next · `call robotics.reading next`
 ```
 
-## The parts and their order
+## Части по порядку
 
-| Part | Content | Present |
+| Часть | Что в ней | Когда есть |
 |---|---|---|
-| Context of the skill | The texts under `delegation.context` of the skill, in their order. Here the introduction to FlowKit, the rules of behaviour of Core and the general text of the extension | When the skill declares it |
-| `## The project of the caller` | Paths of the code, the documentation and the repository rules that the caller works on | When there is a calling instance and it has such facts |
-| `# <address>` | The description of the skill | Always |
-| `## Brief` | The values, by origin: from the caller, filled by FlowKit, settings. `call.mode` is `agent` | Always |
-| `## Inputs`, `## Outputs` | Both contracts | Always |
-| `## Instructions` | The sentence which text wins, then the layers below | Always |
-| `## use.<name>` | Other skills that this one may call | When there are any |
-| `## operation.<name>` | Operations with their contracts | When there are any |
-| `## Work` | The record of the work | When the assignment names one |
-| `## Assignment` | Id, status, an open `problem`, the attached files, and which command comes next | Always |
+| Контекст навыка | Тексты под `delegation.context` навыка по порядку: здесь введение в FlowKit, правила поведения Core и общий текст расширения | Если навык их объявил |
+| `## The project of the caller` | Пути к коду, документации и правилам репозитория, над которыми работает заказчик | Если есть вызывающий экземпляр и у него есть такие факты |
+| `# <address>` | Описание навыка | Всегда |
+| `## Brief` | Значения по источникам: вызывающий, FlowKit, настройки. `call.mode` равен `agent` | Всегда |
+| `## Inputs`, `## Outputs` | Оба контракта | Всегда |
+| `## Instructions` | Предложение о том, какой текст побеждает, затем слои | Всегда |
+| `## use.<name>` | Другие навыки, которые может вызвать этот | Если есть |
+| `## operation.<name>` | Операции с контрактами | Если есть |
+| `## Work` | Запись о работе | Если поручение называет работу |
+| `## Assignment` | `id`, статус, открытый `problem`, приложенные файлы и какая команда дальше | Всегда |
 
-The layers of the instructions go from the general to the special, and the later one wins:
+Слои инструкций, от общего к частному:
 
-1. `### From the extension` – the instructions of the skill, with replacements by the instance.
-2. `### From the calling skill` – what the route adds, when the assignment names a [route](skill-text.md) instead of a plain skill.
-3. `### Rules of the instance` – the rules for all skills of the instance and those for this skill.
-4. `### From the assignment` – the text of `--instructions`.
+1. `### From the extension` — инструкции навыка с заменами экземпляра.
+2. `### From the calling skill` — что добавляет маршрут, когда поручение называет [маршрут](skill-text.md), а не простой навык.
+3. `### Rules of the instance` — правила для всех навыков экземпляра и для этого навыка.
+4. `### From the assignment` — текст из `--instructions`.
 
-**Who the caller is.** The route in the address decides: a route that leaves an instance has that instance as the caller. Without a route it is the instance given with `--from`. Without both there is no caller and no such section. The facts are those of the caller, not of the instance of the skill: the subagent above reads a chapter for the project in `code`, which `robotics.reading` knows nothing about.
+**Чей это проект.** Решает маршрут в адресе: маршрут, уходящий из экземпляра, делает этот экземпляр вызывающим. Без маршрута это экземпляр из `--from`. Без того и другого вызывающего экземпляра нет, и раздела тоже. Факты берутся у заказчика, а не у экземпляра навыка: субагент выше читает главу для проекта в `code`, о котором `robotics.reading` ничего не знает.
 
-## What the executor does not get
+## Чего исполнитель не получает
 
-- **The entries**: the overview of instances, the description of the project and of the instance, the folders, the list of skills, the list of works. The executor has one job and an address for it.
-- **What its caller knows**: the conversation, the instructions of the calling skill, the result of earlier steps. What it needs of that belongs into the brief or into `--instructions`.
-- **The content of the repository rules** of the caller. It gets their path, and its environment may load them by itself.
-- **What the instance of the skill works on**: its own facts and its own repository rules. A skill that needs them names `project.code`, `project.docs` or `project.rules` under `delegation.context` ([What may stand in extension.yaml?](extension-yaml.md)).
+- **Вводные тексты:** обзор экземпляров, описание проекта и экземпляра, папки, список навыков, список работ. У исполнителя одно дело и адрес для него.
+- **Знания заказчика:** разговор, инструкции вызывающего навыка, результаты прежних шагов. Что из этого нужно, должно быть в постановке или в `--instructions`.
+- **Текст правил репозитория** заказчика. Он получает путь, а его среда может читать файл сама.
+- **То, над чем работает экземпляр навыка:** его собственные факты и правила репозитория. Навык, которому они нужны, называет `project.code`, `project.docs` или `project.rules` под `delegation.context` ([extension.yaml](extension-yaml.md)).
 
-An author of an extension closes the most common gap with `delegation.context`: a text that the skill relies on, but that stands in the overview of the instance, is named there ([How does one skill call another?](../scenarios/call-another-skill.md)). Without such a declaration the executor gets only the skill, without a word about FlowKit itself. A skill that is made to be delegated should name at least `core.flowkit` and `core.behaviour`, as `read` in the example does.
+Чаще всего исполнителю не хватает текста, на который навык опирается, но который стоит в обзоре экземпляра. Автор расширения называет его в `delegation.context` ([вызов одного навыка из другого](../scenarios/call-another-skill.md)). Без такого объявления исполнитель получает только навык, ни слова о самом FlowKit. Навыку, который делают для поручения, стоит назвать хотя бы `core.flowkit` и `core.behaviour`, как делает `read` в примере.
 
-These texts may use the placeholders of the brief and show parts of the state of their instance with `state_fields`. A text that a route adds cannot do the latter, because the state is private to the extension of the calling skill: opening the assignment then gives `invalid_assembly`.
+Эти тексты могут использовать подстановки из постановки и показывать части состояния своего экземпляра через `state_fields`. Текст, добавленный маршрутом, показывать состояние не может: состояние принадлежит расширению вызывающего навыка. Открытие такого поручения даёт `invalid_assembly`.
 
-## Nothing is given twice
+## Когда ответ слишком велик
 
-A subagent often opens more than its assignment. FlowKit remembers what each session has received ([How does FlowKit avoid telling a session the same twice?](delivery.md)) and treats a text as the same wherever it stands: a text of `delegation.context` that is also a section of an overview counts as that section, and so do the rules of the instance.
+С `--budget` разделы, не поместившиеся с конца, пропускаются и называются ([контракт о размере](answer-size.md)). Стоящие в начале тексты `delegation.context`, которые есть и во вводных текстах, идут отдельными разделами. Начиная с первого другого текста всё остальное составляет с навыком один раздел. Если навык не поместился или превышен `--limit-bytes`, поручение не занято: субагент без инструкций не должен закрывать дорогу тому, кто смог бы работать.
 
-Opening the same assignment again leaves out those texts, and always repeats the skill, because it was asked for:
+## Заказчик открывает своё поручение
 
-<!-- run -->
-```sh
-flowkit --session worker open --assignment $(cat ~/id) | grep '^##* ' | head -5
-```
+Поручение без `--delegate` и `--child-session` выполняет сессия, которая его создала. Это не новая сессия, поэтому она получает обычный ответ для навыка: недостающие вводные тексты, затем навык с `mode: agent`, инструкции поручения и раздел `## Assignment`.
 
-<!-- output -->
-```
-## The project of the caller
-# robotics.reading.read
-## Brief
-## Inputs
-# What to read and what for.
-```
-
-It works the other way round as well: when the subagent opens the project afterwards, the texts of Core are not repeated, and when it had opened the project first, the assignment leaves them out. `--full` repeats everything, `flowkit reset` makes FlowKit forget what the session has received; both are for a session that lost its context.
-
-Texts count as received only when the answer really arrived. An answer that failed on the way is given again.
-
-## When the answer is too large
-
-With `--budget` sections that do not fit are left out and named, the texts of `delegation.context` before the skill itself ([What happens when an answer of open is too large?](answer-size.md)). If the skill does not fit, or `--limit-bytes` is exceeded, the assignment is not claimed: a subagent without its instructions must not block it for one that could work.
-
-## The owner opens its own assignment
-
-An assignment without `--delegate` and `--child-session` is executed by the session that created it. That session has its overviews already, so it gets the ordinary answer for a skill: the entries it lacks, then the skill, with `mode: agent`, the instructions and the section `## Assignment`.
-
-## A subagent that opens without an assignment
-
-A subagent has a session of its own, so its plain `flowkit open` is answered like that of any new session: with the overview of the project. Which project that is, the plugins decide when the subagent starts. They bind it to the project of its parent, also when the subagent runs in another folder, and never to a second project whose folder it happens to be in.
-
-At its start a subagent gets no overview, only a short message: which project FlowKit serves here, which key it uses, and how an assignment or a skill named in its task is opened. Most subagents have a job that needs nothing of FlowKit, and an overview would only cost them context. How far this works in each environment is in [What works by itself in Claude Code, in Codex and in a shell?](environments.md); without a plugin the subagent has to pass `--session` with a key of its own, and `--root` when it runs outside the project.
+Что субагент получает, открывая что-то ещё или поручение повторно, описано в [отдельной заметке](subagent-opens.md).

@@ -1,37 +1,47 @@
-# How do I connect FlowKit to Codex?
+# Как подключить FlowKit к Codex?
 
-With the program installed, run `codex plugin marketplace add ~/flowkit` and `codex plugin add flowkit-v2@flowkit-local` in your terminal, start Codex again and review the hooks of the plugin with `/hooks`. Codex runs the hooks only after that review. `$flowkit` then shows the instances of your project.
+Когда программа установлена, выполните в терминале `codex plugin marketplace add ~/flowkit` и `codex plugin add flowkit-v2@flowkit-local`, запустите Codex заново и просмотрите хуки плагина командой `/hooks`. Без этого просмотра Codex хуки не запускает. Потом `$flowkit` покажет экземпляры проекта.
 
-**Not checked in a running session of Codex.** The two commands above were run with codex-cli 0.180.0 and install the plugin. The rest is built and tested against the documented messages of Codex: the steps inside Codex on this page, and what you see there, are what the plugin is made for, not an observation.
+**В работающем Codex это не проверялось.** Две команды выше выполнены в codex-cli 0.180.0 и ставят плагин. Остальное построено и проверено тестами по сообщениям из документации Codex: шаги внутри Codex и то, что вы там увидите, — это то, на что плагин рассчитан, а не наблюдение.
 
-You are the owner. [The program is installed](install-program.md) from the checkout `~/flowkit`, and `~/wiki` is [a project of yours](start-project.md) with an instance `robotics`.
+Вы владелец. [Программа установлена](install-program.md) из клона `~/flowkit`, а `~/wiki` — [ваш проект](start-project.md) с экземпляром `robotics`.
 
-## Add the plugin
+## Добавьте плагин
 
 ```sh
 codex plugin marketplace add ~/flowkit
 codex plugin add flowkit-v2@flowkit-local
 ```
 
-The first command adds the checkout as a source of plugins under the name `flowkit-local`, the second installs the plugin `flowkit-v2` from it. Take that name: the source also lists a plugin `flowkit`, which does not work with this program. `codex plugin list` then shows `flowkit-v2@flowkit-local` as `installed, enabled`. Codex keeps a copy of the plugin, so a newer checkout reaches it only when you [add it again](upgrade-flowkit.md). Without a checkout the install script prints the same commands with the address `https://github.com/NOTMOVETON/flowkit.git`; that way has not been confirmed in Codex.
+Первая команда добавляет клон как источник плагинов под именем `flowkit-local`, вторая ставит из него плагин `flowkit-v2`. Берите именно это имя: в источнике есть ещё плагин `flowkit`, который с этой программой не работает. После этого `codex plugin list` показывает `flowkit-v2@flowkit-local` как `installed, enabled`. Codex хранит свою копию плагина, поэтому новая версия из клона дойдёт до него, только когда вы [добавите плагин снова](upgrade-flowkit.md). Без клона скрипт установки печатает те же команды с адресом `https://github.com/NOTMOVETON/flowkit.git`; в Codex этот путь не подтверждён.
 
-The plugin brings hooks, the MCP server `flowkit` and one skill, and each starts the installed `flowkit`, or the program named in `FLOWKIT_BIN`.
+В плагине хуки, MCP-сервер `flowkit` и один навык. Хуки и сервер запускают установленный `flowkit` или программу из `FLOWKIT_BIN`.
 
-## Review the hooks
+## Просмотрите хуки
 
-Start Codex again in the folder of the project and run `/hooks`. Look at the hooks of the plugin and accept them. Without this step there is no entry at the start of a session and no registration of edits, even though the tools may be there. An update of the plugin that changes a hook asks for the review again.
+Запустите Codex заново в папке проекта и выполните `/hooks`. Посмотрите хуки плагина и примите их. Без этого шага инструменты могут быть, но вводного текста в начале сессии и регистрации правок не будет. Если обновление плагина меняет хук, Codex попросит просмотреть его снова.
 
-## Check the result
+```mermaid
+flowchart LR
+    add["Добавить плагин<br/>две команды"] --> restart["Запустить Codex<br/>заново"]
+    restart --> tools["Есть инструменты"]
+    restart --> review["Принять хуки<br/>через /hooks"]
+    review --> hooks["Есть вводный текст<br/>и регистрация правок"]
+```
 
-It works when:
+На схеме две ветки: инструментам просмотр не нужен, всему остальному нужен.
 
-- a new session in the folder of the project knows its instances without having run a command;
-- `$flowkit` makes the agent open the project and list them; `$flowkit robotics` opens one instance, and an address of a skill opens that skill;
-- an edit that the agent makes with `apply_patch` to a note is registered by itself.
+## Проверьте результат
 
-## What a new session is given
+Всё работает, если:
 
-The hook of the plugin passes the message of Codex to `flowkit hook codex`. You can run it by hand to see the text, which also shows that the program side works:
+- новая сессия в папке проекта знает экземпляры, не выполнив ни одной команды;
+- по `$flowkit` агент открывает проект и перечисляет их; `$flowkit robotics` открывает один экземпляр, а адрес навыка открывает этот навык;
+- правка заметки через `apply_patch` регистрируется сама.
+
+## Что получает новая сессия
+
+Хук плагина передаёт сообщение Codex команде `flowkit hook codex`. Выполните её руками, чтобы увидеть текст. Заодно это покажет, что со стороны программы всё работает:
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -58,15 +68,15 @@ echo '{"hook_event_name": "SessionStart", "session_id": "trial", "source": "star
 FlowKit commands are available as tools named `flowkit_<command>`. The FlowKit session key of this agent is `codex:trial`; every call takes it as `_session`, the command line as `--session`. Every subagent has its own key, `codex:<agent id>`; `flowkit_assignments_create` with `delegate` hands it work.
 ```
 
-The key in the last lines is how FlowKit tells one agent from another here: the agent passes it with every call. Without it, texts that one agent received could be left out for another.
+По ключу из последних строк FlowKit отличает здесь одного агента от другого, и агент передаёт его в каждом вызове. Без ключа тексты, полученные одним агентом, могли бы не достаться другому.
 
-## When there is no sign of FlowKit
+## Если FlowKit не видно
 
-| What you see | Cause and remedy |
+| Что вы видите | Причина и что делать |
 |---|---|
-| tools, and no entry and no automatic registration | the hooks are not accepted; run `/hooks` |
-| nothing of FlowKit | the plugin is not installed, or Codex was not started again |
-| `The FlowKit program was not found: flowkit.` | the program is not on the `PATH` of Codex; [install it](install-program.md) or set `FLOWKIT_BIN` |
-| the agent is told that the folder has not been approved | run [`flowkit allow`](open-project-elsewhere.md) in it yourself and start a new session |
+| инструменты есть, нет ни вводного текста, ни регистрации | хуки не приняты: выполните `/hooks` |
+| от FlowKit нет ничего | плагин не установлен или Codex не запускали заново |
+| `The FlowKit program was not found: flowkit.` | программы нет в `PATH` у Codex: [поставьте её](install-program.md) или задайте `FLOWKIT_BIN` |
+| агенту сказано, что папка не разрешена | выполните в ней сами [`flowkit allow`](open-project-elsewhere.md) и начните новую сессию |
 
-Codex differs from Claude Code in what the plugin can do: an idle agent is not woken, one call of `wait` is short, and only edits made with `apply_patch` are seen. The whole comparison: [environments](../contracts/environments.md). To update or remove the plugin: [upgrading](upgrade-flowkit.md), [removing](remove-flowkit.md).
+Плагин Codex умеет меньше, чем плагин Claude Code: простаивающего агента никто не будит, один вызов `wait` короткий, и видны только правки через `apply_patch`. Всё сравнение — в заметке [что работает само](../contracts/environments.md). Как обновить или убрать плагин: [обновление](upgrade-flowkit.md), [удаление](remove-flowkit.md).

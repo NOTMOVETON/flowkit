@@ -1,12 +1,25 @@
-# How does an extension get a key?
+# Как расширению получить ключ?
 
-Declare under `secrets` what the code needs, list the need in the operation or program that uses it, and read it from the environment: `FLOWKIT_SECRET_<NEED>` holds the text, `FLOWKIT_SECRET_<NEED>_FILE` the path of a file. The extension names a need, never a value and never where a user keeps it. The owner of an instance stores the secret and allows it; without that the code does not get it ([what a secret is](../concepts/secret.md)).
+Объявите под `secrets`, что нужно коду, перечислите эту потребность у операции или программы и читайте из окружения: в `FLOWKIT_SECRET_<NEED>` лежит текст, в `FLOWKIT_SECRET_<NEED>_FILE` — путь к файлу. Расширение называет потребность, но не значение и не место, где пользователь его хранит. Секрет сохраняет и разрешает владелец экземпляра; без этого код его не получит ([что такое секрет](../concepts/secret.md)).
 
-The method `decisions` gets an operation that signs a decision for the board of a team. It needs a key with the right to write, and it may use a login file.
+Метод `decisions` получает операцию, которая подписывает решение для доски команды. Ей нужен ключ с правом записи, и она может воспользоваться файлом входа.
 
-## Starting state
+```mermaid
+flowchart LR
+    ext["Расширение объявляет<br/>потребность board-key"]
+    owner["Владелец: set-secret<br/>и allow-secret"]
+    kit["FlowKit при каждом запуске"]
+    code["Обработчик читает<br/>FLOWKIT_SECRET_BOARD_KEY"]
+    ext --> kit
+    owner --> kit
+    kit --> code
+```
 
-The extension has a skill `decide` and nothing else. The author has no key; the owner of the wiki has one in `~/board-key.txt` and a login file in `~/board-login.json`.
+Расширение и владелец встречаются только в FlowKit: значение не попадает ни в расширение, ни к агенту.
+
+## С чего начинаем
+
+У расширения есть навык `decide` и больше ничего. У автора ключа нет; у владельца вики он лежит в `~/board-key.txt`, а файл входа — в `~/board-login.json`.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -17,7 +30,7 @@ printf 'b0ard-key-7Qx9' > ~/board-key.txt
 printf '{"user": "wiki-bot", "token": "l0gin-42"}' > ~/board-login.json
 -->
 
-## Say what the code needs
+## Скажите, что нужно коду
 
 <!-- file: extensions/decisions/contracts/decision.yaml -->
 ```yaml
@@ -76,15 +89,15 @@ secrets:
   board-login: {description: Login file of the board, as: file, required: false}
 ```
 
-What you choose for each need:
+Что выбирается у каждой потребности:
 
-- **`description`** is required. The owner reads it when asked to allow the secret, so say which key it is and what for.
-- **`as`** is `value` by default: the variable holds the text. `file` puts the path of the stored file into it. Use `file` for what other programs read as a file: SSH keys, JSON, configurations.
-- **`required`** is `true` by default: without the secret the code does not start. With `false` the variable is just absent.
+- `description` обязателен. Владелец читает его, когда его просят разрешить секрет, так что напишите, какой это ключ и зачем.
+- `as` по умолчанию `value`: в переменной сам текст. `file` кладёт в неё путь к сохранённому файлу. Берите `file` для того, что другие программы читают файлом: ключи SSH, JSON, конфигурации.
+- `required` по умолчанию `true`: без секрета код не запускается. При `false` переменной просто нет.
 
-The variable is the need in capitals with `-` turned into `_`. Name a need after its purpose (`board-key`), not after a service account of yours.
+Имя переменной — имя потребности заглавными буквами, `-` заменяется на `_`. Называйте потребность по назначению (`board-key`), а не по своей учётной записи в каком-то сервисе.
 
-Every declared need must be used, and `validate` says so:
+Каждая объявленная потребность должна где-то использоваться, и `validate` это проверяет:
 
 <!-- run: fails -->
 ```sh
@@ -99,7 +112,7 @@ error:
 ...
 ```
 
-List it under `secrets` of the operation too. List a need only where the code uses it, because the owner allows it for exactly those operations and programs.
+Внесите её в `secrets` операции. Вносите потребность только там, где код ей пользуется: владелец разрешает её именно этим операциям и программам.
 
 <!-- run -->
 ```sh
@@ -119,9 +132,9 @@ Type yes to go on: yes
 ...
 ```
 
-Approving the code and allowing a secret are two separate consents of a person.
+Разрешить код и разрешить секрет — два разных согласия человека.
 
-## Without the secret
+## Без секрета
 
 <!-- run: fails -->
 ```sh
@@ -136,11 +149,11 @@ error:
 ...
 ```
 
-The handler did not run. An agent that meets this error passes the command to the person and does not look for the key itself. `flowkit secrets choices` lists every need of an instance, whether it is stored and allowed, and the command for what is missing; it never shows a value.
+Обработчик не запускался. Агент, получивший эту ошибку, передаёт команду человеку и сам ключ не ищет. `flowkit secrets choices` перечисляет потребности экземпляра, сохранены ли и разрешены ли они и какой командой получить недостающее; значений он не показывает.
 
-## The owner gives it
+## Владелец даёт ключ
 
-The owner stores the secret and allows this instance to use it. Both commands are for a person ([giving a key to an extension](give-secret.md)); here the value comes from a file instead of being typed:
+Владелец сохраняет секрет и разрешает этому экземпляру им пользоваться. Обе команды — для человека ([как дать расширению ключ](give-secret.md)); здесь значение берётся из файла, а не набирается:
 
 <!-- run -->
 ```sh
@@ -167,7 +180,7 @@ signature: 118b402d256a9fa56de04ecbe4f569c347b9aeb9c47520758a25f83419ff24e5
 login: false
 ```
 
-The call ran, and the login file was absent without an error, because it is optional. A failed request is not recorded, so the same request id works now. An optional secret is absent both when nothing is stored and when the owner has not allowed it; the handler cannot tell these apart:
+Вызов прошёл, а файла входа не было без всякой ошибки, потому что он необязательный. Неудачный запрос не записывается, поэтому тот же ключ вызова теперь сработал. Необязательный секрет отсутствует и когда он не сохранён, и когда владелец его не разрешил; обработчик эти случаи не различает:
 
 <!-- run -->
 ```sh
@@ -191,81 +204,6 @@ signature: 118b402d256a9fa56de04ecbe4f569c347b9aeb9c47520758a25f83419ff24e5
 login: true
 ```
 
-The goal is reached: the operation works with a key that neither the extension nor the agent has seen. An owner who keeps the key under another name writes that name under `secrets` in `instance.yaml`, without any change of your extension.
+Цель достигнута: операция работает с ключом, которого не видели ни расширение, ни агент. Если владелец хранит ключ под другим именем, он пишет это имя под `secrets` в `instance.yaml`, и ваше расширение менять не нужно.
 
-## What FlowKit hides, and what it does not
-
-Suppose the handler returns the key by mistake:
-
-<!-- run -->
-```sh
-sed -i 's/"login": login is not None}/"login": login is not None, "used": key}/' extensions/decisions/operations/publish.py
-sed -i 's/^  login: .*/&\n  used: Only to see what FlowKit hides/' extensions/decisions/contracts/published.yaml
-flowkit call choices publish '{text: "Берём Cyclone DDS"}' --request-id four
-```
-
-<!-- output -->
-```
-signature: 118b402d256a9fa56de04ecbe4f569c347b9aeb9c47520758a25f83419ff24e5
-login: true
-used: '[secret]'
-```
-
-FlowKit replaces the exact text of a secret in the answer and in the error text of an operation by `[secret]`. It does not see a part of it, another encoding, what the code writes into files, or what it sends away. So do not return, print or store a secret, and give it to another program through its input or a file, not as a command argument. The output of a program that a person runs is not filtered at all ([how code gets a secret](../contracts/secret-delivery.md)).
-
-## Widening who gets a secret asks again
-
-The owner agreed to hand `board-key` to `publish`. Add a second operation that lists the same need:
-
-<!-- run: fails -->
-```sh
-sed -i 's/^secrets:/  check:\n    description: Ask the board whether it is reachable\n    inputs: contracts\/decision.yaml\n    outputs: contracts\/published.yaml\n    handler: operations\/publish.py\n    secrets: [board-key]\n\n&/' extensions/decisions/extension.yaml
-flowkit call choices publish '{text: "Берём Cyclone DDS"}' --request-id five
-```
-
-<!-- output -->
-```
-error:
-  code: secret_not_granted
-  message: 'A person has not allowed choices to use the secret board-key for board-key. What was allowed before had another name, store, extension or list of operations and programs. They can do it in a terminal with: flowkit allow-secret choices board-key'
-...
-```
-
-Even `publish`, which did not change, stops until the person allows the new list. A new version with the same list needs no new answer ([how long the permission holds](../contracts/secret-grants.md)). So tell your users when a version hands a secret to more code.
-
-## Where there is no secret
-
-- A call through `ext:` has no instance, so no owner could allow anything. An optional secret is absent there, and a required one refuses the call:
-
-<!-- run: fails -->
-```sh
-flowkit call ext:decisions publish '{text: "Берём Cyclone DDS"}' --request-id six
-```
-
-<!-- output -->
-```
-error:
-  code: secret_not_granted
-  message: publish needs the secret board-key, which only an instance can have. Connect one of decisions and call the operation there.
-...
-```
-
-- The operation named under `migrate` cannot use secrets; the manifest is refused.
-- A [program](write-program.md) lists its needs in the same way and finds them in the same variables.
-- Two needs may not end in the same variable:
-
-<!-- run: fails -->
-```sh
-sed -i 's/  board-key: {.*/&\n  board_key: {description: Another key}/; s/secrets: \[board-key, board-login\]/secrets: [board-key, board_key, board-login]/' extensions/decisions/extension.yaml
-flowkit validate extensions/decisions
-```
-
-<!-- output -->
-```
-error:
-  code: invalid_manifest
-  message: The secrets board-key and board_key would share one environment variable. Rename one.
-...
-```
-
-The smallest working extension with a secret is `examples/extensions/signature` of the FlowKit repository.
+Что FlowKit скрывает, когда разрешение спрашивают заново и где секрета не бывает, сказано в заметке [«Где кончается защита секрета?»](secret-limits-in-extension.md).

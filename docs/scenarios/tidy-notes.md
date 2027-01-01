@@ -1,18 +1,18 @@
-# How do I find dead links, unregistered files and folders nobody describes?
+# Как найти мёртвые ссылки, незарегистрированные файлы и папки без описания?
 
-Run `flowkit problems --all`, or `flowkit problems <instance>` for one. It compares the maps, the files and the texts and lists what leads nowhere, what nothing leads to, and what is there but not registered or described. It changes nothing: you or the agent fix each item with the command that fits it.
+Запустите `flowkit problems --all` или, для одного экземпляра, `flowkit problems <instance>`. Команда сравнивает карты, файлы и тексты и перечисляет, что ведёт в никуда, к чему ничего не ведёт и что есть, но не зарегистрировано или не описано. Она ничего не меняет: каждое замечание исправляете вы или агент подходящей командой.
 
-The participant is an agent that you asked to put a part of the wiki in order, or you in a terminal. The starting state: `robotics` has notes that were written and moved around for a while.
+Здесь вы попросили агента навести порядок в части вики (или делаете это сами в терминале). В `robotics` есть заметки, которые какое-то время писали и переносили.
 
 ```
 robotics/
-  обзоры/Обзор DDS.md     its text links to Старое.md, which does not exist
-  обзоры/Новое.md         written with a shell command, never registered
-  черновики/Набросок.md   registered, linked to nothing, its folder has no description
-  build/out.txt           not a note
+  обзоры/Обзор DDS.md     в тексте ссылка на Старое.md, которого нет
+  обзоры/Новое.md         записан командой оболочки, не зарегистрирован
+  черновики/Набросок.md   зарегистрирован, ни с чем не связан, у папки нет описания
+  build/out.txt           не заметка
 ```
 
-A work of `robotics` also names a note that was forgotten with `--force`.
+И ещё работа экземпляра `robotics` называет заметку, забытую с `--force`.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -32,7 +32,7 @@ rm "robotics/обзоры/Обзор Zenoh.md"
 flowkit forget robotics обзор-zenoh --force
 -->
 
-## Look
+## Посмотреть
 
 <!-- run -->
 ```sh
@@ -62,21 +62,24 @@ instances:
   - черновики
 ```
 
-An instance without problems is not listed. Broken instances are listed apart, under `broken`, with the reason ([repairing a project](repair-project.md)). Of each kind the answer gives at most 20 entries for one instance and 5 when all are looked at, and `counts` says how many there are; `--limit` and `--offset` give the rest.
+Экземпляры без проблем не перечисляются. Сломанные — отдельно, в `broken`, с причиной ([как починить проект](repair-project.md)). Каждого вида ответ даёт не больше 20 записей для одного экземпляра и 5, когда смотрят все; `counts` говорит, сколько их всего, а `--limit` и `--offset` дают остальные.
 
-## Fix, one kind at a time
+## Исправить, по одному виду за раз
 
-- `broken_prose`: a link in a text leads to no file, or a `[[name]]` fits several notes. Fix the line in the file and register it.
-- `dead_materials` and `dangling_links`: a work or a link of a map names a note or an edition that is not there. Drop the reference, with `set <instance> works.<work> materials-=<ref>` or `unlink`, or bring the note back.
-- `unlinked_prose`: a link in a text leads to a note, but the map does not say what the link means. Add the relation with [`link`](write-and-link-notes.md) if one fits; otherwise it may stay.
-- `changed` and `missing`: a registered note has another text now, or its file is gone. If the agent did not do it itself, it asks you ([an edit](decide-on-outside-edit.md), [a missing file](move-or-delete-note.md)).
-- `unregistered`: a file that looks like a note is not in the map. Register it, or keep it out with `ignore`. `other_unregistered` counts files that are only somewhere in the folder, such as build output.
-- `isolated`: no link of any map leaves or reaches the note. That is not wrong in itself; link it where it belongs, so that others find it by following links.
-- `undescribed_folders`: a folder holds notes and has no line that says what belongs there. Add one with `describe`.
+| Вид | Что это | Что делать |
+|---|---|---|
+| `broken_prose` | ссылка в тексте не ведёт к файлу, или `[[name]]` подходит нескольким заметкам | исправить строку в файле и зарегистрировать его |
+| `dead_materials`, `dangling_links` | работа или ссылка в карте называет заметку или редакцию, которой нет | убрать ссылку (`set <instance> works.<work> materials-=<ref>` или `unlink`) или вернуть заметку |
+| `unlinked_prose` | ссылка в тексте ведёт к заметке, но карта не говорит, что она значит | добавить связь через [`link`](write-and-link-notes.md), если подходящая есть; иначе можно оставить |
+| `changed`, `missing` | у зарегистрированной заметки другой текст или нет файла | если это сделал не агент, он спросит вас ([о правке](decide-on-outside-edit.md), [о пропавшем файле](delete-note.md)) |
+| `unregistered` | файл, похожий на заметку, не в карте | зарегистрировать или отсеять через `ignore` |
+| `other_unregistered` | сколько файлов просто лежит в папке, например результаты сборки | обычно ничего |
+| `isolated` | ни одна ссылка не входит в заметку и не выходит из неё | само по себе не ошибка; свяжите, где уместно, чтобы другие находили её по ссылкам |
+| `undescribed_folders` | в папке есть заметки, но нет строки о том, что в ней лежит | добавить через `describe` |
 
-The same command also finds what concerns more than notes: an extension's need for a secret that is not met (`secrets`), references that still use an old address of an instance (`lost_addresses`) and files that two maps claim (`claimed_twice`). All kinds and what settles each are [in the contract of problems](../contracts/problems.md).
+Та же команда находит и то, что касается не только заметок: не закрытую потребность расширения в секрете (`secrets`), ссылки со старым адресом экземпляра (`lost_addresses`) и файлы, на которые претендуют две карты (`claimed_twice`). Все виды и что каждый снимает — [в контракте о проблемах](../contracts/problems.md).
 
-`problems` and `check` differ in one thing that matters here: `check` follows moved files and writes the map, `problems` writes nothing and lists a moved file under `moved`. If the map of one instance cannot be read, `--all` says so for that instance under `problem` and goes on with the others.
+`problems` и `check` различаются в одном: `check` следит за перенесёнными файлами и пишет карту, а `problems` ничего не пишет и перечисляет перенесённый файл в `moved`. Если карту одного экземпляра нельзя прочитать, `--all` скажет это о нём в `problem` и пойдёт дальше.
 
 <!-- run -->
 ```sh
@@ -100,13 +103,13 @@ instances:
   - набросок
 ```
 
-The goal is reached when what is left is what you accept: here two notes that nothing is linked with yet. For an instance without any finding the answer is `instances:` with an entry that has only its name.
+Цель достигнута, когда осталось то, с чем вы согласны: здесь две заметки, пока ни с чем не связанные. Для экземпляра без замечаний ответ — `instances:` с записью, где только его имя.
 
-One thing this command does not list: a note without a line about its content. `flowkit map robotics` shows every note with its `about`; add a missing one with `flowkit describe robotics <note> --about "..."`.
+Одного команда не показывает: заметку без строки о содержимом. `flowkit map robotics` показывает у каждой заметки `about`; недостающую добавьте через `flowkit describe robotics <note> --about "..."`.
 
-## If a link still names a note that was dropped
+## Если ссылка всё ещё называет выброшенную заметку
 
-The same wiki, but the note that others link to is forgotten with `--force`, which leaves the references in place.
+Та же вики, но заметку, на которую ссылаются другие, забыли с `--force`, и ссылки остались.
 
 <!-- run -->
 ```sh
@@ -139,7 +142,7 @@ instances:
 ...
 ```
 
-`forget` already named who still uses the note, under `still_used_by`. Nothing was rewritten: the link stays in the map as `dangling_links` until you remove it, and the text keeps its link as `broken_prose`.
+`forget` сразу назвал в `still_used_by`, кто ещё пользуется заметкой. Ничего не переписано: ссылка остаётся в карте как `dangling_links`, пока вы её не уберёте, а ссылка в тексте — как `broken_prose`.
 
 <!-- run -->
 ```sh
@@ -160,4 +163,4 @@ instances:
 ...
 ```
 
-`unlink` works although the target is gone. The last finding is in your text, so it goes when the line is corrected.
+`unlink` работает, хотя цели уже нет. Последнее замечание — в вашем тексте, и уйдёт оно, когда строку исправят.

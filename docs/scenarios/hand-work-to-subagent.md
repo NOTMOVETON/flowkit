@@ -1,8 +1,30 @@
-# How do I hand a part of the work to a subagent?
+# Как отдать часть работы субагенту?
 
-Ask your agent to give that part to a subagent. The agent creates an [assignment](../concepts/assignment.md): a skill and a filled brief. It puts the id of the assignment into the task of the subagent, the subagent opens it and gets the texts it needs, and it sends back a result that FlowKit checks against the outputs of the skill. FlowKit starts no agents: the environment does that.
+Попросите агента отдать эту часть субагенту. Агент создаёт [поручение](../concepts/assignment.md): навык и заполненную постановку. Имя поручения он вписывает в задание субагенту. Субагент открывает поручение, получает нужные тексты и присылает результат, а FlowKit проверяет его по выходному контракту навыка. Самих агентов FlowKit не запускает: это делает среда агента.
 
-The participants are the agent you talk to, which owns the assignment, and the subagent, which executes it. The goal: a summary of one source, written by the subagent, with a result the owner can read. The starting state: the reading list `robotics.reading` with a registered source note `dds`.
+Участвуют агент, с которым вы говорите (он заказчик поручения), и субагент (исполнитель). Цель: субагент пишет конспект одного источника, а результат можно прочитать. Начальное состояние: список чтения `robotics.reading` с зарегистрированной заметкой-источником `dds`.
+
+```mermaid
+sequenceDiagram
+    participant o as Заказчик
+    participant f as FlowKit
+    participant e as Субагент
+    o->>f: assignments.create с --delegate
+    f-->>o: имя поручения
+    o->>e: задание с именем поручения
+    e->>f: open --assignment
+    f-->>e: правила, навык, постановка
+    alt постановку можно выполнить
+        e->>f: assignments.complete
+        Note over f: проверяет форму результата
+    else нельзя
+        e->>f: assignments.problem
+        o->>f: assignments.correct
+    end
+    o->>f: assignments.get
+```
+
+Заказчик и субагент общаются только через имя поручения и его запись. Ветка «нельзя» возвращает вопрос заказчику.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -15,7 +37,7 @@ printf '# DDS QoS\n\nDeadline and latency budget.\n' > robotics/reading/sources/
 flowkit register robotics.reading sources/dds.md --type source
 -->
 
-## The owner creates the assignment
+## Заказчик создаёт поручение
 
 <!-- run -->
 ```sh
@@ -44,13 +66,13 @@ status: open
 revision: 1
 ```
 
-The brief is checked now: a missing or wrong field is refused with `schema_validation` and nothing is created. `--request-id` is a key the agent chooses; repeating the command with it after a lost answer returns the same assignment instead of a second one. Here the file only keeps the id for the next commands.
+Постановка проверяется уже сейчас: без поля или с неверным полем команду отклонят с `schema_validation`, и ничего не создастся. `--request-id` — это ключ, который выбирает агент. Если ответ потерялся и команду с тем же ключом повторили, вернётся то же поручение, а не второе. Файл здесь только хранит имя для следующих команд.
 
-With `--delegate` the first other session that opens the assignment becomes its executor, so the id goes into the task of that subagent only. An environment that knows the session key of the executor beforehand can name it with `--child-session`.
+С `--delegate` исполнителем становится первая другая сессия, которая откроет поручение, поэтому имя кладут в задание только этому субагенту. Среда, которая знает ключ сессии исполнителя заранее, может назвать его через `--child-session`.
 
-## The executor opens it
+## Исполнитель открывает поручение
 
-The subagent has a session key of its own (`исполнитель` here) and needs nothing but the id:
+У субагента свой ключ сессии (здесь `исполнитель`), и ему не нужно ничего, кроме имени:
 
 <!-- run -->
 ```sh
@@ -71,7 +93,7 @@ flowkit open --assignment $id --session исполнитель
 Send the result with `assignments.complete`. If the brief cannot be carried out, say why with `assignments.problem`.
 ```
 
-It got the working rules of FlowKit, the text of the instance that is meant to be passed on, the skill with the filled brief, and the instructions of this assignment, which win over the others ([what is passed](../contracts/delegated-context.md)). The brief says `mode: agent`, so the skill tells it to go on with assumptions rather than to ask. Nobody else can take the assignment now:
+Он получил правила работы с FlowKit, ту часть текста экземпляра, что предназначена для передачи, навык с постановкой и инструкции этого поручения, которые сильнее остальных ([что передаётся](../contracts/delegated-context.md)). В постановке стоит `mode: agent`, поэтому навык велит не спрашивать, а идти дальше с допущениями. Никто другой поручение уже не возьмёт:
 
 <!-- run: fails -->
 ```sh
@@ -86,9 +108,9 @@ error:
 ...
 ```
 
-## The result
+## Результат
 
-The executor writes the summary, registers it and sends what the outputs require. A result with a field missing is not accepted, and the assignment stays open:
+Исполнитель пишет конспект, регистрирует его и отправляет то, что требуют выходы. Результат без поля не принимается, и поручение остаётся открытым:
 
 <!-- run: fails -->
 ```sh
@@ -122,11 +144,11 @@ outputs:
   answer: От настроек QoS.
 ```
 
-The owner reads the same record with `flowkit assignments.get <id>`. No message about the completion is delivered by FlowKit: the owner learns of it when the subagent finishes in its environment, or by asking. The goal is reached when `status` is `completed` and the note named in `outputs` exists. The owner checks the content itself: FlowKit checks only the form.
+Ту же запись заказчик читает командой `flowkit assignments.get <id>`. Сам FlowKit о завершении не сообщает: заказчик узнаёт о нём, когда субагент закончит в своей среде, или когда спросит. Цель достигнута, когда `status` равен `completed`, а заметка из `outputs` существует. Содержание заказчик проверяет сам: FlowKit проверяет только форму.
 
-## If the brief cannot be carried out
+## Если постановку нельзя выполнить
 
-The same assignment, but the source turns out to be a stub of two lines. The executor does not guess. Instead of completing, it reports the field, what it expected, what it found and what to change:
+То же поручение, но источник оказался заглушкой из двух строк. Исполнитель не гадает. Вместо результата он сообщает поле, чего ждал, что нашёл и что изменить:
 
 <!-- setup
 cd ~/wiki
@@ -152,7 +174,7 @@ problem:
   request: Дай ссылку на спецификацию
 ```
 
-Nothing that was done is lost, and nothing is completed. Only the owner can answer, with a whole new brief:
+Сделанное не теряется, и ничего не завершено. Ответить может только заказчик, причём целой новой постановкой:
 
 <!-- run -->
 ```sh
@@ -169,16 +191,16 @@ status: open
 revision: 3
 ```
 
-The same executor opens the assignment again, reads the new brief and goes on. The owner can also send back a result that is not good enough: `assignments.problem` on a completed assignment removes the outputs and sets `needs_output`, and the executor completes it again.
+Тот же исполнитель открывает поручение снова, читает новую постановку и продолжает. Заказчик может вернуть и негодный результат: `assignments.problem` на завершённом поручении убирает выходы и ставит `needs_output`, а исполнитель завершает поручение заново.
 
-## What else is refused
+## Что ещё отклоняется
 
-| Case | Code |
+| Случай | Код |
 |---|---|
-| The session that created a delegated assignment opens it or completes it before anyone else took it | `assignment_unclaimed` |
-| A session with no part in it asks for it after it was taken | `assignment_claimed` |
-| The owner opens or completes it after the subagent took it, or the executor corrects the brief | `assignment_forbidden` |
-| The skill, its route or the rules of its instance changed since it was created | `assignment_changed`; create a new one |
-| The status does not allow the action, such as completing twice with another result | `invalid_transition` |
+| Создавшая поручение с `--delegate` сессия открывает или завершает его раньше, чем взял кто-то другой | `assignment_unclaimed` |
+| Посторонняя сессия просит поручение, которое уже взяли | `assignment_claimed` |
+| Заказчик открывает или завершает поручение, взятое субагентом, или исполнитель правит постановку | `assignment_forbidden` |
+| Навык, путь к нему или правила его экземпляра изменились после создания | `assignment_changed`; создайте новое |
+| Статус не допускает действия, например повторное завершение с другим результатом | `invalid_transition` |
 
-An assignment can also be made for a single call, `ext:<extension>.<skill>` ([using a method once](use-method-once.md)), and an executor can create children with `--parent-id`; `flowkit assignments.resume <id>` shows that executor the assignment with the results of its children. All rules are [in the contract](../contracts/assignments.md).
+Поручение можно создать и для разового вызова `ext:<extension>.<skill>` ([использовать метод один раз](use-method-once.md)). Исполнитель может создавать дочерние поручения через `--parent-id`, и `flowkit assignments.resume <id>` показывает ему поручение с их результатами. Все правила — [в контракте о поручениях](../contracts/assignments.md).

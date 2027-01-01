@@ -1,34 +1,47 @@
-# Which events are there, and who is told?
+# Какие бывают события и кому о них сообщают?
 
-There are three kinds of events: something happened to a note, a new file appeared in a folder with a change rule, or a work was created, changed or closed. Each event is told once to every session that is [bound to it](bindings.md), except to the session that caused it. FlowKit keeps an event for a day and never more than the last 500. A session that is bound to nothing is told nothing; it sees the present state when it [enters the instance](entries.md).
+Событий три вида: что-то случилось с заметкой, в папке с [правилом на изменение](change-rules.md) появился новый файл, или работу создали, изменили, закрыли. О событии говорят один раз каждой [привязанной](bindings.md) к нему сессии, кроме той, что его вызвала. FlowKit хранит события сутки и не больше 500 последних. Непривязанной сессии не говорят ничего: нынешнее положение дел она видит, [входя в экземпляр](entries.md).
 
-## What becomes an event
+```mermaid
+flowchart TB
+    cmd["Команда сессии: register, set"] --> log["События проекта"]
+    out["Правка мимо команд: редактор, git pull"] --> look["Следующая команда, которая посмотрит"]
+    look --> log
+    log --> bound["Привязанные сессии, каждая один раз"]
+    log -. "не сообщается" .-> author["Сессия-автор"]
+```
 
-| Kind | Event | Needs | Not an event |
+Левый путь замечает событие сразу. Правый ждёт, пока какая-нибудь команда не сравнит файлы с тем, что FlowKit помнит.
+
+## Что становится событием
+
+| Вид | Событие | Нужно | Не событие |
 |---|---|---|---|
-| Note | Registered as new, registered or accepted with a new text, moved | A [change rule](change-rules.md) applies to the note, or it is a material of a work that some session carries | The same change of any other note; `describe`, `link`, `forget`, `revert`; a note that went over to another instance |
-| Note | Edited, but not registered, when it has no rule | It is a material of a carried work | An unregistered edit of any other note |
-| Note | Its file is gone | As in the first row | The file came back with the registered text |
-| File | New in a folder with a rule, and not registered | A session that follows the instance looks | A file outside such folders; one in a folder whose name begins with a dot; an ignored file; a file that belongs to a nested instance |
-| Work | `new`, `changed`, `closed`, `gone` | Some session follows the instance or carries a work in it | Another order of works (`move`); a new value of `updated` alone; records and documents of the state, which are no works |
+| Заметка | Зарегистрирована как новая, зарегистрирована или принята с новым текстом, перенесена | На неё действует правило на изменение, или она материал работы, которую кто-то ведёт | То же с любой другой заметкой; `describe`, `link`, `forget`, `revert`; заметка, перешедшая в другой экземпляр |
+| Заметка | Изменена, но не зарегистрирована, а правила нет | Она материал работы, которую кто-то ведёт | Незарегистрированная правка любой другой заметки |
+| Заметка | Её файла нет | Как в первой строке | Файл вернулся с зарегистрированным текстом |
+| Файл | Новый в папке с правилом и не зарегистрирован | Посмотрела сессия, следящая за экземпляром | Файл вне таких папок; в папке с точкой в начале имени; игнорируемый; принадлежащий вложенному экземпляру |
+| Работа | `new`, `changed`, `closed`, `gone` | Кто-то следит за экземпляром или ведёт в нём работу | Другой порядок работ (`move`); новое значение одного только `updated`; записи и документы состояния, которые не работы |
 
-Whether a rule applies is decided when the event happens. A rule that is removed afterwards does not take the event back, and one that is added afterwards does not make an event of an earlier change.
+Есть ли правило, решается в момент события. Снятое потом правило не отменяет событие, а добавленное потом не делает событием прежнее изменение.
 
-FlowKit notices an event while a command runs. What was registered or set by a command is written down by this command. What somebody did with an editor or another program is found by the next command that looks:
+## Когда FlowKit замечает событие
 
-- the edit or loss of a note's file by `changed` or `wait` of a session that hears of the note; for a note with a rule also by `changed` with its path and by `wait` for this note, whoever asks;
-- a new file by `changed` or `wait` of a session that follows the instance, by `follow`, which takes it for known, and by `describe` when it changes a rule in the instance;
-- an edit of a state file by the next command that changes the state of the instance, or by `changed`, `wait` or `follow` of a bound session. The works are compared with what they were when somebody last looked, so several edits in between are one event with all fields.
+То, что зарегистрировала или записала команда, она же и заносит в события. Сделанное редактором или другой программой находит следующая команда, которая посмотрит:
 
-## The author is not told
+- правку или пропажу файла заметки — `changed` или `wait` сессии, которая об этой заметке узнаёт. Кто бы ни спрашивал, их находят также `changed` с путём этого файла, а у заметки с правилом ещё и `wait` по ней;
+- новый файл — `changed` или `wait` сессии, следящей за экземпляром; `follow`, который считает его известным; `describe`, когда он меняет правило в экземпляре;
+- правку файла состояния — следующая команда, меняющая состояние экземпляра, или `changed`, `wait`, `follow` привязанной сессии. Работы сравниваются с тем, какими их видели в прошлый раз, поэтому несколько правок между двумя проверками — одно событие со всеми полями.
 
-The author of an event is the session whose command registered the text or changed the work. A program that sets a key of its own in `FLOWKIT_SESSION` is an author like any other session. Its events reach the agents, and it is not told of its own.
+## Автору не сообщают
 
-An event has no author when nobody can tell who it was: a file or a state file was saved outside of a command, or the command had [no session key](session-keys.md). Then every bound session is told, also the one whose `changed` or `wait` found it and registered the edit. A session that edits a note with a rule and lets somebody else register it is told of its own edit too. The plugins prevent this: they register the edits of an agent at once under its key.
+Автор события — сессия, чья команда зарегистрировала текст или изменила работу. Программа со своим ключом в `FLOWKIT_SESSION` — такой же автор: агенты о её событиях узнают, а ей о своих не говорят.
 
-Two sessions bound to the same thing both hear of it, each once. There is no way to take an event for oneself so that others do not get it.
+Автора нет, если нельзя понять, кто это был: файл или файл состояния сохранили не командой, или у команды не было [ключа сессии](session-keys.md). Тогда сообщают всем привязанным, в том числе той, чей `changed` или `wait` нашёл правку и зарегистрировал её. Сессия, которая правит заметку с правилом, а регистрировать даёт кому-то другому, тоже услышит о своей правке. Плагины этого не допускают: правки агента они регистрируют сразу, под его ключом.
 
-In the example the reader follows the inbox. The session `mail` registers a letter and creates a work, and a third letter is only saved.
+Две сессии, привязанные к одному и тому же, услышат обе, каждая один раз. Забрать событие себе, чтобы другие его не получили, нельзя.
+
+В примере читатель следит за входящими. Сессия `mail` регистрирует письмо и создаёт работу, а второе письмо только сохраняют.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -66,7 +79,7 @@ Work `works.привод` of `robotics` (Узнать срок привода) i
 If you were waiting for this, continue with it. Otherwise tell the person about it in one line and go on with your current task.
 ```
 
-`mail` followed nothing, so it hears nothing, neither of its own changes nor of the third letter. And the reader is told once:
+`mail` ни за чем не следит: о своих изменениях ей не говорят, а о новом файле узнают только следящие. Читателю же всё сказано один раз, повтора нет:
 
 <!-- run -->
 ```sh
@@ -80,137 +93,27 @@ flowkit --json changed robotics/входящие/счёт.md
 {"ok": true, "changed": false, "reports": [], "text": ""}
 ```
 
-## The report of a note
+Что именно приходит о каждом виде — в заметке об [отчётах о событиях](event-reports.md).
 
-An event carries a report, the same for every session. All reports have `instance`, `changed: true` and `text`, the message for the agent in words. `urgent: true` is added when the rule has it or the work is urgent.
+## Незарегистрированное состояние файла сообщается один раз
 
-| Field of a note | Value |
-|---|---|
-| `id`, `path` | The note, with its path after the event |
-| `edition` | The registered edition after the event |
-| `registered` | `false` for an edit that is not in the map and for a file that is gone |
-| `diff` | Unified diff against the text registered before. `null` for a new or missing file, a file above 16 MB, one that is not UTF-8, one that was saved again meanwhile, or when this machine has no copy of the former text. Empty for a move |
-| `effects` | What the change rule gave, [in the form of the change rules](change-rules.md); `[]` when none fired |
-| `watched` | `true` when a rule applies to the note. Also `true` for a material without a rule whose new text a command registered |
-| `new` | `true` for a note that was registered for the first time |
-| `previous_path` | The former path, for a move without an edit |
-| `missing` | `true` when the file is gone |
-| `dependents` | The notes that link to it: `note`, `relation`, and `pinned` with the edition of a pinned link |
+Материал без правила можно править руками, а файл заметки может пропасть. Этого никто не регистрирует, и при каждой проверке всё то же самое. FlowKit помнит, о каком тексте уже сказал, и молчит, пока у файла не появится другой.
 
-A move without an edit is told although no rule fires for it. When the file was edited too, the event looks like a change, with the `event` `moved` in its effect.
+- О правке сказали, а теперь кто-то регистрирует ровно этот текст: второго события нет. Если до того текст ещё раз изменили, регистрация — событие.
+- О пропаже сказали, файл вернулся без изменений и пропал снова: второго события нет.
+- Сказанное помнится 180 дней.
 
-## The report of a new file
+Правка заметки с правилом незарегистрированной не остаётся: нашедшая её команда [регистрирует её](change-rules.md). О незарегистрированной правке или пропавшем файле только сообщают. Агент спрашивает владельца, что делать: `accept`, `revert` или `forget`, [как в любом таком случае](change-detection.md).
 
-| Field | Value |
-|---|---|
-| `path` | Relative to the folder of the instance |
-| `new` | `true` |
-| `registered` | `false` |
+## Сколько хранятся события
 
-It has no `id`, because it is no note yet. Its text ends with the hint of the folder. An operation in the rule of the folder does not run now; it runs when somebody registers the file.
+Старые события удаляются, когда записывается новое: те, что старше 24 часов, и всё, кроме 500 последних в проекте. Предел общий для всех экземпляров. Привязанная сессия, которая всё это время ничего не спрашивала, пропущенного не получит, и о пропуске ей не скажут. Сами изменения не теряются: они в файлах, карте и состоянии, а что ещё требует внимания, показывает [вводный текст экземпляра](entries.md).
 
-Such a file is told once, by its path. Another text in it before it is registered is not news, and registering it is not news either, whoever does that. When the file is deleted and later one with the same name appears, it is told again, provided somebody looked in between.
+До тех пор событие ждёт сессию, даже если она не запущена. Сообщённым оно считается только после [подтверждения](event-confirmation.md).
 
-## The report of a work
+## Как увидеть нарушение
 
-| Field | Value |
-|---|---|
-| `work` | `<part>.<name>`, for example `works.привод` |
-| `event` | `new`, `changed`, `closed` or `gone` |
-| `status` | The status after the event; for `closed` it is `done` or `cancelled`, for `gone` the last one |
-| `fields` | For `changed`: every field that differs, with its new value; `null` for one that was cleared |
-
-`closed` means that the work is in [the archive](works.md) now, and its text gives the outcome. `gone` means that the record vanished without that, for example because somebody deleted it from the file. A work that is reopened is `new` again.
-
-<!-- run -->
-```sh
-flowkit --session mail set robotics works.привод now="Жду ответа поставщика"
-flowkit --session mail set robotics works.привод status=done outcome="Приедет 12 января"
-flowkit --json changed robotics/state/works.yaml | python3 -m json.tool --no-ensure-ascii
-```
-
-<!-- output -->
-```
-...
-    "reports": [
-        {
-            "instance": "robotics",
-            "work": "works.привод",
-            "event": "changed",
-            "changed": true,
-            "status": "open",
-            "fields": {
-                "now": "Жду ответа поставщика"
-            },
-            "text": "Work `works.привод` of `robotics` (Узнать срок привода) changed.\n- now: Жду ответа поставщика"
-        },
-        {
-            "instance": "robotics",
-            "work": "works.привод",
-            "event": "closed",
-            "changed": true,
-            "status": "done",
-            "text": "Work `works.привод` of `robotics` (Узнать срок привода) is done: Приедет 12 января"
-        }
-    ],
-...
-```
-
-## An unregistered state of a file is told once
-
-A material without a rule may be edited by hand, and the file of a note may vanish. Nobody registers that, so the same state is there at every look. FlowKit remembers the last text it has told of, and stays silent until the file has another one. Three cases follow:
-
-- The edit was told, and now somebody registers exactly this text: no second event. If the text was changed again before, the registration is one.
-- A file that is gone was told, came back unchanged and vanished again: no second event.
-- What was told is remembered for 180 days.
-
-An edit of a note with a rule does not stay unregistered, because the command that finds it [registers it](change-rules.md).
-
-An unregistered edit or a missing file is told and nothing more. The agent asks the owner whether to `accept`, `revert` or `forget`, as [in any other case](change-detection.md).
-
-## The message ends with what to do about it
-
-The answer that delivers events has the texts of all reports, oldest first, and then a paragraph of its own:
-
-> If you were waiting for this, continue with it. Otherwise tell the person about it in one line and go on with your current task.
-
-When at least one report is urgent, this paragraph is another one, and the second sentence stands there only if some reports are not urgent:
-
-> This is urgent, handle it now: `robotics:авария`. Tell the person about the rest in one line.
-
-Urgent is what a change rule with `urgent: true` covers, and a work that has [`urgent: true`](works.md). Nothing else changes: an urgent event is not delivered sooner, not kept longer and not repeated.
-
-<!-- run -->
-```sh
-flowkit --session mail set robotics works.авария title="Рука не останавливается" urgent=true
-flowkit --session mail set robotics works.смазка title="Заказать смазку"
-flowkit changed robotics/state/works.yaml
-```
-
-<!-- output -->
-```
-Work `works.авария` of `robotics` (Рука не останавливается) is new.
-- status: open
-- urgent: true
-
-Work `works.смазка` of `robotics` (Заказать смазку) is new.
-- status: open
-
-This is urgent, handle it now: `works.авария` of `robotics`. Tell the person about the rest in one line.
-```
-
-A wrapper that has to shorten a message keeps this last paragraph. A diff in a text has at most 80 lines, followed by the number of those that were left out; the outcome, a field of a work and similar values have at most 1,000 characters. `diff` and `fields` in the report are complete.
-
-## Events are kept for a day, at most 500
-
-Old events are deleted whenever a new one is written: those older than 24 hours, and all but the last 500 of the project. The limit counts all instances together. A bound session that asked for nothing during this time does not get the lost ones later and is not told that some are missing. The changes themselves are not lost: files, map and state hold them, and [the entry of the instance](entries.md) shows what still needs attention.
-
-Until then an event waits for the session, also when the session is not running. It counts as told only after the wrapper has [confirmed the answer](waiting.md).
-
-## What would show that the contract is broken
-
-- A session gets its own `register` or `set` back as news.
-- One of two followers gets an event and the other does not, although both asked within a day.
-- The same report comes a second time after the first answer was confirmed.
-- A note without a rule is changed, no carried work names it, and somebody is told.
-- A message with an urgent report ends with "go on with your current task".
+- Сессии вернулся как новость её же `register` или `set`.
+- Из двух следящих одна получила событие, а другая нет, хотя обе спросили в пределах суток.
+- Тот же отчёт пришёл второй раз после подтверждения первого ответа.
+- Изменилась заметка без правила, ни одна ведомая работа её не называет, а кому-то о ней сказали.

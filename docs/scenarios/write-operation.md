@@ -1,12 +1,28 @@
-# How do I write an operation?
+# Как написать операцию?
 
-Declare it under `operations` in `extension.yaml` with a description, an input contract, an output contract and a Python file, the handler. The handler reads one JSON object from standard input and prints one on standard output. An agent runs it with `flowkit call <instance> <operation>` after a person has approved the code. Write an operation when a step has to come out the same every time and code does it better than an agent; agents already change state with `flowkit set`, so state alone needs no code.
+Объявите её в `extension.yaml` под `operations`: описание, контракт входа, контракт результата и файл на Python, то есть обработчик. Обработчик читает один объект JSON из стандартного ввода и печатает один объект в стандартный вывод. Агент запускает операцию командой `flowkit call <instance> <operation>`, когда человек разрешил код. Операцию пишут, когда шаг должен каждый раз выходить одинаково и код сделает его лучше агента. Ради одного состояния код не нужен: агент и так меняет его командой `flowkit set`.
 
-The method `decisions` keeps open questions in a list. "Take the next one: urgent first, then in the order they were added, and mark it as being decided" is such a step: two agents should never pick differently.
+Метод `decisions` держит открытые вопросы в списке. Шаг «возьми следующий: сначала срочные, потом в порядке добавления, и отметь, что по нему решают» как раз такой: два агента не должны выбрать по-разному.
 
-## Starting state
+```mermaid
+sequenceDiagram
+    participant a as Агент
+    participant f as FlowKit
+    participant o as Обработчик
+    a->>f: flowkit call с --request-id
+    Note over f: разрешён ли код,<br/>не было ли такого вызова,<br/>подходит ли вход
+    f->>o: inputs, state, system
+    o-->>f: result и изменённые части state
+    Note over f: проверка по контрактам
+    f->>f: сохраняет состояние и квитанцию
+    f-->>a: result и saved
+```
 
-The extension has a skill `decide`, and a state part `questions` of records with the fields `question`, `status` (`waiting`, `deciding`, `decided`) and `urgent` ([remembering between sessions](remember-state.md)).
+Обработчик сам ничего в проекте не пишет через FlowKit: он получает состояние на вход и возвращает то, что надо изменить.
+
+## С чего начинаем
+
+У расширения есть навык `decide` и часть состояния `questions`: записи с полями `question`, `status` (`waiting`, `deciding`, `decided`) и `urgent` ([память между сессиями](remember-state.md)).
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q
@@ -28,9 +44,9 @@ properties:
 Y
 -->
 
-## Contracts, handler, manifest
+## Контракты, обработчик, объявление
 
-Both directions have a contract, even an empty input:
+Контракт есть у обоих направлений, даже если вход пуст:
 
 <!-- file: extensions/decisions/contracts/nothing.yaml -->
 ```yaml
@@ -48,7 +64,7 @@ properties:
   question: What has to be decided
 ```
 
-A field with only a description accepts any value that is not empty, a number as well as a text. Give a field a schema, as `found` has, where a wrong type would break the caller.
+Поле с одним описанием принимает любое непустое значение, число тоже. Там, где неверный тип сломает вызывающего, дайте полю схему, как у `found`.
 
 <!-- file: extensions/decisions/operations/next.py -->
 ```python
@@ -72,7 +88,13 @@ else:
 json.dump(answer, sys.stdout)
 ```
 
-The request holds `inputs` (checked against the input contract, with system fields and settings filled in), `state` (every part that the instance has not switched off, which is why the handler uses `get`) and `system` (`instance`, `folder`, `root`). The answer holds `result`, checked against the output contract, and, when something changes, `state` with each changed part complete: a record that is missing in it is deleted. An operation may change works too, but not close them; that is left to `flowkit set`. An operation of a change rule may also list the `files` it wrote ([reacting to a changed note](react-to-changed-note.md)). The exact form is in [what an operation receives and may return](../contracts/operation-call.md).
+В запросе лежат:
+
+- `inputs` — входные данные, проверенные по контракту входа, с подставленными системными полями и настройками;
+- `state` — все части состояния, которые экземпляр не отключил (поэтому обработчик берёт их через `get`);
+- `system` — `instance`, `folder`, `root`.
+
+В ответе есть `result`, он проверяется по контракту результата. Если что-то меняется, есть и `state`, где каждая изменённая часть дана целиком: запись, которой в ней нет, удаляется. Работы операция менять может, а закрывать нет: это делает `flowkit set`. Операция из правила на изменение может перечислить в `files` записанные файлы ([что делать по изменению заметки](react-to-changed-note.md)). Точная форма описана в [вызове операций](../contracts/operation-call.md).
 
 <!-- file: extensions/decisions/extension.yaml -->
 ```yaml
@@ -98,9 +120,9 @@ state:
   questions: {kind: records, fields: contracts/question-record.yaml}
 ```
 
-`operations: [next]` under the skill shows the contracts of `next` to the agent that carries out `decide`. The operation can be called without that too. The description is what a caller chooses by, so say what the operation does and what it changes. A name may not be that of a skill.
+Строка `operations: [next]` у навыка показывает контракты `next` агенту, который выполняет `decide`. Вызвать операцию можно и без неё. Операцию выбирают по описанию, поэтому напишите, что она делает и что меняет. Имя операции не должно совпадать с именем навыка.
 
-## Approve the code
+## Разрешите код
 
 <!-- run -->
 ```sh
@@ -123,7 +145,7 @@ notices:
 ...
 ```
 
-`validate` checks that the handler file exists; it runs no code. `connect` already says what is missing. `flowkit brief choices.next` shows the two contracts as a caller sees them. Calling before the approval is refused:
+`validate` проверяет, что файл обработчика есть, и код не запускает. `connect` сразу говорит, чего не хватает. `flowkit brief choices.next` показывает оба контракта такими, какими их видит вызывающий. До разрешения вызов не проходит:
 
 <!-- run: fails -->
 ```sh
@@ -138,7 +160,7 @@ error:
 ...
 ```
 
-A person approves the folder once, in a terminal. The approval covers later edits of the code, so you are not asked again while you develop. An installed version is approved by `flowkit install` instead ([what a person must approve](../contracts/approvals.md)).
+Человек разрешает папку один раз, в терминале. Разрешение действует и после правок кода, так что во время разработки вас не спросят снова. Установленную версию разрешает `flowkit install` ([что должен разрешить человек](../contracts/approvals.md)).
 
 <!-- run -->
 ```sh
@@ -158,7 +180,7 @@ approved: true
 ...
 ```
 
-## Call it
+## Вызовите
 
 <!-- run -->
 ```sh
@@ -174,7 +196,7 @@ saved:
 - questions
 ```
 
-The urgent question came first, although it was added second. `saved` names the state parts that were written. Every call needs `--request-id`, a key of your own choice. Repeating a call with the same id returns the stored answer and does not run the code again, so a lost answer is safe to repeat:
+Срочный вопрос пришёл первым, хотя добавлен вторым. `saved` называет записанные части состояния. Каждому вызову нужен `--request-id`, ключ на ваш выбор. Повторный вызов с тем же ключом отдаёт квитанцию, то есть сохранённый ответ, и код не запускает. Поэтому потерянный ответ можно смело повторить:
 
 <!-- run -->
 ```sh
@@ -191,7 +213,7 @@ saved:
 replayed: true
 ```
 
-A new id is a new call. The other question comes, and then nothing is left:
+Новый ключ — новый вызов. Приходит второй вопрос, а потом вопросов не остаётся:
 
 <!-- run -->
 ```sh
@@ -209,76 +231,10 @@ saved:
 found: false
 ```
 
-"Nothing is left" is an expected answer, so the handler returns it in `result`. Put every expected refusal there, for example as a field `problem`, with a text that tells the caller what to do. The goal is reached: any agent that calls `next` gets the same question and leaves the list in order.
+«Ничего не осталось» — ожидаемый ответ, поэтому обработчик возвращает его в `result`. Туда же кладите любой ожидаемый отказ, например полем `problem`, с текстом о том, что делать вызывающему. Цель достигнута: любой агент, который вызовет `next`, получит вопрос по одному и тому же правилу и оставит список в порядке.
 
-While you edit the handler of a working folder, use a new request id for each try: as long as the version in the manifest is the same, the same id returns the stored answer even though the code changed.
+Пока правите обработчик расширения в рабочем режиме, берите на каждую пробу новый ключ. Пока версия в `extension.yaml` та же, старый ключ отдаёт сохранённый ответ, хотя код уже другой.
 
-## When the handler is wrong
+## Дальше
 
-A caller can get the input wrong, and FlowKit refuses it before the code runs (`schema_validation`). A misspelled operation gives `unknown_operation` with the names that exist. What the handler does wrong shows after it ran. Add a question and break the handler so that it reads a field that does not exist:
-
-<!-- run: fails -->
-```sh
-flowkit set choices questions.mqtt question="Нужен ли MQTT?" status=waiting
-sed -i 's/questions\[name\]\["question"\]}/questions[name]["title"]}/' extensions/decisions/operations/next.py
-flowkit call choices next '{}' --request-id fourth
-```
-
-<!-- output -->
-```
-...
-error:
-  code: handler_failed
-  message: The operation ended with the exit code 1.
-  details:
-    exit_code: 1
-...
-```
-
-`details.stderr` holds the end of standard error, at most 4096 bytes, so print there what helps to repair and nothing secret. Nothing was stored. An answer that does not fit the output contract is refused the same way:
-
-<!-- run: fails -->
-```sh
-sed -i 's/questions\[name\]\["title"\]}/questions[name]["question"]}/; s/"found": True/"found": "yes"/' extensions/decisions/operations/next.py
-flowkit call choices next '{}' --request-id fourth
-```
-
-<!-- output -->
-```
-error:
-  code: schema_validation
-  message: 'next result/found: ''yes'' is not of type ''boolean'''
-...
-```
-
-The handler changed the question to `deciding`, but none of it was saved, and the failed id can be used again:
-
-<!-- run -->
-```sh
-flowkit state choices questions.mqtt
-```
-
-<!-- output -->
-```
-instance: choices
-state:
-  questions.mqtt:
-    question: Нужен ли MQTT?
-    status: waiting
-```
-
-A handler that does not finish in time gives `handler_timeout`, and one whose output is not a single JSON object of the right form gives `invalid_proposal`.
-
-## The process the handler runs in
-
-What this means for the code; the full list is in [the contract](../contracts/operation-call.md):
-
-- Python of FlowKit in isolated mode: use the standard library only. Modules next to the handler and in the extension folder can be imported.
-- No environment variables except the [secrets](use-secret-in-extension.md) the operation lists, so no `PATH` and no `HOME` either. The working directory is the extension folder.
-- No sandbox: the code has the rights of the person, their files and the network. That is why a person approves it.
-- 10 seconds, unless the operation says `timeout:` up to 300. At most 1 MiB of output.
-- The names `ok`, `saved` and `replayed` in `result` are taken by FlowKit.
-- The project is not locked while the handler runs, and other sessions may change the state meanwhile. Return only the parts that this step changes: changes of others to other fields are kept, and a field that both changed makes the call fail with `state_changed` and store nothing ([repeats and conflicts](../contracts/operation-conflicts.md)). So do not call `flowkit` from a handler, and read state only from the request.
-- Files that the handler writes are not undone when the call fails. Check first, write last, and let a repeated call do no harm.
-
-A call through `ext:decisions` has no instance: `state` is empty and `instance` and `folder` are null, so `next` would answer `found: false` there. An operation that returns `state` in such a call fails.
+Что происходит при ошибке в обработчике и в каких условиях он работает, сказано в заметке [«Что может обработчик и что бывает, когда он ошибается?»](operation-handler-limits.md).

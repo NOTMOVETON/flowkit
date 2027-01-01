@@ -1,8 +1,19 @@
-# How do I make a session hear of news in one instance?
+# Как сделать, чтобы сессия узнавала о новостях экземпляра?
 
-Tell the agent to work with the instance; it runs `flowkit follow <instance>`. From then on that session hears when somebody else creates, changes or closes a work there, edits a file with a change rule, or puts a new file into a folder with one. `unfollow` ends it. Opening an instance, reading and searching never make a session hear anything.
+Скажите агенту работать с этим экземпляром, и он выполнит `flowkit follow <instance>`. С этого момента сессия узнаёт, когда кто-то другой создаёт, меняет или закрывает там работу, правит файл с правилом на изменение или кладёт новый файл в папку с правилом. Кончает это `unfollow`. Открытие экземпляра, чтение и поиск ни к чему сессию не привязывают.
 
-The participants are you and two sessions of agents: yours, and another one that works in the same project at the same time. The starting state: `robotics.reading` has a folder `входящие` with a change rule, where new texts are dropped. Your session already carries the work `расчёт` of `robotics.arm` and has written the note `бюджет-задержки` there, which has a rule.
+Участвуете вы и две сессии агентов: ваша и ещё одна, работающая в том же проекте в то же время. Начальное состояние: в `robotics.reading` есть папка `входящие` с правилом на изменение, куда кладут новые тексты. Ваша сессия уже ведёт работу `расчёт` в `robotics.arm` и написала там заметку `бюджет-задержки` с правилом.
+
+```mermaid
+flowchart LR
+    follow["follow экземпляра"] --> binding["Привязки сессии"]
+    work["Ведёт работу"] --> binding
+    note["Написала заметку с правилом"] --> binding
+    binding --> news["Новости сессии"]
+    others["Чужие изменения"] --> news
+```
+
+На схеме: сессия привязывается тремя способами, а новостью для неё становится чужое изменение того, к чему она привязана.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki
@@ -21,7 +32,7 @@ flowkit register robotics.arm "решения/Бюджет задержки.md"
 flowkit set robotics.arm works.расчёт title="Расчёт задержки" status=active
 -->
 
-## Follow
+## Начать следить
 
 <!-- run -->
 ```sh
@@ -42,11 +53,11 @@ bound:
   why: follow
 ```
 
-The answer lists everything that binds the session, with the reason: a followed instance, a [work it carries](../concepts/binding.md), a note with a rule that it wrote. Only the first needed this command. What was already there when you followed is not news.
+Ответ перечисляет всё, что привязывает сессию, с причиной: экземпляр, за которым она следит, [работу, которую она ведёт](../concepts/binding.md), и написанную ею заметку с правилом. Команда понадобилась только для первого. То, что уже лежало там, когда вы начали следить, новостью не считается.
 
-## The news arrives
+## Приходят новости
 
-Another session, here with the key `other`, adds a text to the reading queue and makes a work for it, and you drop a file into `входящие`. Where nothing wakes your session, it waits:
+Другая сессия, здесь с ключом `other`, кладёт текст в очередь чтения и заводит для него работу, а вы бросаете файл во `входящие`. Если вашу сессию ничто не будит, она ждёт:
 
 <!-- run -->
 ```sh
@@ -69,7 +80,9 @@ Work `works.qos` of `robotics.reading` (Разобрать QoS) is new.
 If you were waiting for this, continue with it. Otherwise tell the person about it in one line and go on with your current task.
 ```
 
-The session hears of the work and of the new file, with the hint of its folder. It does not hear of the queue record: followers hear of works and of files under a rule, not of other parts of the state. The last paragraph tells the agent not to drop what it is doing. With `urgent: true` in a rule, or `urgent=true` on a work, that paragraph says to handle the change now:
+Сессия узнаёт о работе и о новом файле вместе с советом его папки. О записи в очереди она не узнаёт: тем, кто следит, говорят о работах и о файлах под правилом, но не о других частях состояния.
+
+Последний абзац велит агенту не бросать начатое. С `urgent: true` в правиле или `urgent=true` у работы этот абзац велит заняться изменением сразу:
 
 <!-- run -->
 ```sh
@@ -86,11 +99,11 @@ Work `works.qos` of `robotics.reading` (Разобрать QoS) changed.
 This is urgent, handle it now: `works.qos` of `robotics.reading`.
 ```
 
-The goal is reached: your session learns of what others do in the reading list without opening it again. In Claude Code with the plugin it need not wait: a change of a followed file or work wakes the idle session with the same text. Whether a new file in a folder wakes it at once has not been checked live; if not, it is told with the next event. Elsewhere it calls `flowkit wait <instance>` for the next event there, or `flowkit wait` for any it is bound to. How each environment delivers is [in its table](../contracts/environments.md).
+Цель достигнута: сессия знает, что другие делают в списке чтения, и не открывает его заново. В Claude Code с плагином ждать не нужно: изменение файла или работы, за которыми следят, будит простаивающую сессию тем же текстом. Будит ли новый файл в папке сразу, вживую не проверено; если нет, о нём скажут со следующим событием. В других средах агент вызывает `flowkit wait <instance>` ради следующего события там или `flowkit wait` ради любого, к которому привязан. Как доставляет каждая среда — [в её таблице](../contracts/environments.md).
 
-## What is not news
+## Что не новость
 
-A session never hears of its own changes. News is what somebody else did: another session, a program, or you in an editor. Here your session writes the work it follows, and the wait runs out:
+Сессия никогда не узнаёт о своих же изменениях. Новость — то, что сделал кто-то другой: другая сессия, программа или вы в редакторе. Здесь ваша сессия пишет в работу, за которой следит, и ожидание кончается ничем:
 
 <!-- run -->
 ```sh
@@ -104,11 +117,11 @@ flowkit wait robotics.reading --timeout 1
 Nothing happened within 1 seconds that this session is bound to.
 ```
 
-A third session that is bound to nothing hears of none of this. Nothing is lost for it: the entry of the instance shows changed and new files, notices and works to whoever opens it. Two sessions bound to the same thing both hear of it, each once. Reports waiting for a bound session are kept for a day ([events](../contracts/events.md)).
+Третья сессия, ни к чему не привязанная, ничего об этом не услышит. Она ничего не теряет: вводный текст экземпляра показывает изменённые и новые файлы, уведомления и работы каждому, кто его открывает. Две сессии, привязанные к одному, узнают обе, каждая один раз. Сообщения, ждущие привязанную сессию, хранятся сутки ([события](../contracts/events.md)).
 
-## When another session takes over your work
+## Когда другая сессия забирает вашу работу
 
-A session that sets `status=active` on a work takes it over from all other sessions, even if the work was active already:
+Сессия, которая ставит работе `status=active`, забирает её у всех остальных, даже если работа уже была активной:
 
 <!-- run -->
 ```sh
@@ -128,11 +141,11 @@ bound:
   why: follow
 ```
 
-The line about the work is gone, and your session no longer hears of it. Carrying also ends when the work closes or stops being active. To hear of the instance again, follow it, or make the work active again yourself.
+Строка о работе пропала, и сессия о ней больше не услышит. Ведение кончается и тогда, когда работу закрывают или она перестаёт быть активной. Чтобы снова слышать об экземпляре, начните следить за ним или снова сделайте работу активной сами.
 
-## Stop hearing
+## Перестать слушать
 
-`unfollow` ends everything that binds your session to one instance, the followed instance as well as works you carry and notes you wrote there:
+`unfollow` снимает всё, что привязывает сессию к одному экземпляру: и слежение, и ведение работ, и написанные там заметки.
 
 <!-- run -->
 ```sh
@@ -152,7 +165,7 @@ changed: true
 bound: []
 ```
 
-With nothing left, waiting for news could never end, so it is refused:
+Когда не осталось ничего, ожидание новостей не кончилось бы никогда, поэтому в нём отказывают:
 
 <!-- run: fails -->
 ```sh
@@ -167,4 +180,4 @@ error:
 ...
 ```
 
-To wait for one file without following anything, name it: `flowkit wait <instance> <note>` ([answering in a file](answer-in-file.md)). A session that was not used for 30 days is forgotten together with what bound it. The exact rules of binding are [in the contract](../contracts/bindings.md).
+Чтобы дождаться одного файла, ни за чем не следя, назовите его: `flowkit wait <instance> <note>` ([ответить в файле](answer-in-file.md)). Сессию, которой не пользовались 30 дней, забывают вместе с привязками. Точные правила — [в контракте о привязках](../contracts/bindings.md).
