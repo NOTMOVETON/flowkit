@@ -18,7 +18,7 @@ from ..hooks.texts import effect_line, effect_text, failure_texts
 from ..io.files import project_lock
 from ..io.paths import contains, join, relative_path
 from ..project.tree import Instance
-from ..sessions.homes import settle_home
+from ..sessions.homes import settle_home, update_homes
 from ..sessions.outside import OutsideEdits
 from ..storage.api import Folder, Ref, Registered, StorageService, parse_ref
 from .base import Command, arguments, flag, text
@@ -43,6 +43,7 @@ def setup(kernel: Kernel) -> None:
     """Join the entries with the outcome of a check, and let the marks of outside edits follow their notes."""
     kernel.providers.register("storage", _attention, order=ATTENTION_ORDER)
     kernel.open_observers.append(_look)
+    kernel.map_observers.append(update_homes)
     kernel.rename_observers.append(lambda project, names: OutsideEdits(kernel.database, None).rename(project, names))
     kernel.folder_observers.append(lambda old, new: OutsideEdits(kernel.database, None).move_folder(old, new))
 
@@ -435,7 +436,8 @@ def _problems(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
         if shown:
             found.append({"instance": address, **shown})
     broken = describe_instances(storage)["broken"]
-    return {"instances": found, **({"broken": broken} if broken else {}), **storage.not_checked()}
+    return {"instances": found, **({"broken": broken} if broken else {}),
+            **storage.not_checked(reported_broken=True)}
 
 
 def _beyond_notes(kernel: Kernel, storage: StorageService, instance: Instance) -> dict[str, list[dict[str, Any]]]:

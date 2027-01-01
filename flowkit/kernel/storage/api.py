@@ -16,14 +16,15 @@ from ..io.kept import Kept
 from ..project.tree import Instance, Project
 from .map import Entry, Folder, InstanceMap, parse_map
 from .model import (
-    Change, Check, Correction, Dependent, Edge, FileState, Forgotten, HeldRef, Linked, Move, Name, NoteMove, Observer,
-    Origin, ReferenceSource, Registered, Relation, RenameObserver, Rewriter, Rewritten, Target, Transferred, Unread,
+    Change, Check, Correction, Dependent, Edge, FileState, Forgotten, HeldRef, Linked, MapObserver, Move, Name, NoteMove,
+    Observer, Origin, ReferenceSource, Registered, Relation, RenameObserver, Rewriter, Rewritten, Target, Transferred,
+    Unread,
 )
 from .refs import Ref, parse_ref
 
 __all__ = ["Change", "Check", "Correction", "Dependent", "Edge", "Entry", "FileState", "Folder", "Forgotten",
-           "HeldRef", "InstanceMap", "Linked", "Maps", "Move", "Name", "NoteMove", "Observer", "Origin", "Ref",
-           "ReferenceSource", "Registered", "Relation", "RenameObserver", "Rewriter", "Rewritten", "StorageFactory",
+           "HeldRef", "InstanceMap", "Linked", "MapObserver", "Maps", "Move", "Name", "NoteMove", "Observer",
+           "Origin", "Ref", "ReferenceSource", "Registered", "Relation", "RenameObserver", "Rewriter", "Rewritten", "StorageFactory",
            "StorageService", "Target", "Transferred", "Unread", "parse_map", "parse_ref"]
 
 
@@ -96,11 +97,11 @@ class StorageService(Protocol):
     def count_references(self, addresses: Iterable[str]) -> dict[str, int]:
         """Count the stored references to each address, as far as they can be read; see :meth:`not_checked`."""
 
-    def not_checked(self, *, links_only: bool = False) -> dict[str, Any]:
+    def not_checked(self, *, links_only: bool = False, reported_broken: bool = False) -> dict[str, Any]:
         """Name what may hold references and cannot be read: the field ``not_checked`` of an answer, or nothing.
 
         It lists address and reason of damaged maps and files of works, and of broken instances. With
-        ``links_only`` only damaged maps count.
+        ``links_only`` only maps count. Use ``reported_broken`` if the answer already lists broken instances.
         """
 
     # Files and their registered texts.
@@ -214,13 +215,14 @@ class StorageFactory(Protocol):
     """Opens the notes of a project, for example the class ``Storage`` itself.
 
     ``observers`` learn of changes when they are published, and ``rename_observers`` at once of notes
-    that got another address or id. ``reference_sources`` name references to notes that others keep,
+    that got another address or id. ``map_observers`` learn of written maps under the lock.
+    ``reference_sources`` name references to notes that others keep,
     and ``reference_rewriters`` correct them. In ``kept`` the storage may leave what it can use again in the next
     command of the same process.
     """
 
     def __call__(self, project: Project, *, observers: Sequence[Observer] = (),
-                 rename_observers: Sequence[RenameObserver] = (),
+                 rename_observers: Sequence[RenameObserver] = (), map_observers: Sequence[MapObserver] = (),
                  reference_sources: Sequence[ReferenceSource] = (),
                  reference_rewriters: Sequence[Rewriter] = (), kept: Kept | None = None) -> StorageService:
         """Open the storage. This must be cheap: a command may do it several times."""

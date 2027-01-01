@@ -25,7 +25,7 @@ from .digests import Digests
 from .map import Entry, Folder, InstanceMap
 from .maps import ProjectMaps
 from .model import (
-    Change, Check, Edge, FileState, Forgotten, HeldRef, Linked, Name, NoteMove, Observer, Origin, ReferenceSource,
+    Change, Check, Edge, FileState, Forgotten, HeldRef, Linked, MapObserver, Name, NoteMove, Observer, Origin, ReferenceSource,
     Registered, Relation, RenameObserver, Rewriter, Target, Transferred, Unread,
 )
 from .refs import Ref
@@ -41,12 +41,13 @@ class Storage:
     """
 
     def __init__(self, project: Project, *, observers: Sequence[Observer] = (),
-                 rename_observers: Sequence[RenameObserver] = (),
+                 rename_observers: Sequence[RenameObserver] = (), map_observers: Sequence[MapObserver] = (),
                  reference_sources: Sequence[ReferenceSource] = (),
                  reference_rewriters: Sequence[Rewriter] = (), kept: Kept | None = None) -> None:
         self.project = project
         self.kept = kept or Kept()
-        self.maps = ProjectMaps(project, self.kept)
+        self._map_observers = tuple(map_observers)
+        self.maps = ProjectMaps(project, self.kept, self._map_observers)
         self.digests = Digests(project.root)
         self.shadows = Shadows(project.root, self.digests)
         self.reference_sources = tuple(reference_sources)
@@ -94,8 +95,8 @@ class Storage:
     def reread(self) -> Storage:
         """Return the storage as it is on disk now, after its files were written directly."""
         return Storage(self.project, rename_observers=self._rename_observers,
-                       reference_sources=self.reference_sources, reference_rewriters=self.reference_rewriters,
-                       kept=self.kept)
+                       map_observers=self._map_observers, reference_sources=self.reference_sources,
+                       reference_rewriters=self.reference_rewriters, kept=self.kept)
 
     # References and links.
 
@@ -139,9 +140,10 @@ class Storage:
         """Count the stored references to each address, as far as they can be read."""
         return relink.count_references(self, addresses)
 
-    def not_checked(self, *, links_only: bool = False) -> dict[str, Any]:
-        """Name what may hold references and cannot be read: the field ``not_checked`` of an answer, or nothing."""
-        return unread.not_checked(unread.unread_maps(self) if links_only else unread.unread(self))
+    def not_checked(self, *, links_only: bool = False, reported_broken: bool = False) -> dict[str, Any]:
+        """Name unreadable references, omitting reasons already reported as broken when requested."""
+        places = unread.unread_maps(self) if links_only else unread.unread(self, reported_broken=reported_broken)
+        return unread.not_checked(places)
 
     # Files and their registered texts.
 

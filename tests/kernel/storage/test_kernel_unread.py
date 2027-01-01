@@ -224,3 +224,69 @@ def test_a_new_note_names_a_map_that_may_know_it(three):
     (three.root / "c/z.md").rename(three.root / "b/z.md")
     damage(three, MAP)
     names(three.ok("register", instance="b", paths=["z.md"]), MAP)
+
+
+def test_problems_does_not_repeat_the_broken_instance(three):
+    switch_off(three)
+    all_problems = three.ok("problems")
+    assert [item["address"] for item in all_problems["broken"]] == ["c"]
+    assert "not_checked" not in all_problems
+    names(three.ok("problems", instance="a"))
+
+    damage(three, MAP)
+    all_problems = three.ok("problems")
+    assert all_problems["broken"][0]["reason"]["code"] == "invalid_fields"
+    names(all_problems, MAP)
+
+
+def test_problems_keeps_a_damaged_archive_beside_a_merge_conflict(three):
+    conflict = "<<<<<<< ours\nformat: 1\n=======\nformat: 2\n>>>>>>> theirs\n"
+    three.write(MAP, conflict)
+    assert three.ok("problems")["broken"][0]["reason"]["code"] == "unresolved_merge"
+    assert "not_checked" not in three.ok("problems")
+
+    three.write(CLOSED, conflict)
+    [unread] = three.ok("problems")["not_checked"]
+    assert unread["instance"] == "c"
+    assert unread["problem"]["code"] == "invalid_state" and CLOSED in unread["problem"]["message"]
+
+
+def test_relink_and_automatic_handover_go_on_beside_a_lost_folder(three, note):
+    three.ok("connect", extension="sample", folder="a/sub")
+    note(three, "a.sub", "nested.md", "Nested note\n")
+    note(three, "b", "related.md")
+    three.ok("link", instance="b", note="related", relation="about", targets=["a.sub:nested"])
+    (three.root / "c").rename(three.root / "c-moved")
+    (three.root / "a/x.md").rename(three.root / "b/x.md")
+
+    checked = three.ok("check", instance="b")
+    assert checked["instances"][0]["crossed"][0]["to"] == "b:x"
+    assert checked["not_checked"][0]["problem"]["code"] == "missing_file"
+    all_problems = three.ok("problems")
+    assert [item["address"] for item in all_problems["broken"]] == ["c"]
+    assert "not_checked" not in all_problems
+
+    three.ok("disconnect", address="a")
+    relinked = three.ok("relink", old="a.sub", new="sub")
+    assert relinked["references"] == 1
+    assert relinked["not_checked"][0]["problem"]["code"] == "missing_file"
+    assert three.ok("links", instance="b", ref="related")["outgoing"][0]["note"] == "sub:nested"
+
+
+def test_problems_does_not_repeat_an_archive_merge_conflict(three):
+    three.write(CLOSED, "<<<<<<< ours\nformat: 1\n=======\nformat: 2\n>>>>>>> theirs\n")
+    all_problems = three.ok("problems")
+    assert all_problems["broken"][0]["reason"]["code"] == "unresolved_merge"
+    assert "not_checked" not in all_problems
+
+
+def test_relink_to_the_lost_folder_is_refused_before_rewriting(three, note):
+    three.ok("connect", extension="sample", folder="b/sub")
+    note(three, "b.sub", "nested.md")
+    three.ok("link", instance="a", note="x", relation="about", targets=["b.sub:nested"])
+    three.ok("disconnect", address="b")
+    (three.root / "c").rename(three.root / "c-moved")
+    before = snapshot(three)
+
+    three.fails("relink", "broken_instance", old="b.sub", new="c")
+    assert snapshot(three) == before

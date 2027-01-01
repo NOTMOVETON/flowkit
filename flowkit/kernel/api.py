@@ -41,7 +41,9 @@ from .secrets.api import Secrets
 from .state.api import Kind, StateFactory, StateService
 from .state.kinds import KINDS
 from .state.service import State
-from .storage.api import Observer, ReferenceSource, RenameObserver, Rewriter, StorageFactory, StorageService
+from .storage.api import (
+    MapObserver, Observer, ReferenceSource, RenameObserver, Rewriter, StorageFactory, StorageService,
+)
 from .storage.service import Storage
 
 __all__ = ["BUNDLED", "COMMANDS", "Command", "Kept", "Kernel", "KernelError", "Services", "Setup", "UserPaths",
@@ -124,6 +126,7 @@ class Kernel:
         self.providers = default_providers()
         self.change_observers: list[Observer] = []
         self.rename_observers: list[RenameObserver] = []
+        self.map_observers: list[MapObserver] = []
         self.folder_observers: list[FolderObserver] = []
         self.reference_sources: list[ReferenceSource] = []
         self.reference_rewriters: list[Rewriter] = []
@@ -218,8 +221,8 @@ class Kernel:
         """
         return self.services.storage(
             project or self.project(), observers=[item for item in self.change_observers if item is not without],
-            rename_observers=self.rename_observers, reference_sources=self.reference_sources,
-            reference_rewriters=self.reference_rewriters, kept=self.kept)
+            rename_observers=self.rename_observers, map_observers=self.map_observers,
+            reference_sources=self.reference_sources, reference_rewriters=self.reference_rewriters, kept=self.kept)
 
     def open_state(self, storage: StorageService) -> StateService:
         """Open the state of the project whose notes these are."""

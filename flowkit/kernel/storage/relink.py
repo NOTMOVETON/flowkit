@@ -57,12 +57,17 @@ def relink(storage: Storage, old: str, new: str) -> dict[str, Any]:
                           "not lost.", address=old)
     storage.project.path_of(new)
     require_readable(storage, f"No reference to {old} was corrected")
+    maps = storage.maps.all()
+    if new not in maps:
+        # A missing map of another broken instance is harmless. Here it is the target of every rewritten reference.
+        storage.project.instance(new)
+    target = maps[new]
     change = Readdress(old, new)
     files = [*_maps(storage, change), *_routes(storage.project, change),
              *(item for rewriter in storage.reference_rewriters for item in rewriter(storage.project, change))]
     replace_files(storage.root, {item.file: item.text.encode("utf-8") for item in files})
-    moved = storage.shadows.readdress(old, new, storage.maps.all()[new].files.values())
-    storage.renamed({(old, note): (new, note) for note in storage.maps.all()[new].paths})
+    moved = storage.shadows.readdress(old, new, target.files.values())
+    storage.renamed({(old, note): (new, note) for note in target.paths})
     unresolved = _unresolved(storage.reread(), new)
     return {"from": old, "to": new, "references": sum(item.references for item in files),
             "changed": [{"instance": item.instance, "kind": item.kind, "file": str(item.file),

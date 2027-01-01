@@ -12,7 +12,7 @@ from ..hooks.works import take_up
 from ..io.files import project_lock, read_text, write_text
 from ..io.store import session_key
 from ..project.tree import Instance, Project, load_project
-from ..state.api import ACTIVE, Part, SessionMemory, StateService, find_part, parts_of
+from ..state.api import ACTIVE, Part, SessionMemory, StateService, find_part, move_memory, parts_of
 from .base import Command, arguments, flag, text
 from .closed_works import ClosedWorks
 from .limits import page, paging
@@ -39,6 +39,7 @@ def setup(kernel: Kernel) -> None:
     kernel.reference_sources.append(lambda project: state_of(project).held_refs())
     kernel.reference_rewriters.append(lambda project, change: state_of(project).rewrite_refs(change))
     kernel.open_observers.append(_begin_work)
+    kernel.folder_observers.append(lambda old, new: move_memory(kernel.database, old, new))
     kernel.search_parts.sources.setdefault(ClosedWorks.name, ClosedWorks(kernel.open_state))
 
 

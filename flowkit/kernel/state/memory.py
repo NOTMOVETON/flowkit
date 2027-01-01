@@ -102,6 +102,11 @@ class Memory:
         return {(row["instance"], row["part"], row["work"]) for row in rows}
 
 
+def move_memory(store: Store, old: str, new: str) -> None:
+    """Move what sessions saw and which works they have open to a recognized instance folder."""
+    store.rename(_TABLES, {"seen": ("instance",), "presence": ("instance",)}, old, new)
+
+
 def _seen(db: sqlite3.Connection, owner: tuple[str, str, str]) -> dict[FieldPath, str]:
     rows = db.execute("SELECT path, digest FROM seen WHERE session=? AND instance=? AND part=?", owner)
     return {tuple(json.loads(row["path"])): row["digest"] for row in rows}

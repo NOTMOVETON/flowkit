@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from ..errors import KernelError
 from ..io import yaml
@@ -14,6 +14,7 @@ from ..io.paths import join
 from ..project.mapfile import MAP_FILE
 from ..project.tree import Instance, Project
 from .map import InstanceMap, parse_map
+from .model import MapObserver
 
 CACHE = ".flowkit/maps.json"
 _CACHE_FORMAT = 1
@@ -27,8 +28,9 @@ class ProjectMaps:
     themselves in ``kept``, as long as their files have the same digests.
     """
 
-    def __init__(self, project: Project, kept: Kept) -> None:
+    def __init__(self, project: Project, kept: Kept, observers: Sequence[MapObserver] = ()) -> None:
         self.project = project
+        self._observers = tuple(observers)
         self._latest: dict[str, tuple[str, InstanceMap]] = kept.get(("maps", str(project.root)), dict)
         self._maps: dict[str, InstanceMap] = {}
         self._errors: dict[str, KernelError] | None = None
@@ -49,12 +51,15 @@ class ProjectMaps:
 
     def save(self, instance: Instance, content: InstanceMap) -> None:
         """Write a changed map. The caller holds the project lock since before the map was read."""
+        # Git does not take this lock. It can replace the map between our read and write.
         write_text(self.project.root, join(instance.path, MAP_FILE), content.render())
-        self._maps[instance.address] = content
+        self.replaced({instance.address: content})
 
     def replaced(self, contents: Mapping[str, InstanceMap]) -> None:
         """Take note of maps, by address, that were written together with other files."""
         self._maps.update(contents)
+        for observer in self._observers if contents else ():
+            observer(self.project, contents)
 
     def all(self) -> Mapping[str, InstanceMap]:
         """Return every readable map by address, also those of broken instances."""

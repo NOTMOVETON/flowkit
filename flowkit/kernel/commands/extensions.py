@@ -82,8 +82,6 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
                        kernel.approvals, args.get("description"))
         moved = {**_follow_folder(kernel, done.instance), **done.moved}
         transferred = _take_over(kernel, done.instance.address)
-        if transferred:
-            _follow_folder(kernel, done.instance)  # A later move is recognized by the notes it has now.
         transferred.update(_refresh_git(kernel))
     instance = done.instance
     result: dict[str, Any] = {"address": instance.address, "path": instance.path,
@@ -100,8 +98,6 @@ def _connect(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[
 
 def _follow_folder(kernel: Kernel, instance: Instance) -> dict[str, str]:
     """Let what is kept for an instance follow its folder if that was moved. Return the change of its address."""
-    if not kernel.database.exists:
-        return {}  # Nothing was ever kept.
     storage = open_storage(kernel)
     try:
         former = settle_home(kernel, instance, storage.maps.of(instance))

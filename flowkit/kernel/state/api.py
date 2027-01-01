@@ -15,14 +15,15 @@ from typing import Any, Protocol
 from ..io.store import Store
 from ..project.tree import Instance
 from ..storage.api import Correction, HeldRef, Rewritten, StorageService, Unread
+from .memory import move_memory
 from .merge import Conflict, MergeForm, Side
 from .ops import FieldPath, Op
 from .parts import Kind, Listed, Part, Update, find_part, part_of, parts_of
 from .work_rules import ACTIVE, Works
 
 __all__ = ["ACTIVE", "BegunWork", "Conflict", "FieldPath", "Kind", "Listed", "MergeForm", "Merged", "Op", "Part",
-           "ReopenedWork", "SessionMemory", "StateFactory", "StateService", "Update", "Works", "find_part", "part_of",
-           "parts_of"]
+           "ReopenedWork", "SessionMemory", "StateFactory", "StateService", "Update", "Works", "find_part",
+           "move_memory", "part_of", "parts_of"]
 
 
 @dataclass(frozen=True)
