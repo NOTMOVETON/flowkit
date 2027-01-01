@@ -55,10 +55,19 @@ Read one source for a question and keep a summary of it
 ## Brief
 
 From the caller:
-
-```yaml
+...
 source: https://www.omg.org/spec/DDS/
 question: От чего зависит задержка?
+...
+## Instructions
+
+When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the rules of the instance and of its repository, then the instructions of the assignment.
+...
+## Work `dds`
+...
+status: active
+skill: read
+...
 ```
 
 Ответ начинается с той части вводного текста экземпляра, которая изменилась: с новой работы. Дальше идёт сам навык:

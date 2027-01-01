@@ -38,7 +38,7 @@ stateDiagram-v2
 
 | В git, поэтому приезжает | Принадлежит старой машине, поэтому не приезжает |
 |---|---|
-| `flowkit.yaml` с версией и источником каждого расширения | разрешение проекта |
+| `flowkit.yaml` с версией, источником и контрольной суммой файлов каждого расширения | разрешение проекта |
 | заметки, `map.yaml`, `instance.yaml`, `state/`, `archive/` | установленные расширения и разрешения на их код |
 | местные правила и `.gitattributes` | [секреты](../concepts/secret.md) (`.secrets/` git игнорирует) и разрешения ими пользоваться |
 | | ваши личные настройки, модель поиска, настройки git для драйвера слияния |
@@ -128,7 +128,7 @@ cd ~/wiki-copy && flowkit setup-git
 ```sh
 git worktree add -q ~/wiki-tree -b try && cd ~/wiki-tree
 flowkit status
-git config --get merge.flowkit.driver
+git config --get merge.flowkit.driver | cut -d';' -f1
 ```
 
 <!-- output -->
@@ -136,7 +136,7 @@ git config --get merge.flowkit.driver
 root: /home/you/wiki-tree
 approved: false
 hint: 'A person must review this project and run: flowkit allow'
-flowkit merge-file -- %O %A %B %P
+o=$(flowkit merge-file -- %O %A %B %P 2>&1)
 ```
 
 То же самое, если вы переместили или пересоздали папку проекта: разрешение принадлежит именно этой папке. Изменениям, которые потом приносит `git pull`, новый `allow` не нужен. Если они приносят другую версию расширения, это видно как `extension_not_installed`, и `flowkit sync` её установит. Расширение, которое проект читает [прямо из папки](try-extension-folder.md), после `pull` выполняет новый код без нового вопроса, если эту папку вы уже разрешили.

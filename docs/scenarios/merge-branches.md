@@ -31,7 +31,7 @@ git add -A && git commit -qm "Start"
 <!-- run -->
 ```sh
 cat .gitattributes
-git config --get merge.flowkit.driver
+git config --get merge.flowkit.driver | cut -d';' -f1
 ```
 
 <!-- output -->
@@ -40,10 +40,10 @@ git config --get merge.flowkit.driver
 /robotics/arm/state/works.yaml merge=flowkit
 ...
 # End of the FlowKit list.
-flowkit merge-file -- %O %A %B %P
+o=$(flowkit merge-file -- %O %A %B %P 2>&1)
 ```
 
-Вторая строка вывода — это драйвер слияния в настройках git этого клона; git не переносит его в другие клоны. Драйвер запускает `flowkit`, поэтому программа должна быть в `PATH` там, где вы сливаете. Без неё git объявит конфликт, а в файле окажется только ваша сторона, без меток конфликта. Сделайте `flowkit` доступным и повторите слияние этого файла: `git checkout --merge -- <file>`. `connect` и `disconnect` сами поддерживают список в `.gitattributes`. После обновления, которое принесло новую часть состояния, выполните `flowkit setup-git` снова.
+Последняя строка вывода — начало драйвера слияния в настройках git этого клона; git не переносит его в другие клоны. Драйвер запускает `flowkit`, поэтому программа должна быть в `PATH` там, где вы сливаете. Без неё, а также когда одну из сторон не прочитать, git сливает файл по строкам, говорит об этом и всегда объявляет конфликт. Устраните причину и повторите слияние этого файла: `git checkout --merge -- <file>`. `connect`, `disconnect` и `upgrade` сами поддерживают список в `.gitattributes`; закоммитьте его вместе с остальным.
 
 Что делать, если настройки в клоне нет, — в [«слить ветки без настройки»](merge-without-setup.md).
 

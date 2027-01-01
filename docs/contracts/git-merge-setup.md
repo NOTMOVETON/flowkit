@@ -9,11 +9,12 @@ flowchart TD
     a -- "да" --> c{"Драйвер есть в настройках<br/>репозитория?"}
     c -- "нет" --> lines
     c -- "да" --> p{"git находит flowkit<br/>в PATH?"}
-    p -- "нет" --> ours["Конфликт, в файле<br/>только наша версия"]
+    p -- "нет" --> fall["git сливает по строкам<br/>и объявляет конфликт"]
     p -- "да" --> f["flowkit merge-file<br/>сливает по полям"]
+    f -- "не смог слить" --> fall
 ```
 
-Схема показывает три условия: по полям файл сливается, только когда выполнены все три.
+Схема показывает три условия: по полям файл сливается, только когда выполнены все три и сама команда справилась.
 
 ## Что записывает setup-git
 
@@ -40,7 +41,7 @@ files:
 - robotics/archive/works.yaml
 - robotics/map.yaml
 - robotics/state/works.yaml
-driver: flowkit merge-file -- %O %A %B %P
+driver: 'o=$(flowkit merge-file -- %O %A %B %P 2>&1); s=$?; case $s in 126|127) o=''flowkit does not run here'';; esac; printf ''%%s\n'' "$o" >&2; case $s:$o in 0:*|1:*''code: merge_conflict''*) ;; *) git merge-file -L ours -L base -L theirs %A %O %B; echo "flowkit did not merge this file, so git merged it by line. Finish it by hand, or remove the cause and repeat in the top folder of the repository: git checkout --merge -- ''"%P"''" >&2; s=1;; esac; exit $s'
 # FlowKit merges these files by record and field. The command setup-git keeps this list.
 /robotics/archive/works.yaml merge=flowkit
 /robotics/map.yaml merge=flowkit
@@ -51,6 +52,7 @@ driver: flowkit merge-file -- %O %A %B %P
 | Куда | Что | Попадает в git |
 |---|---|---|
 | `.gitattributes` в папке проекта | По строке на каждую карту, файл состояния и файл архива каждого экземпляра, между двумя строками-комментариями. Строки вне них ваши, их FlowKit не трогает | Да |
+| `.gitignore` в папке проекта | Строку `.flowkit/`, если её нет; тогда в ответе `gitignore_updated`, а если файл не читается — `gitignore_problem` | Да |
 | Локальные настройки репозитория | `merge.flowkit.name` и `merge.flowkit.driver` — команда, которую зовёт git | Нет: git никогда не берёт команду из клона |
 
 ## Что попадает в список
@@ -62,9 +64,9 @@ driver: flowkit merge-file -- %O %A %B %P
 
 ## Когда повторять команду
 
-`connect` и `disconnect` обновляют список сами, если он в проекте уже есть. Если это не удалось, экземпляр всё равно подключён, а в ответе есть `git_problem`: запустите `setup-git` ещё раз.
+`connect`, `disconnect` и `upgrade` обновляют список сами, если он в проекте уже есть. После `upgrade`, изменившего список, в ответе есть `gitattributes_updated: true`. Если обновить не удалось, команда всё равно выполнена, а в ответе есть `git_problem`: запустите `setup-git` ещё раз.
 
-Больше список ничто не меняет. Запускайте `setup-git` сами после обновления, которое добавило часть состояния, после изменения `places` и после включения части. Команду можно повторять когда угодно: `changed: false` значит, что список уже был верным.
+Больше список ничто не меняет. Запускайте `setup-git` сами после изменения `places` и после включения части состояния. Команду можно повторять когда угодно: `changed: false` значит, что список уже был верным.
 
 | Код ошибки | Причина |
 |---|---|
@@ -92,8 +94,8 @@ git_hint: '.gitattributes asks for the merge driver of FlowKit, but git does not
 ...
 ```
 
-## Когда git не находит flowkit
+## Когда git не может слить по полям
 
-git запускает `flowkit` через `PATH`. Если во время слияния такой программы нет, он печатает `not found` и объявляет конфликт. Но в файле остаётся только **наша** версия: ничего из другой ветки в нём нет, и отметок тоже. Сделайте `flowkit` доступным и повторите слияние этого файла: `git checkout --merge -- <file>`.
+git запускает `flowkit` через `PATH`. Если его не запустить или он не может слить файл, например одна из сторон — негодный YAML или файл более нового формата, тот же драйвер отдаёт файл git для слияния по строкам. Он печатает причину (`flowkit does not run here`, если программы нет) и строку `flowkit did not merge this file, so git merged it by line` и объявляет конфликт, даже когда строки сошлись, чтобы никто не закоммитил файл не глядя. Где они не сошлись, в файле стоят [метки git](merge-marks.md). Закончите файл руками или устраните причину и повторите слияние: `git checkout --merge -- <file>`.
 
 Что именно делает драйвер слияния, описано в [способе слияния по полям](merging.md).

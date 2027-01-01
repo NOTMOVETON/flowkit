@@ -35,7 +35,7 @@
 
 ## Пакеты
 
-Локальным моделям нужны необязательные пакеты `numpy`, `onnxruntime` и `tokenizers`, вместе это дополнение `semantic` к FlowKit. PyTorch не нужен. Если их нет, в `unavailable` стоит код `semantic_not_installed`, а `enable` — точная команда для того Python, в котором работает FlowKit. [Внешнему сервису](note-texts-leaving.md) нужен только `numpy`.
+Локальным моделям нужны необязательные пакеты `numpy`, `onnxruntime` и `tokenizers`, вместе это дополнение `semantic` к FlowKit. PyTorch не нужен. Если их нет, в `unavailable` стоит код `semantic_not_installed`, а `enable` — точная команда для того Python, в котором работает FlowKit. Если нет и модели, к команде добавлено `&& flowkit fetch-model` (для `--careful` с `--reranker`). [Внешнему сервису](note-texts-leaving.md) нужен только `numpy`.
 
 ## Загрузка
 

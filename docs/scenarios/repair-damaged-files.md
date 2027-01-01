@@ -1,6 +1,6 @@
 # Что делать, если повреждён файл самого FlowKit?
 
-Карту с метками конфликта git `status` покажет: экземпляр отключён с `unresolved_merge`, и сообщение говорит, как завершить слияние. Другую порчу карты показывает `flowkit problems`, порчу файла состояния — `flowkit state <address>`. Нечитаемый `flowkit.yaml` останавливает все команды. Исправляют строку, которую называет сообщение, или возвращают файл из git.
+Карту с метками конфликта git `status` покажет: экземпляр отключён с `unresolved_merge`, и сообщение говорит, как завершить слияние. Другая порча карты или файла состояния экземпляр не отключает: `status` называет такой файл под `damaged`. Нечитаемый `flowkit.yaml` останавливает все команды. Исправляют строку, которую называет сообщение, или возвращают файл из git.
 
 Вы владелец проекта `~/wiki` с экземпляром `robotics`. Что-то из его файлов повреждено.
 
@@ -32,36 +32,36 @@ cp ~/map.bak robotics/map.yaml
   extension: core
   reason:
     code: unresolved_merge
-    message: 'Unresolved git merge in robotics/map.yaml. Either run flowkit setup-git and then: git checkout --merge -- robotics/map.yaml. Or write the three versions (git show :1:./robotics/map.yaml, :2: and :3:) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/map.yaml and put the result in its place.'
+    message: 'Unresolved git merge in robotics/map.yaml. In the project folder either run flowkit setup-git and then: git checkout --merge -- robotics/map.yaml. Or write the three versions (git show :1:./robotics/map.yaml, :2: and :3:; without the first, an empty file) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/map.yaml and put the result in its place. If the marks are committed already, keep what is right in the file and delete the lines with the marks.'
 ...
 ```
 
-Пройдите одним из двух путей из сообщения. Если в каждом клоне один раз выполнить `flowkit setup-git`, большинство таких конфликтов не возникнет. Для `flowkit.yaml` и `instance.yaml` сообщение говорит то же самое, но ни один из путей там не работает: откройте файл, оставьте верное, удалите метки. [Как FlowKit сливает](../contracts/merge-marks.md).
+Пройдите одним из путей из сообщения. Если в каждом клоне один раз выполнить `flowkit setup-git`, большинство таких конфликтов не возникнет. `flowkit.yaml` и `instance.yaml` FlowKit не сливает, и сообщение так и говорит: откройте файл, оставьте верное, удалите метки и сделайте `git add`. [Как FlowKit сливает](../contracts/merge-marks.md).
 
-## Когда status ничего не показывает
+## Когда повреждена карта или файл состояния
 
-Карта или файл состояния с другой ошибкой, не с метками конфликта, экземпляр не отключают, и `status` называет его работающим. О карте сообщает `problems`:
+Другая ошибка в карте или файле состояния, не метки конфликта, экземпляр не отключает. `status` называет его работающим, а файл — под `damaged`:
 
 <!-- run -->
 ```sh
-echo 'extra: [' >> robotics/map.yaml
-flowkit status | grep -A 1 '^broken'
-flowkit problems
+echo 'extra: 1' >> robotics/map.yaml
+flowkit status
 cp ~/map.bak robotics/map.yaml
 ```
 
 <!-- output -->
 ```
+...
 broken: []
 extensions: []
-instances:
-- instance: robotics
-  problem:
-    code: invalid_yaml
+damaged:
+- address: robotics
+  code: invalid_map
+  message: 'robotics/map.yaml: Invalid fields in the map: unknown extra.'
 ...
 ```
 
-Повреждённого файла состояния нет и в `problems`. `flowkit state <address>` отвечает `invalid_state` с файлом и строкой, а `flowkit open <address>` пишет «Not available» там, где стояли бы работы. Исправьте строку или верните файл из git.
+Сообщение называет файл и ошибку. Повреждённая карта мешает командам над заметками экземпляра, а повреждённый файл состояния — командам над той частью состояния, которую он хранит. Если не читается файл работ, `flowkit open <address>` пишет «Not available» в разделе работ. Исправьте названное место или верните файл из git. [Что работает и без файла](../contracts/project-errors.md).
 
 ## Когда встаёт весь проект
 

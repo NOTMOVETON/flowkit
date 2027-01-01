@@ -111,12 +111,12 @@ address: choices
 
 ## Коллега клонирует проект
 
-Проект записывает в `flowkit.yaml` версию и источник, а не установленные файлы:
+Проект записывает в `flowkit.yaml` версию, источник и контрольную сумму файлов расширения.
 
 <!-- run -->
 ```sh
 cd ~/wiki
-grep -A2 '^  decisions' flowkit.yaml
+grep -A3 '^  decisions' flowkit.yaml
 git add -A && git commit -qm "Project"
 ```
 
@@ -125,9 +125,10 @@ git add -A && git commit -qm "Project"
   decisions:
     version: 1.0.0
     source: vendor/decisions
+    digest: <digest>
 ```
 
-При установке из git записывается адрес, например `git+https://example.org/methods.git@v1.0.0#decisions`. На другом компьютере человек восстанавливает записанное:
+При установке из git записывается адрес, например `git+https://example.org/methods.git@v1.0.0#decisions`. Контрольная сумма позволяет `sync` получить те же файлы под этим номером версии. На другом компьютере человек восстанавливает записанное:
 
 <!-- run -->
 ```sh

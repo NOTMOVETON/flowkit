@@ -31,24 +31,22 @@ value: multilingual-e5-small
 
 Проект может выбрать свою модель в [`flowkit.yaml`](flowkit-yaml.md); тогда её файлы нужны на каждой машине, где с ним работают.
 
-Любое другое имя сохраняется без возражений, отказывает только его использование:
+Любое другое имя отклоняется, и настройка остаётся прежней:
 
-<!-- run -->
+<!-- run: fails -->
 ```sh
-flowkit config search.semantic local > /dev/null
-flowkit config search.model gemma | tail -5
+flowkit config search.model gemma
 ```
 
 <!-- output -->
 ```
-unavailable:
-- method: semantic
-  available: false
+error:
   code: unknown_model
-  message: FlowKit knows no local search model 'gemma'.
+  message: 'FlowKit knows no local search model ''gemma''. Choose one of: embeddinggemma-2, embeddinggemma-2-full, multilingual-e5-small.'
+...
 ```
 
-Поиск тогда идёт по словам. Чтобы подключить модель не из списка, нужен код: [замена части поиска](../scenarios/replace-search-part.md).
+При чтении `config.yaml` или `flowkit.yaml` имя модели не сверяется со списком. Если при локальном смысловом поиске задано неизвестное имя, поиск идёт по словам и сообщает `unknown_model`. Если имя задано проектом, сообщение указывает на `search.model` в `flowkit.yaml`. Чтобы подключить модель не из списка, нужен код: [замена части поиска](../scenarios/replace-search-part.md).
 
 ## Когда меняется модель по умолчанию
 
@@ -69,11 +67,11 @@ unavailable:
 
 | Код | Значение | Что помогает |
 |---|---|---|
-| `semantic_off` | `search.semantic` равно `off` | `flowkit config search.semantic local` |
+| `semantic_off` | `search.semantic` равно `off` в ваших настройках или в `flowkit.yaml` | `flowkit config search.semantic local`. Если выключил проект, сообщение это говорит, `enable` нет и помогает только правка `flowkit.yaml` |
 | `semantic_not_installed` | Нет пакетов | Команда из `enable` |
 | `model_not_fetched` | Файлов нет на этой машине | Человек выполняет `flowkit fetch-model`, для `--careful` с `--reranker` |
-| `unknown_model` | `search.model` не называет ни одного варианта | Выбрать из [таблицы вариантов](search-models.md) |
+| `unknown_model` | `search.model` не называет ни одного варианта | Выбрать имя, которое предлагает сообщение ([варианты](search-models.md)) |
 | `model_download_failed` | Загрузка прервалась или у файла другая контрольная сумма | Повторить; после сбоя ничего не остаётся |
 | `embedding_failed` | Модель не загрузилась или не отработала | Прочитать сообщение. Если файл повреждён, удалить папку модели и скачать заново |
 
-Все, кроме `model_download_failed`, стоят в ответе поиска, который сработал по словам, а не в отказе. Нарушением были бы: поиск или начало сессии, открывающие сеть ради локальной модели; файл в папке модели, SHA-256 которого сразу после загрузки не совпадает с `models.py`; ответ только по словам, который об этом не говорит.
+В ответе поиска эти коды стоят в `unavailable`. Поиск по словам при этом работает. При скачивании возможен отказ `model_download_failed`, а при попытке задать неизвестную модель через `config` — отказ `unknown_model`. Нарушением были бы: поиск или начало сессии, открывающие сеть ради локальной модели; файл в папке модели, SHA-256 которого сразу после загрузки не совпадает с `models.py`; ответ только по словам, который об этом не говорит.

@@ -42,7 +42,7 @@ wiki/
 | `state/` экземпляра | `connect`, пустая; [`works.yaml`](works-yaml.md) и прочее при первой записи | да |
 | `archive/works.yaml` экземпляра | первая закрытая работа | да |
 | `archive/editions/<id>/<edition>.<ending>` | первая ссылка или закрытая работа, которая называет редакцию, см. [старые редакции](editions.md) | да |
-| `.gitignore`, `.gitattributes` | `init` в репозитории git; `.gitignore` также при первом секрете проекта. Чужие строки остаются | да |
+| `.gitignore`, `.gitattributes` | `init` в репозитории git и `setup-git`; `.gitignore` также при первом секрете проекта. Чужие строки остаются | да |
 | `.secrets/` | первый секрет, сохранённый для проекта | нет |
 | `.flowkit/` | `init` | нет |
 | `AGENTS.md`, `CLAUDE.md` | ваши. `init --agents-file` добавляет в них одну строку и создаёт `AGENTS.md`, если его нет | да |
@@ -74,14 +74,14 @@ A  robotics/state/works.yaml
 
 ## Что `init` делает с git
 
-Вне репозитория git `init` создаёт только `flowkit.yaml` и `.flowkit/`. Если репозиторий появится позже, добавьте строку `.flowkit/` в `.gitignore` сами и выполните [`flowkit setup-git`](../reference/commands/state.md#setup-git).
+Вне репозитория git `init` создаёт только `flowkit.yaml` и `.flowkit/`. Если репозиторий появится позже, выполните [`flowkit setup-git`](../reference/commands/state.md#setup-git): он внесёт `.flowkit/` в `.gitignore` и сделает остальное из описанного ниже.
 
 В репозитории он делает ещё две вещи для слияния. В `.gitattributes` он пишет по строке на каждую карту и файл состояния между двумя строками-комментариями:
 
 <!-- run -->
 ```sh
 cat .gitattributes
-git config --local merge.flowkit.driver
+git config --local merge.flowkit.driver | cut -d';' -f1
 ```
 <!-- output -->
 ```
@@ -90,7 +90,7 @@ git config --local merge.flowkit.driver
 /robotics/map.yaml merge=flowkit
 /robotics/state/works.yaml merge=flowkit
 # End of the FlowKit list.
-flowkit merge-file -- %O %A %B %P
+o=$(flowkit merge-file -- %O %A %B %P 2>&1)
 ```
 
 А в настройках этого клона, `.git/config`, он называет программу, которая сливает эти файлы. Эту часть git при клонировании не копирует, поэтому в клоне выполните `flowkit setup-git`. Кто и когда обновляет список, описано в [настройке git](git-merge-setup.md), само слияние — в заметке [о слиянии веток](merging.md).

@@ -21,7 +21,7 @@
 
 ## Папка пропала
 
-Переименованная, перемещённая или удалённая без FlowKit папка оставляет в `flowkit.yaml` запись, ведущую в никуда. Тогда FlowKit ищет в проекте неподключённую папку с `instance.yaml`. Если находит ту, что может быть пропавшей, в сообщении есть команды для неё:
+Переименованная, перемещённая или удалённая без FlowKit папка оставляет в `flowkit.yaml` запись, ведущую в никуда. Тогда FlowKit ищет в проекте неподключённую папку с `instance.yaml`. Если находит ту, что может быть пропавшей, в сообщении есть команды, чтобы подключить её под прежним именем экземпляра:
 
 <!-- setup
 mkdir wiki && cd wiki && flowkit init --description "Личная вики" >/dev/null
@@ -46,13 +46,13 @@ broken:
   extension: null
   reason:
     code: missing_file
-    message: 'robotics/reading has no instance.yaml. The folder seems to have moved to archive/reading. Tell FlowKit with: flowkit disconnect robotics.reading && flowkit connect reading-list@1.0.0 archive/reading'
+    message: 'robotics/reading has no instance.yaml: the folder was deleted or moved. Restore it, or disconnect the instance. It may be archive/reading now, which has the same name; then run: flowkit disconnect robotics.reading && flowkit connect reading-list@1.0.0 archive/reading'
 ...
 ```
 
-Это догадка: проект не записывает, какое расширение было у пропавшей папки. Сам FlowKit ничего не меняет.
+Перед запуском проверьте папку. Это догадка: в проекте нет записи о расширении пропавшего экземпляра. Сам FlowKit ничего не меняет.
 
-- Сначала идёт папка с тем же именем.
+- Сначала ищет папки с тем же именем среди папок Core и объявленных расширений. Если таких нет, предлагает папки объявленного расширения, которым не пользуется ни один экземпляр с читаемым `instance.yaml`. Если и таких нет, предлагает любые папки Core или объявленных расширений. В последних двух случаях сообщение прямо говорит, что это догадка.
 - Называются не больше пяти папок.
 - Поиск останавливается после 20 000 папок. Папки с точкой в начале имени и `node_modules` пропускаются.
 
@@ -71,4 +71,4 @@ flowkit status
 ...
 ```
 
-Пока такая запись остаётся, не читается и карта этого экземпляра. Из-за этого [`relink`](relink.md) отказывает с `missing_file`, а [файлы, перенесённые между экземплярами](crossed-files.md), сами не узнаются во всём проекте.
+Карты такого экземпляра тоже нет, но чинить в ней нечего, поэтому остальных это не держит: [`relink`](relink.md) идёт дальше и называет экземпляр в `not_checked`, а [файлы, перенесённые между другими экземплярами](crossed-files.md), узнаются как обычно.

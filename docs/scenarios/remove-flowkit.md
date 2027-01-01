@@ -27,7 +27,7 @@ flowchart LR
     program --> repos["4. Почистить<br/>репозитории"]
 ```
 
-1. Остановите программы, которые для вас держит запущенными systemd: больше их никто не уберёт. `ls ~/.config/systemd/user/flowkit-*.service` перечисляет их, а строка `Description` в каждом файле называет программу, экземпляр и проект. В этом проекте выполните `flowkit service-disable <instance> <program>`. Для [отключённого](disconnect-instance.md) экземпляра вместо адреса укажите его папку.
+1. Остановите программы, которые для вас держит запущенными systemd: больше их никто не уберёт. `ls ~/.config/systemd/user/flowkit-*.service` перечисляет их, а строка `Description` в каждом файле называет программу, экземпляр и проект. В этом проекте выполните `flowkit service-disable <instance> <program>`. Для [отключённого](disconnect-instance.md) экземпляра годится и адрес из этой строки, и его папка.
 2. Уберите плагин:
    - Claude Code: `claude plugin uninstall flowkit@flowkit`, потом `claude plugin marketplace remove flowkit`
    - Codex: `codex plugin remove flowkit-v2@flowkit-local`, потом `codex plugin marketplace remove flowkit-local`
@@ -97,13 +97,14 @@ PATH=/usr/bin:/bin git merge --no-edit other
 
 <!-- output -->
 ```
+flowkit does not run here
 ...
 Auto-merging robotics/map.yaml
 CONFLICT (content): Merge conflict in robotics/map.yaml
 Automatic merge failed; fix conflicts and then commit the result.
 ```
 
-Среди пропущенных строк стоит `flowkit: not found`. **Не коммитьте это состояние.** Меток конфликта в карте нет: в ней только записи вашей ветки, поэтому коммит молча потеряет записи другой. `git merge --abort` вернёт репозиторий в прежний вид:
+Среди пропущенных строк стоит `flowkit did not merge this file, so git merged it by line`. Там, где обе ветки меняли одни и те же строки, в файле обычные метки git. Неслитым он считается, даже если меток нет. Слияние можно довести до конца, как в любом YAML. Чтобы git дальше обходился без FlowKit, `git merge --abort` сначала вернёт репозиторий в прежний вид:
 
 <!-- run -->
 ```sh

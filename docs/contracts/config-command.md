@@ -66,8 +66,9 @@ error:
 |---|---|
 | Неизвестное поле, значение другого рода, `threads` вне 1–256, пустой текст | `schema_validation` |
 | Не YAML или пустой файл; `{}` разрешено | `invalid_yaml` |
+| На месте файла ссылка или папка: по ссылке FlowKit здесь не идёт | `invalid_path` |
 
-Такая ошибка называет место внутри файла, а не файл: `config/search/threads` — это поле `search.threads` в `config.yaml`. Уже испорченный файл `flowkit config` починить не может, потому что сначала его читает. Исправьте его в редакторе:
+Когда неверен сам файл, сообщение называет его и поле или строку, а путь стоит в `details` как `source`. Значение, которое может оказаться ключом сервиса, не повторяется. Уже испорченный файл `flowkit config` починить не может, потому что сначала его читает. Исправьте его в редакторе:
 
 <!-- setup
 echo "serch: {semantic: local}" > "$FLOWKIT_HOME/config/config.yaml"
@@ -80,23 +81,36 @@ flowkit config search.semantic local
 ```
 error:
   code: schema_validation
-  message: 'config: Additional properties are not allowed (''serch'' was unexpected)'
-  details:
-    label: config
+...
     pointer: ''
     constraint: additionalProperties
 ```
 
+Сообщение, пропущенное выше из-за пути, такое:
+
+> ~/.config/flowkit/config.yaml cannot be used. Additional properties are not allowed ('serch' was unexpected). A person has to correct this file in an editor; flowkit config can change it only after that.
+
 Пока файл не исправлен, `config`, `search` и `index` не работают. Открытие экземпляров и навыков, заметки и работы идут дальше.
+
+## Что ещё проверяется в новом значении
+
+Если что-то из этого неверно, ничего не сохраняется:
+
+| Ошибка | Код |
+|---|---|
+| `search.model` — имя, которого FlowKit не знает | `unknown_model` |
+| `search.http.url` не годится для запроса: нужна схема `http` или `https`, хост и допустимый порт, если он задан. Не допускаются пробельные символы, имя и пароль. Символы вне ASCII в пути и запросе нужно кодировать. Имя секрета с ключом пишут в `key_secret` | `invalid_value` |
+
+Что уже стояло в файле раньше, не судится. Поэтому неверное имя, вписанное руками, не мешает изменить другую настройку.
 
 ## Ошибки, которые видны только при поиске
 
-Часть ошибок не замечают при сохранении настройки, а только когда поиску она понадобится. Поиск по словам продолжается, а ответ `search` называет в `unavailable`, почему поиска по смыслу нет:
+Другие ошибки проявляются, только когда настройка понадобится поиску. Поиск по словам продолжается, а ответ `search` называет в `unavailable`, почему поиска по смыслу нет:
 
 | Ошибка | Код в ответе |
 |---|---|
-| `model` — имя, которого FlowKit не знает | `unknown_model` |
+| `model`, вписанное руками, — имя, которого FlowKit не знает | `unknown_model` |
 | `semantic: http` без `external: true` | `external_not_allowed` |
-| Нет `url` или `model` сервиса, `url` начинается не с `http://` и не с `https://`, или ключ не найден | `embedding_not_configured` |
+| Нет `url` или `model` сервиса, вписанный руками `url` — не адрес, или ключ не найден | `embedding_not_configured` |
 
-Если `flowkit config` запущен внутри разрешённого проекта, после изменения под `search` он показывает это сразу, в том же поле `unavailable`. Верны ли адрес и ключ, видно только при обращении к сервису: `embedding_failed`.
+Если `flowkit config` запущен внутри разрешённого проекта, после изменения под `search` он показывает это сразу, в том же поле `unavailable`, даже когда `flowkit.yaml` проекта выключил поиск по смыслу. Верны ли адрес и ключ, видно только при обращении к сервису: `embedding_failed`.

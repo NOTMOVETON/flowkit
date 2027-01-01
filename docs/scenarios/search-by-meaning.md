@@ -95,9 +95,9 @@ flowkit fetch-model
 flowkit index sync
 ```
 
-Другая модель — новые векторы для всех заметок; ответ `config` говорит, сколько это займёт. Неизвестное FlowKit имя сохраняется и сообщается, а поиск идёт по словам:
+Другая модель — новые векторы для всех заметок; ответ `config` говорит, сколько это займёт. Неизвестное FlowKit имя отклоняется, и настройка остаётся прежней:
 
-<!-- run -->
+<!-- run: fails -->
 ```sh
 flowkit config search.semantic local
 flowkit config search.model multilingual-e5
@@ -106,13 +106,10 @@ flowkit config search.model multilingual-e5
 <!-- output -->
 ```
 ...
-key: search.model
-value: multilingual-e5
-unavailable:
-- method: semantic
-  available: false
+error:
   code: unknown_model
-  message: FlowKit knows no local search model 'multilingual-e5'.
+  message: 'FlowKit knows no local search model ''multilingual-e5''. Choose one of: embeddinggemma-2, embeddinggemma-2-full, multilingual-e5-small.'
+...
 ```
 
 `flowkit config search.model --unset` возвращает модель по умолчанию.
@@ -125,17 +122,16 @@ unavailable:
 flowkit fetch-model --reranker
 ```
 
-Без неё такой поиск отвечает в обычном порядке и говорит в `unavailable`, чего не хватает.
+Без неё такой поиск отвечает в обычном порядке и называет в `unavailable` всё, чего не хватает: пакетов, модели или обоих одной командой.
 
 ## Когда не работает
 
-Поиск продолжается по словам и называет причину в `unavailable`. Выполните команду из `enable`: при отсутствии пакетов или модели или при выключенной настройке это следующий шаг, а следующий поиск назовёт, чего ещё не хватает. Для двух случаев команды нет:
+Поиск продолжается по словам и называет причину в `unavailable`. Выполните команду из `enable`: при отсутствии пакетов или модели или при выключенной настройке это следующий шаг, а следующий поиск назовёт, чего ещё не хватает. Для трёх случаев команды нет:
 
-- после `unknown_model` задайте существующее имя или `--unset`;
-- после `embedding_failed` прочитайте сообщение; если файл модели повреждён, удалите её папку и скачайте заново.
+- после `unknown_model` задайте имя, которое предлагает сообщение, или `--unset`; если имя стоит в `flowkit.yaml`, исправьте его там;
+- после `embedding_failed` прочитайте сообщение; если файл модели повреждён, удалите её папку и скачайте заново;
+- при `semantic_off` без `enable` поиск выключен в самом проекте через `search: {semantic: off}` в `flowkit.yaml`. Если в проекте можно искать по смыслу, измените этот файл. Проект также может задать там свою модель через `search.model`. Если её имя неизвестно, поиск сообщает `unknown_model` и называет файл проекта.
 
 Все коды — в [моделях поиска](../contracts/search-model-choice.md).
-
-Есть случай, когда команда из `enable` не помогает. Проект может выключить смысловой поиск для себя (`search: {semantic: off}` в `flowkit.yaml`) или выбрать там другую модель, и его настройка сильнее вашей. Код тогда тоже `semantic_off`, а `enable` всё равно называет вашу настройку: меняйте `flowkit.yaml`.
 
 Считать векторы не на этой машине, а на сервисе: [внешний сервис](search-with-external-service.md).

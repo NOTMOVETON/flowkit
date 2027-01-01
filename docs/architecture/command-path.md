@@ -91,9 +91,70 @@ sequenceDiagram
 
 Последнюю строку намеренно не прячут под видом отказа. На отказ агент может что-то сделать, на ошибку программы — нет. Вид ответов и коды выхода описаны в [контракте ответа](../contracts/command-answers.md).
 
-**Отказ не всегда значит, что ничего не произошло.** До записи команда только проверяет, поэтому обычно отказ ничего не меняет. Но о сделанном другие узнают после записи. Если сорвётся этот шаг, ответом будет ошибка, а заметка уже зарегистрирована. Повторить вызов безопасно: он ответит `unchanged`. Но уведомлений и событий об этой редакции не будет, потому что для неизменной заметки их не рассылают. Поиск своё наверстает: перед каждым запросом он [сверяет индекс с картами](search-freshness.md).
+## Если заметка уже в карте
 
-Такие сбои редки: ошибку индекса поиск на этом шаге проглатывает, а неудачное правило на изменение сообщает о себе внутри обычного ответа.
+До записи команда обычно успевает только проверить запрос. После записи об изменениях узнают другие части ядра. Сбой у одной из них не отменяет регистрацию и не мешает остальным получить сообщение. Например, добавим первым в очередь слушателя, который сообщает, что база занята. В проекте есть экземпляр `robotics` с папкой `claims`. Запускаем пример в той среде Python, где установлен FlowKit.
+
+<!-- setup
+flowkit init
+mkdir -p robotics && flowkit connect core robotics --name robotics --description "Wiki about robots"
+mkdir -p robotics/claims
+bin="$(dirname "$(command -v flowkit)")"
+{ echo '#!/bin/sh'; echo "PYTHONPATH='$(sed -n "3s/.*'\(.*\)'.*/\1/p" "$bin/flowkit")' exec '$(sed -n '1s/^#!//p' "$bin/flowkit")' \"\$@\""; } > "$bin/python"
+chmod +x "$bin/python"
+-->
+<!-- file: late.py -->
+```python
+from flowkit.kernel.api import KernelError, dispatch, dump
+
+def setup(kernel):
+    def broken(changes):
+        raise KernelError("store_busy", "The database is busy.")
+    kernel.change_observers.insert(0, broken)
+
+arguments = {"instance": "robotics", "paths": ["claims/sensor.md"], "about": "Which sensor sees the slip"}
+print(dump(dispatch("register", arguments, session="reader", setup=setup)))
+print(dump(dispatch("register", arguments, session="reader")))
+```
+
+<!-- run -->
+```sh
+echo "# Датчик" > robotics/claims/sensor.md
+python late.py
+```
+
+<!-- output -->
+```
+ok: true
+instance: robotics
+notes:
+- status: new
+  path: claims/sensor.md
+  id: sensor
+  type: note
+  about: Which sensor sees the slip
+  edition: 1
+effects:
+- problem:
+    code: store_busy
+    message: 'The change is saved, but a step after it failed (store_busy): notices about it, events or its change rule may be missing, and repeating the command does not make up for them. `links` shows which notes rely on the changed one.'
+    details:
+      reason: The database is busy.
+
+ok: true
+instance: robotics
+notes:
+- status: unchanged
+  path: claims/sensor.md
+  id: sensor
+  type: note
+  about: Which sensor sees the slip
+  edition: 1
+```
+
+Первый ответ подтверждает регистрацию и называет сбой в `effects`. В `problem.details.reason` видна исходная причина. Если сбой произошёл внутри операции [правила на изменение](change-rules.md), поле `problem` будет у результата самого правила.
+
+Повтор безопасен, но даёт `unchanged`. Слушателей больше не вызывают, поэтому пропущенные уведомления или события повтор не восстановит. Проверить, какие заметки опираются на эту, можно командой `flowkit links robotics sensor`. Поиск восстанавливается сам. Ошибку обновления индекса он здесь не сообщает, а перед следующим запросом [сверяет индекс с картами](search-freshness.md).
 
 ## Долгий вызов
 

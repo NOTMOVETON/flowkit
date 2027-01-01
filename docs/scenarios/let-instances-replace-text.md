@@ -58,7 +58,7 @@ skills:
 Агент получает тексты в порядке списка. Что здесь использовано:
 
 - `{text: ...}` — сам текст, `{file: ...}` — файл Markdown из расширения, `{assemble: [names]}` — список других имён. Строка с окончанием `.md` — это короткая запись `file`, другая строка или список — короткая запись `assemble`.
-- `core.<name>` вставляет текст Core: `core.flowkit` (как работать с FlowKit), `core.behaviour` (что агент решает сам), `core.framing` (что делать с постановкой, состоит из `core.brief_form` и `core.judge_brief`), `core.write_note` (как написать и зарегистрировать заметку), `core.frame`, `core.initialize`. Включайте их, а не пересказывайте.
+- `core.<name>` вставляет текст Core: `core.flowkit` (как работать с FlowKit), `core.behaviour` (что агент решает сам и как отвечает), `core.framing` (что делать с постановкой, состоит из `core.brief_form` и `core.judge_brief`), `core.write_note` (как написать и зарегистрировать заметку), `core.frame`, `core.initialize`. Включайте их, а не пересказывайте.
 - `entry` — текст, который получает каждая сессия при входе в экземпляр. Оставьте в нём только порядок работы.
 - `{{task.question}}` вставляет поле постановки. Поле без значения видно как `[task.context not supplied]`, значение из нескольких строк вставляется как JSON. Постановка целиком и так показана над инструкциями, поэтому подстановки нужны только там, где значение требуется в предложении. У `entry` постановки нет, и подстановок он не принимает.
 
@@ -157,7 +157,7 @@ flowkit open choices.decide --inputs '{question: "Какой DDS взять?"}'
 ...
 ## Instructions
 
-When these texts disagree, the later one wins: the instructions of the extension, then the rules of the instance and of its repository, then the instructions of the assignment.
+When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the rules of the instance and of its repository, then the instructions of the assignment.
 
 ### From the extension `decisions`
 

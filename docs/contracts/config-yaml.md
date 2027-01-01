@@ -25,7 +25,7 @@ search:
 | `search.semantic` | `off`, `local`, `http` | `local` | как искать по смыслу: никак, моделью на этой машине или внешним сервисом. Поиск по словам работает всегда |
 | `search.model` | имя модели | `embeddinggemma-2` | какая локальная модель. Известны `embeddinggemma-2`, `embeddinggemma-2-full` и `multilingual-e5-small`, см. [модели поиска](search-models.md) |
 | `search.threads` | целое от 1 до 256 | 4 | сколько потоков процессора занимают локальные модели |
-| `search.http.url` | текст | нет | адрес внешнего сервиса, `http` или `https` |
+| `search.http.url` | текст | нет | адрес внешнего сервиса, `http` или `https`, без имени и пароля в нём |
 | `search.http.model` | текст | нет | имя модели у сервиса |
 | `search.http.key_env` | текст | нет | имя переменной окружения с ключом |
 | `search.http.key_secret` | текст | нет | имя [секрета](secret-stores.md) с ключом |

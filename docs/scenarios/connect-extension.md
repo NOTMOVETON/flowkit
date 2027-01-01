@@ -137,6 +137,7 @@ extensions:
   reading-list:
     version: 1.0.0
     source: /home/you/flowkit/examples/extensions/reading-list
+    digest: <digest>
 ```
 
 Адрес `robotics.reading` получился потому, что папка лежит внутри экземпляра `robotics`: это [вложенный экземпляр](../concepts/nested-instance.md). `--name` задаёт другую последнюю часть адреса.

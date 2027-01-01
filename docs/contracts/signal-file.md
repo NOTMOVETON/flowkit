@@ -34,6 +34,7 @@ flowkit --session owner register robotics.arm заметки.md
 flowkit --json watchlist | python3 -c 'import json, sys; a = json.load(sys.stdin); print(a["paths"], len(a["declared_in"]))'
 SIGNAL=$(flowkit --json watchlist | python3 -c 'import json, sys; print(json.load(sys.stdin)["declared_in"][0])')
 cp "$SIGNAL" ~/before
+flowkit --session planner note-status robotics/arm/заметки.md --before-edit > /dev/null
 echo "Новое." >> robotics/arm/заметки.md
 flowkit --session planner register robotics.arm заметки.md > /dev/null
 cmp "$SIGNAL" ~/before && echo "no signal"
@@ -52,7 +53,7 @@ signal
 
 ## Правило, появившееся без команды, замечают с опозданием
 
-Сессия, привязанная к заметке только потому, что написала её, не следит ни за `map.yaml`, ни за `instance.yaml`. Если правило этой заметке дали правкой одного из этих файлов или новая версия расширения принесла правило для её типа, ни один файл из `declared_in` не изменится. Заметка попадёт в список, когда обёртка спросит в следующий раз. У `describe --on-change` такой задержки нет, а сессия, следящая за экземпляром, за этими двумя файлами следит.
+Сессия, привязанная к заметке только потому, что написала её, не следит ни за `map.yaml`, ни за `instance.yaml`. Если правило этой заметке дали правкой одного из этих файлов или новая версия расширения принесла правило для её типа, ни один файл из `declared_in` не изменится. Заметка попадёт в список, когда обёртка спросит в следующий раз; `changed` и `wait` учитывают такое правило уже при следующем вызове. У `describe --on-change` такой задержки нет, а сессия, следящая за экземпляром, за этими двумя файлами следит.
 
 ## Как увидеть нарушение
 

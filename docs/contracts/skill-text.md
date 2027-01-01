@@ -71,7 +71,7 @@ A result may also have `brief` (the brief actually used), `assumptions` and `ope
 
 ## Instructions
 
-When these texts disagree, the later one wins: the instructions of the extension, then the rules of the instance and of its repository, then the instructions of the assignment.
+When these texts disagree, the later one wins: the instructions of the extension, then those of the calling skill, then the rules of the instance and of its repository, then the instructions of the assignment.
 
 ### From the extension `reading-list`
 ...
@@ -110,7 +110,7 @@ Keep it current while you work: `set robotics.reading works.ina <field>=<value>`
 ## Чьи инструкции там стоят
 
 - **Расширения:** тексты, объявленные навыком, с уже [заменёнными](local-rules.md) частями, если экземпляр их меняет.
-- **Вызывающего навыка:** то, что маршрут добавляет в `instructions`, если к навыку пришли по маршруту. Предложение о приоритете этот источник не называет: [он равен расширению](local-rules.md).
+- **Вызывающего навыка:** то, что маршрут добавляет в `instructions`, если к навыку пришли по маршруту. По старшинству он стоит [между расширением и экземпляром](local-rules.md).
 - **Экземпляра:** `add` этого навыка из `instance.yaml`. Общие `rules` экземпляра и правила репозитория здесь не повторяются: их уже дал вводный текст впереди. Исполнитель в другой сессии его не получает, и тогда `rules` стоят [здесь](delegated-context.md), перед `add`.
 - **Поручения:** его собственные `instructions`, если навык открыт через поручение.
 

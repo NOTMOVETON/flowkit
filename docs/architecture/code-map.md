@@ -15,11 +15,11 @@
 | Форматы, настройки, коды ошибок | `fields.py`, `schema.py`, `config.py`, `errors.py` | `schema/`, остальное — через команды |
 | [Расширения](extensions.md) и [разрешения](approvals.md) | `extensions/` | `extensions/` |
 | [Проект и экземпляры](project-tree.md) | `project/` | `project/` |
-| [Заметки](notes-storage.md) | `storage/` | `storage/` |
-| [Состояние](works-state.md) | `state/` | `state/` |
+| [Заметки](notes-storage.md) | `storage/`, в том числе `unread.py` для недоступных источников ссылок (`not_checked` или отказ при обязательной проверке) | `storage/` |
+| [Состояние](works-state.md) | `state/`, в том числе `files.py` для чтения состояния и архива, `disorder.py` для [диагностики](../contracts/problems.md) повреждений, пропавших работ и кругов ожидания | `state/` |
 | [Поиск](search.md) | `search/` | `search/` |
 | [Вводные тексты и навыки](opening.md) | `context/` | `context/` |
-| [Сессии](sessions.md), [поручения](assignments.md), квитанции, уведомления | `sessions/` | `sessions/`, `work/` |
+| [Сессии](sessions.md), [поручения](assignments.md), квитанции, уведомления | `sessions/`, в том числе `homes.py` для [распознавания перенесённой папки](../contracts/connecting.md#подключение-перенесённой-папки) | `sessions/`, `work/` |
 | [События](events.md), [правила на изменение](change-rules.md), ожидание | `hooks/` | `hooks/` |
 | [Операции](operation-run.md) и [обновление расширений](extension-upgrade.md) | `operations/` | `operations/` |
 | [Программы и службы](programs.md) | `programs/` | `programs/` |

@@ -1,6 +1,6 @@
 # Как перенести папку экземпляра и не потерять ссылки?
 
-FlowKit находит экземпляр по пути в `flowkit.yaml`. Если передвинуть папку через `mv` или файловый менеджер, этот экземпляр выключается, а причина подсказывает, куда он делся. Подключите папку на новом месте, а ссылки на старый адрес исправьте командой `flowkit relink <old> <new>`.
+FlowKit находит экземпляр по пути в `flowkit.yaml`. Если передвинуть папку через `mv` или файловый менеджер, этот экземпляр выключается, а сообщение подсказывает, где может быть папка. Подключите папку на новом месте, а ссылки на старый адрес исправьте командой `flowkit relink <old> <new>`.
 
 ```mermaid
 flowchart TB
@@ -41,11 +41,11 @@ broken:
   extension: null
   reason:
     code: missing_file
-    message: 'robotics/arm has no instance.yaml. The folder seems to have moved to hardware/arm. Tell FlowKit with: flowkit disconnect robotics.arm && flowkit connect core hardware/arm'
+    message: 'robotics/arm has no instance.yaml: the folder was deleted or moved. Restore it, or disconnect the instance. It may be hardware/arm now, which has the same name; then run: flowkit disconnect robotics.arm && flowkit connect core hardware/arm'
 ...
 ```
 
-Папка забрала с собой заметки, карту, состояние и правила. То, что эта машина помнила о самом месте, не переезжает: сессии больше не [следят за экземпляром](../contracts/binding-lifetime.md), а замеченные там правки извне FlowKit забывает. Выполните команду из сообщения:
+Папка забрала с собой заметки, карту, состояние и правила. Когда FlowKit [узнаёт перенесённую папку](../contracts/connecting.md#подключение-перенесённой-папки), за ней следуют [привязки сессий](../contracts/binding-lifetime.md), ожидающие уведомления и отметки о правках извне. Выполните команду из сообщения:
 
 <!-- run -->
 ```sh
@@ -63,6 +63,10 @@ path: hardware/arm
 extension: core@1.0.0
 reconnected: true
 initialize: arm.initialize
+addresses_changed:
+  robotics.arm: arm
+stale_references:
+  robotics.arm: 1
 instances:
 - instance: robotics
   lost_addresses:
@@ -77,7 +81,7 @@ instances:
 ...
 ```
 
-Папка больше не внутри `robotics`, поэтому адрес теперь `arm`. Сам FlowKit ссылки здесь не переписывает: он не может знать, что новый экземпляр — это прежний. Он называет их в `lost_addresses` вместе с командой:
+Папка больше не внутри `robotics`, поэтому адрес теперь `arm`. `addresses_changed` показывает, что FlowKit узнал папку по заметкам. Ссылки пока хранят старый адрес. `problems` называет их в `lost_addresses` вместе с командой для исправления:
 
 <!-- run -->
 ```sh
@@ -98,7 +102,7 @@ changed:
 
 Новое место — это догадка: FlowKit ищет неподключённую папку с `instance.yaml`. Убедитесь, что папка та самая, прежде чем выполнять команду, особенно если вы её не переносили, а удалили. Если кандидатов несколько, сообщение называет их. Если ни одного, оно предлагает восстановить папку или отключить экземпляр.
 
-После переноса адрес может и не измениться: например, с `--name` или когда папка из корня проекта уходит внутрь обычной папки. Тогда исправлять ссылки не нужно, но ждавшие этого экземпляра уведомления больше не показываются. Прочитайте их командой `flowkit notices <address>` до переноса, а после пусть сессии снова начнут следить за экземпляром. [Что меняют новый адрес и новое место](../contracts/changed-addresses.md).
+После переноса адрес может и не измениться: например, с `--name` или когда папка из корня проекта уходит внутрь обычной папки. Тогда исправлять ссылки не нужно. Если FlowKit узнал папку, ожидающие уведомления появляются на новом месте. [Что меняет новый адрес](../contracts/changed-addresses.md).
 
 ## Когда вокруг появляется экземпляр
 

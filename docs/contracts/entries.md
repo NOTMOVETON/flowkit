@@ -94,7 +94,7 @@ Notes changed that notes of these instances rely on; `notices <instance>` lists 
 
 | Раздел | Имя в `delivered` | Что в нём |
 |---|---|---|
-| Working with FlowKit, What you decide | `context:core:0`, `context:core:1` | `entry` встроенного Core. Команды там названы как в командной строке. Что они есть ещё и инструментами, говорит [обёртка](../architecture/wrappers.md), которая их даёт |
+| Working with FlowKit, What you decide, What you answer | `context:core:0`, `context:core:1` | `entry` встроенного Core. What you answer велит агенту [добавлять в обсуждении своё мнение рядом с заметками](../decisions/own-view-beside-notes.md). Команды там названы как в командной строке. Что они есть ещё и инструментами, говорит [обёртка](../architecture/wrappers.md), которая их даёт |
 | Project | `context:description` | Абсолютный путь к корню и `description` из [`flowkit.yaml`](flowkit-yaml.md) |
 | Project instructions | `context:instructions` | `instructions` из `flowkit.yaml` целиком |
 | Instances | `context:instances` | По строке на экземпляр в порядке `flowkit.yaml`: адрес, расширение с версией, описание. `(working folder)` отмечает расширение, взятое [из своей папки](../concepts/working-mode.md). Дальше сломанные экземпляры: `disabled:` и причина. Если экземпляров нет, в разделе стоит `None yet.` |

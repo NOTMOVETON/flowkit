@@ -78,11 +78,10 @@ methods:
 unavailable:
 - method: semantic
   code: external_not_allowed
-  message: 'Note texts may not be sent to an external service: a person must set search.external to true, and the project must not forbid it.'
-  enable: flowkit config search.external true
+  message: 'The project forbids sending note texts to an external service, with search.external: false in its flowkit.yaml.'
 ```
 
-Поиск прошёл по словам, ничего не отправлено. Команда из `enable` здесь не поможет: запрещает проект.
+Поиск прошёл по словам, ничего не отправлено. Команды в `enable` нет: запрет проекта не снимает никакая ваша настройка.
 
 Обратное отклоняется сразу при чтении файла. Иначе клонированный проект мог бы отправить куда-то заметки того, кто его читает:
 

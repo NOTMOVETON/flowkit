@@ -12,7 +12,7 @@ flowchart TD
 
 ## Карта или файл состояния
 
-Так бывает, когда драйвер слияния FlowKit в репозитории не настроен ([что нужно git](git-merge-setup.md)). Экземпляр [отключается целиком](broken-instances.md) с причиной `unresolved_merge`: ни его карте, ни состоянию верить нельзя. Другие экземпляры работают.
+Так бывает, когда драйвер слияния FlowKit в репозитории не настроен или не смог слить файл по полям ([что нужно git](git-merge-setup.md)). Экземпляр [отключается целиком](broken-instances.md) с причиной `unresolved_merge`: ни его карте, ни состоянию верить нельзя. Другие экземпляры работают.
 
 <!-- setup
 mkdir ~/wiki && cd ~/wiki && git init -q -b main
@@ -42,11 +42,11 @@ flowkit state robotics
 ```
 error:
   code: broken_instance
-  message: 'robotics is disabled: Unresolved git merge in robotics/state/works.yaml. Either run flowkit setup-git and then: git checkout --merge -- robotics/state/works.yaml. Or write the three versions (git show :1:./robotics/state/works.yaml, :2: and :3:) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/state/works.yaml and put the result in its place.'
+  message: 'robotics is disabled: Unresolved git merge in robotics/state/works.yaml. In the project folder either run flowkit setup-git and then: git checkout --merge -- robotics/state/works.yaml. Or write the three versions (git show :1:./robotics/state/works.yaml, :2: and :3:; without the first, an empty file) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/state/works.yaml and put the result in its place. If the marks are committed already, keep what is right in the file and delete the lines with the marks.'
 ...
 ```
 
-Сообщение называет оба выхода. Обычный — настроить драйвер слияния и дать git слить этот файл заново. Получится слитый файл или конфликт без меток:
+Пока git хранит версии обеих веток, можно настроить драйвер слияния и слить этот файл заново. Если FlowKit прочтёт все версии, получится слитый файл или конфликт без меток.
 
 <!-- run -->
 ```sh
@@ -70,7 +70,7 @@ state:
     updated: '2026-12-31'
 ```
 
-Другой выход обходится без настройки: записать три версии в файлы проекта и вызвать [`merge-file`](merge-file.md) самому.
+Без настройки драйвера можно записать три версии в файлы проекта и вызвать [`merge-file`](merge-file.md) самому. Если файл создали в обеих ветках и общего предка у него нет, для первой версии возьмите пустой файл. Если метки уже попали в коммит, оставьте нужные строки и удалите метки вручную.
 
 Если убрать метки руками, помните: годный YAML-файл, в котором потеряна одна сторона, для FlowKit выглядит здоровым.
 
@@ -110,7 +110,7 @@ error:
 ...
 ```
 
-Два выхода из сообщения здесь не помогают: `setup-git` эти файлы не перечисляет, поэтому git снова сольёт их по строкам, а `merge-file` отказывает с `invalid_path`. Откройте файл, оставьте нужное (для подключённых экземпляров обычно обе строки) и уберите метки:
+Сообщение само говорит, что делать, и это не то, что для карт и состояния: `setup-git` эти файлы не перечисляет, а `merge-file` отказывает с `invalid_path`. Откройте файл, оставьте нужное (для подключённых экземпляров обычно обе строки) и уберите метки:
 
 <!-- run -->
 ```sh

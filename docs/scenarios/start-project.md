@@ -39,7 +39,7 @@ root: /home/you/wiki
 approved: true
 gitignore_updated: true
 git:
-  merge_driver: flowkit merge-file -- %O %A %B %P
+...
   attributes: /home/you/wiki/.gitattributes
 agents_files_updated:
 - AGENTS.md
@@ -130,7 +130,7 @@ error:
 
 На любой ответ, кроме `yes`, команда отвечает `not_confirmed`, и тоже ничего не меняется.
 
-В папке, которая уже проект, `init` задаёт свой вопрос и после ответа отказывает:
+В папке, которая уже проект, `init` отказывает без вопроса:
 
 <!-- run: fails -->
 ```sh

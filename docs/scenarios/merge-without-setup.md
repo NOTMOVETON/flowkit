@@ -53,7 +53,7 @@ flowkit state robotics.arm 2>&1 || true
 ...
 error:
   code: broken_instance
-  message: 'robotics.arm is disabled: Unresolved git merge in robotics/arm/state/works.yaml. Either run flowkit setup-git and then: git checkout --merge -- robotics/arm/state/works.yaml. Or write the three versions (git show :1:./robotics/arm/state/works.yaml, :2: and :3:) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/arm/state/works.yaml and put the result in its place.'
+  message: 'robotics.arm is disabled: Unresolved git merge in robotics/arm/state/works.yaml. In the project folder either run flowkit setup-git and then: git checkout --merge -- robotics/arm/state/works.yaml. Or write the three versions (git show :1:./robotics/arm/state/works.yaml, :2: and :3:; without the first, an empty file) into files of the project, run flowkit merge-file <base> <ours> <theirs> robotics/arm/state/works.yaml and put the result in its place. If the marks are committed already, keep what is right in the file and delete the lines with the marks.'
 ...
 ```
 

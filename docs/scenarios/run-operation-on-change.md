@@ -156,26 +156,20 @@ effects:
 
 ## Контракт без одного из входов
 
-`validate` не проверяет входы правила. Уберите `edition` из контракта, и ошибка проявится только при срабатывании:
+При проверке расширения FlowKit проверяет и контракт входа операции, указанной в правиле типа. Уберите из контракта `edition` и снова вызовите `validate`:
 
-<!-- run -->
+<!-- run: fails -->
 ```sh
 sed -i 's/required: \[path, id, event, edition\]/required: [path, id, event]/; /edition:/d' extensions/decisions/contracts/changed.yaml
 flowkit validate extensions/decisions
-printf '# DDS: Zenoh 1.0\n' > choices/decided/dds.md
-flowkit register choices decided/dds.md
 ```
 
 <!-- output -->
 ```
-valid: true
-...
-  action: operation
-  operation: index
-  problem:
-    code: schema_validation
-    message: 'index inputs: Additional properties are not allowed (''edition'' was unexpected)'
+error:
+  code: invalid_manifest
+  message: 'type decision on_change: FlowKit calls index with the inputs path, id, event, edition, but its contract does not have edition.'
 ...
 ```
 
-Регистрация состоялась, и ничего не потеряно. Исправьте контракт, и следующее изменение запустит операцию. Написав правило, проверьте его на настоящей заметке.
+В [рабочем режиме](../concepts/working-mode.md) экземпляры этого расширения будут отключены с той же ошибкой. Верните `edition` в контракт. Если владелец назначил операцию в `instance.yaml` или в карте, несоответствие контракту проявится при срабатывании правила: в `effects` появится `problem`, а регистрация сохранится.

@@ -29,16 +29,6 @@ flowkit service-enable robotics.reading board
 
 <!-- output -->
 ```
-Keep a program running: start it now and whenever you log in:
-  project: /home/you/wiki
-  instance: robotics.reading (robotics/reading)
-  extension: reading-list@1.0.0
-  description: Keep a queue of things to read and turn each into a short summary
-  digest: <digest>
-  program: board: A page in the browser with the works and the queue
-  service manager: systemd
-...
-Type yes to go on: yes
 instance: robotics.reading
 program: board
 ...
@@ -46,7 +36,7 @@ manager: systemd
 ...
 ```
 
-Вопрос показывает и полную команду службы, а ответ называет службу (`service`, `unit`) и команду для его журнала (`log: journalctl --user -u <unit>`). Ответив `yes`, вы даёте этой программе этого экземпляра постоянное разрешение запускаться без терминала.
+Вопроса нет: вы сами набрали команду, это и есть согласие. Оно даёт этой программе этого экземпляра постоянное разрешение запускаться без терминала. Ответ называет службу (`service`, `unit`), полную команду, которую она запускает (`command`), и команду для её журнала (`log: journalctl --user -u <unit>`).
 
 Если эту программу уже держит `flowkit run` в терминале, `service-enable` отвечает `program_running`: сначала остановите её.
 
@@ -110,7 +100,7 @@ stateDiagram-v2
 - **Изменилось то, что программа читает при запуске** (вы [обновили](upgrade-extension.md) расширение или сохранили другой секрет): перезапустите службу, `systemctl --user restart <unit>`. Работающий процесс держит то, с чем стартовал.
 - **Разрешения на код больше нет**, например после `flowkit unapprove`: следующий запуск кончится `code_not_approved`, это будет в журнале.
 - **Служба больше не совпадает с тем, что вы разрешили.** Разрешение дано папке экземпляра и расширению, а служба называет экземпляр по адресу. Адрес сменился (подключили или отключили экземпляр вокруг него), экземпляр отключили или в нём теперь другое расширение: следующий запуск кончится `human_required`, потому что без терминала и без подходящего разрешения `flowkit run` запрещён. При новом адресе или расширении выполните `service-enable` снова.
-- **Вы переместили папку экземпляра**: отключите службу по старой папке, как ниже, и включите по новому адресу. FlowKit считает её другой службой.
+- **Вы переместили папку экземпляра**: отключите службу по старой папке командой, которую называет `flowkit disconnect`. Если папку уже переместили, укажите её прежний путь в `service-disable`. Для нового места выполните `service-enable`.
 - **Агент** теперь может выполнить `flowkit run robotics.reading board` без аргументов: вы разрешили именно это. С аргументами по-прежнему нужны вы.
 
 ## Остановите
@@ -124,13 +114,8 @@ flowkit service-disable robotics.reading board
 
 <!-- output -->
 ```
-Stop keeping a program running:
-  project: /home/you/wiki
-  folder: robotics/reading
-  program: board
-
-Type yes to go on: yes
 instance: robotics.reading
+path: robotics/reading
 program: board
 ...
 changed: true
@@ -140,7 +125,36 @@ changed: false
 
 Служба остановлена и удалена, постоянное разрешение отозвано. Повторный вызов отвечает `changed: false`.
 
-`flowkit disconnect` службу экземпляра не останавливает. Отключайте её до отключения экземпляра. Если экземпляра уже нет, назовите вместо адреса папку: `flowkit service-disable robotics/reading board`. Со старым адресом команда отвечает `changed: false`, и служба остаётся. То же самое сделайте перед тем, как [удалить FlowKit](remove-flowkit.md).
+`flowkit disconnect` службу экземпляра не останавливает, потому что выполнить его может и агент. Он называет, что осталось, вместе с командой для вас:
+
+<!-- run -->
+```sh
+flowkit service-enable robotics.reading board
+flowkit disconnect robotics.reading
+flowkit service-disable robotics/reading board
+flowkit connect reading-list robotics/reading > /dev/null
+```
+
+<!-- output -->
+```
+address: robotics.reading
+path: robotics/reading
+connected: false
+services_left:
+  programs:
+  - board
+  commands:
+  - flowkit service-disable robotics/reading board
+  hint: The service manager still keeps these programs, but cannot start them again without the instance. Only a person can remove the services, with these commands.
+extension_removed: reading-list
+instance: robotics/reading
+path: robotics/reading
+program: board
+...
+changed: true
+```
+
+Годится и адрес, который был у экземпляра: `flowkit service-disable robotics.reading board`. Если ничего не подходит, команда так и говорит и перечисляет службы проекта. Отключите их все перед тем, как [удалить FlowKit](remove-flowkit.md).
 
 ## Где нет systemd
 

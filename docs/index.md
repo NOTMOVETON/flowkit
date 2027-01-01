@@ -452,6 +452,7 @@
 - [Почему не взят LightRAG или другой графовый поиск?](decisions/no-graph-engine.md)
 - [Почему ссылки показаны рядом с находками, но не меняют их порядок?](decisions/links-beside-hits.md)
 - [Почему внимательный поиск включается только по просьбе?](decisions/careful-search-on-request.md)
+- [Почему агент отвечает не только по заметкам?](decisions/own-view-beside-notes.md)
 
 **Кто решает: агент, человек, код**
 

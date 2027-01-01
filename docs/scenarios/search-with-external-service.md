@@ -63,11 +63,11 @@ unavailable:
 - method: semantic
   available: false
   code: external_not_allowed
-  message: 'Note texts may not be sent to an external service: a person must set search.external to true, and the project must not forbid it.'
+  message: 'Note texts may not be sent to an external service: a person must set search.external to true.'
   enable: flowkit config search.external true
 ```
 
-Адрес и имя модели — те, что у сервиса; OpenRouter, например, пишет перед моделью поставщика. Настройки ваши и действуют во всех ваших проектах, в сами проекты они не записываются. Пока ничего не отправлено: до разрешения поиск идёт только по словам и говорит почему.
+Укажите адрес сервиса с `http://` или `https://` без имени пользователя и пароля. Имя модели берите у сервиса. OpenRouter, например, пишет перед моделью поставщика. Настройки ваши и действуют во всех ваших проектах, в сами проекты они не записываются. Пока ничего не отправлено: до разрешения поиск идёт только по словам и говорит почему.
 
 <!-- run -->
 ```sh
@@ -132,14 +132,14 @@ Allow search to send the text of your notes, and what is searched for, to an ext
 search: {external: false}
 ```
 
-В таком проекте на смысл поиск отвечает `external_not_allowed` и находит по словам. Проект может только запрещать: `external: true` в `flowkit.yaml` отвергается, и проект не открывается, пока это не исправят.
+В таком проекте на смысл поиск отвечает `external_not_allowed`, говорит, что запрещает проект, и находит по словам. Проект может только запрещать: `external: true` в `flowkit.yaml` отвергается, и проект не открывается, пока это не исправят.
 
 ## Когда сервис не отвечает
 
 | Код | Что значит | Что делать |
 |---|---|---|
-| `external_not_allowed` | вы не разрешили отправку или проект её запрещает | `flowkit config search.external true`, если проект позволяет |
-| `embedding_not_configured` | нет адреса или модели, или названного ключа | задать то, что называет сообщение |
+| `external_not_allowed` | вы не разрешили отправку или проект её запрещает | команда из `enable`. Если её нет, запрещает проект |
+| `embedding_not_configured` | адрес отсутствует или неверен, не задана модель или недоступен названный ключ | выполнить команду из `enable`, если она есть. Иначе исправить то, что названо в сообщении |
 | `embedding_failed` | сервис недоступен или отказал | прочитать причину в сообщении |
 | `semantic_not_installed` | нет NumPy | поставить с `--semantic` |
 
