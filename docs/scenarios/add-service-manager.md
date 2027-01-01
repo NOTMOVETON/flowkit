@@ -9,7 +9,7 @@ flowchart TB
     cmd["service-enable"]
     pick{"Есть доступный<br/>диспетчер?"}
     no["service_unavailable"]
-    ask["Вопрос человеку и<br/>постоянное разрешение"]
+    ask["Вопрос человеку,<br/>постоянное<br/>разрешение"]
     en["enable у первого<br/>доступного"]
     bad["service_failed:<br/>разрешение отозвано"]
     ok["Программа запущена"]
