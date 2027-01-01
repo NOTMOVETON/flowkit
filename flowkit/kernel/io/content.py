@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import difflib
 import hashlib
 import os
 from pathlib import Path
-from typing import Mapping
+from typing import ContextManager, Iterator, Mapping
 
 from ..errors import KernelError
 from .files import checked_path, read_bytes, text_bytes, write_bytes
@@ -74,11 +75,24 @@ def remove_file(root: Path, path: str, *, prune: bool = True) -> None:
 
 def replace_texts(root: Path, contents: Mapping[Path, str]) -> None:
     """Check every new text and write all of them through one replacement boundary."""
-    replace_files(root, {path: text_bytes(str(path), value) for path, value in contents.items()})
+    with replacing_texts(root, contents):
+        pass
+
+
+def replacing_texts(root: Path, contents: Mapping[Path, str]) -> ContextManager[None]:
+    """Check every new text and write all of them, with rollback through the end of the block."""
+    return replacing_files(root, {path: text_bytes(str(path), value) for path, value in contents.items()})
 
 
 def replace_files(root: Path, contents: Mapping[Path, bytes]) -> None:
     """Write files in order and restore their previous contents if publication fails."""
+    with replacing_files(root, contents):
+        pass
+
+
+@contextmanager
+def replacing_files(root: Path, contents: Mapping[Path, bytes]) -> Iterator[None]:
+    """Write files in order. Restore their previous contents if writing or the block fails."""
     before = {path: read_bytes(*anchored(root, path)) if os.path.lexists(path) else None for path in contents}
     folders = {path.parent for path in contents if path.parent.is_dir()}
     begun: list[Path] = []
@@ -87,6 +101,7 @@ def replace_files(root: Path, contents: Mapping[Path, bytes]) -> None:
             # Publication may fail after the rename, for example when syncing its parent folder.
             begun.append(path)
             write_bytes(*anchored(root, path), data)
+        yield
     except BaseException as exc:
         failed = []
         for path in reversed(begun):

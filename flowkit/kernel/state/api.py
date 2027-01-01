@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, ContextManager, Protocol
 
 from ..io.store import Store
 from ..project.tree import Instance
@@ -118,8 +118,8 @@ class StateService(Protocol):
     def write(self, part: Part, content: dict[str, Any]) -> None:
         """Write content that has been checked already."""
 
-    def write_parts(self, contents: Sequence[tuple[Part, dict[str, Any]]]) -> None:
-        """Write checked parts as one change, restoring their files after a failed write."""
+    def write_parts(self, contents: Sequence[tuple[Part, dict[str, Any]]]) -> ContextManager[None]:
+        """Write checked parts on entry. Restore the files if writing or the block fails."""
 
     def update(self, session: str, part: Part, record: str | None, operations: Sequence[str]) -> dict[str, Any]:
         """Apply the operations of one ``set`` to a record or a document, all or none.

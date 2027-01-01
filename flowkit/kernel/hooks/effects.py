@@ -112,12 +112,12 @@ class HookObserver:
             with project_lock(kernel.root):
                 state, instance = self._state(change.instance)
                 try:
-                    with kernel.changing_state(state, instance):
-                        saved = save_parts(state, instance, given, outcome.contents)
+                    with (kernel.changing_state(state, instance),
+                          save_parts(state, instance, given, outcome.contents) as saved):
+                        if saved:
+                            answer["saved"] = sorted(saved)
                 except KernelError as exc:
                     answer = {"operation": name, "problem": exc.as_dict()}
-                else:
-                    answer.update({"saved": sorted(saved)} if saved else {})
                 if found and answer.get("problem", {}).get("code") not in _TRY_AGAIN:
                     log.record(folder, change.path, digest, "failed" if "problem" in answer else "ran")
                 answer.update(_adopt(state.storage, instance, before, outcome.files, log))

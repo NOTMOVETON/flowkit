@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
 import sqlite3
-from typing import TYPE_CHECKING, Any, Callable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Mapping
 
 from ..context.inputs import Mode, resolve_brief, system_values
 from ..context.maps import require_notes
@@ -67,7 +68,7 @@ def propose(kernel: Kernel, project: Project, owner: Owner, operation: str, inpu
     """Run an operation on ``state`` and return its answer without writing anything.
 
     ``owner`` is an instance or, for a single call, just an extension. This may take minutes, so call
-    it without the project lock and merge what comes back with :func:`merge_parts`.
+    it without the project lock and merge what comes back with :func:`save_parts`.
     """
     extension, instance = owner.extension, owner.instance
     declaration = authorize(kernel, owner, operation)
@@ -132,12 +133,14 @@ def current_instance(project: Project, known: Instance) -> Instance:
     return found
 
 
+@contextmanager
 def save_parts(state: StateService, instance: Instance, given: Contents,
-               contents: Contents) -> dict[str, dict[str, Any]]:
+               contents: Contents) -> Iterator[dict[str, dict[str, Any]]]:
     """Write what an operation changed together with what others changed while it ran.
 
-    The caller holds the project lock. Return the parts that are written, by name, with their
-    content before. When both changed the same field, nothing is written.
+    The caller holds the project lock. Yield the parts that were written, by name, with their former
+    content. If writing or the block fails, restore their files. When both changed the same field,
+    nothing is written.
     """
     merged, before, conflicts = {}, {}, []
     for name, content in contents.items():
@@ -156,10 +159,9 @@ def save_parts(state: StateService, instance: Instance, given: Contents,
         part_of(instance, name), content, before[name])
                for name, content in merged.items()}
     changed = {name: content for name, content in checked.items() if json_text(content) != json_text(before[name])}
-    if changed:
-        # A failed publication leaves the request free to retry, so its parts roll back together.
-        state.write_parts([(part_of(instance, name), content) for name, content in changed.items()])
-    return {name: before[name] for name in changed}
+    parts = [(part_of(instance, name), content) for name, content in changed.items()]
+    with state.write_parts(parts) if parts else nullcontext():
+        yield {name: before[name] for name in changed}
 
 
 def call_operation(kernel: Kernel, session: str | None, address: str, operation: str, inputs: Mapping[str, Any],
@@ -215,10 +217,12 @@ def _finish(kernel: Kernel, session: str | None, known: Instance, given: Content
     with project_lock(kernel.root):
         state = kernel.open_state(kernel.open_storage())
         instance = current_instance(state.storage.project, known)
-        with kernel.changing_state(state, instance), kernel.database.transaction(RECEIPTS) as db:
-            before = save_parts(state, instance, given, outcome.contents)
-            reply = {**outcome.result, **({"saved": sorted(before)} if before else {})}
-            receipt(db, reply)
+        with kernel.changing_state(state, instance), ExitStack() as written:
+            with kernel.database.transaction(RECEIPTS) as db:
+                # Wait for the database before publishing files, and keep their rollback until commit succeeds.
+                before = written.enter_context(save_parts(state, instance, given, outcome.contents))
+                reply = {**outcome.result, **({"saved": sorted(before)} if before else {})}
+                receipt(db, reply)
         after = {name: state.read(part_of(instance, name)) for name in before}
     memory = state.memory(session)
     for name, content in after.items():

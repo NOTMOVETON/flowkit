@@ -7,11 +7,11 @@ from datetime import date
 from functools import partial
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, ContextManager
 
 from ..errors import KernelError
 from ..io import yaml
-from ..io.content import replace_texts
+from ..io.content import replacing_texts
 from ..io.files import write_text
 from ..io.paths import anchored
 from ..io.store import Store
@@ -74,9 +74,9 @@ class State:
         """Write content that has been checked already."""
         write_text(*anchored(self.storage.root, part.file), self.text(part, content))
 
-    def write_parts(self, contents: Sequence[tuple[Part, dict[str, Any]]]) -> None:
-        """Write checked parts as one change, restoring their files after a failed write."""
-        replace_texts(self.storage.root, {part.file: self.text(part, content) for part, content in contents})
+    def write_parts(self, contents: Sequence[tuple[Part, dict[str, Any]]]) -> ContextManager[None]:
+        """Write checked parts on entry. Restore the files if writing or the block fails."""
+        return replacing_texts(self.storage.root, {part.file: self.text(part, content) for part, content in contents})
 
     def update(self, session: str, part: Part, record: str | None, operations: Sequence[str]) -> dict[str, Any]:
         """Apply the operations of one ``set`` to a record or a document, all or none."""
