@@ -72,7 +72,7 @@ export FLOWKIT_HOME=$(mktemp -d)
 uv run --project . --locked pytest tests/kernel tests/adapters tests/extensions tests/docs
 ```
 
-Это все тесты репозитория: голый `pytest` соберёт те же четыре папки.
+Те же четыре папки можно [прогнать параллельно](run-tests-in-parallel.md). Чтобы повторить падение одного примера с отдельным запуском Python для каждой команды, передайте его имя обычному `pytest`.
 
 | Папка | Что там падает, если что-то не так |
 |---|---|

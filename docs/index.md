@@ -300,6 +300,7 @@
 4. [Какая часть ядра на какую может опираться?](architecture/layers.md)
 5. [Как команда проходит путь от вызова до ответа?](architecture/command-path.md)
 6. [Как проверить изменение FlowKit и не задеть свои данные?](scenarios/test-a-change.md)
+7. [Как прогнать тесты FlowKit параллельно?](scenarios/run-tests-in-parallel.md)
 
 **Устройство: система целиком**
 

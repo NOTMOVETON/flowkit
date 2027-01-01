@@ -41,6 +41,7 @@
 | [Плагины](plugins.md) | `plugins/claude/`, `plugins/codex/` | `tests/adapters/` |
 | Расширения, которые приходят с FlowKit | `flowkit/extensions/core/`, `flowkit/extensions/authoring/` | `tests/extensions/` |
 | Примеры расширений | `examples/extensions/` | `tests/extensions/` |
+| [Параллельная проверка](../scenarios/run-tests-in-parallel.md) | `scripts/check.py`, `tests/docs/_example_cli.py` | `tests/docs/test_check.py`, `tests/docs/test_docs_examples.py` |
 | Документация | `docs/` | `tests/docs/`: примеры выполняются, ссылки и схемы проверяются |
 
 В `tests/adapters/` есть и обёртка для выдуманной среды: по ней видно, что нужно новой.
