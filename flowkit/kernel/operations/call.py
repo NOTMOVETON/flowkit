@@ -155,8 +155,9 @@ def save_parts(state: StateService, instance: Instance, given: Contents,
         part_of(instance, name), content, before[name])
                for name, content in merged.items()}
     changed = {name: content for name, content in checked.items() if json_text(content) != json_text(before[name])}
-    for name, content in changed.items():
-        state.write(part_of(instance, name), content)
+    if changed:
+        # A failed publication leaves the request free to retry, so its parts roll back together.
+        state.write_parts([(part_of(instance, name), content) for name, content in changed.items()])
     return {name: before[name] for name in changed}
 
 

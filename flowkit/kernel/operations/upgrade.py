@@ -11,7 +11,7 @@ from ..extensions.approvals import approval_command
 from ..extensions.assemblies import section_leaves
 from ..extensions.model import Extension
 from ..fields import version, version_key
-from ..io.content import replace_files
+from ..io.content import replace_texts
 from ..io.paths import PROJECT_FILE
 from ..project.config import ExtensionPin, parse_config, pin_version, read_config_text
 from ..project.connect import recorded_pin
@@ -69,10 +69,10 @@ def upgrade(kernel: Kernel, identifier: str, to: str) -> dict[str, Any]:
     after = load_project(kernel.root, kernel.store, kernel.approvals, config=parse_config(updated))
     state = kernel.open_state(kernel.open_storage(after))
     moves = _plan(kernel, state, before, identifier, pin.version, target)
-    # The state comes first and then the switch itself.
-    replace_files(kernel.root, {**{part.file: state.text(part, content).encode("utf-8")
-                                   for move in moves for part, content in move.parts},
-                                kernel.root / PROJECT_FILE: updated.encode("utf-8")})
+    # Publish the version pin last so the old version stays selected until all state files are in place.
+    # The batch restores failed writes while the process runs. It cannot recover an interrupted process.
+    replace_texts(kernel.root, {**{part.file: state.text(part, content) for move in moves for part, content in move.parts},
+                                kernel.root / PROJECT_FILE: updated})
     approved = kernel.approvals.code_approved(target)
     return {**answer, "status": "upgraded",
             "instances": [{"instance": move.instance.address, "migrated": move.result is not None,
@@ -125,7 +125,8 @@ def _migrate(kernel: Kernel, state: StateService, old: Instance, new: Instance, 
 
     Parts that are switched off move too, because an instance may switch them on again.
     """
-    stored = {name: state.read(part) for name, part in parts_of(old, disabled=True).items()}
+    old_parts = parts_of(old, disabled=True)
+    stored = {name: state.read(part) for name, part in old_parts.items()}
     parts = parts_of(new, disabled=True)
     result, returned = None, {}
     operation = new.extension.manifest.get("migrate")
@@ -142,8 +143,9 @@ def _migrate(kernel: Kernel, state: StateService, old: Instance, new: Instance, 
         current = state.read(part) if name not in stored else stored[name]
         content = returned.get(name, current)
         if content or name in returned:
-            content = state.checked(part, content)
-        moved = name in stored and part.file != parts_of(old, disabled=True)[name].file
+            previous = current if name not in old_parts or old_parts[name].kind == part.kind else {}
+            content = state.checked(part, content, previous, check_names=False)
+        moved = name in old_parts and part.file != old_parts[name].file
         if json_text(content) != json_text(current) or (moved and content):
             changed.append((part, content))
     return _Move(new, tuple(changed), result)

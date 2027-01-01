@@ -9,6 +9,7 @@ import yaml
 from kernel_operations import FILES, MANIFEST, with_handler
 
 from flowkit.kernel import api
+from flowkit.kernel.io import content
 from flowkit.kernel.operations import call as operations
 from flowkit.kernel.operations.handler import run_handler
 
@@ -71,6 +72,37 @@ def test_a_failure_changes_nothing_and_leaves_the_request_free(lab, progress, do
     assert progress() == {} and not (lab.root / "first/state/notes.yaml").exists()
     assert "replayed" not in lab.ok("call", **arguments())
     assert progress() == {"done": "Verified"}
+
+
+@pytest.mark.parametrize("published", [False, True])
+def test_a_failed_part_write_restores_the_whole_operation(project, make_extension, monkeypatch, published):
+    proposal = {"result": {"done": "New"}, "state": {"notes": {"n": {"text": "Retain"}},
+                "progress": {"done": "New"}, "works": {"one": {"title": "One", "status": "open"}}}}
+    project.ok("install", source=str(make_extension(**with_handler(f"print({json.dumps(proposal)!r})\n"))))
+    project.ok("connect", extension="sample", folder="first")
+    before = "# Keep this too\ndone: Old\n"
+    project.write("first/state/progress.yaml", before)
+    real, attempted = content.write_bytes, []
+
+    def write(root, path, data, **options):
+        attempted.append(path)
+        if path == "first/state/progress.yaml" and data != before.encode():
+            if published:
+                real(root, path, data, **options)
+            raise OSError(28, "No space left on device")
+        real(root, path, data, **options)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(content, "write_bytes", write)
+        project.fails("call", "file_error", **arguments())
+    assert attempted[:2] == ["first/state/notes.yaml", "first/state/progress.yaml"]
+    assert "first/state/works.yaml" not in attempted
+    assert project.read("first/state/progress.yaml") == before
+    for part in ("notes", "works"):
+        assert not (project.root / f"first/state/{part}.yaml").exists()
+    result = project.ok("call", **arguments())
+    assert result["saved"] == ["notes", "progress", "works"] and "replayed" not in result
+    assert project.ok("call", **arguments())["replayed"] is True
 
 
 def test_the_time_limit_is_that_of_the_operation(project, make_extension, runs):

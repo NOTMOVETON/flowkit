@@ -15,8 +15,8 @@ from .merge import Merge, MergeForm, larger
 from .ops import Op, same
 from .parts import Kind, Listed, Part, Update
 from .work_rules import (
-    ACTIVE, CLOSED, DONE, FIELDS, FILLED, FORMAT, LISTS, LIVE, OPEN, Works, cancelled_prerequisites, check_work, circle,
-    closed_error, live_work, parse_works, require_free, works_file,
+    ACTIVE, CLOSED, DONE, FIELDS, FILLED, FORMAT, LISTS, LIVE, OPEN, Works, cancelled_prerequisites, check_new_cycles,
+    check_work, circle, closed_error, live_work, parse_works, require_free, works_file,
 )
 
 if TYPE_CHECKING:
@@ -33,7 +33,9 @@ def _load_file(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _render_file(merged: dict[str, Any], ours: dict[str, Any], merge: Merge) -> str:
-    return yaml.dump(works_file(merged.get("works") or {}))
+    works = merged.get("works", {})
+    check_new_cycles(works, ours.get("works", {}))
+    return yaml.dump(works_file(works))
 
 
 class WorksKind(Kind):
@@ -115,7 +117,7 @@ class WorksKind(Kind):
     def overview(self, content: Works) -> list[Listed]:
         """List children after their parent and siblings in their order.
 
-        Works that are each other's parent, as after a merge, begin with the first of them.
+        If the file already has a cycle of parents, begin with the first work in it.
         """
         children: dict[str | None, list[str]] = {}
         for name, record in content.items():

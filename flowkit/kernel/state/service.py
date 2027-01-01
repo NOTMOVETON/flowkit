@@ -11,6 +11,7 @@ from typing import Any
 
 from ..errors import KernelError
 from ..io import yaml
+from ..io.content import replace_texts
 from ..io.files import write_text
 from ..io.paths import anchored
 from ..io.store import Store
@@ -26,7 +27,7 @@ from .memory import Memory
 from .merge import Conflict, Side
 from .ops import pick
 from .parts import Kind, Part, part_of, parts_of
-from .work_rules import OPEN, Works, begin, cancelled_prerequisites, live_work
+from .work_rules import OPEN, Works, begin, cancelled_prerequisites, check_new_cycles, live_work
 from .works import check_replaced
 
 
@@ -51,14 +52,18 @@ class State:
         content = self.read(part)
         return pick(content, rest.split(".")) if rest else content
 
-    def checked(self, part: Part, content: Any, before: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    def checked(self, part: Part, content: Any, before: Mapping[str, Any] | None = None, *,
+                check_names: bool = True) -> dict[str, Any]:
         """Check complete new content, for example from an operation, and return it normalized."""
         if not isinstance(content, dict):
             raise KernelError("invalid_value", f"The state part {part.name} must be a mapping.", part=part.name)
         kind = self.kinds[part.kind]
         result = kind.validate(part, content)
         if before is not None and kind.closes:
-            check_replaced(self, part, result, before)
+            if check_names:
+                check_replaced(self, part, result, before)
+            else:
+                check_new_cycles(result, before)
         return result
 
     def text(self, part: Part, content: dict[str, Any]) -> str:
@@ -68,6 +73,10 @@ class State:
     def write(self, part: Part, content: dict[str, Any]) -> None:
         """Write content that has been checked already."""
         write_text(*anchored(self.storage.root, part.file), self.text(part, content))
+
+    def write_parts(self, contents: Sequence[tuple[Part, dict[str, Any]]]) -> None:
+        """Write checked parts as one change, restoring their files after a failed write."""
+        replace_texts(self.storage.root, {part.file: self.text(part, content) for part, content in contents})
 
     def update(self, session: str, part: Part, record: str | None, operations: Sequence[str]) -> dict[str, Any]:
         """Apply the operations of one ``set`` to a record or a document, all or none."""

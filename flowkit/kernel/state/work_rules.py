@@ -116,22 +116,50 @@ def require_free(works: Works, archive: Works, name: str, record: Mapping[str, A
                           work=name, by=waiting)
 
 
-def circle(works: Works, start: str) -> list[str] | None:
-    """Find a work that would wait for itself. A work waits for ``after`` and, to close, for its children."""
-    children: dict[str, list[str]] = {}
-    for name, record in works.items():
-        children.setdefault(record.get("parent", ""), []).append(name)
+def _waits(works: Mapping[str, Mapping[str, Any]]) -> dict[str, list[str]]:
+    waits = {name: [other for other in record.get("after", ()) if other in works] for name, record in works.items()}
+    for child, record in works.items():
+        parent = record.get("parent")
+        if parent in waits:
+            waits[parent].append(child)
+    return waits
+
+
+def _trail(waits: dict[str, list[str]], start: str, end: str) -> list[str] | None:
     visited = set()
     todo = [[start]]
     while todo:
         trail = todo.pop()
-        for name in (*works[trail[-1]].get("after", ()), *children.get(trail[-1], ())):
-            if name == start:
+        for name in waits[trail[-1]]:
+            if name == end:
                 return [*trail, name]
-            if name in works and name not in visited:
+            if name not in visited:
                 visited.add(name)
                 todo.append([*trail, name])
     return None
+
+
+def circle(works: Works, start: str) -> list[str] | None:
+    """Find a work that would wait for itself. A work waits for ``after`` and, to close, for its children."""
+    return _trail(_waits(works), start, start)
+
+
+def _live_waits(works: Mapping[str, Mapping[str, Any]]) -> dict[str, list[str]]:
+    return _waits({name: record for name, record in works.items() if record["status"] in LIVE})
+
+
+def check_new_cycles(works: Works, before: Mapping[str, Mapping[str, Any]]) -> None:
+    """Refuse a new dependency that closes a cycle, leaving earlier cycles visible and repairable."""
+    waits, previous = _live_waits(works), _live_waits(before)
+    for name, dependencies in waits.items():
+        for other in dict.fromkeys(dependencies):
+            if other in previous.get(name, ()):
+                continue
+            trail = [name] if other == name else _trail(waits, other, name)
+            if trail:
+                cycle = [name, *trail]
+                raise KernelError("work_cycle", f"These works would wait for each other: {' → '.join(cycle)}. "
+                                  "Remove one of these relations and retry.", works=cycle)
 
 
 def live_work(works: Works, archive: Works, name: str) -> dict[str, Any]:

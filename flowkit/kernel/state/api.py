@@ -103,10 +103,12 @@ class StateService(Protocol):
     def read_item(self, part: Part, rest: str) -> Any:
         """Return a part, or with ``rest`` what lies at that dotted path in it; ``None`` when absent."""
 
-    def checked(self, part: Part, content: Any, before: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    def checked(self, part: Part, content: Any, before: Mapping[str, Any] | None = None, *,
+                check_names: bool = True) -> dict[str, Any]:
         """Check complete new content, for example from an operation, and return it normalized.
 
-        With the content ``before`` the names and relations of works that are new must make sense, as for ``set``.
+        With ``before``, check new names and relations of works as for ``set``. With ``check_names=False``,
+        only check for new dependency cycles, as in a migration.
         """
 
     def text(self, part: Part, content: dict[str, Any]) -> str:
@@ -114,6 +116,9 @@ class StateService(Protocol):
 
     def write(self, part: Part, content: dict[str, Any]) -> None:
         """Write content that has been checked already."""
+
+    def write_parts(self, contents: Sequence[tuple[Part, dict[str, Any]]]) -> None:
+        """Write checked parts as one change, restoring their files after a failed write."""
 
     def update(self, session: str, part: Part, record: str | None, operations: Sequence[str]) -> dict[str, Any]:
         """Apply the operations of one ``set`` to a record or a document, all or none.

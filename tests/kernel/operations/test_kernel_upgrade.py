@@ -119,6 +119,33 @@ def test_a_failed_write_puts_the_state_back(old, make_extension, monkeypatch):
     assert snapshot(old) == before
 
 
+def test_a_migration_cannot_add_a_dependency_cycle(old, make_extension):
+    for name in ("one", "two"):
+        old.ok("set", instance="first", target=f"works.{name}", changes=[f"title={name}"])
+    script = MIGRATE.replace('print(json.dumps', '''works = state["works"]
+if works:
+    works["one"]["after"] = ["two"]
+    works["one"]["parent"] = "two"
+print(json.dumps''').replace('"state": {"cards": cards}', '"state": {"cards": cards, "works": works}')
+    old.ok("install", source=str(make_extension("next", **next_version(files={**NEXT_FILES, "scripts/migrate.py": script}))))
+    before = snapshot(old)
+    problem = old.fails("upgrade", "upgrade_failed", extension="sample")["details"]["instances"]
+    assert len(problem) == 1 and problem[0]["instance"] == "first"
+    assert problem[0]["problem"]["code"] == "work_cycle"
+    assert problem[0]["problem"]["details"]["works"] == ["one", "two", "one"]
+    assert snapshot(old) == before
+
+
+def test_an_earlier_cycle_can_still_be_read_and_migrated(old, make_extension):
+    file = "first/state/works.yaml"
+    old.write(file, "format: 1\nworks:\n  one: {title: One, status: open, after: [one]}\n")
+    before = old.read(file)
+    assert old.ok("state", instance="first")["state"]["works"]["one"]["after"] == ["one"]
+    old.ok("install", source=str(make_extension("next", **next_version())))
+    assert old.ok("upgrade", extension="sample")["status"] == "upgraded"
+    assert old.read(file) == before
+
+
 def test_without_a_migration_the_state_stays(old, make_extension):
     files = {**FILES, "instructions/method.md": "Another\n"}
     old.ok("install", source=str(make_extension("next", version="1.0.1", layout={"reports": "Other", "new": "New"}, **{

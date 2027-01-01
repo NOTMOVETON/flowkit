@@ -41,7 +41,7 @@ files:
 - robotics/archive/works.yaml
 - robotics/map.yaml
 - robotics/state/works.yaml
-driver: 'o=$(flowkit merge-file -- %O %A %B %P 2>&1); s=$?; case $s in 126|127) o=''flowkit does not run here'';; esac; printf ''%%s\n'' "$o" >&2; case $s:$o in 0:*|1:*''code: merge_conflict''*) ;; *) git merge-file -L ours -L base -L theirs %A %O %B; echo "flowkit did not merge this file, so git merged it by line. Finish it by hand, or remove the cause and repeat in the top folder of the repository: git checkout --merge -- ''"%P"''" >&2; s=1;; esac; exit $s'
+driver: 'set -- %O %A %B %P; o=$(flowkit merge-file -- "$@" 2>&1); s=$?; case $s in 126|127) o=''flowkit does not run here'';; esac; printf ''%%s\n'' "$o" >&2; nl=$(printf ''\n.''); nl=${nl%%.}; case "$s:$o" in 0:*|1:"error:${nl}  code: merge_conflict${nl}"*|1:"error:${nl}  code: work_cycle${nl}"*) ;; *) git merge-file -L ours -L base -L theirs -- "$2" "$1" "$3"; if [ "$?" -le 127 ]; then echo ''flowkit did not merge this file, so git merged it by line.'' >&2; else echo ''Neither flowkit nor git could merge this file.'' >&2; fi; printf ''%%s%%s\n'' ''Finish it by hand, or remove the cause and repeat in the top folder of the repository: git checkout --merge --'' "$(git rev-parse --sq-quote "$4")" >&2; s=1;; esac; exit $s'
 # FlowKit merges these files by record and field. The command setup-git keeps this list.
 /robotics/archive/works.yaml merge=flowkit
 /robotics/map.yaml merge=flowkit
@@ -66,7 +66,7 @@ driver: 'o=$(flowkit merge-file -- %O %A %B %P 2>&1); s=$?; case $s in 126|127) 
 
 `connect`, `disconnect` и `upgrade` обновляют список сами, если он в проекте уже есть. После `upgrade`, изменившего список, в ответе есть `gitattributes_updated: true`. Если обновить не удалось, команда всё равно выполнена, а в ответе есть `git_problem`: запустите `setup-git` ещё раз.
 
-Больше список ничто не меняет. Запускайте `setup-git` сами после изменения `places` и после включения части состояния. Команду можно повторять когда угодно: `changed: false` значит, что список уже был верным.
+Больше список ничто не меняет. Запускайте `setup-git` сами после изменения `places` и после включения части состояния. Команду можно повторять когда угодно. `changed: false` значит, что список уже был верным, а команда драйвера в настройках обновляется при каждом вызове. После обновления FlowKit повторите `setup-git`, чтобы репозиторий получил новую команду.
 
 | Код ошибки | Причина |
 |---|---|
@@ -96,6 +96,6 @@ git_hint: '.gitattributes asks for the merge driver of FlowKit, but git does not
 
 ## Когда git не может слить по полям
 
-git запускает `flowkit` через `PATH`. Если его не запустить или он не может слить файл, например одна из сторон — негодный YAML или файл более нового формата, тот же драйвер отдаёт файл git для слияния по строкам. Он печатает причину (`flowkit does not run here`, если программы нет) и строку `flowkit did not merge this file, so git merged it by line` и объявляет конфликт, даже когда строки сошлись, чтобы никто не закоммитил файл не глядя. Где они не сошлись, в файле стоят [метки git](merge-marks.md). Закончите файл руками или устраните причину и повторите слияние: `git checkout --merge -- <file>`.
+git запускает `flowkit` через `PATH`. Если его не запустить или он не может слить файл, например одна из сторон — негодный YAML или файл более нового формата, тот же драйвер отдаёт файл git для слияния по строкам. Он печатает причину (`flowkit does not run here`, если программы нет) и сообщает, удалось ли слияние по строкам. Git объявляет конфликт, даже когда строки сошлись, чтобы никто не закоммитил файл не глядя. Где они не сошлись, в файле стоят [метки git](merge-marks.md). Закончите файл руками или устраните причину и повторите слияние: `git checkout --merge -- <file>`.
 
-Что именно делает драйвер слияния, описано в [способе слияния по полям](merging.md).
+Драйвер оставляет git разрешать конфликт, который FlowKit уже объявил с кодом `merge_conflict` или `work_cycle`. Что в этих случаях лежит в файле и как сохранить обе стороны, описано в [конфликтах слияния](merge-conflicts.md).

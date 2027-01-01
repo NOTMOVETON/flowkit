@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from pathlib import PurePosixPath
 from typing import Any, Mapping
 
+from ..errors import KernelError
 from ..io import yaml
 from ..project.mapfile import FORMAT, MAP_FILE
 from ..storage.api import parse_map
@@ -67,4 +68,11 @@ def merge_texts(base: str, ours: str, theirs: str, path: str, prefer: Side = "ou
         (item for item in known if any(map(item.recognizes, versions))), MergeForm())
     merge = Merge(prefer, form.rules, form.depths, form.whole)
     before, mine, their = (form.load(data) for data in versions)
-    return Merged(form.render(merge.run(before, mine, their), mine, merge), merge.conflicts)
+    merged = merge.run(before, mine, their)
+    try:
+        text = form.render(merged, mine, merge)
+    except KernelError as exc:
+        if exc.code != "work_cycle":
+            raise
+        raise KernelError(exc.code, f"{path}: {exc.message}", path=path, **exc.details) from exc
+    return Merged(text, merge.conflicts)
