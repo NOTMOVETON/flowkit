@@ -36,7 +36,7 @@ def test_a_required_need_stops_the_call_before_it_starts(lab, use, store, bind):
     bind(api_key="my key")
     assert "flowkit set-secret 'my key'" in error(use())["message"]
     lab.write(".secrets/my key", "")
-    lab.ok("allow-secret", instance="a", need="api-key")
+    lab.fails("allow-secret", "invalid_secret", instance="a", need="api-key")
     assert error(use())["code"] == "invalid_secret"
 
 

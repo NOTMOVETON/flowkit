@@ -14,6 +14,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from ..errors import KernelError
 from ..fields import is_name
+from ..io import yaml
 from ..io.files import checked_path
 from ..io.paths import real_path, relative_path
 
@@ -25,16 +26,47 @@ BUNDLED = "bundled"  # the recorded source of what comes with FlowKit
 _PASSWORD = re.compile(r"(?:(?<=://)|(?<=git\+))([^\s/?#@:\[\]]*):(?:[^\s/?#]*|(?!\d*(?:[/?#]|$))\S*)@")
 # Tokens of GitHub and GitLab, which their own instructions put in the place of the user name.
 _TOKEN_NAME = re.compile(r"(?<=://)(?:gh[a-z]_|github_pat_|glpat-)[^\s/?#@]*@")
+# HTTP userinfo can itself be a token, with no colon or recognizable prefix.
+_HTTP_USERINFO = re.compile(r"(https?://)[^\s/?#<>]*@", re.IGNORECASE)
+_HTTP_SOURCE_USERINFO = re.compile(r"(\A(?:git\+)? *https?://)[^/?#]*@", re.IGNORECASE)
 _GIT_QUERY = re.compile(r"(git\+[^\s?#]*)\?[^\s#]*")
 
 
 def without_password(text: str) -> str:
-    """Return a text with the passwords and known tokens taken out of the addresses in it; a user name stays.
-
-    Of a git source the query goes too: FlowKit accepts none, and it is another place for a token.
-    """
+    """Remove HTTP userinfo, other passwords and known tokens, and queries in git sources."""
     text = _TOKEN_NAME.sub("", text)
-    return _GIT_QUERY.sub(r"\1", _PASSWORD.sub(lambda found: found[1] and f"{found[1]}@", text))
+    text = _PASSWORD.sub(lambda found: found[1] and f"{found[1]}@", text)
+    if "@" in text:
+        # URL splitting ignores these characters, even inside the scheme or authority.
+        compact = text.translate(str.maketrans("", "", "\t\r\n"))
+        shown = _HTTP_SOURCE_USERINFO.sub(r"\1", compact)
+        if shown != compact:
+            text = shown
+    return _GIT_QUERY.sub(r"\1", _HTTP_USERINFO.sub(r"\1", text))
+
+
+def refuse_private_source(source: str) -> None:
+    """Refuse credentials or a query in a source that would be recorded or passed to git."""
+    shown = without_password(source)
+    if shown != source:
+        raise KernelError("unsupported_source", "The address has credentials or a query in it, and FlowKit would "
+                          f"record it in files that others read. Leave them out: {shown}. Set up access in git "
+                          "with its credential helper or an SSH key.", source=shown)
+
+
+def load_source_yaml(text: str, file: str) -> dict:
+    """Read YAML with extension sources, keeping private addresses out of syntax errors."""
+    try:
+        return yaml.load(text, source=file)
+    except KernelError as exc:
+        # A YAML parser can quote only the beginning of a long line, before the end of the userinfo.
+        if exc.code != "invalid_yaml" or without_password(text) == text:
+            raise
+        mark = getattr(exc.__cause__, "problem_mark", None)
+        location = {"line": mark.line + 1, "column": mark.column + 1} if mark else {
+            key: exc.details[key] for key in ("line", "column") if key in exc.details}
+        raise KernelError("invalid_yaml", f"Invalid YAML in {file}. Fix its syntax and remove any credentials from "
+                          "extension sources.", source=file, **location) from exc
 
 
 @dataclass(frozen=True)
@@ -111,7 +143,7 @@ class GitSource:
             done = subprocess.run(["git", *arguments], env=environ, stdin=subprocess.DEVNULL, capture_output=True,
                                   text=True, errors="replace", timeout=_GIT_TIMEOUT, check=False)
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise KernelError("source_failed", f"Cannot run git: {exc}", source=source) from exc
+            raise KernelError("source_failed", f"Cannot run git: {without_password(str(exc))}", source=source) from exc
         if done.returncode:
             # An address may get a password from the configuration of git.
             raise KernelError("source_failed", f"git failed: {without_password(done.stderr).strip()[-1000:]}",
@@ -120,6 +152,7 @@ class GitSource:
 
 def parse_git(source: str) -> tuple[str, str, str]:
     """Split a git source into URL, revision and folder inside the repository."""
+    refuse_private_source(source)
     wrong = KernelError("unsupported_source", "Expected git+<url>[@ref][#folder] with one of the schemes "
                         f"{', '.join(_GIT_SCHEMES)}.", source=without_password(source))
     try:
@@ -129,6 +162,9 @@ def parse_git(source: str) -> tuple[str, str, str]:
     path, at, ref = parts.path.rpartition("@")
     if not at:
         path, ref = parts.path, ""
+    if parts.scheme in ("http", "https") and "@" in parts.netloc:
+        raise KernelError("unsupported_source", "Remove user information from the HTTP(S) address and configure "
+                          "access in git.", source="git+<url>")
     if parts.scheme not in _GIT_SCHEMES or not path or parts.query or ref.startswith("-") or ":" in ref:
         raise wrong
     subdir = relative_path(parts.fragment, "folder inside the repository") if parts.fragment else "."
@@ -167,12 +203,8 @@ class Sources:
         self.kinds = (kind, *self.kinds)
 
     def fetch(self, source: str, *, base: Path, extension_id: str | None = None) -> ContextManager[Fetched]:
-        """Open a source with the kind that understands it. One with a password in it is refused."""
-        shown = without_password(source)
-        if shown != source:
-            raise KernelError("unsupported_source", "The address has a password, a token or a query in it, and FlowKit "
-                              f"would record it in files that others read. Leave it out: {shown}. Git gets a password "
-                              "from its credential helper; git+ssh:// needs none.", source=shown)
+        """Open a source with the kind that understands it. Refuse credentials before asking for the files."""
+        refuse_private_source(source)
         for kind in self.kinds:
             if kind.accepts(source):
                 return kind.fetch(source, base, extension_id)

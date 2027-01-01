@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Iterable, Sequence
 
 from ..context.maps import description_of
 from ..errors import KernelError
-from ..extensions.sources import BUNDLED, without_password
+from ..extensions.sources import BUNDLED, refuse_private_source, without_password
 from ..extensions.store import fetch_and_install
 from ..io.files import project_lock, write_text
 from ..io.git import ignore_folder, near_repository
@@ -46,13 +46,15 @@ def describe_extensions(kernel: Kernel) -> list[dict[str, Any]]:
             node["problem"] = {"code": exc.code, "message": exc.message}
         if not pin.portable:
             node["portable"] = False
+        if pin.source and node.get("source") != pin.source:
+            node["source_warning"] = f"Remove credentials or the query from the source in {PROJECT_FILE}."
         result.append(node)
     return result
 
 
 def _not_portable(pins: Iterable[ExtensionPin]) -> str:
     """Say which extensions other machines cannot install from what the project records, or nothing."""
-    found = [f"{pin.id} ({pin.path or pin.source})" for pin in pins if not pin.portable]
+    found = [f"{pin.id} ({without_password(pin.path or pin.source or '')})" for pin in pins if not pin.portable]
     return (f"The project names a folder that exists only on one machine for {', '.join(found)}, so sync cannot "
             f"install it elsewhere. In {PROJECT_FILE} write the folder relative to the project, or a git+<url>."
             ) if found else ""
@@ -248,6 +250,8 @@ def _not_compared(kernel: Kernel, pins: Sequence[ExtensionPin]) -> str:
 def _restore(kernel: Kernel, pin: ExtensionPin) -> dict[str, Any]:
     """Make one declared extension available; a failure does not stop the others."""
     try:
+        if pin.source is not None:
+            refuse_private_source(pin.source)
         _refuse_other_files(kernel, pin)
         if pin.path is not None:
             extension, status = load_pinned(pin, kernel.root, kernel.store, kernel.approvals), "working"

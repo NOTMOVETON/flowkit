@@ -21,7 +21,7 @@ from ..io.files import ensure_dir, lock, read_bytes, read_text, write_text
 from ..io.paths import PROJECT_FILE
 from .checks import load_extension
 from .model import CORE_ID, Extension, excluded
-from .sources import Sources, without_password
+from .sources import Sources, load_source_yaml, refuse_private_source, without_password
 from .state_parts import Forms
 
 _INDEX = "index.yaml"
@@ -125,7 +125,7 @@ class ExtensionStore:
             if exc.code == "missing_file":
                 return {}
             raise
-        data = fields(yaml.load(text, source=_INDEX), ("format", "extensions"), _INDEX, required=("format",))
+        data = fields(load_source_yaml(text, _INDEX), ("format", "extensions"), _INDEX, required=("format",))
         if data["format"] != 1:
             raise KernelError("extension_integrity", "Unknown format of the extension index.")
         records = {}
@@ -209,6 +209,7 @@ class ExtensionStore:
         An equal copy is left alone. A copy damaged after installation is restored. Another
         content under the same version is ``version_conflict``.
         """
+        refuse_private_source(source)
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         with TemporaryDirectory(prefix=".install-", dir=self.directory) as temporary:
             stage = Path(temporary) / "payload"
@@ -248,6 +249,7 @@ class ExtensionStore:
         if target.exists():
             shutil.rmtree(target)
         os.rename(stage, target)
+        # Restoring the same files leaves the first installation's source in the index.
         if known is None:
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
             self._write_index({**records, ref: Installed(ref, source, digest, now, relative)})

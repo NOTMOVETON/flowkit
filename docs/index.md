@@ -460,6 +460,8 @@
 - [Почему разрешения хранятся на машине, а не в проекте?](decisions/approvals-outside-the-project.md)
 - [Почему всё, что делает расширение, идёт через команды FlowKit?](decisions/commands-only.md)
 - [Почему секретами занимается ядро, а не расширение?](decisions/secrets-in-the-kernel.md)
+- [Почему в HTTP-адресе git нельзя указать имя пользователя?](decisions/git-source-without-http-userinfo.md)
+- [Почему файлы правил лежат вне служебных папок?](decisions/rules-outside-private-folders.md)
 - [Почему разрешение на секрет переживает новую версию, но не новый набор операций?](decisions/secret-grant-terms.md)
 - [Почему программу расширения запускает только человек?](decisions/programs-started-by-people.md)
 - [Почему в расширениях нет расписаний?](decisions/no-schedules.md)

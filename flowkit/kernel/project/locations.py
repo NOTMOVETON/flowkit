@@ -10,7 +10,7 @@ from ..errors import KernelError
 from ..extensions.approvals import Approvals, allow_path_command
 from ..fields import fields, mapping, string
 from ..io.files import checked_path, read_text
-from ..io.paths import SECRETS_FOLDER, among_secrets, real_path
+from ..io.paths import PRIVATE_FOLDERS, SECRETS_FOLDER, among_secrets, real_path
 
 
 @dataclass(frozen=True)
@@ -40,16 +40,24 @@ class Locations:
         """Return the absolute path meant by ``path`` written in the folder ``base``, with links followed.
 
         The path may not exist yet; ``directory`` tells what it is to be. Where it really leads outside the
-        project, it needs an approval.
+        project, it needs an approval. Files also stay out of .git and .flowkit.
         """
         if "\0" in path or not path.strip():
             raise KernelError("invalid_path", f"Invalid path in {label}.", path=path, field=label)
         target = real_path(self.root / base, path)
         self.approvals.refuse_private(target)
         # The path as written counts too: the folder itself may be a link to another place.
-        if any(among_secrets(self.root, item) for item in (target, Path(os.path.abspath(self.root / base / path)))):
+        written = Path(os.path.abspath(self.root / base / path))
+        if any(among_secrets(self.root, item) for item in (target, written)):
             raise KernelError("invalid_path", f"{label} names a file in {SECRETS_FOLDER}. Its content would be given "
                               "to agents, so no configured path may lead there.", path=path, field=label)
+        if not directory:
+            for item in (written, target):
+                inner = item.relative_to(self.root) if item.is_relative_to(self.root) else item
+                if private := PRIVATE_FOLDERS.intersection(inner.parts):
+                    raise KernelError("invalid_path", f"{label} names a file in {' or '.join(sorted(private))}. "
+                                      "Move it outside the private folders and update the path.",
+                                      path=path, field=label)
         if not target.is_relative_to(self.root) and not self.approvals.path_allowed(self.root, target):
             raise KernelError("path_not_approved", f"{label} points outside the project: {target}. A person can "
                               f"approve it with: {allow_path_command(self.root, target, directory=directory)}",
