@@ -97,6 +97,10 @@ class Following:
         """Return the works that are carried now, by all sessions."""
         return self._select("kind = 'work' AND until IS NULL")
 
+    def carriers(self, instance: str, work: str) -> list[Binding]:
+        """Return the active bindings of one work."""
+        return self._select("kind = 'work' AND until IS NULL AND instance = ? AND target = ?", instance, work)
+
     def _select(self, where: str, *values: Any) -> list[Binding]:
         if not self._store.exists:
             return []

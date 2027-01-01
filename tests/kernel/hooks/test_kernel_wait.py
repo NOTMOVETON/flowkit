@@ -256,6 +256,16 @@ def test_edits_of_agents_are_news_only_to_those_bound(lab, note):
     assert [told(lab, session)["changed"] for session in ("s1", "two", "three")] == [False, False, True]
 
 
+def test_the_first_changed_leaves_the_edit_for_an_explicit_wait(lab, note):
+    note("n.md", rule="notify")
+    lab.write("a/n.md", "two\n")
+    changed = told(lab, "new-session")
+    assert not changed["changed"] and changed["reports"] == []
+    answer = told(lab, "new-session", "wait", instance="a", paths=["n"], timeout=1)
+    assert answer["changed"] and not answer["timed_out"] and answer["edition"] == 2
+    assert told(lab, "new-session", "wait", instance="a", paths=["n"], timeout=0.1)["timed_out"]
+
+
 def test_old_events_are_pruned(lab, note, monkeypatch):
     note("n.md", rule="notify")
     log = ChangeLog(Store(lab.root))

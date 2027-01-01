@@ -240,7 +240,7 @@ def _register(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict
         elif any(item.change is not None and item.change.previous is None for item in done):
             # A new note may be one of a map that cannot be read.
             result.update(storage.not_checked(links_only=True))
-        marks.own(instance.path, [item.entry.id for item in done])
+        marks.own(instance.path, [item.entry.id for item in done if item.change is not None])
         result.update(summary(storage.describe_registered(done, unavailable=unavailable), _ATTENTION, args, _ONE_LIMIT))
     return {**result, **_shown_effects(result, args, _ONE_LIMIT)}
 

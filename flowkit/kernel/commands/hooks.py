@@ -49,7 +49,7 @@ def setup(kernel: Kernel) -> None:
     kernel.rename_observers += [lambda project, names: Notices(kernel.database).rename(project, names),
                                 lambda project, names: Following(kernel.database).rename(project, names)]
     kernel.folder_observers.append(move_folder)
-    kernel.state_guards.append(lambda state, instance: Works(kernel).surround(state, instance))
+    kernel.state_guards.append(lambda state, instance, activate: Works(kernel).surround(state, instance, activate))
     kernel.providers.register("notices", _notices_sections, order=NOTICES_ORDER)
     kernel.open_observers.append(_begin)
 

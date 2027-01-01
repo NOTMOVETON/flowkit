@@ -182,6 +182,7 @@ def closed_error(archive: Works, name: str) -> KernelError:
 def begin(works: Works, archive: Works, name: str, skill: str) -> dict[str, Any]:
     """Return a work as it is once a skill was opened for it: an open one becomes active."""
     record = {**live_work(works, archive, name), "skill": skill}
+    # An explicit set is needed to resume a paused work; opening its skill can be a review.
     if record["status"] == OPEN:
         require_free(works, archive, name, record)
         record["status"] = ACTIVE

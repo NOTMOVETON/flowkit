@@ -82,8 +82,8 @@ def default_services() -> Services:
 
 
 Setup = Callable[["Kernel"], None]
-# Sees the state of an instance right before and after a change of it.
-StateGuard = Callable[[StateService, Instance], ContextManager[None]]
+# Sees the state of an instance before and after a change, with the work whose status was set explicitly, if any.
+StateGuard = Callable[[StateService, Instance, str | None], ContextManager[None]]
 # Hears that an instance lies in another folder, given with the former and the new one. What an area keeps by
 # folder moves along.
 FolderObserver = Callable[[str, str], None]
@@ -158,11 +158,11 @@ class Kernel:
             self.author = author
 
     @contextmanager
-    def changing_state(self, state: StateService, instance: Instance) -> Iterator[None]:
-        """Surround a change of the state of an instance, inside the project lock, for those who follow it."""
+    def changing_state(self, state: StateService, instance: Instance, *, activate: str | None = None) -> Iterator[None]:
+        """Surround a state change inside the project lock, naming any work whose status was set explicitly."""
         with ExitStack() as held:
             for guard in self.state_guards:
-                held.enter_context(guard(state, instance))
+                held.enter_context(guard(state, instance, activate))
             yield
 
     def stop_if_cancelled(self) -> None:

@@ -145,7 +145,7 @@ cancelled_prerequisites:
 
 ### Начало через открытие навыка
 
-`flowkit open <instance>.<skill> --work <name>` показывает запись работы и пишет имя навыка в поле `skill`. Работа в `open` становится `active` по тем же условиям; при `blocked` навык не открывается и ничего не меняется. Работа в `paused` так и остаётся — продолжайте её через `status=active`. Если предшествующая работа отменена, под записью стоит строка "It came after works that were cancelled: … Check that it still makes sense." Уже идущую работу открытие навыка у других сессий не забирает.
+`flowkit open <instance>.<skill> --work <name>` показывает запись работы и пишет имя навыка в поле `skill`. Работа в `open` становится `active` по тем же условиям; при `blocked` навык не открывается и ничего не меняется. Работа в `paused` получает имя навыка и остаётся на паузе. Чтобы продолжить, выполните `set` с `status=active`. Если предшествующая работа отменена, под записью стоит строка "It came after works that were cancelled: … Check that it still makes sense." Уже активную работу открывшая навык сессия [ведёт вместе](carrying-work.md) с другими ведущими.
 
 <!-- run -->
 ```sh

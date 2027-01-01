@@ -29,6 +29,7 @@ def first_look(storage: StorageService, marks: OutsideEdits, instance: Instance)
     """Mark the edits that are there when a session gets to work in an instance whose entry it was not given."""
     if marks.looked(instance.path):
         return
+    # The executor got no entry. Establish its baseline without moving files or firing change rules.
     digests, files = storage.file_digests(instance), storage.maps.of(instance).files
     outside_edits(storage, marks, instance,
                   [path for path, entry in files.items() if digests.get(path, entry.digest) != entry.digest],
@@ -62,6 +63,7 @@ def _refuse_moved(storage: StorageService, marks: OutsideEdits, instance: Instan
                   origin: Origin) -> None:
     """Refuse to register a moved file whose note had an edit from outside before it was moved."""
     source, former = origin.instance, origin.path
+    # The file is already at its destination. Its edition, rule and outside mark are still at the source.
     entry, now = storage.maps.of(source).files[former], read_content(storage.root, origin.file)
     if now is None or now.digest == entry.digest or _expected(storage, source, former):
         return
@@ -123,7 +125,7 @@ def file_status(storage: StorageService, marks: OutsideEdits, given: str, *, bef
         storage.keep_copy(instance, path)
         if entry.id in marks.marked(instance.path):
             marks.settle(instance.path, [entry.id])
-        marks.own(instance.path, [entry.id])
+        marks.prepare_edit(instance.path, entry.id, entry.digest)
     if before_edit and status == "changed" and not _expected(storage, instance, path):
         first = marks.mark(instance.path, entry.id, entry.digest)
         result["outside"] = {**describe_edit(storage, instance, path), "first": first,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import subprocess
 import time
 
@@ -247,6 +248,76 @@ def test_who_saw_the_registered_text_before_its_edit_is_not_asked(lab, note, loo
     lab.write("a/n.md", "owner\n")
     assert run(lab, "s2", "note-status", path=path, before_edit=True)["outside"]["first"]
     assert register(lab, "s2", "n.md")["error"]["code"] == "changed_outside"
+
+
+@pytest.mark.parametrize("unchanged_registration", [False, True])
+def test_preparing_to_edit_expires_even_if_a_no_op_was_registered(lab, note, monkeypatch, unchanged_registration):
+    note("n.md", "one\n")
+    now = time.time()
+    monkeypatch.setattr("flowkit.kernel.sessions.outside.time.time", lambda: now)
+    run(lab, "s2", "note-status", path="a/n.md", before_edit=True)
+    if unchanged_registration:
+        assert register(lab, "s2", "n.md")["notes"][0]["status"] == "unchanged"
+    now += 121
+    lab.write("a/n.md", "owner\n")
+    refused = register(lab, "s2", "n.md")["error"]
+    assert refused["code"] == "changed_outside" and "accept a n" in refused["message"]
+    assert lab.yaml("a/map.yaml")["files"]["n.md"]["edition"] == 1
+
+
+def test_preparing_to_edit_expires_when_somebody_registers_another_edition(lab, note):
+    note("n.md", "one\n")
+    run(lab, "s2", "note-status", path="a/n.md", before_edit=True)
+    lab.write("a/n.md", "another edition\n")
+    assert run(lab, "s3", "accept", instance="a", notes=["n"])["ok"]
+    lab.write("a/n.md", "owner\n")
+    assert register(lab, "s2", "n.md")["error"]["code"] == "changed_outside"
+
+
+@pytest.mark.parametrize("stale", [False, True])
+def test_registration_of_a_moved_edit_uses_the_preparation_of_its_source(lab, note, monkeypatch, stale):
+    note("n.md", "one\n")
+    now = time.time()
+    monkeypatch.setattr("flowkit.kernel.sessions.outside.time.time", lambda: now)
+    run(lab, "s2", "note-status", path="a/n.md", before_edit=True)
+    if stale:
+        now += 121
+    move(lab, "b/n.md")
+    result = run(lab, "s2", "register", instance="b", paths=["n.md"], moved_from="a:n")
+    if stale:
+        assert result["error"]["code"] == "changed_outside"
+        assert "n.md" in lab.yaml("a/map.yaml")["files"]
+    else:
+        assert result["ok"] and result["notes"][0]["edition"] == 2
+
+
+def test_migration_keeps_outside_marks_but_drops_old_ambiguous_preparations(lab, note):
+    note("n.md", "one\n")
+    note("m.md", "one\n")
+    run(lab, "s2", "note-status", path="a/n.md", before_edit=True)
+    lab.write("a/m.md", "owner\n")
+    run(lab, "s3", "note-status", path="a/m.md", before_edit=True)
+    with sqlite3.connect(lab.root / ".flowkit/store.sqlite3") as database:
+        database.executescript("""
+            CREATE TABLE old_outside_edits (
+                session TEXT NOT NULL, instance TEXT NOT NULL, note TEXT NOT NULL, digest TEXT,
+                told INTEGER NOT NULL DEFAULT 0, at REAL NOT NULL,
+                PRIMARY KEY(session, instance, note)) WITHOUT ROWID;
+            INSERT INTO old_outside_edits SELECT session, instance, note, digest, told, at FROM outside_edits;
+            DROP TABLE outside_edits;
+            ALTER TABLE old_outside_edits RENAME TO outside_edits;
+            UPDATE areas SET version = 1 WHERE name = 'outside';
+        """)
+    lab.write("a/n.md", "owner\n")
+    assert register(lab, "s2", "n.md")["error"]["code"] == "changed_outside"
+    assert not run(lab, "s3", "note-status", path="a/m.md", before_edit=True)["outside"]["first"]
+
+
+def test_a_read_does_not_count_as_the_sessions_first_check(lab, note):
+    note("n.md", "one\n")
+    assert run(lab, "s2", "read", instance="a", ref="n")["status"] == "unchanged"
+    lab.write("a/n.md", "owner\n")
+    assert run(lab, "s2", "check", instance="a")["instances"][0]["changed"][0]["outside"]
 
 
 def test_nobody_is_asked_about_new_files_or_without_a_key(lab, note):

@@ -126,13 +126,12 @@ def _set(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str,
         state = kernel.open_state(open_storage(kernel))
         part, record = find_part(state.storage.project.instance(args["instance"]), args["target"])
         holds_works = state.kinds[part.kind].closes
-        with kernel.changing_state(state, part.instance):
+        activate = f"{part.name}.{record}" if holds_works and any(
+            change.partition("=")[0] == "status" for change in args.get("changes", ())) else None
+        with kernel.changing_state(state, part.instance, activate=activate):
             result = (state.update(key, part, record or None, args["changes"]) if "changes" in args
                       else state.remove(key, part, record or None))
             works = state.read(part) if holds_works else {}
-            if record in works and works[record]["status"] == ACTIVE and any(
-                    change.partition("=")[0] == "status" for change in args.get("changes", ())):
-                take_up(kernel, key, part.instance.path, f"{part.name}.{record}", alone=True)
     memory = state.memory(key)
     if holds_works:
         (memory.enter if record in works else memory.leave)(part, record)

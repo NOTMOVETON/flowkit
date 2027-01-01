@@ -102,7 +102,10 @@ def _follow(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[s
 def _unfollow(kernel: Kernel, session: str | None, args: dict[str, Any]) -> dict[str, Any]:
     kernel.require_approved()
     key = session_key(session)
-    changed = Following(kernel.database).unfollow(key, kernel.project().path_of(args["instance"]))
+    with project_lock(kernel.root):
+        folder = kernel.project().path_of(args["instance"])
+        ChangeLog(kernel.database).drop_kept(key, folder)
+        changed = Following(kernel.database).unfollow(key, folder)
     if changed:
         signal(kernel.root, [key])
     return {"changed": changed, **_listed(kernel, key)}
@@ -156,11 +159,14 @@ def _edited(kernel: Kernel, session: str | None, storage: StorageService, path: 
 def _gather(kernel: Kernel, session: str | None, path: str | None = None,
             instance: str | None = None) -> tuple[dict[int, Event], list[dict[str, Any]]]:
     """Notice what happened outside. Return what the session has to hear, by number, and what failed meanwhile."""
-    failed = [item for folder, note in sorted(_edited(kernel, session, open_storage(kernel), path))
+    storage = open_storage(kernel)
+    if session is not None:
+        # Keep what this first check finds available to a later wait for the named note.
+        attend(kernel, session)
+    failed = [item for folder, note in sorted(_edited(kernel, session, storage, path))
               for item in _look(kernel, folder, note)]
     if session is None:
         return {}, failed
-    attend(kernel, session)
     feed = Feed(kernel, session, open_storage(kernel))
     feed.notice()
     kernel.stop_if_cancelled()
@@ -184,7 +190,8 @@ def wait_for_news(kernel: Kernel, session: str, address: str | None, seconds: fl
     """Wait for the next event the session is bound to, in one instance or in all."""
     storage = open_storage(kernel)
     folder = storage.project.instance(address).path if address is not None else None
-    if not Feed(kernel, session, storage).bound(folder):
+    feed = Feed(kernel, session, storage)
+    if not feed.bound(folder) and not feed.news(folder):
         where = f" in {address}" if address else ""
         raise KernelError("nothing_followed", f"This session is bound to nothing{where}, so no event would end the "
                           "wait. `follow <instance>` binds it, or name the notes to wait for.",

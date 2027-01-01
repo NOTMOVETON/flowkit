@@ -437,6 +437,7 @@
 
 - [Почему вместо дорожной карты — работы с вложенностью и зависимостями?](decisions/works-not-roadmap.md)
 - [Почему закрытая работа сразу уходит в архив?](decisions/closed-works-in-archive.md)
+- [Почему у перехвата и возобновления работы есть отдельная команда?](decisions/work-carrying-transitions.md)
 - [Почему состояние меняется командой set, а не правкой файла?](decisions/set-command.md)
 - [Почему после удаления записи YAML иногда остаётся комментарий?](decisions/yaml-comments-survive-removal.md)
 - [Почему правка меняет поле, а не файл, и ничего не блокирует?](decisions/fields-not-files.md)
