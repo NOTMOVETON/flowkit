@@ -23,9 +23,9 @@ stateDiagram-v2
         state "open" as open
         state "active" as active
         state "paused" as paused
-        open --> active : предшественники закрыты
+        open --> active : все из after закрыты
         active --> paused
-        paused --> active : предшественники закрыты
+        paused --> active : все из after закрыты
     }
     state "done, в архиве" as done
     state "cancelled, в архиве" as cancelled
@@ -40,8 +40,8 @@ stateDiagram-v2
 
 | Откуда | Куда | Условие | Что делает FlowKit |
 |---|---|---|---|
-| ничего | любой | Есть `title`, и выполнено то, чего требует этот статус от `open`. Без `status` работа `open` | Ставит в конец очереди или сразу закрывает |
-| `open`, `paused` | `active` | Все работы из `after` закрыты | Сессия [ведёт работу](bindings.md) |
+| ничего | любой | Задан `title` и выполнены условия, с которыми в этот статус переходят из `open`. Без `status` работа получает `open` | Ставит в конец очереди или сразу закрывает |
+| `open`, `paused` | `active` | Все работы из `after` закрыты | Сессия [ведёт работу](carrying-work.md) |
 | `open` | `done` | То же, плюс `outcome` и нет живых дочерних | Закрывает |
 | `active`, `paused` | `done` | `outcome` и нет живых дочерних | Закрывает |
 | `open`, `active`, `paused` | `cancelled` | Нет живых дочерних | Закрывает |
@@ -141,7 +141,7 @@ cancelled_prerequisites:
 
 `cancelled_prerequisites` приходит при каждом начале, в том числе после паузы.
 
-Сколько работ идёт сразу и кому можно менять статус, FlowKit не ограничивает. Если вторая сессия ставит `status=active` уже идущей работе, она получает `unchanged`, но с этого момента [ведёт работу](bindings.md) она, а первая — нет.
+Сколько работ идёт сразу и кому можно менять статус, FlowKit не ограничивает. Если вторая сессия ставит `status=active` уже идущей работе, она получает `unchanged`, но с этого момента [ведёт работу](carrying-work.md) она, а первая — нет.
 
 ### Начало через открытие навыка
 

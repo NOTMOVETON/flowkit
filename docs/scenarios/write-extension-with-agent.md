@@ -50,6 +50,8 @@ extension: authoring@1.0.0
 
 Навыки `manifest`, `contracts`, `operations` и `testing` — это справочник формата, написанный для агентов. Новые расширения попадают в `extensions/<id>` проекта.
 
+Цель достигнута, когда `flowkit validate extensions/<id>` отвечает `valid: true`, а вы открыли новый навык на настоящем вопросе и довольны тем, что он говорит агенту.
+
 Чтобы воспользоваться `authoring` один раз и не подключать его, откройте `ext:authoring.create` ([метод на один раз](use-method-once.md)).
 
 То же самое руками описано в [самом маленьком расширении](write-smallest-extension.md).

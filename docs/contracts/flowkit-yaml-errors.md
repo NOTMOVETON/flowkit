@@ -10,13 +10,13 @@
 |---|---|
 | `format` отсутствует или не равен числу 2 | `invalid_project` |
 | Неизвестное поле, в том числе внутри объявления расширения, элемента `instances` или `instructions`; нет `version` или `path` | `invalid_fields` |
-| `core` в `extensions`; одна папка дважды (`a` и `a/` это одна); два экземпляра с одним адресом | `invalid_project` |
+| `core` в `extensions`; одна папка дважды (`a` и `a/` — одна и та же); два экземпляра с одним адресом | `invalid_project` |
 | `version` не `X.Y.Z` | `invalid_version` |
 | Идентификатор расширения или имя экземпляра против правила имён, в том числе папка вроде `my notes` без `name` | `invalid_name` |
 | Папка экземпляра абсолютная, содержит `..` или имеет в пути `.git`, `.flowkit` или `.secrets` | `invalid_path` |
 | Пустые `description`, `instructions`, `source` или `path`; список или отображение не там, где нужны | `invalid_value` |
 | Всё, чего нет в [таблице раздела `search`](flowkit-yaml.md#search) | `schema_validation` |
-| `flowkit.yaml` это символическая ссылка или у него есть вторая жёсткая ссылка | `invalid_project` |
+| `flowkit.yaml` — символическая ссылка, или у него есть вторая жёсткая ссылка | `invalid_project` |
 
 Правило имён есть в [заметке о том, что принимается в YAML](yaml-dialect.md#имена).
 

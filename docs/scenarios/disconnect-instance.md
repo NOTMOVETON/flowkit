@@ -88,7 +88,7 @@ instances:
 
 ## Программа, которая продолжает работать
 
-`disconnect` не останавливает программу, которую вы отдали systemd командой [`service-enable`](keep-program-running.md). Служба остаётся включённой: запущенная программа работает дальше, а каждый следующий запуск падает с `unknown_instance`. Поэтому посмотрите заранее. Если `flowkit programs <address>` показывает `service: true`, выполните в своём терминале, здесь для программы `board` экземпляра `robotics.reading`:
+`disconnect` не останавливает программу, которую вы отдали systemd командой [`service-enable`](keep-program-running.md). Служба остаётся включённой: запущенная программа работает дальше, а каждый следующий запуск кончается отказом `human_required`, потому что ваше постоянное разрешение было дано подключённому экземпляру. Поэтому посмотрите заранее. Если `flowkit programs <address>` показывает `service: true`, выполните в своём терминале, здесь для программы `board` экземпляра `robotics.reading`:
 
 ```sh
 flowkit service-disable robotics.reading board

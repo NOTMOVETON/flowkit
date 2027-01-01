@@ -67,7 +67,7 @@ error:
 | Неизвестное поле, значение другого рода, `threads` вне 1–256, пустой текст | `schema_validation` |
 | Не YAML или пустой файл; `{}` разрешено | `invalid_yaml` |
 
-Такая ошибка называет место внутри файла, а не файл: `config/search/threads` это поле `search.threads` в `config.yaml`. Уже испорченный файл `flowkit config` починить не может, потому что сначала его читает. Исправьте его в редакторе:
+Такая ошибка называет место внутри файла, а не файл: `config/search/threads` — это поле `search.threads` в `config.yaml`. Уже испорченный файл `flowkit config` починить не может, потому что сначала его читает. Исправьте его в редакторе:
 
 <!-- setup
 echo "serch: {semantic: local}" > "$FLOWKIT_HOME/config/config.yaml"

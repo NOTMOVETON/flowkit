@@ -39,7 +39,7 @@ flowchart LR
 
 ## Где лежат разрешения
 
-Разрешения на проект, код, путь, секрет и службу — по маленькому файлу на каждое в `~/.config/flowkit/approvals/`, а если задана `$FLOWKIT_HOME` — в `config/approvals/` под ней. Согласие на внешний сервис — строка в [config.yaml пользователя](config-yaml.md).
+Разрешения на проект, код, путь, секрет и службу — по маленькому файлу на каждое в `~/.config/flowkit/approvals/`, а если задана `$FLOWKIT_HOME` — в `config/approvals/` под ней. Разрешение на внешний сервис — строка в [config.yaml пользователя](config-yaml.md).
 
 <!-- setup
 mkdir wiki && cd wiki && flowkit init --description "Личная вики" >/dev/null

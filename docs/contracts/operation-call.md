@@ -18,7 +18,7 @@ sequenceDiagram
     k->>a: result и saved
 ```
 
-Что лежит в запросе и в каком окружении идёт процесс, описано в заметке [о запросе операции](operation-input.md). Что происходит при отказе и сбое — в заметке [об отказах операции](operation-failure.md). Повторы запроса и чужие изменения состояния разобраны [отдельно](operation-conflicts.md). Как написать операцию — в [сценарии](../scenarios/write-operation.md), когда нужна именно операция — в заметке [об операциях и программах](../concepts/operation-and-program.md).
+Что лежит в запросе и в каком окружении идёт процесс, описано в заметке [о запросе операции](operation-input.md). Что происходит при отказе и сбое — в заметке [об отказах операции](operation-failure.md). Отдельно разобраны [повторы запроса](operation-repeat.md) и [чужие изменения состояния](operation-conflicts.md). Как написать операцию — в [сценарии](../scenarios/write-operation.md), когда нужна именно операция — в заметке [об операциях и программах](../concepts/operation-and-program.md).
 
 ## Объявление
 
@@ -33,7 +33,7 @@ operations:
     secrets: [service-token]
 ```
 
-Обязательны `description`, `inputs`, `outputs` и `handler`. `timeout` — число секунд от 1 до 300, по умолчанию 10. `secrets` называет потребности расширения, значения которых получит эта операция ([как код получает секрет](secret-delivery.md)). Все поля описаны в заметке [про extension.yaml](extension-yaml.md).
+Обязательны `description`, `inputs`, `outputs` и `handler`. `timeout` — число секунд от 1 до 300, по умолчанию 10. `secrets` называет потребности расширения, значения которых получит эта операция ([как код получает секрет](secret-delivery.md)). Все поля описаны в заметке [о навыках и коде в extension.yaml](extension-skills-and-code.md#операции).
 
 Агент видит операции в тексте навыка вместе с их контрактами, если навык перечисляет их в `operations`. Контракт любой операции показывает `flowkit brief <instance>.<operation>`.
 

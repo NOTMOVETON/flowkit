@@ -68,7 +68,7 @@ flowkit: no --session was given, so texts that any conversation received under t
 
 Для вызова [сервера MCP](mcp-server.md) берётся первое из:
 
-1. При `flowkit mcp codex`: тред, номер которого Codex прикладывает к вызову, как `codex:<thread>`.
+1. При `flowkit mcp codex`: номер беседы, который Codex прикладывает к вызову, как `codex:<thread>`.
 2. Аргумент `_session`.
 3. При `flowkit mcp claude`: `CLAUDE_CODE_SESSION_ID` процесса сервера, как `claude:<session id>`.
 4. `FLOWKIT_SESSION` этого процесса.
@@ -79,7 +79,7 @@ flowkit: no --session was given, so texts that any conversation received under t
 | Claude Code с плагином | `claude:<session id>` | `claude:<session id>:<agent id>` |
 | Codex с плагином | `codex:<thread>` | `codex:<agent id>` |
 
-В Claude Code хук вписывает `_session` в каждый вызов инструмента FlowKit. Значение, подставленное агентом, он заменяет, и агент ключа не видит. Так нужно, потому что сервер живёт дольше разговора: после `/clear` его переменная всё ещё называет старый. В Codex ключ называется в тексте при старте сессии или субагента, и агент сам передаёт его в `_session`. Поведение в Codex следует его описанным сообщениям и на работающем Codex не проверено. Номера треда в вызове в документации Codex нет: этот путь покрыт только тестами.
+В Claude Code хук вписывает `_session` в каждый вызов инструмента FlowKit. Значение, подставленное агентом, он заменяет, и агент ключа не видит. Так нужно, потому что сервер живёт дольше разговора: после `/clear` его переменная всё ещё называет старый. В Codex ключ называется в тексте при старте сессии или субагента, и агент сам передаёт его в `_session`. Поведение в Codex следует его описанным сообщениям и на работающем Codex не проверено. Номера беседы в вызове в документации Codex нет: этот путь покрыт только тестами.
 
 Агент никогда не выдумывает `_session`. Если ключа ему не дали, аргумент он не передаёт.
 
@@ -94,7 +94,7 @@ flowkit: no --session was given, so texts that any conversation received under t
 | Команды | Зачем |
 |---|---|
 | `open`, `reset`, `ack` | [Какие тексты получены](delivery.md) |
-| `state`, `set`, `reopen`, `move` | Какие значения сессия видела, чтобы [не затереть](set-state.md) более новые |
+| `state`, `set`, `reopen`, `move` | Какие значения сессия видела, чтобы [не затереть](field-changed.md) более новые |
 | `follow`, `unfollow`, `watchlist`, `wait`, `changed` | [К чему сессия привязана](bindings.md) и что ей сказано |
 | `check`, `register`, `accept`, `revert` | [Чья это правка](change-detection.md) |
 | `assignments.*`, `call` | Кто дал или взял [поручение](assignments.md) |
